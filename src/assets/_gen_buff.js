@@ -5155,5 +5155,249 @@ export default {
       }
     ],
     "from": "Mitya"
+  },
+  "AnastasyaBlessing": {
+    "name": "AnastasyaBlessing",
+    "nameLocale": 3888,
+    "description": 3889,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "atk",
+        "title": 3886,
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      }
+    ],
+    "from": "Anastasya"
+  },
+  "AnastasyaHonors": {
+    "name": "AnastasyaHonors",
+    "nameLocale": 3892,
+    "description": 3893,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "honors",
+        "title": 3813,
+        "type": "floatInput",
+        "min": 0,
+        "default": 1
+      },
+      {
+        "name": "c1",
+        "title": 3890,
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "c4",
+        "title": 3891,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "from": "Anastasya"
+  },
+  "AnastasyaMercyBurst": {
+    "name": "AnastasyaMercyBurst",
+    "nameLocale": 3894,
+    "description": 3895,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "q_level",
+        "title": 444,
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 15
+      }
+    ],
+    "from": "Anastasya"
+  },
+  "AnastasyaA4": {
+    "name": "AnastasyaA4",
+    "nameLocale": 3896,
+    "description": 3897,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [],
+    "from": "Anastasya"
+  },
+  "AnastasyaC2": {
+    "name": "AnastasyaC2",
+    "nameLocale": 3898,
+    "description": 3899,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "protection",
+        "title": 3811,
+        "type": "option",
+        "options": [
+          "未施放战技",
+          "点按-慈爱",
+          "长按-荣耀"
+        ],
+        "default": 1
+      }
+    ],
+    "from": "Anastasya"
+  },
+  "AnastasyaC6": {
+    "name": "AnastasyaC6",
+    "nameLocale": 3900,
+    "description": 3901,
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "protection",
+        "title": 3811,
+        "type": "option",
+        "options": [
+          "未施放战技",
+          "点按-慈爱",
+          "长按-荣耀"
+        ],
+        "default": 1
+      }
+    ],
+    "from": "Anastasya"
+  },
+  "DanicaBlessing": {
+    "name": "DanicaBlessing",
+    "nameLocale": 3902,
+    "description": 3903,
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "atk",
+        "title": 3887,
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      }
+    ],
+    "from": "Danica"
+  },
+  "DanicaAnchor": {
+    "name": "DanicaAnchor",
+    "nameLocale": 3904,
+    "description": 3905,
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "radiance",
+        "title": 3056,
+        "type": "bool",
+        "default": true
+      }
+    ],
+    "from": "Danica"
+  },
+  "DanicaGuardBurst": {
+    "name": "DanicaGuardBurst",
+    "nameLocale": 3907,
+    "description": 3908,
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "atk",
+        "title": 3906,
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "q_level",
+        "title": 444,
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 15
+      },
+      {
+        "name": "c1",
+        "title": 3890,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "from": "Danica"
+  },
+  "DanicaOde": {
+    "name": "DanicaOde",
+    "nameLocale": 3909,
+    "description": 3910,
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "atk",
+        "title": 3887,
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "ode",
+        "title": 3820,
+        "type": "int",
+        "min": 0,
+        "max": 10,
+        "default": 10
+      }
+    ],
+    "from": "Danica"
+  },
+  "DanicaC6": {
+    "name": "DanicaC6",
+    "nameLocale": 3911,
+    "description": 3912,
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "atk",
+        "title": 3887,
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "anchor",
+        "title": 3819,
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "form",
+        "title": 3818,
+        "type": "option",
+        "options": [
+          "无",
+          "御前护卫",
+          "清扫者"
+        ],
+        "default": 1
+      },
+      {
+        "name": "recipient_on_field",
+        "title": 3765,
+        "type": "bool",
+        "default": true
+      }
+    ],
+    "from": "Danica"
   }
 }

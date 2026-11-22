@@ -1,8 +1,16 @@
 import _data from "./_gen_buff"
+import {mercyBurstBonusByLevel} from '../../beta-data/anastasya-talent-values.mjs'
 // import _data from "!../../loaders/meta_loader.js?type=buff!./meta"
 Object.freeze(_data)
 
 export const buffData = _data
+
+export function formatBuffDescription(name, description, burstLevel) {
+    if (name !== 'AnastasyaMercyBurst') return description
+    const level = burstLevel ?? buffData[name].config.find(field => field.name === 'q_level').default
+    const percent = Number((mercyBurstBonusByLevel[level - 1] * 100).toFixed(1))
+    return description.replace('{bonus}', percent + '%')
+}
 
 let _buffByGenre = {}
 for (let name in _data) {

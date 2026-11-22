@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
 pub enum CharacterConfig {
+    Anastasya { protection: usize, radiance: usize, honors: f64, burst_active: bool, c2_tap: bool, c2_hold: bool, c6_active: bool },
+    Danica { form: usize, radiance: bool, anchor: bool, ode: usize, on_field: bool, burst_active: bool, cleaning_stacks: usize, order: bool },
  Mitya {core_mode:usize,beacons:usize,crit_stacks:usize,on_field:bool,polestar:bool,field_hits:usize},
  Valeriy {radiance:bool,directive:bool,momentum:usize,shield_overflow:usize,c2_active:bool,c6_active:bool,on_field:bool},
     Vesna { stance: bool, radiance: bool, disciplinary_stacks: usize, anemo_cryo_count: usize, other_count: usize, #[serde(default)] flat_inside_discipline: bool },

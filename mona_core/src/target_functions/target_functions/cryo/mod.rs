@@ -33,3 +33,5 @@ pub use mika_default::MikaDefaultTargetFunction;
 pub use freminet_default::FreminetDefaultTargetFunction;
 pub use wriothesley_default::WriothesleyDefaultTargetFunction;
 pub use citlali_default::CitlaliDefaultTargetFunction;
+mod anastasya_default;
+pub use anastasya_default::AnastasyaDefaultTargetFunction;

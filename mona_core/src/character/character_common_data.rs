@@ -35,9 +35,8 @@ impl CharacterCommonData {
     ) -> CharacterCommonData {
         let data = get_static_data(name);
 
-        let base_atk = CharacterCommonData::base_value(&data.atk, level, ascend);
-        let base_def = CharacterCommonData::base_value(&data.def, level, ascend);
-        let base_hp = CharacterCommonData::base_value(&data.hp, level, ascend);
+        let [base_hp, base_atk, base_def] = super::level_base_stats::at_level(name, level, ascend)
+            .unwrap_or_else(|| [&data.hp, &data.atk, &data.def].map(|stat| Self::base_value(stat, level, ascend)));
 
         CharacterCommonData {
             name,

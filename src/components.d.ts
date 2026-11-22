@@ -148,6 +148,7 @@ declare module '@vue/runtime-core' {
     TeamBuffSources: typeof import('./components/preset/TeamBuffSources.vue')['default']
     UsageStatsNotice: typeof import('./components/UsageStatsNotice.vue')['default']
     WeaponDisplay: typeof import('./components/display/WeaponDisplay.vue')['default']
+    WebVersionNotice: typeof import('./components/WebVersionNotice.vue')['default']
   }
 }
 

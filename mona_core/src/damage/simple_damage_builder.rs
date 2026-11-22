@@ -274,6 +274,15 @@ impl DamageBuilder for SimpleDamageBuilder {
       
       result
     }
+    fn attack_stellar(&self, a: &Self::AttributeType, e: &Enemy, hit: &crate::damage::attack_stellar::AttackStellarHit, level: usize, skill: SkillType) -> Self::Result {
+        let mut result = self.damage(a, e, hit.element, skill, level, None);
+        result.normal = hit.calculate(a, e);
+        result.melt = None;
+        result.vaporize = None;
+        result.spread = None;
+        result.aggravate = None;
+        result
+    }
     fn heal(&self, attribute: &Self::AttributeType) -> Self::Result {
         let atk = attribute.get_atk() + self.extra_atk;
         let def = attribute.get_def() + self.extra_def;

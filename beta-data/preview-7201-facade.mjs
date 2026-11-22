@@ -9,7 +9,7 @@ import {CUSTOM_REACTION_BASE_BUFFS} from './reaction-parameter-rules.mjs';
 import {normalizeLimitedWeapon,isLimitedWeapon} from './limited-weapons.mjs';
 import {normalizeSignatureWeapon,isSignatureWeapon} from './weapon-effects.mjs';
 import {markReactionAvailability} from './reaction-availability.mjs';
-const names=new Set(['Mitya','Valeriy']);
+const names=new Set(Object.keys(previewDefaults));
 const effect=(name,values)=>({name:'ExtensionEffect',source_buff:name,config:{ExtensionEffect:{label:name,values}}});
 const add=(v,k,n)=>{v[k]=(v[k]||0)+n;};
 export function compilePreviewBuff(b,input){
@@ -44,6 +44,13 @@ export function compilePreviewBuff(b,input){
 }
 export function preparePreviewInput(input){
  const name=input.character.name,p={...previewDefaults[name],...input.character.params?.[name]};
+ if(name==='Anastasya'){
+  // The native effect checks constellation. Derive its branch from protection, including for saved presets.
+  p.c2_tap=p.protection===1;
+  p.c2_hold=p.protection===2;
+  p.c6_active=p.protection===1 || p.protection===2;
+ }
+ if(name==='Danica')p.on_field=previewRecipientOnField(input,p);
  const x={...input,character:{...input.character,params:{[name]:p}},buffs:[]};
  // The shipped native default always selects GradientStellar, which is zero
  // outside overload. Route the default through the selected mode's native hit.
@@ -67,6 +74,7 @@ export function preparePreviewInput(input){
 export function createPreview7201Facade(base,extension){const edict=createStarsealedEdictAdapter(base);return Object.fromEntries(Object.entries(base).map(([key,Class])=>[key,key==='TransformativeDamage'?Class:new Proxy(Class,{get(target,method){const fn=Reflect.get(target,method);if(typeof fn!=='function')return fn;return (...args)=>{
  const i=key==='DSLInterface'&&method==='run'?1:0;let input=args[i];
  if(input?.weapon?.name==='StarsealedEdict'){input=edict(input);args=[...args];args[i]=input;}
+ if(key==='CommonInterface' && method==='get_artifacts_rank_by_character' && names.has(input?.name))return extension[key][method](...args);
  if(!names.has(input?.character?.name)){
   if(input?.character&&(input.buffs||[]).some(b=>PREVIEW_BUFFS[b.name])){
    const seen=new Set();input={...input,buffs:expandMityaBuffs(input.buffs).flatMap(b=>{if(!PREVIEW_BUFFS[b.name])return [b];if(seen.has(b.name))return [];seen.add(b.name);return compilePreviewBuff(b,input).map(e=>{const values={...e.config.ExtensionEffect.values};for(const [scoped,plain]of [['StellarConductFlatElectro','StellarConductFlat'],['StellarConductCritDamageElectro','StellarConductCritDamage']])if(scoped in values){if(characterElements[input.character.name]==='Electro')add(values,plain,values[scoped]);delete values[scoped];}return {...e,config:{ExtensionEffect:{...e.config.ExtensionEffect,values}}};});})};args=[...args];args[i]=input;
@@ -76,6 +84,18 @@ export function createPreview7201Facade(base,extension){const edict=createStarse
  const x=preparePreviewInput(input),forward=[...args];forward[i]=x;
  const result=extension[key][method](...forward);
  if(key==='CalculatorInterface'&&method==='get_damage_analysis'){
+  if(['Anastasya','Danica'].includes(input.character.name)){
+   const branches=[];
+   if(result.stellar_detail){
+    const swirl=input.character.name==='Anastasya' && x.character.params.Anastasya.radiance===2;
+    const branch=swirl?'direct_stellarswirl':'direct_stellarconduct';
+    result[branch]=result.normal;
+    result.normal=null;
+    result.damage_scope=branch;
+    branches.push(branch);
+   }
+   return markReactionAvailability(result,branches);
+  }
   if(input.character.name==='Mitya'&&[8,12,13,15].includes(input.skill.index)){
    result.direct_stellarconduct=result.normal;result.normal=null;
    result.reaction_availability={direct_stellarconduct:true};

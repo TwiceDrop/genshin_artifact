@@ -4,6 +4,7 @@
 
 ## 版本
 
+- 本地开发分支 `7.3.00` 的页面显示 7.3.00。安娜丝塔夏与达妮卡已接入单次、面板、DSL、单人配装和词条收益。战斗状态在角色设置中按单次命中填写。[角色接入记录](../specs/anastasya-danica/mechanics.md)
 - 当前源码版本 7.2.6-hotfix1，显示 7.2.06-hotfix1，兼容更新标签 7.2.06.01。Android versionCode 为 70207。
 - 国服扫码用 LToken 读取战绩；已实测绑定 UID、角色详情和已穿戴圣遗物。开发服务已接入本机内容补丁接口。
 - TeamDPS 规则 `mona-team-engine/58`，动作轴注册 19 人（见 `beta-data/team-engine/character-packages.mjs`）。兹白、哥伦比娅、莉奈娅、叶洛亚可独立选入自定义队伍。月结晶涵盖角色直伤与月笼谐奏，哥伦比娅的月感电和月绽放尚未接入。可导入的循环样例见 [兹白队伍轴](../../examples/team-dps/zibai-lunar-crystallize.json)，默认 20 秒，兹白一命起 20.5 秒。

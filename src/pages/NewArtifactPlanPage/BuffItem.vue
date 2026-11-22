@@ -10,7 +10,6 @@
                     :icon="IconEpDelete"
                     :aria-label="`删除${displayName}`"
                     @click="emits('delete')"
-                    type="primary"
                 ></el-button>
                 <el-button
                     text
@@ -19,7 +18,6 @@
                     :icon="lock ? IconEpUnlock : IconEpLock"
                     :aria-label="`${lock ? '启用' : '停用'}${displayName}`"
                     @click="emits('toggle')"
-                    type="primary"
                 ></el-button>
             </div>
         </div>
@@ -42,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { buffData } from "@buff"
+import { buffData, formatBuffDescription } from "@buff"
 
 import ItemConfig from "@c/config/ItemConfig"
 import {type BuffEntry} from "@/composables/buff"
@@ -85,7 +83,7 @@ const lock = computed(() => {
 
 const description = computed(() => {
     if (!buffData[props.buff.name]) return '此旧配置已不再提供计算。可删除或停用这一项后继续，其他已保存配置会保留。'
-    return data.value.description ? ta(data.value.description) : null
+    return data.value.description ? formatBuffDescription(props.buff.name, ta(data.value.description), props.buffConfig?.[props.buff.name]?.q_level) : null
 })
 </script>
 
@@ -118,9 +116,10 @@ const description = computed(() => {
 
         .buttons {
             display: flex;
-            //.button {
-            //    padding: 0;
-            //}
+
+            .button {
+                color: var(--cx-gold);
+            }
         }
     }
 

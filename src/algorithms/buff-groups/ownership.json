@@ -786,5 +786,49 @@
   "MityaC6": {
     "character": "Mitya",
     "minConstellation": 6
+  },
+  "AnastasyaBlessing": {
+    "character": "Anastasya",
+    "minConstellation": 0
+  },
+  "AnastasyaHonors": {
+    "character": "Anastasya",
+    "minConstellation": 0
+  },
+  "AnastasyaMercyBurst": {
+    "character": "Anastasya",
+    "minConstellation": 0
+  },
+  "AnastasyaA4": {
+    "character": "Anastasya",
+    "minConstellation": 0
+  },
+  "AnastasyaC2": {
+    "character": "Anastasya",
+    "minConstellation": 2
+  },
+  "AnastasyaC6": {
+    "character": "Anastasya",
+    "minConstellation": 6
+  },
+  "DanicaBlessing": {
+    "character": "Danica",
+    "minConstellation": 0
+  },
+  "DanicaAnchor": {
+    "character": "Danica",
+    "minConstellation": 0
+  },
+  "DanicaGuardBurst": {
+    "character": "Danica",
+    "minConstellation": 0
+  },
+  "DanicaOde": {
+    "character": "Danica",
+    "minConstellation": 2
+  },
+  "DanicaC6": {
+    "character": "Danica",
+    "minConstellation": 6
   }
 }

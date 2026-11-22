@@ -5,6 +5,7 @@ pub mod characters; // data
 pub mod character; // character definition
 pub mod character_config;
 pub mod character_common_data;
+mod level_base_stats;
 pub mod skill_config;
 pub mod traits;
 pub mod prelude;

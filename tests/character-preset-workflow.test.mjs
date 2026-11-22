@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import { presetSource, createCustomPreset, refreshGamePreset, readPresetConfiguration,
     snapshotPreset, applyPresetArtifacts } from '../src/utils/preset-workflow.mjs'
 
+test('旧银昼预设读取时将开关移入武器，并保留原存档', () => {
+    const defaults = {enemy: {}, infusion: 'None', skill: {}, singleConfig: {}}
+    for (const enabled of [true, false]) {
+        const saved = {character: {name: 'Anastasya', params: {Anastasya: {protection: 2, silverdawn: enabled}}},
+            weapon: {name: 'Silverdawn', params: {Silverdawn: {silverdawn: !enabled}}}}
+        const restored = readPresetConfiguration(saved, defaults)
+        assert.deepEqual(restored.character.params.Anastasya, {protection: 2})
+        assert.equal(restored.weapon.params.Silverdawn.silverdawn, enabled)
+        assert.equal(saved.character.params.Anastasya.silverdawn, enabled)
+        assert.equal(saved.weapon.params.Silverdawn.silverdawn, !enabled)
+    }
+})
+
 test('分类不改旧配置；游戏刷新保留手动条件，另存自定义不再随来源同步', () => {
     const old = {
         name: '测试游戏角色', miyousheKey: '111111111:10000021:Pyro', artifactIds: [1, 2, 3, 4, 5],

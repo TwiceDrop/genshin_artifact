@@ -117,4 +117,6 @@ pub enum TargetFunctionName {
     YumemizukiMizukiDefault,
     VaresaDefault,
     IneffaDefault,
+    AnastasyaDefault,
+    DanicaDefault,
 }

@@ -10,6 +10,8 @@ export function useCharacterWeapon(characterName: Ref<string>, weaponType: Ref<W
     const weapon = useWeapon(weaponType)
     watch(characterName, name => {
         if (name === 'Vodyanitsa') weapon.weaponName.value = 'HymnOfTheMaelstrom'
+        else if (name === 'Anastasya') weapon.weaponName.value = 'Silverdawn'
+        else if (name === 'Danica') weapon.weaponName.value = 'TorrentsOfSpring'
         else if (name === 'Vesna') weapon.weaponName.value = 'BeyondTheChrysalis'
     }, {flush: 'sync'})
     return weapon

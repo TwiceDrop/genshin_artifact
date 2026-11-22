@@ -3087,7 +3087,7 @@ export default {
   "MityaDefault": {
     "name": "MityaDefault",
     "nameLocale": 3754,
-    "description": 0,
+    "description": 3921,
     "tags": [],
     "for": "Mitya",
     "badge": "/characters/mitya-avatar.png",
@@ -3096,10 +3096,28 @@ export default {
   "ValeriyDefault": {
     "name": "ValeriyDefault",
     "nameLocale": 3762,
-    "description": 0,
+    "description": 3922,
     "tags": [],
     "for": "Valeriy",
     "badge": "/characters/valeriy-avatar.png",
+    "config": []
+  },
+  "AnastasyaDefault": {
+    "name": "AnastasyaDefault",
+    "nameLocale": 3853,
+    "description": 3923,
+    "tags": [],
+    "for": "Anastasya",
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "config": []
+  },
+  "DanicaDefault": {
+    "name": "DanicaDefault",
+    "nameLocale": 3873,
+    "description": 3924,
+    "tags": [],
+    "for": "Danica",
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
     "config": []
   }
 }

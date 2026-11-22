@@ -69,6 +69,6 @@
     "unplugin-icons": "^0.14.5",
     "unplugin-vue-components": "^0.19.6"
   },
-  "displayVersion": "7.2.06-hotfix1",
+  "displayVersion": "7.3.00",
   "updateVersion": "7.2.06.01"
 }

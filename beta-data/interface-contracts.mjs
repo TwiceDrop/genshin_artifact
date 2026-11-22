@@ -1,6 +1,9 @@
 import {normalizeEnemy} from './enemy-interface.mjs';
 import {travelerResonanceEffect} from './traveler-model.mjs';
 import {expandMityaBuffs} from './preview-7201-buffs.mjs';
+import {withDanicaFormSettings} from './preview-7201-config.mjs';
+import {SNEZHNAYA_SUPPORT_RULES} from './anastasya-danica-support.mjs';
+import {EXTENSION_BUFF_REGISTRY} from './extension-buffs.mjs';
 import sets from '../src/assets/_gen_artifact.js';
 const defaults=Object.fromEntries(Object.values(sets).filter(s=>(s.config2?.length||s.config4?.length)).map(s=>[
  'config_'+s.name2.replace(/([A-Z])/g,'_$1').replace(/^_/,'').toLowerCase(),
@@ -18,14 +21,25 @@ export function normalizeBonusInput(input){
 function normalizeInput(input){
  if(!input||typeof input!=='object'||Array.isArray(input))return input;
  if(input.single_interfaces)return {...input,single_interfaces:input.single_interfaces.map(normalizeInput)};
+ if(input.name==='Danica')return withDanicaFormSettings(input);
+ if(input.character?.name==='Danica')input={...input,character:withDanicaFormSettings(input.character)};
+ if(Array.isArray(input.characters))input={...input,characters:input.characters.map(withDanicaFormSettings)};
  // Character-specific HP target shares the native MaxHP calculation.
  for(const key of ['target_function','tf'])if(input[key]?.name==='VodyanitsaMaxHP')
   input={...input,[key]:{...input[key],name:'MaxHP'}};
  if(input.character&&Array.isArray(input.buffs)){
   const buffs=expandMityaBuffs(input.buffs).filter(buff=>buff.lock!==true&&buff.config?.[buff.name]?.active!==false);
+  if (input.character.name === 'Anastasya') buffs.push({name:'AnastasyaA4', config:'NoConfig'});
   const resonance=travelerResonanceEffect(input.character);
   if(resonance)buffs.push(resonance);
-  input={...input,buffs};
+  // Resolve teammate effects with the full input before branching to the release or extension kernel.
+  const seen = new Set();
+  input={...input,buffs:buffs.flatMap(buff=>{
+   if (!Object.hasOwn(SNEZHNAYA_SUPPORT_RULES, buff.name)) return [buff];
+   if (seen.has(buff.name)) return [];
+   seen.add(buff.name);
+   return EXTENSION_BUFF_REGISTRY.compile(buff,input);
+  })};
  }
  if(input.character&&input.enemy!=null)input={...input,enemy:normalizeEnemy(input.enemy)};
  if(!input.character||input.artifact_config==null)return input;

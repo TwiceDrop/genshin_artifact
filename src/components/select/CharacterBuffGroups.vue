@@ -28,7 +28,7 @@
                         <div class="group-buff-heading"><strong>{{ buff.title }}</strong><el-tag :type="availability(buff,g).allowed ? 'info' : 'warning'" size="small">{{ availability(buff,g).label }}</el-tag>
                             <el-button size="small" type="primary" :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</el-button>
                         </div>
-                        <p v-if="buff.description" v-html="buff.description" />
+                        <p v-if="buff.description" v-html="formatBuffDescription(buff.name, buff.description, profile(g.character).skill3)" />
                         <details v-if="manualFields(buff,g).length && availability(buff,g).allowed" class="group-buff-params"><summary>调整 BUFF 参数</summary>
                             <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" @update:modelValue="v => setConfig(buff,g,v)" />
                         </details>
@@ -41,7 +41,7 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { buffData } from '@/assets/buff'
+import { buffData, formatBuffDescription } from '@/assets/buff'
 import characters from '@/assets/_gen_character'
 import {characterByElement} from '@/assets/character'
 import { useI18n } from '@/i18n/i18n'
@@ -66,7 +66,11 @@ function clearConfigs(character) { const prefix = key(character) + ':'; for (con
 function setProfile(character, field, value) { if (value === '' || value == null) return; const number = Number(value); if (!Number.isInteger(number)) return; overrides.value[key(character)] = { ...overrides.value[key(character)], [field]: Math.min(field === 'constellation' ? 6 : 15, Math.max(field === 'constellation' ? 0 : 1, number)) } }
 function reset(character) { delete overrides.value[key(character)]; clearConfigs(character) }
 const groups = computed(() => groupCharacterBuffs(props.buffs,rules).filter(g => !buffElement.value || characters[g.character]?.element === buffElement.value).map(g => ({ ...g, label: characters[g.character] ? ta(characters[g.character].nameLocale) : g.character === 'Traveler' ? '旅行者 · 通用' : '未分类角色效果', badge: g.buffs[0].badge })).sort((a,b) => Number(profile(b.character).imported)-Number(profile(a.character).imported) || a.label.localeCompare(b.label,'zh-CN')))
-const visibleGroups = computed(() => groups.value.filter(g => (!focusedCharacter.value || focusedCharacter.value === g.character) && (!props.search || `${g.label} ${g.buffs.map(b => b.title+' '+b.description).join(' ')}`.toLowerCase().includes(props.search.toLowerCase()))))
+const visibleGroups = computed(() => {
+    const query = props.search.trim().toLowerCase()
+    return groups.value.filter(g => (!focusedCharacter.value || focusedCharacter.value === g.character)
+        && (g.label.toLowerCase().includes(query) || g.buffs.some(b => b.title.toLowerCase().includes(query))))
+})
 function changeElement() { focusedCharacter.value = ''; expanded.value = '' }
 function openCharacter(value) { expanded.value = value || '' }
 function availability(buff,g) { return buffAvailability(rules[buff.name],profile(g.character)) }

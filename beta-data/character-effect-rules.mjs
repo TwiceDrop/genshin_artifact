@@ -2,6 +2,7 @@ import {CLASSIC_STATIC_RULES} from './classic-static-effect-rules.mjs';
 import {CLASSIC_EFFECT_RULE_BOOK} from './classic-effect-rule-book.mjs';
 import {LUNAR_EFFECT_RULE_BOOK} from './lunar-effect-rule-book.mjs';
 import {CHARACTER_RULE_BOOK} from './character-rule-book.mjs';
+import {SNEZHNAYA_SUPPORT_RULES} from './anastasya-danica-support.mjs';
 // Authoring helpers produce serializable data; only the engine evaluates it.
 const p=name=>({ref:'parameters.'+name}), i=path=>({ref:'input.'+path}), v=name=>({local:name});
 const op=(name,...args)=>({op:name,args});
@@ -10,6 +11,7 @@ const candidates={
  ...CLASSIC_STATIC_RULES,
  ...CLASSIC_EFFECT_RULE_BOOK,
  ...CHARACTER_RULE_BOOK,
+ ...SNEZHNAYA_SUPPORT_RULES,
  ...LUNAR_EFFECT_RULE_BOOK,
  AlyoshaHunterPrecision:{version:1,source:'Alyosha',variables:{
   stacks:op('min',p('stacks'),op('if',p('c6'),2,1)),

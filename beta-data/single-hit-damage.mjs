@@ -10,7 +10,7 @@ const num=(v,k,min=0)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min)throw
 const native=new Set(NATIVE_EFFECT_ATTRIBUTES),repeatable=new Set([...CUSTOM_REACTION_BASE_BUFFS,'CustomElementalBonus','EnhanceMoonReaction','EnhanceStellarGlimmerReaction','ElevateStellarGlimmerReaction']);
 // No character talent or weapon effects are injected automatically into this explicit panel.
 export function singleHitBuffs(buffs,character,recipientOnField){
- const context={character,team_effects:{recipient_on_field:recipientOnField}};
+ const context={character,buffs,team_effects:{recipient_on_field:recipientOnField}};
  const compiled=[],seen=new Set();
  for(const b of prepareLunarEquipmentBuffs(buffs||[],context)){
   const name=b.source_buff||b.name;if(b.lock||b.config?.[b.name]?.active===false)continue;
@@ -51,10 +51,10 @@ export function calculateSingleHit(input){
  if(kind==='stellar-conduct')return calculateDirectStellarConduct({owner,element,scalingStat:scaled,skillMultiplier:mult,baseMultiplier:input.baseMultiplier??1,baseBonus:input.baseBonus??0,reactionBonus:input.reactionBonus??0,elevation:input.elevation??0,flatBonus:flat,...common});
  let n;
  if(kind==='stellar-swirl'){
-  if(element!=='Anemo')throw Error('直接星扩散为风伤，冰风涡请使用多人反应入口');
+  if(element!=='Anemo' && !(character.name==='Anastasya' && element==='Cryo'))throw Error('该角色不支持所选元素的直接星扩散');
   const main=scaled*mult*(1+num(input.baseBonus??0,'基础提升')+read('StellarSwirlBaseBonus'))*(1+6*em/(em+2000)+num(input.reactionBonus??0,'反应增伤')+read('StellarSwirlBonus'))*(1+read('StellarSwirlIndependentBaseMultiplier'));
   const rate=Math.min(1,cr+read('StellarSwirlCritRate')),damage=cd+read('StellarSwirlCritDamage');
-  n=(main+flat+read('StellarSwirlFlat'))*reactionResistance(undefined,res.resistanceBeforeBuffs,read('ResMinusBase')+read('ResMinusAnemo'))*(1+num(input.elevation??0,'擢升')+read('StellarSwirlElevation'));
+  n=(main+flat+read('StellarSwirlFlat'))*reactionResistance(undefined,res.resistanceBeforeBuffs,read('ResMinusBase')+read('ResMinus'+element))*(1+num(input.elevation??0,'擢升')+read('StellarSwirlElevation'));
   return result(n,rate,damage,{kind,scalingStat:scaled,em});
  }
  if(kind!=='ordinary')throw Error('未知单次伤害类型');

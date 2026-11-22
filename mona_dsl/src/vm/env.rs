@@ -102,7 +102,9 @@ impl MonaEnv {
                 // The extension core stores Vesna's direct Stellar-Swirl hit in
                 // `normal`. Expose its actual damage type to DSL while keeping
                 // the old `normal` accessor for existing saved expressions.
-                let direct_stellarswirl = if name == CharacterName::Vesna
+                let radiance = context.attribute.get_value(AttributeName::AnastasyaRadiance) as usize;
+                let royal_star = name == CharacterName::Anastasya && mona::character::characters::Anastasya::is_stellar(damage_config.skill_index,radiance);
+                let direct_stellarswirl = if royal_star && radiance==2 || name == CharacterName::Vesna
                     && matches!(damage_config.skill_index, 13 | 14 | 15 | 17 | 19)
                     && context.attribute.get_value(AttributeName::VesnaRadiance) > 0.5 {
                     Some(damage.normal)
@@ -113,7 +115,7 @@ impl MonaEnv {
                 let obj = MonaObjectDamage {
                     normal: damage.normal.clone(),
                     direct_stellarswirl,
-                    direct_stellarconduct:if name==CharacterName::Mitya&&matches!(damage_config.skill_index,8|12|13|15){Some(damage.normal)}else{None},
+                    direct_stellarconduct:if royal_star && radiance!=2 || name==CharacterName::Danica && mona::character::characters::Danica::is_stellar(damage_config.skill_index) || name==CharacterName::Mitya&&matches!(damage_config.skill_index,8|12|13|15){Some(damage.normal)}else{None},
                     melt: damage.melt.clone(),
                     vaporize: damage.vaporize.clone(),
                     spread: damage.spread.clone(),

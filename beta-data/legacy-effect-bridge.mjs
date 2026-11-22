@@ -30,7 +30,7 @@ export function withLegacyEffectBridge(api,wasm){
     seen.add(direct?buff:buff.name);
     for(const compiled of (direct?[buff]:EXTENSION_BUFF_REGISTRY.compile(buff,input))||[]){
      const {label,values}=compiled.config.ExtensionEffect;
-     if(Object.entries(values).some(([a,v])=>v!==0&&a!=='StellarSwirlIndependentBaseMultiplier'&&a!==hpToATK&&!conversion[a]&&!Object.hasOwn(scalarSlots,a))){if(direct)throw Error('Uncalibrated compiled legacy effect');const parameters=normalizeBuffParameters(buff.name,buff.config?.[buff.name]||{});buffs.push({...buff,config:Object.keys(parameters).length?{[buff.name]:parameters}:'NoConfig'});continue;}
+     if(Object.entries(values).some(([a,v])=>v!==0&&a!=='StellarSwirlIndependentBaseMultiplier'&&a!=='StellarConductBaseMultiplier'&&a!==hpToATK&&!conversion[a]&&!Object.hasOwn(scalarSlots,a))){if(direct)throw Error('Uncalibrated compiled legacy effect');const parameters=normalizeBuffParameters(buff.name,buff.config?.[buff.name]||{});buffs.push({...buff,config:Object.keys(parameters).length?{[buff.name]:parameters}:'NoConfig'});continue;}
      for(const [attribute,value]of Object.entries(values)){
       if(typeof value!=='number'||!Number.isFinite(value))throw Error('Invalid legacy effect value: '+attribute);
       if(value===0)continue;
@@ -38,6 +38,7 @@ export function withLegacyEffectBridge(api,wasm){
        const name=compiled.source_buff;buffs.push({name,config:{[name]:{p:100*value}}});continue;
       }
       if(attribute==='StellarSwirlIndependentBaseMultiplier'){independentDelta+=value;continue;}
+      if(attribute==='StellarConductBaseMultiplier'){buffs.push({name:attribute,config:{[attribute]:{value}}});continue;}
       if(conversion[attribute]){const n=conversion[attribute];buffs.push({name:n,config:{[n]:{p:100*value}}});continue;}
       if(attribute!==hpToATK&&!Object.hasOwn(scalarSlots,attribute))throw Error('Legacy effect slot not calibrated: '+attribute);
       const index=records.length;records.push({slot:attribute===hpToATK?0xffffffff:scalarSlots[attribute],value,label});

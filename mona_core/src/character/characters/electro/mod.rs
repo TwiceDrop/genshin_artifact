@@ -35,3 +35,6 @@ pub use ororon::Ororon;
 pub use iansan::Iansan;
 pub use varesa::Varesa;
 pub use ineffa::Ineffa;
+mod danica;
+mod danica_data;
+pub use danica::Danica;

@@ -130,4 +130,5 @@ pub enum CharacterName {
     Iansan,
     Varesa,
     Ineffa,
+    Anastasya, Danica,
 }

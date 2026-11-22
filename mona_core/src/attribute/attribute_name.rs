@@ -206,6 +206,8 @@ pub enum AttributeName {
     BloomFamilyFlat, BloomFamilyCritRate, BloomFamilyCritDamage,
     LunarElectroEnabled, LunarBloomEnabled, LunarCrystallizeEnabled,
     NahidaReactionCritRate, StellarConductBaseBonus, StellarConductEnabled, StellarSwirlEnabled,
+    AnastasyaProtection, AnastasyaRadiance, AnastasyaBurst, AnastasyaC2, AnastasyaC6,
+    DanicaForm, DanicaRadiance, DanicaAnchor, DanicaOde, DanicaBurst, DanicaOrder, AnastasyaC2Hold, DanicaOnField,
 }
 
 impl AttributeName {

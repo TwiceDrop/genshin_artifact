@@ -394,6 +394,48 @@ impl DamageBuilder for ComplicatedDamageBuilder {
       }
       result
     }
+    fn attack_stellar(&self, a: &Self::AttributeType, e: &Enemy, h: &crate::damage::attack_stellar::AttackStellarHit, level: usize, skill: SkillType) -> Self::Result {
+        use AttributeName::*;
+        let mut result = self.damage(a, e, h.element, skill, level, None);
+        result.normal = h.calculate(a, e);
+        result.melt = None;
+        result.vaporize = None;
+        result.aggravate = None;
+        result.spread = None;
+        result.direct_moonelectro = None;
+        result.def_minus.clear();
+        result.def_penetration.clear();
+        result.bonus.clear();
+        result.atk_ratio.remove("独立伤害倍率修正");
+        let group = |attrs: &[AttributeName], label: &str, extra: f64| {
+            let mut values = a.get_composition_merge(attrs).0;
+            if extra != 0.0 { values.insert(label.to_string(), extra); }
+            values
+        };
+        let cryo = h.element == Element::Cryo;
+        let em = a.get_em_all().max(0.0);
+        let flat_attrs = if h.swirl { vec![StellarSwirlFlat] } else { vec![StellarConductFlat, if cryo { StellarConductFlatCryo } else { StellarConductFlatElectro }] };
+        let cd_attrs = if h.swirl { vec![StellarSwirlCritDamage] } else { vec![StellarConductCritDamage, if cryo { StellarConductCritDamageCryo } else { StellarConductCritDamageElectro }] };
+        let mut bonus = group(&[if h.swirl { StellarSwirlBonus } else { EnhanceStellarSuperconduct }], "角色效果", h.bonus);
+        bonus.insert("元素精通".into(), 6.0 * em / (2000.0 + em));
+        let mut independent = group(&[], "角色效果", h.independent - 1.0);
+        if h.swirl { for (k,v) in a.get_composition_merge(&[StellarSwirlIndependentBaseMultiplier]).0 { independent.insert(k,v*h.independent); } }
+        result.extra_damage = group(&flat_attrs, "祝歌", h.flat);
+        result.res_minus = group(&[ResMinusBase, AttributeName::res_minus_name_by_element(h.element)], "", 0.0);
+        result.stellar_detail = Some(crate::damage::damage_analysis::StellarDamageAnalysis {
+            element:h.element, scaling_name:"攻击力".into(), scaling:result.atk.clone(), ratio:group(&[], "技能倍率", h.ratio),
+            extra_base:HashMap::new(), independent,
+            base_multiplier:if h.swirl { group(&[], "基础系数", h.coefficient) } else { group(&[StellarConductBaseMultiplier], "基础系数", h.coefficient) },
+            base_bonus:group(&[if h.swirl { StellarSwirlBaseBonus } else { StellarConductBaseBonus }], "星耀祝礼", h.base_bonus),
+            bonus, flat:result.extra_damage.clone(), critical:group(&[CriticalBase,CriticalAttacking,AttributeName::critical_rate_name_by_element(h.element)], "", 0.0),
+            critical_damage:group(&[CriticalDamageBase,AttributeName::critical_damage_name_by_element(h.element)], "", 0.0),
+            reaction_critical:group(&[if h.swirl { StellarSwirlCritRate } else { StellarConductCritRate }], "角色效果", h.crit_rate),
+            reaction_critical_damage:group(&cd_attrs, "角色效果", h.crit_damage), res_minus:result.res_minus.clone(),
+            elevation:group(&[if h.swirl { StellarSwirlElevation } else { StellarConductElevation }], "角色效果", h.elevation),
+            universal_elevation:HashMap::new(), final_multiplier:HashMap::new(), active:true,
+        });
+        result
+    }
     fn heal(&self, attribute: &Self::AttributeType) -> Self::Result {
         let atk_comp = self.get_atk_composition(attribute);
         let atk = atk_comp.sum();

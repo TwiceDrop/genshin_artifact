@@ -3,6 +3,7 @@ import {LUNAR_EQUIPMENT_RULES,prepareLunarEquipmentBuffs} from './lunar-equipmen
 import {REACTION_PARAMETER_RULES,CUSTOM_REACTION_BASE_BUFFS} from './reaction-parameter-rules.mjs';
 import {createBuffRuleRegistry,normalizeBuffParameters} from './buff-rule-registry.mjs';
 import {BUFF_RULE_SCHEMA} from './buff-rule-schema.mjs';
+import {stellarSwirlMultiplierDelta} from './stellar-swirl-multiplier.mjs';
 import {SHARED_BUFF_RULES} from './shared-buff-rules.mjs';
 import {floatingDreamsMastery,evenstarAttack,cinderBonusValues} from './equipment-effect-values.mjs';
 // Character formulas are owned by CHARACTER_EFFECT_RULES; equipment remains separately scoped.
@@ -24,7 +25,7 @@ const recipes={
  ...SHARED_BUFF_RULES,
  // Ordinary and Stellar Swirl multipliers are distinct named effects.
  IndependentDamageMultiplier:p=>({IndependentBaseMultiplier:n(p,'p',100,0,Number.MAX_VALUE)/100-1}),
- StellarSwirlDamageMultiplier:p=>({StellarSwirlIndependentBaseMultiplier:n(p,'p',100,0,Number.MAX_VALUE)/100-1}),
+ StellarSwirlDamageMultiplier:p=>({StellarSwirlIndependentBaseMultiplier:stellarSwirlMultiplierDelta(p)}),
  AThousandFloatingDreams:p=>({ElementalMastery:floatingDreamsMastery(ref(p))}),
  WanderingEvenstar:p=>({ATKFromSecondaryConversion:evenstarAttack(n(p,'em',900),ref(p),.3)}),
  ScrollOfTheHeroOfCinderCity4:p=>{

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, availableCharacterBuffs, groupSelectedBuffs } from '../src/algorithms/buff-groups/index.mjs'
-const read = name => JSON.parse(fs.readFileSync(new URL(`../src/assets/_gen_${name}.js`,import.meta.url),'utf8').replace(/^.*\nexport default /,'').trim().replace(/;$/,''))
-const buffs = read('buff'), characters = read('character')
+import buffs from '../src/assets/_gen_buff.js'
+import characters from '../src/assets/_gen_character.js'
 const rules = JSON.parse(fs.readFileSync(new URL('../src/algorithms/buff-groups/ownership.json',import.meta.url)))
 
 test('bulk addition excludes locked constellations and existing buffs, including repeat clicks', () => {
@@ -38,7 +38,9 @@ test('every published character buff has a reviewed owner and appears exactly on
     assert.deepEqual(Object.keys(rules).sort(), expected.map(b=>b.name).sort())
     for (const rule of Object.values(rules)) assert.ok(characters[rule.character] || rule.character === 'Traveler')
     const groups = groupCharacterBuffs(Object.values(buffs), rules)
-    assert.equal(groups.flatMap(g=>g.buffs).length, expected.length)
+    assert.deepEqual(groups.flatMap(g=>g.buffs.map(b=>b.name)).sort(), expected.filter(b=>b.selectable !== false).map(b=>b.name).sort())
+    assert.equal(groups.find(g=>g.character==='Anastasya').buffs.length,6)
+    assert.equal(groups.find(g=>g.character==='Danica').buffs.length,5)
     assert.equal(groups.find(g=>g.character==='Odette').buffs.length,6)
     assert.ok(groups.every(g=>g.character !== 'Unmapped'))
 })

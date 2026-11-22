@@ -4932,5 +4932,47 @@ export default {
         "default": false
       }
     ]
+  },
+  "Silverdawn": {
+    "name": "Silverdawn",
+    "internalName": "Silverdawn",
+    "id": 15517,
+    "nameLocale": 3874,
+    "star": 5,
+    "type": "Bow",
+    "url": "https://cdn.gachabase.net/gi/assets/9c428fdbc855770065d5fe8884442bca.png",
+    "configs": [
+      {
+        "name": "silverdawn",
+        "title": 3817,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "effect": 3875
+  },
+  "TorrentsOfSpring": {
+    "name": "TorrentsOfSpring",
+    "internalName": "TorrentsOfSpring",
+    "id": 12517,
+    "nameLocale": 3876,
+    "star": 5,
+    "type": "Claymore",
+    "url": "https://cdn.gachabase.net/gi/assets/605176a218e52bb70a54892735796cae.png",
+    "configs": [
+      {
+        "name": "standard_active",
+        "title": 3823,
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "stellar_hit",
+        "title": 3913,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "effect": 3877
   }
 }

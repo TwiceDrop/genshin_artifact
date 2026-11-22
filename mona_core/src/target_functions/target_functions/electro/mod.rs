@@ -31,3 +31,5 @@ pub use clorinde_default::ClorindeDefaultTargetFunction;
 pub use sethos_default::SethosDefaultTargetFunction;
 pub use varesa_default::VaresaDefaultTargetFunction;
 pub use ineffa_default::IneffaDefaultTargetFunction;
+mod danica_default;
+pub use danica_default::DanicaDefaultTargetFunction;

@@ -67,6 +67,7 @@ pub trait DamageBuilder {
         crate::damage::reaction_parameters::stellar_conduct(attribute,skill_base,coefficient,base_bonus,reaction_bonus,em,flat,cr,cd,resistance,elevation)
     }
     fn heal(&self, attribute: &Self::AttributeType) -> Self::Result;
+    fn attack_stellar(&self, a: &Self::AttributeType, e: &Enemy, hit: &crate::damage::attack_stellar::AttackStellarHit, level: usize, skill: SkillType) -> Self::Result;
 
     fn shield(&self, attribute: &Self::AttributeType, element: Element) -> Self::Result;
 }

@@ -1,12 +1,15 @@
-import {EXTENSION_BUFF_REGISTRY} from './extension-buffs.mjs';
+import {normalizeBuffParameters} from './buff-rule-registry.mjs';
+export function stellarSwirlMultiplierDelta({p}) {
+ if(p<0)throw Error('BUFF 参数无效：p');
+ return p/100-1;
+}
 export function stellarSwirlMultiplier(input){
  let delta=0,seen=false;
  for(const buff of input.buffs||[]){
   if(buff.lock===true||buff.config?.[buff.name]?.active===false)continue;
   if(buff.name==='StellarSwirlDamageMultiplier'&&!seen){
    seen=true;
-   for(const effect of EXTENSION_BUFF_REGISTRY.compile(buff,input))
-    delta+=effect.config.ExtensionEffect.values.StellarSwirlIndependentBaseMultiplier||0;
+   delta+=stellarSwirlMultiplierDelta(normalizeBuffParameters(buff.name,buff.config?.[buff.name]));
   }else if(buff.name==='ExtensionEffect'){
    delta+=buff.config.ExtensionEffect.values.StellarSwirlIndependentBaseMultiplier||0;
   }
