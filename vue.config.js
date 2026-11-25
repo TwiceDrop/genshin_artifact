@@ -72,7 +72,7 @@ module.exports = {
         setupMiddlewares(middlewares, devServer) {
             let localHandler
             // Serve desktop APIs at the page origin. Other API paths keep their configured proxies.
-            const localPrefixes = ["/api/cloud/", "/api/mys/", "/api/update/", "/api/patch/"]
+            const localPrefixes = ["/api/enka/", "/api/cloud/", "/api/mys/", "/api/update/", "/api/patch/"]
             middlewares.unshift({ name: "mona-local-api", middleware(req, res, next) {
                 const pathname = req.url.split("?", 1)[0]
                 if (pathname !== "/api/calculation/session" && pathname !== "/api/usage-stats"
@@ -81,7 +81,10 @@ module.exports = {
                     return res.status(403).json({ error: "仅允许本机访问" })
                 }
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
-                    createLocalRequestHandler(devServer.server))
+                    createLocalRequestHandler(devServer.server, {
+                        devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
+                            ? {version, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
+                    }))
                 return localHandler.then(handle => handle(req, res)).catch(next)
             } })
             return middlewares
@@ -155,6 +158,12 @@ module.exports = {
         },
     },
     chainWebpack: config => {
+        if (process.env.NODE_ENV === 'production' && config.plugins.has('copy')) {
+            config.plugin('copy').tap(([options]) => {
+                options.patterns[0].globOptions.ignore.push('**/artifact-ocr/paddle-tiny/**')
+                return [options]
+            })
+        }
         // Let the browser parse the newer release WASM (the old webpack parser
         // cannot read its data-count section). Keep ordinary Rust builds intact.
         config.module.rule('release-wasm-asset').resourceQuery(/raw-wasm/).type('asset/resource')

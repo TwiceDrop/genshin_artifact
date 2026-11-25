@@ -1,10 +1,28 @@
 import { resolveActiveTalents } from './character-talents.mjs'
 import { travelerName } from '../../beta-data/traveler-model.mjs'
 
+export const snapshotSourceName = source => ({ screenshot: '识图导入', good: 'GOOD', enka: 'Enka', hoyolab: 'HoYoLAB', miyoushe: '米游社' }[source] || '米游社')
+
 export const POSITIONS = ['flower', 'feather', 'sand', 'cup', 'head']
 const PROPERTY = { 2: 'lifeStatic', 3: 'lifePercentage', 5: 'attackStatic', 6: 'attackPercentage', 8: 'defendStatic', 9: 'defendPercentage', 20: 'critical', 22: 'criticalDamage', 23: 'recharge', 26: 'cureEffect', 28: 'elementalMastery', 30: 'physicalBonus', 40: 'fireBonus', 41: 'thunderBonus', 42: 'waterBonus', 43: 'dendroBonus', 44: 'windBonus', 45: 'rockBonus', 46: 'iceBonus' }
 const FLAT = new Set([2, 5, 8, 28])
-const BREAKS = [20, 40, 50, 60, 70, 80]
+export const BREAKS = [20, 40, 50, 60, 70, 80]
+const propertyIds = Object.fromEntries(Object.entries(PROPERTY).map(([id, name]) => [name, Number(id)]))
+
+// Encode local equipment in the portable game snapshot format.
+export function snapshotRelic(piece, setName) {
+    function encode(tag) {
+        const id = propertyIds[tag.name]
+        return { property_type: id, value: FLAT.has(id) ? tag.value : Number((tag.value * 100).toFixed(6)) }
+    }
+    return { pos: POSITIONS.indexOf(piece.position) + 1, rarity: piece.star, level: piece.level, set: { name: setName },
+        main_property: encode(piece.mainTag), sub_property_list: piece.normalTags.map(encode) }
+}
+
+export function snapshotWeapon(weapon, name) {
+    return { name, level: weapon.level, affix_level: weapon.refine,
+        promote_level: BREAKS.filter(level => level < weapon.level || (level === weapon.level && weapon.ascend)).length }
+}
 function integer(value, min, max, label) {
     if (value === undefined || value === null || value === '') throw new Error(`${label}缺失`)
     const n = Number(value)
@@ -24,6 +42,13 @@ function defaults(name, config = []) {
     return config?.length ? { [name]: Object.fromEntries(config.map(c => [c.name, c.default])) } : 'NoConfig'
 }
 const iconKey = url => String(url || '').match(/UI_(?:AvatarIcon|EquipIcon|RelicIcon)_[A-Za-z0-9_]+/)?.[0]
+
+export function snapshotWeaponStats(name, raw) {
+    const level = integer(raw.level, 1, 90, '武器等级')
+    const stage = integer(raw.promote_level, 0, 6, '武器突破')
+    return { name, level, ascend: BREAKS.includes(level) && stage > BREAKS.indexOf(level),
+        refine: integer(raw.affix_level, 1, 5, '武器精炼') }
+}
 
 export function createMysConverter({ characters, weapons, artifacts, targets, locale, inferAscend }) {
     const find = (data, api) => {
@@ -56,8 +81,7 @@ export function createMysConverter({ characters, weapons, artifacts, targets, lo
         const skills = resolveActiveTalents(raw.skills, characters[name], locale)
         const c = { name, level, ascend: false, constellation: integer(base.actived_constellation_num, 0, 6, '命座'),
             skill1: integer(skills[0].level, 1, 15, '普攻天赋') - 1, skill2: integer(skills[1].level, 1, 15, '战技天赋') - 1, skill3: integer(skills[2].level, 1, 15, '爆发天赋') - 1, params: defaults(name, characters[name].config) }
-        const wl = integer(raw.weapon.level, 1, 90, '武器等级'), wp = integer(raw.weapon.promote_level, 0, 6, '武器突破')
-        const w = { name: weaponName, level: wl, ascend: BREAKS.includes(wl) && wp > BREAKS.indexOf(wl), refine: integer(raw.weapon.affix_level, 1, 5, '武器精炼'), params: defaults(weaponName, weapons[weaponName].configs) }
+        const w = { ...snapshotWeaponStats(weaponName, raw.weapon), params: defaults(weaponName, weapons[weaponName].configs) }
         if (BREAKS.includes(level)) {
             const promote = base.promote_level ?? raw.promote_level
             if (promote !== undefined) c.ascend = integer(promote, 0, 6, '角色突破') > BREAKS.indexOf(level)
@@ -75,7 +99,7 @@ export function createMysConverter({ characters, weapons, artifacts, targets, lo
         if (new Set(gear.map(a => a.position)).size !== gear.length) throw new Error('圣遗物部位重复')
         return { key: `${uid}:${id}:${base.element || ''}`, label: locale[characters[name].nameLocale], id,
             gender: id === 10000007 ? 'Lumine' : id === 10000005 ? 'Aether' : undefined, element: characters[name].element, gear,
-            preset: { name: `${source === 'hoyolab' ? 'HoYoLAB' : '米游社'} ${uid} · ${locale[characters[name].nameLocale]}`, character: c, weapon: w,
+            preset: { name: `${snapshotSourceName(source)} ${uid} · ${locale[characters[name].nameLocale]}`, character: c, weapon: w,
                 targetFunction: { name: tf.name, params: defaults(tf.name, tf.config) }, buffs: [], artifactEffectMode: 'auto' } }
     }
     return { artifact, character }

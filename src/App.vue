@@ -3,7 +3,8 @@
     <el-config-provider :locale="elementLocale">
     <main-page></main-page>
     <usage-stats-notice></usage-stats-notice>
-    <first-use-dialog></first-use-dialog>
+    <OnboardingHubDialog />
+    <OnboardingOverlay />
     <el-dialog v-model="updateVisible" title="发现新版本" width="600px" custom-class="release-update-dialog"
         :show-close="false" :close-on-click-modal="false" :close-on-press-escape="false">
         <template v-if="availableRelease">
@@ -62,12 +63,13 @@ import {ElMessage} from 'element-plus'
 import {elementLocale} from '@/i18n/element-locale'
 import MainPage from "@page/MainPage"
 import UsageStatsNotice from "@/components/UsageStatsNotice.vue"
-import FirstUseDialog from "@/components/FirstUseDialog.vue"
+import OnboardingHubDialog from "@/onboarding/OnboardingHubDialog.vue"
+import OnboardingOverlay from "@/onboarding/OnboardingOverlay.vue"
 import {recordUsage} from "@/usage-stats/index.mjs"
 import {createReleaseCheckCoordinator, isAutomaticUpdateEnabled, setAutomaticUpdateEnabled,
     MANUAL_UPDATE_EVENT, openReleaseDownload, UPDATE_SOURCES, releaseAsset,
     sourceUrl, getUpdatePlatform, probeUpdateSource,
-    startUpdateDownload, getUpdateStatus, cancelUpdateDownload, installDownloadedUpdate} from '@/platform/release-update.mjs'
+    startUpdateDownload, getUpdateStatus, getResumableUpdateStatus, cancelUpdateDownload, installDownloadedUpdate} from '@/platform/release-update.mjs'
 
 const updateVisible = ref(false), availableRelease = ref(null), suppressAutomaticUpdates = ref(false)
 const platform = ref(null), sources = ref([]), otherSourcesVisible = ref(false)
@@ -93,11 +95,13 @@ async function checkForUpdates(manual = false) {
             sources.value = []
             otherSource.value = 'github'
             updateError.value = ''
-            platform.value = await getUpdatePlatform()
-            if (platform.value.canInstall) {
-                progress.value = await getUpdateStatus()
-                if (progress.value.version !== release.version) progress.value = {phase: 'idle', downloaded: 0, total: 0}
-            }
+            platform.value = null
+            progress.value = {phase: 'idle', downloaded: 0, total: 0}
+            const detectedPlatform = await getUpdatePlatform()
+            try {
+                if (detectedPlatform.canInstall)
+                    progress.value = await getResumableUpdateStatus(release, detectedPlatform.kind)
+            } finally {platform.value = detectedPlatform}
         } else if (manual) ElMessage.success('当前已是最新版本（' + release.currentVersion + '）')
     } catch (error) {
         console.error(error)

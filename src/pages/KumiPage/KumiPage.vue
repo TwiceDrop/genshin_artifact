@@ -8,6 +8,7 @@
         >
             <select-artifact
                 :position="artifactPositionToBeSelected"
+                :highlight-tags="groupHighlights.get(underSelectionKumiId)"
                 @select="handleSelectArtifact"
             ></select-artifact>
         </el-dialog>
@@ -26,8 +27,8 @@
             </aside>
 
             <section class="kumi-main">
-                <header class="kumi-bar">
-                    <h2>{{ currentDirTitle }}</h2>
+                <header class="kumi-bar" data-tour="kumi.header">
+                    <h2>{{ currentDirTitle }} <PageGuideButton guide-id="detail-artifacts" /></h2>
                     <span class="kumi-count">{{ currentKumiList.length }} 组</span>
                     <span class="kumi-spacer"></span>
                     <el-input v-model="searchString" class="kumi-search" :placeholder="t('misc.search')" clearable>
@@ -50,6 +51,7 @@
                         v-for="kumi in filteredKumiList"
                         :key="kumi.id"
                         :data="kumi"
+                        :highlight-tags="groupHighlights.get(kumi.id)"
                         @delete="handleDeleteKumi(kumi.id)"
                         @edit="handleEditKumi(kumi.id)"
                         @click="handleClickPosition(kumi.id, $event)"
@@ -63,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import PageGuideButton from "@/onboarding/PageGuideButton.vue"
 import Fuse from "fuse.js"
 import IconEpFolder from "~icons/ep/folder"
 import IconEpSearch from "~icons/ep/search"
@@ -71,6 +74,7 @@ import IconEpArrowDown from "~icons/ep/arrow-down"
 import KumiItem from "./KumiItem"
 import SelectArtifact from "@/components/select/SelectArtifact"
 import {useKumiStore} from "@/store/pinia/kumi"
+import {artifactGroupHighlights} from "@/utils/character-artifact-highlights"
 import type {KumiItem as TypeKumiItem} from "@/types/kumi"
 import {deviceIsPC} from "@/utils/device"
 
@@ -162,6 +166,7 @@ function handleClearDir(id: number) {
 const currentKumiList = computed((): TypeKumiItem[] => {
     return kumiStore.kumisByDirId.value[currentDirId.value]
 })
+const groupHighlights = computed(() => new Map(currentKumiList.value.map(group => [group.id, artifactGroupHighlights(group.title)] as const)))
 
 function handleNewKumi() {
     ElMessageBox.prompt(t("kumiPage.enterKumi"), t("kumiPage.newKumi"), {

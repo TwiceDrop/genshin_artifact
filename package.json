@@ -1,6 +1,6 @@
 {
   "name": "genshin_artifacts",
-  "version": "7.2.6-hotfix1",
+  "version": "7.2.6-hotfix4",
   "private": true,
   "scripts": {
     "start": "node server/local.mjs",
@@ -34,6 +34,7 @@
     "object-hash": "^2.2.0",
     "pinia": "^2.0.14",
     "qrcode": "^1.5.4",
+    "radix-vue": "1.2.2",
     "ua-parser-js": "^1.0.2",
     "vue": "^3.2.41",
     "vue-echarts": "^6.1.0",
@@ -70,5 +71,5 @@
     "unplugin-vue-components": "^0.19.6"
   },
   "displayVersion": "7.3.00",
-  "updateVersion": "7.2.06.01"
+  "updateVersion": "7.2.06.04"
 }

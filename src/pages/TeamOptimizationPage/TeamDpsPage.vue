@@ -21,7 +21,7 @@
      <header class="card-heading"><h3><i-ep-edit/>{{ labels[editingRole] }} · 装备配置</h3><el-button :disabled="busy" @click="openMemberSettings(editingRole)">配装设置</el-button></header>
      <div class="constellation-line"><span>命座</span><button v-for="n in 7" :key="n" :class="{active:editingMember.character.constellation===n-1}" :disabled="busy" :aria-pressed="editingMember.character.constellation===n-1" @click="changeTeamConstellation(editingMember.character,n-1)">C{{ n-1 }}</button></div>
      <el-form label-position="top" :disabled="busy">
-      <el-form-item label="角色预设"><el-select popper-class="team-dps-popper" v-model="names[editingRole]" filterable placeholder="选择角色预设"><el-option v-for="p in rolePresets(roles[editingRole])" :key="p.name" :value="p.name" :label="p.name"/></el-select></el-form-item>
+      <el-form-item label="角色预设"><el-select popper-class="team-dps-popper" v-model="names[editingRole]" filterable placeholder="选择角色预设"><el-option v-for="p in rolePresets(roles[editingRole])" :key="p.name" :value="p.name" :label="presetStore.displayName(p.name)"/></el-select></el-form-item>
       <div class="equipment-grid">
        <el-form-item label="武器" class="weapon-field"><div class="weapon-choice"><img :src="weaponData[editingMember.weapon.name].url" alt=""/><el-select popper-class="team-dps-popper" :model-value="editingMember.weapon.name" @update:model-value="changeWeapon(editingRole,$event)" filterable><el-option v-for="w in availableWeapons(roles[editingRole])" :key="w.name" :value="w.name" :label="locale[w.nameLocale]"/></el-select></div></el-form-item>
        <el-form-item label="精炼"><el-select popper-class="team-dps-popper" v-model="editingMember.weapon.refine"><el-option v-for="n in 5" :key="n" :value="n" :label="'R'+n"/></el-select></el-form-item>
@@ -60,6 +60,7 @@
   </div>
   </section>
   <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon/>
+  <CalcErrorDialog v-model="errorDialog" :message="error" @export="exportDebug"/>
   <template v-if="output">
    <section class="dps-card result-card">
    <header class="card-heading"><h3><i-ep-data-analysis/>计算结果</h3><el-button @click="showResults=true">查看搭配结果</el-button></header>
@@ -72,7 +73,7 @@
    <section v-for="(role,r) in roles" :key="role" class="result-member">
     <h3>{{ labels[r] }} <span class="damage">期望 {{ number(selected.character_damage[r].expectation) }} · 暴击 {{ number(selected.character_damage[r].critical) }} · 非暴击 {{ number(selected.character_damage[r].non_critical) }}</span></h3>
     <div class="build-panel"><span>攻击力 {{ number(panelSum(selected.panels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(selected.panels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(selected.panels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(selected.panels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(selected.panels[r].recharge)*100) }}%</span></div>
-    <div class="gear"><artifact-display v-for="a in selectedItems[r]" :key="a.id" :item="a" :buttons="false" two-column short-recharge/></div>
+    <div class="gear"><artifact-display v-for="a in selectedItems[r]" :key="a.id" :item="a" :character-name="role" :buttons="false" two-column short-recharge/></div>
    </section>
    </section>
    <p v-if="detailBusy" role="status">正在计算明细…</p>
@@ -164,6 +165,7 @@ import {useEnemy} from '@/composables/enemy'
 import EnemyConfig from '@/pages/NewArtifactPlanPage/EnemyConfig.vue'
 import ArtifactConfig from '@/pages/NewArtifactPlanPage/ArtifactConfig.vue'
 import {upgradeArtifactConfig} from '@/utils/artifacts'
+import CalcErrorDialog from '@/components/CalcErrorDialog.vue'
 import ArtifactDisplay from '@/components/display/ArtifactDisplay.vue'
 import DamageAnalysis from '@/components/display/DamageAnalysis'
 import SelectWeaponLevel from '@/components/select/SelectWeaponLevel.vue'
@@ -207,6 +209,7 @@ const weaponConfigs=(r:number)=>{const name=members.value[r].weapon.name;return 
 const objective=ref('damage'),metric=ref('expectation'),sortMetric=ref('expectation'),count=ref(100),budget=ref(2000),minLevel=ref(0),initialHp=ref([100,100,100,100]),healthBranch=ref(0)
 const searchAlgorithm=ref('auto')
 const computeBackend=ref('gpu')
+const errorDialog=ref(false)
 const busy=ref(false),detailBusy=ref(false),error=ref(''),debug=ref(false),output=shallowRef<any>(null),selectedIndex=ref(1),showResults=ref(false)
 const showProgress=ref(false)
 let backgrounded=false,pageActive=true
@@ -223,6 +226,7 @@ const clock=ref(0),started=ref(0),progress=ref<any>({evaluated_teams:0,total_tea
 let controller:AbortController|null=null,detailController:AbortController|null=null,timer:ReturnType<typeof setInterval>|null=null,lastInput:any=null,loadedUid:string|null=null
 const taskAccount=accountStore.currentAccountId.value
 let restoringTask=false,taskRestored=false
+watch(error,message=>{if(message)errorDialog.value=true})
 const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,budget,minLevel,initialHp,searchAlgorithm,computeBackend,selectedIndex,healthBranch,debug}
 const clone=(value:any)=>JSON.parse(JSON.stringify(value))
 const taskDefaults=clone(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])))
@@ -280,7 +284,7 @@ async function openHitAnalysis(hit:any,probability?:number){
  await nextTick();
  if(showHitAnalysis.value&&activeHit.value===detail)showHitBranch();
 }
-function showHitBranch(){const h=activeHit.value.hit;hitAnalysisComponent.value!.setValue(teamDamageAnalysis(h.branches?h.branches[hitBranch.value].analysis:h.analysis))}
+function showHitBranch(){const h=activeHit.value.hit;hitAnalysisComponent.value!.setValue(teamDamageAnalysis(h.branches?h.branches[hitBranch.value].analysis:h.analysis,h))}
 async function selectResult(index:number){
  selectedIndex.value=index+1;healthBranch.value=0;showResults.value=false;showHitAnalysis.value=false;activeHit.value=null;
  const batch=output.value,snapshot=resultContext.value,row=batch.results[index];

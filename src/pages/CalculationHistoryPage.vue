@@ -1,9 +1,9 @@
 <template>
   <main class="calculation-history cx-scope">
     <div class="history-frame" :class="{ 'show-detail': mobileDetail }">
-      <header class="page-head">
-        <h2><i-ep-clock aria-hidden="true" />历史记录</h2>
-        <el-radio-group v-model="kind" aria-label="计算类型">
+      <header class="page-head" data-tour="history.header">
+        <h2><i-ep-clock aria-hidden="true" />历史记录 <PageGuideButton guide-id="detail-history" /></h2>
+        <el-radio-group data-tour="history.filters" v-model="kind" aria-label="计算类型">
           <el-radio-button label="single">单次计算</el-radio-button>
           <el-radio-button label="team">多人配装计算</el-radio-button>
         </el-radio-group>
@@ -12,7 +12,7 @@
       <el-alert v-if="error" :title="error" type="error" :closable="false" />
       <p v-else-if="loading" class="empty-state" role="status">正在读取历史记录…</p>
       <div v-else class="history-layout">
-        <aside class="record-list card" aria-label="记录列表">
+        <aside data-tour="history.list" class="record-list card" aria-label="记录列表">
           <div class="list-head">
             <h3>记录列表 <span class="count">{{ filtered.length }}</span></h3>
             <el-input v-model="query" clearable :prefix-icon="IconSearch" :placeholder="searchLabel" :aria-label="searchLabel" />
@@ -82,7 +82,7 @@
             <div v-if="selected.kind === 'single'" class="buffs"><b>BUFF</b><span v-for="(name, j) in buffTitles(member.buffs)" :key="j">{{ name }}</span><span v-if="!member.buffs.length">无</span></div>
             <div v-if="selected.status === 'completed' && member.artifacts.length" class="history-artifacts">
               <template v-for="(item, j) in member.artifacts" :key="j">
-                <artifact-card v-if="item" :item="item" readonly />
+                <artifact-card v-if="item" :item="item" :highlight-tags="characterArtifactHighlights(member.character.name)" readonly />
                 <div v-else class="empty-artifact"><b>{{ slots[j] }}</b><span>未装备</span></div>
               </template>
             </div>
@@ -94,6 +94,7 @@
 </template>
 
 <script setup>
+import PageGuideButton from "@/onboarding/PageGuideButton.vue"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import IconSearch from '~icons/ep/search'
@@ -102,6 +103,7 @@ import { calculationHistory, calculationState } from '@/store/calculation-histor
 import { calculationDuration } from '@/algorithms/calculation-history.mjs'
 import { teamDpsProgressText, teamDpsProgressIndeterminate } from '../../beta-data/team-dps-progress.mjs'
 import ArtifactCard from '@/components/display/ArtifactCard.vue'
+import { characterArtifactHighlights } from '@/utils/character-artifact-highlights'
 import { characterData } from '@/assets/character'
 import { weaponData } from '@/assets/weapon'
 import { artifactsData } from '@asset/artifacts'
