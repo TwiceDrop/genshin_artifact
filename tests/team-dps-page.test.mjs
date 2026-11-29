@@ -160,6 +160,12 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   await u.openHitAnalysis(state,.25);assert.equal(u.activeHit.value.probability,.25);assert.equal(u.activeHit.value.enemy.level,100);assert.equal(shown.atk['未分项合计'],100);assert.equal(shown.atk['天赋'],20);assert.equal(shown.atk.compiled,undefined);assert.equal(state.analysis.atk.compiled,100);
   // Legacy event axes use the same numerical rules and must invalidate stale results too.
   u.saveTask();const currentTask=savedTasks.at(-1).state;assert.equal(currentTask.engineRulesVersion,TEAM_ACTION_RULES_VERSION);
+  const writesBeforeSwitch=savedTasks.length;
+  u.editingRole.value=(u.editingRole.value+1)%4;await nextTick();
+  assert.equal(savedTasks.length,writesBeforeSwitch+1);
+  assert.equal(savedTasks.at(-1).fieldsOnly,true);
+  assert.deepEqual(Object.keys(savedTasks.at(-1).state),['fields']);
+  u.saveTask();assert.equal(savedTasks.length,writesBeforeSwitch+1);
   taskRecords.second={...currentTask,engineRulesVersion:'mona-team-engine/23',fields:{...currentTask.fields,budget:17}};
   u.clearResults();u.restoreTask('second');assert.equal(u.output.value,null);assert.equal(u.budget.value,17);assert.equal(u.members.value[0].weapon.name,'CoolSteel');assert.equal(presetStore.presets.value.second0.item.weapon.name,'DullBlade');
   taskRecords.second=currentTask;u.restoreTask('second');assert.equal(u.output.value.results[0].marker,'events0');assert.equal(u.selected.value.eventTrace.events[0].states[0].probability,.25);

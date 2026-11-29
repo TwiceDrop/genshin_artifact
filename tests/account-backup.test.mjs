@@ -12,7 +12,8 @@ function source() {
             uidArtifactIds: { '100000001': [13] }, importRecords: [{ id: 'synthetic' }] },
         mona_account_comparison_settings_2: { mode: 'session' },
         mona_account_team_dps_configurations_2: { entries: [{ key: 5, axis: { timeline: [] } }], nextId: 6, selectedId: 5 },
-        mona_account_team_dps_tasks_2: { 5: { '100000001': { fields: { members: [1, 2, 3, 4] } } } },
+        mona_account_team_dps_tasks_2: { 5: { '100000001': { fields: { members: [1, 2, 3, 4] }, output: { dps: 411 } } } },
+        mona_account_team_dps_task_fields_2: { 5: { '100000001': { members: [1, 2, 3, 4], editingRole: 2 } } },
         mona_account_calculation_history_2: { nextId: 8, entries: [{ id: 7, accountId: 2, kind: 'team', status: 'completed' }] },
         mona_account_calculation_history_2_7: { output: { dps: 411 }, items: { 13: { id: 13 } }, axis: { timeline: [] } },
         mona_cloud_profiles_v1: { sessionToken: 'synthetic-private' }
@@ -23,6 +24,9 @@ const capture = records => captureBackup(key => Promise.resolve(records.get(key)
 test('all accounts round-trip with frozen results, axis tasks, inventory, UIDs and internal IDs intact', async () => {
     const original = source(), pack = validateBackup(JSON.parse(JSON.stringify(await capture(original))))
     assert.equal(pack.currentAccountId, 2)
+    assert.deepEqual(pack.accounts[1].data.teamDpsTasks[5]['100000001'], {
+        fields: { members: [1, 2, 3, 4], editingRole: 2 }, output: { dps: 411 },
+    })
     assert.deepEqual(backupCounts(pack.accounts[1]), { uids: 2, artifacts: 2, axes: 1, history: 1 })
     assert.ok(!JSON.stringify(pack).includes('synthetic-private'))
     const target = new Map([['mona_accounts', { currentAccountId: 1, allAccounts: [{ id: 1, name: '同名' }] }],

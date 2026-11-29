@@ -123,7 +123,7 @@ import backend from '@/store/backend'
 import {downloadString} from '@/utils/common'
 import {characterData} from '@/assets/character'
 import locale from '@/i18n/generated/zh-cn.json'
-import {saveTeamDpsTasks,loadTeamDpsLibrary,saveTeamDpsLibrary,emptyTeamDpsLibrary,importTeamDpsConfiguration,updateTeamDpsConfiguration,deleteTeamDpsConfiguration,exportTeamDpsConfiguration} from '../../../beta-data/team-dps-library.mjs'
+import {createTeamDpsTaskWriter,loadTeamDpsTasks,loadTeamDpsLibrary,saveTeamDpsLibrary,emptyTeamDpsLibrary,importTeamDpsConfiguration,updateTeamDpsConfiguration,deleteTeamDpsConfiguration,exportTeamDpsConfiguration} from '../../../beta-data/team-dps-library.mjs'
 import {TEAM_ACTION_CATALOG,createActionAxis,actionAxisDurationMs} from '../../../beta-data/team-engine/action-config.mjs'
 import {usesPrimaryTime} from '../../../beta-data/team-engine/action-timing.mjs'
 import {defaultTeamCharacter} from '../../../beta-data/team-dps-character-rules.mjs'
@@ -194,14 +194,16 @@ const actionSupport=[
  {role:'爱可菲',supported:'冻霜芭菲、爆发、治疗、普攻第1段、重击、下落；六命由内核自动追加',pending:'战技施放初击、普攻第2～3段'},
  {role:'沃雅妮莎',supported:'战技施放、唤春角笛、治疗、普攻第1段、重击、下落',pending:'爆发伤害与对应状态、普攻第2～4段'},
 ]
-const tasksKey=(accountId:number)=>'mona_account_team_dps_tasks_'+accountId
 let taskWrites=Promise.resolve()
-function saveTask({key,accountId,uid,state}:any){
+let writeTasks=createTeamDpsTaskWriter(backend,account.currentAccountId.value)
+function saveTask({key,accountId,uid,state,fieldsOnly}:any){
  if(key<0||account.applyingCloud.value)return;
  if(accountId!==account.currentAccountId.value)return;
- tasks.value={...tasks.value,[key]:{...tasks.value[key],[uid]:state}};
- const storageKey=tasksKey(accountId),snapshot=tasks.value;
- taskWrites=saveTeamDpsTasks(backend,accountId,snapshot).catch(fail);
+ const group=tasks.value[key];
+ const next=fieldsOnly?{...group?.[uid],fields:state.fields}:state;
+ const snapshot={...tasks.value,[key]:{...group,[uid]:next}};
+ tasks.value=snapshot;
+ taskWrites=writeTasks(snapshot,fieldsOnly).catch(fail);
 }
 const selected=computed(()=>historyDetail.value?{key:-historyId.value,axis:historyDetail.value.input.team_dps.axis,sourceFileName:historyDetail.value.view.axisFileName}:library.value.entries.find((entry:any)=>entry.key===library.value.selectedId))
 let sequence=0
@@ -256,10 +258,11 @@ async function confirmRemoveDraft(){
  }
  await removeDraft()
 }
-async function removeDraft(){if(editingKey.value===null){draft.value=null;return}const task=sequence;saving.value=true;const snapshot={...tasks.value};delete snapshot[editingKey.value];tasks.value=snapshot;const storageKey=tasksKey(account.currentAccountId.value);taskWrites=saveTeamDpsTasks(backend,account.currentAccountId.value,snapshot).catch(fail);deleteTeamDpsConfiguration(library.value,editingKey.value);draft.value=null;editingKey.value=null;generation.value++;try{await persist()}catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}}
+async function removeDraft(){if(editingKey.value===null){draft.value=null;return}const task=sequence;saving.value=true;const snapshot={...tasks.value};delete snapshot[editingKey.value];tasks.value=snapshot;taskWrites=writeTasks(snapshot).catch(fail);deleteTeamDpsConfiguration(library.value,editingKey.value);draft.value=null;editingKey.value=null;generation.value++;try{await persist()}catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}}
 watch(()=>[account.currentAccountId.value,account.reloadGeneration.value],async ([id])=>{
+ writeTasks=createTeamDpsTaskWriter(backend,id);
  share.close();const task=++sequence;loading.value=true;saving.value=false;library.value=emptyTeamDpsLibrary();tasks.value={};draft.value=null;editingKey.value=null;selectingMembers.value=false;multiplierPreview.value=null;savedDraft='';error.value='';generation.value++;
- try{await taskWrites;const [saved,personal]=await Promise.all([loadTeamDpsLibrary(backend,id),backend.getItem(tasksKey(id))]);if(task===sequence){library.value=saved??emptyTeamDpsLibrary();tasks.value=personal??{}}}
+ try{await taskWrites;const [saved,personal]=await Promise.all([loadTeamDpsLibrary(backend,id),loadTeamDpsTasks(backend,id)]);if(task===sequence){library.value=saved??emptyTeamDpsLibrary();tasks.value=personal??{}}}
  catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)loading.value=false}
 },{immediate:true})
 onBeforeUnmount(()=>{sequence++;clearInterval(autosaveTimer)})

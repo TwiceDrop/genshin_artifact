@@ -1,3 +1,4 @@
+import { mergeTeamDpsTaskFields, teamDpsTaskFieldsKey } from '../../beta-data/team-dps-library.mjs'
 import { profileDomains } from './profile-domains.mjs'
 import { historyKey } from '../algorithms/calculation-history.mjs'
 
@@ -55,8 +56,11 @@ export async function captureBackup(get, appVersion, preferences) {
     const registry = stored(await get('mona_accounts'))
     if (!registry) throw new Error('本地账号列表尚未就绪')
     const accounts = await Promise.all(registry.allAccounts.map(async ({ id, name }) => {
-        const fields = await Promise.all(profileDomains.map(async ([field, type]) =>
-            [field, stored(await get(accountKey(type, id))) ?? null]))
+        const fields = await Promise.all(profileDomains.map(async ([field, type]) => {
+            const [value, taskFields] = await Promise.all([get(accountKey(type, id)),
+                field === 'teamDpsTasks' ? get(teamDpsTaskFieldsKey(id)) : null])
+            return [field, mergeTeamDpsTaskFields(stored(value), stored(taskFields)) ?? null]
+        }))
         const key = historyKey(id)
         const index = stored(await get(key)) ?? { nextId: 1, entries: [] }
         const records = await Promise.all(index.entries.map(async row => {

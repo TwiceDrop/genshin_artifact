@@ -293,7 +293,7 @@ const busy=ref(false),detailBusy=ref(false),error=ref(''),debug=ref(false),outpu
 const showProgress=ref(false)
 let backgrounded=false,pageActive=true
 function backgroundCalculation(){backgrounded=true;showProgress.value=false}
-onActivated(()=>pageActive=true)
+onActivated(()=>{pageActive=true;autoLoad()})
 const resultContext=shallowRef<any>(null)
 const resultHasFurina=computed(()=>resultContext.value?.input.single_interfaces.some((p:any)=>p.character.name==='Furina'))
 const panelProfile=computed(()=>resultContext.value?.input.single_interfaces[editingRole.value])
@@ -308,18 +308,30 @@ let restoringTask=false,taskRestored=false
 watch(error,message=>{if(message)errorDialog.value=true})
 const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,budget,minLevel,initialHp,searchAlgorithm,computeBackend,selectedIndex,healthBranch,debug}
 const clone=(value:any)=>JSON.parse(JSON.stringify(value))
-const taskDefaults=clone(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])))
+const readTaskFields=()=>JSON.stringify(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])))
+const taskDefaults=readTaskFields()
 const packResult=createTeamDpsResultPacker()
+let savedFields='',savedResult:any=null,savedContext:any=null
+function rememberTask(fields:string){
+ savedFields=fields;
+ savedResult=output.value;
+ savedContext=resultContext.value;
+}
 function saveTask(){
  if(accountStore.applyingCloud.value||restoringTask||loadedUid===null||accountStore.currentAccountId.value!==taskAccount)return;
- const context=resultContext.value;
- const state=clone({axis:props.configuration,engineRulesVersion,resultVersion:TEAM_DPS_RESULT_VERSION,fields:Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])),context:context?{...context,items:[...context.items]}:null,lastInput});
- state.output=packResult(output.value);
- emit('save-task',{key:props.taskKey,accountId:taskAccount,uid:loadedUid,state});
+ const fields=readTaskFields(),context=resultContext.value;
+ const resultChanged=output.value!==savedResult||context!==savedContext;
+ if(!resultChanged&&fields===savedFields)return;
+ const state= {fields:JSON.parse(fields)};
+ if(resultChanged)Object.assign(state,
+  clone({axis:props.configuration,engineRulesVersion,resultVersion:TEAM_DPS_RESULT_VERSION,context:context?{...context,items:[...context.items]}:null,lastInput}),
+  {output:packResult(output.value)});
+ rememberTask(fields);
+ emit('save-task',{key:props.taskKey,accountId:taskAccount,uid:loadedUid,state,fieldsOnly:!resultChanged});
 }
 function restoreTask(uid:string){
  const saved=props.tasks?.[uid];restoringTask=true;taskRestored=!!saved;
- const fields=clone(saved?saved.fields:taskDefaults);
+ const fields=saved?clone(saved.fields):JSON.parse(taskDefaults);
  for(const [key,value]of Object.entries(taskFields))value.value=fields[key];
  if(saved){
   lastInput=saved.lastInput;
@@ -327,6 +339,7 @@ function restoreTask(uid:string){
    output.value=unpackTeamDpsResult(saved.output);resultContext.value=saved.context?{...clone(saved.context),items:new Map(clone(saved.context.items))}:null;
   }
  }
+ rememberTask(readTaskFields());
  restoringTask=false;
 }
 const rolePresets=(role:string)=>presetStore.allFlat.value.filter(p=>p.item.character.name===role&&teamDpsWeaponAvailable(p.item.weapon.name))
@@ -410,8 +423,8 @@ for(let r=0;r<4;r++){
  watch(()=>names.value[r],()=>{if(!restoringTask&&presetStore.presets.value[names.value[r]]?.item)loadPreset(r)},{flush:'sync'});
  watch(()=>presetStore.presets.value[names.value[r]]?.item,(item:any)=>{if(item&&!restoringTask&&!taskRestored)loadPreset(r)},{deep:true,flush:'sync'});
 }
-watch(()=>[mys.selectedUid.value,presetStore.allFlat.value.map(p=>p.name),mys.data.value.entries],autoLoad,{immediate:true,deep:true})
-watch([()=>clone(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value]))),output,resultContext],saveTask,{flush:'post'})
+watch(()=>[mys.selectedUid.value,presetStore.allFlat.value.map(p=>p.name),mys.data.value.entries],()=>{if(pageActive)autoLoad()},{immediate:true,deep:true})
+watch([readTaskFields,output,resultContext],saveTask,{flush:'post'})
 watch(()=>accountStore.currentAccountId.value,()=>{clearResults();names.value=['','','',''];members.value=roles.map(fresh);weaponConditions.value=roles.map(()=>defaultWeaponOptions());widsithMode.value=roles.map(()=>'average');loadedUid=null})
 onBeforeUnmount(()=>{pageActive=false;backgroundCalculation();detailController?.abort();if(timer)clearInterval(timer);saveTask()})
 onDeactivated(()=>{pageActive=false;weaponPickerOpen.value=false;if(busy.value)backgroundCalculation();saveTask()})

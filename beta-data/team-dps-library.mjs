@@ -32,12 +32,45 @@ export function deleteTeamDpsConfiguration(library,key){
 export const exportTeamDpsConfiguration=axis=>JSON.stringify(validateTeamDpsConfiguration(axis),null,2)+'\n';
 
 export const teamDpsTasksKey=accountId=>'mona_account_team_dps_tasks_'+accountId;
-export function saveTeamDpsTasks(backend,accountId,tasks){
- const snapshot=JSON.parse(JSON.stringify(tasks));
- const write=(libraryWrites.get(accountId)||Promise.resolve()).then(()=>backend.setItem(teamDpsTasksKey(accountId),snapshot));
- const settled=write.then(()=>undefined,()=>undefined);libraryWrites.set(accountId,settled);
- settled.then(()=>{if(libraryWrites.get(accountId)===settled)libraryWrites.delete(accountId);});
- return write;
+export const teamDpsTaskFieldsKey=accountId=>'mona_account_team_dps_task_fields_'+accountId;
+
+export function mergeTeamDpsTaskFields(tasks,fields){
+ if(!fields)return tasks;
+ const merged={...tasks};
+ for(const [key,users] of Object.entries(fields)){
+  const group={...merged[key]};
+  for(const [uid,value] of Object.entries(users))group[uid]={...group[uid],fields:value};
+  merged[key]=group;
+ }
+ return merged;
+}
+
+export async function loadTeamDpsTasks(backend,accountId){
+ await libraryWrites.get(accountId);
+ const [tasks,fields]=await Promise.all([backend.getItem(teamDpsTasksKey(accountId)),backend.getItem(teamDpsTaskFieldsKey(accountId))]);
+ return mergeTeamDpsTaskFields(tasks,fields);
+}
+
+export function createTeamDpsTaskWriter(backend,accountId){
+ const fieldKey=teamDpsTaskFieldsKey(accountId);
+ let needsSnapshot=false;
+ return function saveTasks(tasks,fieldsOnly=false){
+  const write=(libraryWrites.get(accountId)||Promise.resolve()).then(async()=>{
+   if(fieldsOnly&&!needsSnapshot){
+    const fields=Object.fromEntries(Object.entries(tasks).map(([key,users])=>[key,
+     Object.fromEntries(Object.entries(users).filter(([,task])=>task.fields!==undefined).map(([uid,task])=>[uid,task.fields]))]));
+    await backend.setItem(fieldKey,fields);
+    return;
+   }
+   // Subsequent edits must retry a failed snapshot, including edits already queued.
+   needsSnapshot=true;
+   await backend.batch([[teamDpsTasksKey(accountId),tasks],[fieldKey,null]]);
+   needsSnapshot=false;
+  });
+  const settled=write.then(()=>undefined,()=>undefined);libraryWrites.set(accountId,settled);
+  settled.then(()=>{if(libraryWrites.get(accountId)===settled)libraryWrites.delete(accountId);});
+  return write;
+ };
 }
 export async function flushTeamDpsWrites(accountId){
  let pending;do{pending=libraryWrites.get(accountId);await pending;}while(pending!==libraryWrites.get(accountId)&&libraryWrites.has(accountId));

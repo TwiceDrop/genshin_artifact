@@ -5,7 +5,7 @@ const clone = value => JSON.parse(JSON.stringify(value))
 const contextKey = context => context ? `${context.url}\n${context.userId}` : ''
 const changed = () => Object.assign(new Error('在线身份或本地档案已变化，请重新同步'), { code: 'CLOUD_CONTEXT_CHANGED' })
 const waiting = () => Object.assign(new Error('本地档案正在计算或修改，等待同步'), { code: 'PROFILE_BUSY' })
-const domainPattern = /^mona_account_(artifacts|presets|kumi|miyoushe|comparison_settings|team_dps_configurations|team_dps_tasks)_(\d+)$/
+const domainPattern = /^mona_account_(artifacts|presets|kumi|miyoushe|comparison_settings|team_dps_configurations|team_dps_tasks|team_dps_task_fields)_(\d+)$/
 
 export function createProfileSync({ api, storage, capture, restore, createLocal, currentAccountId, accountNames, canRestore, historySync, makeReactive = value => value, uuid = () => crypto.randomUUID(), state = { bindings: [], profiles: [], busy: false, error: '' } }) {
     let metadata, context = null, epoch = 0, queue = Promise.resolve(), initialized, timer, started = false, names = {}, unsubscribe, mutationSequence = 0

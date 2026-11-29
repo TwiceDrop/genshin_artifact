@@ -9,9 +9,11 @@ import { syncHistory } from './history-sync.mjs'
 import { createProfileSync } from './profile-sync-core.mjs'
 
 // [档案字段, 本机存储键里的类型名]，与 online-service/src/profiles.mjs 的 DATA_KEYS 对应（name 另行处理）
+import { loadTeamDpsTasks, teamDpsTaskFieldsKey } from '../../beta-data/team-dps-library.mjs'
 import { profileDomains as DOMAINS } from '@/store/profile-domains.mjs'
 const storageEntries = (accountId: number, data: any): [string, any][] =>
-    DOMAINS.map(([field, type]) => [`mona_account_${type}_${accountId}`, data[field] ?? null])
+    [...DOMAINS.map(([field, type]): [string, any] => [`mona_account_${type}_${accountId}`, data[field] ?? null]),
+        [teamDpsTaskFieldsKey(accountId), null]]
 
 const accountNames = () => Object.fromEntries(useAccountStore().allAccounts.map((account: any) => [account.id, account.name]))
 
@@ -21,7 +23,9 @@ async function capture(accountId: number) {
     const name = accountNames()[accountId]
     if (name === undefined) throw new Error('本地账号不存在')
     const data: any = { name }
-    for (const [field, type] of DOMAINS) data[field] = (await backend.getItem(`mona_account_${type}_${accountId}`)) ?? null
+    for (const [field, type] of DOMAINS) data[field] = (field === 'teamDpsTasks'
+        ? await loadTeamDpsTasks(backend, accountId)
+        : await backend.getItem(`mona_account_${type}_${accountId}`)) ?? null
     return data
 }
 
