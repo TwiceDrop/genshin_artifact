@@ -1,18 +1,29 @@
 import { normalizeSyncSettings, hasDisabledProfileFields, mergeForUpload, mergeForDownload } from './sync-categories.mjs'
 
 export const SYNC_KEY = 'mona_cloud_profiles_v1'
+const LOCAL_GENERATIONS_KEY = 'mona_cloud_profiles_local_generations_v1'
 const clone = value => JSON.parse(JSON.stringify(value))
 const contextKey = context => context ? `${context.url}\n${context.userId}` : ''
 const changed = () => Object.assign(new Error('在线身份或本地档案已变化，请重新同步'), { code: 'CLOUD_CONTEXT_CHANGED' })
 const waiting = () => Object.assign(new Error('本地档案正在计算或修改，等待同步'), { code: 'PROFILE_BUSY' })
 const domainPattern = /^mona_account_(artifacts|presets|kumi|miyoushe|comparison_settings|team_dps_configurations|team_dps_tasks|team_dps_task_fields)_(\d+)$/
 
+function recordLocalChange(binding, generation) {
+    binding.localGeneration = generation
+    if (binding.status !== 'conflict' && binding.status !== 'deleted') binding.status = binding.enabled ? 'dirty' : 'disabled'
+}
+
 export function createProfileSync({ api, storage, capture, restore, createLocal, currentAccountId, accountNames, canRestore, historySync, makeReactive = value => value, uuid = () => crypto.randomUUID(), state = { bindings: [], profiles: [], busy: false, error: '' } }) {
     let metadata, context = null, epoch = 0, queue = Promise.resolve(), initialized, timer, started = false, names = {}, unsubscribe, mutationSequence = 0
     function visible() { const bindings = metadata.bindings.filter(binding => binding.scope === contextKey(context)); state.bindings = bindings; return bindings }
     async function init() {
         if (!initialized) initialized = (async () => {
-            metadata = makeReactive(await storage.getItem(SYNC_KEY) || { version: 1, deviceId: uuid(), bindings: [], deletions: [] })
+            const [stored, generations] = await Promise.all([storage.getItem(SYNC_KEY), storage.getItem(LOCAL_GENERATIONS_KEY)])
+            metadata = makeReactive(stored || { version: 1, deviceId: uuid(), bindings: [], deletions: [] })
+            for (const binding of metadata.bindings) {
+                const generation = generations?.[binding.bindingId]
+                if (generation > binding.localGeneration) recordLocalChange(binding, generation)
+            }
             metadata.syncSettings = normalizeSyncSettings(metadata.syncSettings)
             names = accountNames(); await persist()
         })()
@@ -171,9 +182,14 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
         }
         let dirty = false
         for (const binding of metadata.bindings) if (ids.has(binding.localAccountId)) {
-            binding.localGeneration++; if (!['conflict', 'deleted'].includes(binding.status)) binding.status = binding.enabled ? 'dirty' : 'disabled'; dirty = true
+            recordLocalChange(binding, binding.localGeneration + 1)
+            dirty = true
         }
-        if (dirty) persist().catch(error => { state.error = error.message })
+        if (dirty) {
+            // Local edits advance counters while the pending upload snapshot stays intact for retries.
+            const generations = Object.fromEntries(metadata.bindings.map(binding => [binding.bindingId, binding.localGeneration]))
+            storage.setItem(LOCAL_GENERATIONS_KEY, generations, { source: 'cloud-sync' }).catch(error => { state.error = error.message })
+        }
     }
     async function createBinding(scope, accountId, replace) {
         const existing = visible().find(item => item.localAccountId === accountId)

@@ -4,7 +4,7 @@
         <div class="cx-panel-body">
             <ul class="combat-talents">
                 <li v-for="(talent, index) in talents?.slice(0, kinds.length) || kinds" :key="index">
-                    <UiHoverDetails v-if="talents" enabled :tap-label="talent.name">
+                    <UiHoverDetails v-if="talents" enabled :context-key="contextKey" :tap-label="talent.name">
                         <template #trigger>
                             <UiButton class="talent-card">
                                 <span class="talent-symbol">
@@ -23,8 +23,8 @@
             </ul>
             <div class="talent-footer">
                 <ul v-if="passives.length" class="passive-talents" aria-label="固有天赋">
-                    <li v-for="talent in passives" :key="talent.name">
-                        <UiHoverDetails enabled :tap-label="talent.name">
+                    <li v-for="(talent, index) in passives" :key="contextKey === undefined ? talent.name : index">
+                        <UiHoverDetails enabled :context-key="contextKey" :tap-label="talent.name">
                             <template #trigger>
                                 <UiButton class="passive-icon talent-symbol" :aria-label="talent.name">
                                     <img :src="iconUrl(talent.icon)" alt="" />
@@ -54,7 +54,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import catalog from '@/assets/character-talents.json'
 import UiHoverDetails from '@/components/ui/UiHoverDetails.vue'
 import GameEffectText from '@/components/display/GameEffectText.vue'
@@ -63,13 +63,14 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { constellationTalentBonuses } from '@/import/constellation-talents.mjs'
 
-const props = defineProps({ entry: { type: Object, required: true }, effectiveLevels: Boolean, disabled: Boolean })
+const props = defineProps({ entry: { type: Object, required: true }, contextKey: Number, effectiveLevels: Boolean, disabled: Boolean })
 const emit = defineEmits(['change-levels'])
 const kinds = ['普通攻击', '元素战技', '元素爆发']
 const effectiveOptions = Array.from({ length: 15 }, (_, index) => ({ value: String(index + 1), label: 'Lv. ' + (index + 1) }))
 const talents = computed(() => catalog[props.entry.characterName?.replace(/^(Aether|Lumine)/, 'Traveler')])
 const passives = computed(() => talents.value?.slice(kinds.length) || [])
 const editing = ref(false), draft = ref([]), options = ref([])
+watch(() => props.contextKey, () => { editing.value = false })
 const changed = computed(() => draft.value.some((v, i) => Number(v) !== Number(props.entry.talentLevels[i])))
 function bonuses() {
     const { name, constellation } = props.entry.preset.character

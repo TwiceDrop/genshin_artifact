@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultSyncSettings, normalizeSyncSettings, mergeForUpload, mergeForDownload, hasDisabledProfileFields } from '../src/cloud/sync-categories.mjs'
-import { createProfileSync } from '../src/cloud/profile-sync-core.mjs'
+import { createProfileSync, SYNC_KEY } from '../src/cloud/profile-sync-core.mjs'
 
 const KEYS = ['name', 'artifacts', 'presets', 'kumi', 'miyoushe', 'comparisonSettings', 'teamDpsConfigurations', 'teamDpsTasks']
 const make = tag => Object.fromEntries(KEYS.map(key => [key, key === 'name' ? tag : { from: tag, key }]))
@@ -101,4 +101,52 @@ test('同步流程：关闭圣遗物后拉取云端新版本不覆盖本机圣�
     assert.equal(h.state.local.name, 'remote9')
     assert.deepEqual(h.state.local.presets, make('remote9').presets)
     assert.deepEqual(h.state.local.artifacts, make('local').artifacts)
+})
+
+test('本地改动只写变更计数，重启保留待提交的云档案并继续追踪新改动', async t => {
+    const pending = { operationId: 'pending-operation', generation: 7, data: make('pending') }
+    const binding = { bindingId: 'binding', scope: 'https://x\nu', localAccountId: 1, profileId: 'p',
+        baseRevision: 2, localGeneration: 7, syncedGeneration: 6, enabled: true, status: 'error', pending }
+    const store = new Map([[SYNC_KEY, { version: 1, deviceId: 'device', bindings: [binding], deletions: [] }]])
+    const writes = [], uploads = []
+    let notify
+    const storage = {
+        getItem: async key => structuredClone(store.get(key)),
+        setItem: async (key, value) => { writes.push(key); store.set(key, structuredClone(value)) },
+        subscribeMutations: callback => { notify = callback; return () => { notify = undefined } },
+    }
+    const create = () => createProfileSync({ storage, accountNames: () => ({ 1: 'local' }), canRestore: () => true,
+        api: async (path, method, body) => {
+            if (path === 'config') return { url: 'https://x', user: { id: 'u' } }
+            if (path === 'v1/profiles/p/revisions' && method === 'PUT') {
+                uploads.push(body)
+                return { revision: { revision: 3 } }
+            }
+            throw new Error('unexpected ' + path)
+        },
+    })
+    const original = create()
+    t.after(() => original.stop())
+    await original.start()
+    writes.length = 0
+    notify({ source: 'local', keys: ['mona_account_team_dps_task_fields_1'] })
+    assert.equal(writes.length, 1)
+    assert.notEqual(writes[0], SYNC_KEY)
+    assert.deepEqual(store.get(writes[0]), { binding: 8 })
+    assert.equal(store.get(SYNC_KEY).bindings[0].localGeneration, 7)
+    assert.deepEqual(store.get(SYNC_KEY).bindings[0].pending, pending)
+    original.stop()
+
+    const restarted = create()
+    t.after(() => restarted.stop())
+    await restarted.start()
+    assert.equal(store.get(SYNC_KEY).bindings[0].localGeneration, 8)
+    assert.equal(store.get(SYNC_KEY).bindings[0].status, 'dirty')
+    await restarted.tick()
+    assert.deepEqual(uploads, [{ operationId: pending.operationId, data: pending.data }])
+    const restored = store.get(SYNC_KEY).bindings[0]
+    assert.equal(restored.syncedGeneration, 7)
+    assert.equal(restored.localGeneration, 8)
+    assert.equal(restored.status, 'dirty')
+    assert.equal(restored.pending, null)
 })

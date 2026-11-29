@@ -21,10 +21,10 @@
      <fieldset class="team-fieldset member-form" :disabled="busy">
       <div class="team-form-item"><span class="team-field-label">角色预设</span><TeamSearchChoice v-model="names[editingRole]" label="角色预设" placeholder="选择角色预设" :disabled="busy"
        :options="rolePresets(roles[editingRole]).map(p=>({value:p.name,label:presetStore.displayName(p.name)}))"/></div>
-      <div :key="editingRole" class="member-character-cards">
-       <CharacterConstellation :entry="editingCharacterEntry" direct-selection :disabled="busy"
+      <div class="member-character-cards">
+       <CharacterConstellation :entry="editingCharacterEntry" :context-key="editingRole" direct-selection :disabled="busy"
         @change-rank="changeTeamConstellation(editingMember.character, $event)"/>
-       <CharacterTalentCards :entry="editingCharacterEntry" effective-levels :disabled="busy" @change-levels="changeTalentLevels"/>
+       <CharacterTalentCards :entry="editingCharacterEntry" :context-key="editingRole" effective-levels :disabled="busy" @change-levels="changeTalentLevels"/>
       </div>
       <div class="member-weapon">
        <div class="member-weapon-fields">

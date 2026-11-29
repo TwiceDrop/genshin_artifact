@@ -8,7 +8,8 @@
         </header>
         <ol class="rank-list cx-panel-body" :style="stripStyle">
             <li v-for="(stage, i) in stages" :key="i">
-                <UiHoverDetails ref="effectDetails" enabled :tap-label="directSelection ? undefined : stage.name" :side="i % 2 === 0 ? 'left' : 'right'">
+                <UiHoverDetails ref="effectDetails" enabled :context-key="contextKey"
+                    :tap-label="directSelection ? undefined : stage.name" :side="i % 2 === 0 ? 'left' : 'right'">
                     <template #trigger>
                         <UiButton class="rank" :data-rank="i + 1" :class="{ lit: i < count }"
                             :aria-label="[layerLabels[i], stage.name, status(i)].join('，')"
@@ -30,13 +31,13 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiHoverDetails from '@/components/ui/UiHoverDetails.vue'
 import GameEffectText from '@/components/display/GameEffectText.vue'
 import catalog from '@/assets/character-constellations.json'
 
-const props = defineProps({ entry: { type: Object, required: true }, directSelection: Boolean, disabled: Boolean })
+const props = defineProps({ entry: { type: Object, required: true }, contextKey: Number, directSelection: Boolean, disabled: Boolean })
 const emit = defineEmits(['change-rank'])
 const editable = computed(() => !props.disabled && (props.directSelection || (!!props.entry.preset && props.entry.characterName !== 'Aloy')))
 const effectDetails = ref([])
@@ -48,6 +49,11 @@ function endPress() {
     clearTimeout(timer)
     touchStart = null
 }
+watch(() => props.contextKey, () => {
+    endPress()
+    touchPress = false
+    held = false
+})
 onBeforeUnmount(endPress)
 onDeactivated(endPress)
 function press(event) {
@@ -61,7 +67,7 @@ function press(event) {
         held = true
         for (const details of effectDetails.value) details.dismiss()
         await nextTick()
-        requestRank(Number(button.dataset.rank))
+        if (held) requestRank(Number(button.dataset.rank))
     }, 450)
 }
 function move(event) {

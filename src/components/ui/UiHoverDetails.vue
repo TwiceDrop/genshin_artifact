@@ -4,12 +4,14 @@ import { ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useOverlayZIndex } from '@/composables/overlay-z-index'
 import UiPopover from './UiPopover.vue'
-const props = defineProps({ enabled: Boolean, tapLabel: String, side: String })
+const props = defineProps({ enabled: Boolean, tapLabel: String, side: String, contextKey: Number })
 const touch = useMediaQuery('(hover: none), (pointer: coarse)')
 const open = ref(false)
 const zIndex = useOverlayZIndex(() => open.value && !(props.tapLabel && touch.value))
 function changeOpen(next) { open.value = props.enabled && next }
-watch(() => props.enabled, enabled => { if (!enabled) open.value = false })
+watch([() => props.enabled, () => props.contextKey], ([enabled, key], [, previousKey]) => {
+    if (!enabled || key !== previousKey) open.value = false
+})
 defineExpose({ dismiss: () => changeOpen(false) })
 </script>
 <template>
