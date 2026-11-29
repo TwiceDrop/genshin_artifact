@@ -17,11 +17,7 @@ const options = computed(() => groups.value.flatMap(({ label, options }) => opti
 </script>
 
 <template>
-    <UiSelect v-if="useUiSelect" :model-value="modelValue" :label="label" :options="options"
+    <UiSelect :model-value="modelValue" :label="label" :options="options"
         @update:model-value="emit('update:modelValue', $event)" />
-    <el-select v-else :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-        <el-option-group v-for="group in groups" :key="group.label" :label="group.label">
-            <el-option v-for="option in group.options" :key="option.value" :label="option.label" :value="option.value" />
-        </el-option-group>
-    </el-select>
+
 </template>

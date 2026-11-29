@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import UiInput from '@/components/ui/UiInput.vue'
 
-defineProps<{ modelValue: string | number; label: string; percentage?: boolean }>()
+defineProps<{ modelValue: string | number; label: string; percentage?: boolean; disabled?: boolean; invalid?: boolean }>()
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>()
 </script>
 
 <template>
     <div class="artifact-stat-field">
         <slot />
-        <UiInput :model-value="modelValue" :aria-label="label" inputmode="decimal" @update:model-value="emit('update:modelValue', $event)" />
+        <UiInput :model-value="modelValue" :aria-label="label" :aria-invalid="invalid || undefined" :disabled="disabled"
+            inputmode="decimal" @update:model-value="emit('update:modelValue', $event)" />
         <span v-if="percentage" class="stat-suffix">%</span>
     </div>
 </template>

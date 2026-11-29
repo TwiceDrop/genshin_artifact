@@ -29,13 +29,13 @@
                 @confirm="handleConfirmEdit" @cancel="detailMode = 'view'" />
         </UiDialog>
 
-        <header class="art-bar">
+        <div class="art-bar">
             <div class="cx-panel">
-                <div class="cx-panel-heading cx-panel-heading--page">
+                <header class="cx-panel-heading cx-panel-heading--page art-heading">
                     <h2 class="cx-panel-title">{{ t('misc.artifact') }}</h2>
                     <span class="art-count">共 {{ artifactStore.artifactsCount }} 件</span>
                     <PageGuideButton guide-id="detail-artifacts" />
-                </div>
+                </header>
                 <div class="art-controls cx-panel-body">
                     <div class="art-actions">
                         <UiButton class="art-btn art-wide" data-tour="artifacts.import" @click="handleImportJsonClicked">{{ t('misc.import') }}</UiButton>
@@ -81,7 +81,7 @@
                     </div>
                 </div>
             </div>
-        </header>
+        </div>
 
         <Transition v-if="pagedArtifacts.length" name="artifact-page" @leave="removePreviousPage">
             <UiHoverPreview :key="page" target="button.art-card" class="art-grid art-hover-grid" data-tour="artifacts.grid">
@@ -708,9 +708,40 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 }
 
 @media (max-width: 767px) {
-    .art-bar {
+    .art-bar,
+    .art-bar > .cx-panel,
+    .art-controls {
+        display: contents;
+    }
+
+    .art-heading {
+        margin-top: 12px;
+        border: 1px solid var(--cx-step-2);
+    }
+
+    .art-actions,
+    .art-slots,
+    .art-filters {
+        padding: 6px var(--cx-panel-padding);
+        border-inline: 1px solid var(--cx-step-2);
+        background: var(--cx-card);
+    }
+
+    .art-actions {
+        padding-top: 12px;
+    }
+
+    .art-slots {
+        position: sticky;
         top: 48px;
-        padding: 12px 0 10px;
+        z-index: 6;
+    }
+
+    .art-filters {
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--cx-step-2);
+        border-radius: 0 0 16px 16px;
     }
 
     .art-wide {

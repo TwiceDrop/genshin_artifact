@@ -3,7 +3,7 @@ import {composeKernelApi, originalApiFromBindings} from '../../beta-data/compose
 import * as bridge from './mona_wasm_bg.js';
 import { bindings } from './bindings.js';
 import initExtension, * as extension from '../extension/mona_extension.js';
-import initDslExpression, {SegmentExpression} from '../dsl-expression/dsl-expression.js';
+import initDslExpression, {SegmentExpression, validate_dsl_syntax} from '../dsl-expression/dsl-expression.js';
 import weaponData from '../../beta-data/weapons-release-71.json';
 import signatureData from '../../beta-data/weapons-signature-release-71.json';
 import data from '../../beta-data/vodyanitsa.json';
@@ -22,6 +22,6 @@ const dslResponse = await fetch(new URL('../dsl-expression/dsl-expression_bg.was
 if (!dslResponse.ok) throw new Error('逐段 DSL 表达式内核加载失败');
 await initDslExpression(await dslResponse.arrayBuffer());
 const {overlay} = await loadPatchOverlay();
-const {api} = composeKernelApi({rawOriginal:originalApiFromBindings(bindings), core:instance.exports, extension, SegmentExpression, overlay,
+const {api} = composeKernelApi({rawOriginal:originalApiFromBindings(bindings), core:instance.exports, extension, SegmentExpression, validateDslSyntax:validate_dsl_syntax, overlay,
     data:{vodyanitsa:data, support, characters, weapons:weaponData, signatureWeapons:signatureData, skillNames}});
 export const {BonusPerStat,CalcArtifactBestSet,CalculatorInterface,CommonInterface,DSLInterface,OptimizeSingleWasm,PotentialInterface,TeamOptimizationWasm,TransformativeDamage}=api;

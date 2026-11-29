@@ -1,18 +1,16 @@
 <template>
-    <component :is="shadcn ? UiButton : ElButton" @click="open = true" aria-haspopup="dialog">{{ title }} <i-ep-arrow-down aria-hidden="true" /></component>
-    <component :is="shadcn ? UiDialog : ElDialog" v-model="open" :title="title" width="min(640px, 94vw)"
-        v-bind="shadcn ? {} : { customClass: 'cx-scope viewport-dialog', destroyOnClose: true }">
-        <PresetBrowser v-if="open" v-model="source" :shadcn="shadcn" :character="character" :roster="roster" @select="select" />
+    <UiButton @click="open = true" aria-haspopup="dialog">{{ title }} <i-ep-arrow-down aria-hidden="true" /></UiButton>
+    <UiDialog v-model="open" :title="title" width="min(640px, 94vw)"
+       >
+        <PresetBrowser v-if="open" v-model="source" :shadcn="true" :character="character" :roster="roster" @select="select" />
         <template v-if="!roster" #footer>
-            <UiButton v-if="shadcn" variant="primary" @click="create">新建自定义预设</UiButton>
-            <ElButton v-else type="primary" @click="create">新建自定义预设</ElButton>
-        </template>
-    </component>
+            <UiButton variant="primary" @click="create">新建自定义预设</UiButton>
+</template>
+    </UiDialog>
 </template>
 
 <script setup lang="ts">
 import {computed, ref} from 'vue'
-import { ElButton, ElDialog } from 'element-plus'
 import PresetBrowser from './PresetBrowser.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'

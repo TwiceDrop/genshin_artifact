@@ -41,7 +41,7 @@
                                 <h5>BUFF</h5>
                                 <div class="buff-columns">
                                     <ul v-if="stateItem.buffs.length" class="buff-list" aria-label="已选 BUFF">
-                                        <li v-for="(buff, buffIndex) in stateItem.buffs" :key="buffIndex" class="buff-row">
+                                        <li v-for="(buff, buffIndex) in stateItem.buffs" :key="buffInstanceId(buff)" class="buff-row state-buff-row">
                                             <span class="buff-description">
                                                 <span>{{ buffLabel(buff) }}</span>
                                                 <code v-if="buffConfigText(buff)">{{ buffConfigText(buff) }}</code>
@@ -53,6 +53,11 @@
                                                     @click="moveBuff(index, buffIndex, 1)"><IconEpArrowDown aria-hidden="true" /></UiButton>
                                                 <UiButton size="small" aria-label="移除" @click="removeBuff(index, buffIndex)">移除</UiButton>
                                             </div>
+                                            <details v-if="buff.config !== 'NoConfig' && buffData[buff.name]?.config.length" class="state-buff-editor">
+                                                <summary>{{ t('misc.edit') }}</summary>
+                                                <DslParamFields stacked :configs="buffData[buff.name].config" :model-value="buff.config[buff.name]"
+                                                    @update:model-value="updateStateBuff(index, buffInstanceId(buff), $event)" />
+                                            </details>
                                         </li>
                                     </ul>
                                     <ul v-if="inputBuffs.length" class="buff-list" aria-label="可选 BUFF">
@@ -197,7 +202,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, toRaw, watch } from 'vue';
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
     CheckboxIndicator, CheckboxRoot, RadioGroupItem, RadioGroupRoot } from 'radix-vue';
 import characters from '@/assets/_gen_character.js';
@@ -245,6 +250,8 @@ const pickerTrigger = ref(null);
 const expandedStates = ref([]);
 const stateKeys = new Map();
 let nextStateKey = 0;
+const buffInstanceIds = new WeakMap();
+let nextBuffInstanceId = 0;
 const showAll = ref(false);
 const value = ref('e');
 const infusion = ref('None');
@@ -284,6 +291,12 @@ function buffLabel(buff) {
 function buffConfigText(buff) {
     if (buff.config === 'NoConfig') return '';
     return Object.entries(buff.config[buff.name]).map(([key, val]) => `${key}=${JSON.stringify(val)}`).join(', ');
+}
+
+function buffInstanceId(buff) {
+    const raw = toRaw(buff);
+    if (!buffInstanceIds.has(raw)) buffInstanceIds.set(raw, ++nextBuffInstanceId);
+    return buffInstanceIds.get(raw);
 }
 
 function overriddenConfigs(configs, overrides) {
@@ -385,6 +398,15 @@ function updateStateAt(index, updater) {
 
 function addBuff(sIndex, {name, config}) {
     updateStateAt(sIndex, s => ({ ...s, buffs: [...s.buffs, {name, config: clone(config)}] }));
+}
+
+function updateStateBuff(stateIndex, instanceId, config) {
+    updateStateAt(stateIndex, state => ({ ...state, buffs: state.buffs.map(buff => {
+        if (buffInstanceId(buff) !== instanceId) return buff;
+        const updated = { ...buff, config: { [buff.name]: config } };
+        buffInstanceIds.set(updated, instanceId);
+        return updated;
+    }) }));
 }
 
 function removeBuff(sIndex, bIndex) {
@@ -568,6 +590,10 @@ function reset() {
 .buff-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 8px; }
 .buff-list, .skill-list, .generator-entries { display: grid; min-width: 0; gap: 6px; padding: 0; margin: 0; list-style: none; }
 .buff-row { display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 8px; padding: 7px 8px; border: 1px solid var(--cx-step-2); border-radius: 8px; background: var(--cx-step); }
+.state-buff-row { flex-wrap: wrap; }
+.state-buff-editor { flex: 1 0 100%; min-width: 0; }
+.state-buff-editor > summary { color: var(--cx-dim); font-size: 13px; cursor: pointer; }
+.state-buff-editor[open] > summary { margin-bottom: 8px; }
 .buff-description { display: grid; min-width: 0; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
 .buff-description code { color: var(--cx-dim); font-size: 11px; }
 .buff-actions, .override-fields { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

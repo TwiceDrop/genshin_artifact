@@ -71,14 +71,14 @@ function cancel(){invalidate();status.value='已取消评分'}
 onBeforeUnmount(()=>{generation++;client.clear();emit('result',null);emit('state',{running:false,status:'准备计算',error:''})})
 </script>
 <style scoped>
-.dynamic-score{scroll-margin-top:100px;margin:20px 0;padding:20px;background:var(--el-bg-color);border:1px solid var(--el-border-color);border-radius:8px;color:var(--el-text-color-primary)}
+.dynamic-score{scroll-margin-top:100px;margin:20px 0;padding:20px;background:var(--cx-card);border:1px solid var(--cx-step-2);border-radius:8px;color:var(--cx-letter)}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px}h3{margin:0;font-size:18px}
 .controls{display:flex;align-items:end;flex-wrap:wrap;gap:16px;margin-top:18px}label{display:grid;gap:6px;font-size:13px}
 .score-controls { margin-top: 0; }
 .score-field { display: grid; gap: 6px; min-width: 0; flex: 1; font-size: 13px; }
 .score-field :deep(.select-trigger) { min-width: 0; }
-.dynamic-score :is(select,button){font:inherit;color:inherit;border:1px solid var(--el-border-color);background:var(--el-bg-color);border-radius:4px;padding:8px 12px}
-.dynamic-score button{cursor:pointer}.dynamic-score button:hover{color:var(--el-color-primary);border-color:var(--el-color-primary)}.dynamic-score button:disabled{opacity:.5;cursor:default}.dynamic-score :is(button,select):focus-visible{outline:2px solid var(--el-color-primary);outline-offset:2px}
-.status{font-size:13px;color:var(--el-text-color-secondary)}.error{color:var(--el-color-danger);white-space:pre-wrap}
+.dynamic-score :is(select,button){font:inherit;color:inherit;border:1px solid var(--cx-step-2);background:var(--cx-card);border-radius:4px;padding:8px 12px}
+.dynamic-score button{cursor:pointer}.dynamic-score button:hover{color:var(--cx-gold);border-color:var(--cx-gold)}.dynamic-score button:disabled{opacity:.5;cursor:default}.dynamic-score :is(button,select):focus-visible{outline:2px solid var(--cx-gold);outline-offset:2px}
+.status{font-size:13px;color:var(--cx-dim)}.error{color:var(--cx-up);white-space:pre-wrap}
 @media(max-width:600px){.dynamic-score{padding:14px}.controls{display:grid;grid-template-columns:1fr}select{width:100%}}
 </style>

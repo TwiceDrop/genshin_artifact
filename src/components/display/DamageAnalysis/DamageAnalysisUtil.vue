@@ -1,5 +1,5 @@
 <template>
-    <div :class="{ 'themed-composition': shadcnDamageAnalysis }" style="min-width: 100px">
+    <div class="themed-composition" style="min-width: 100px">
         <div class="header" :title="result">{{ title }}</div>
         <div>
             <div
@@ -8,14 +8,11 @@
                 class="item"
             >
                 <div class="item-top">
-                    <UiCheckbox v-if="shadcnDamageAnalysis" v-model="item.checked">{{ sourceName(item.name) }}</UiCheckbox>
-                    <el-checkbox v-else v-model="item.checked">{{ sourceName(item.name) }}</el-checkbox>
-<!--                    <span class="name">{{ sourceName(item.name) }}</span>-->
+                    <UiCheckbox v-model="item.checked">{{ sourceName(item.name) }}</UiCheckbox>
                 </div>
                 <div class="item-bottom">
-                    <UiNumberInput v-if="shadcnDamageAnalysis" :model-value="Number(formatValue(item.value))" step="any"
+                    <UiNumberInput :model-value="Number(formatValue(item.value))" step="any"
                         :aria-label="sourceName(item.name)" @update:model-value="item.value = $event" />
-                    <input v-else type="text" :value="formatValue(item.value)" @change="updateValue(item,$event)" class="input" />
                 </div>
             </div>
         </div>
@@ -23,7 +20,6 @@
 </template>
 
 <script>
-import { computed, inject } from 'vue'
 import artifacts from '@/assets/_gen_artifact'
 import {useI18n} from '@/i18n/i18n'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
@@ -44,18 +40,13 @@ export default {
     },
     setup() {
         const {ta} = useI18n()
-        const shadcnDamageAnalysis = computed(inject('isShadcnDamageAnalysis', () => false))
-        return {shadcnDamageAnalysis, sourceName(name) {
+        return {sourceName(name) {
             const source = artifactSources[name]
             return source ? `${ta(source.index)}${source.count}件套` : name
         }}
     },
     methods: {
         formatValue(value) { return String(Number(Number.parseFloat(value).toFixed(this.precision ?? 2))) },
-        updateValue(item,event) {
-            item.value = Number.parseFloat(event.target.value)
-            event.target.value = this.formatValue(item.value)
-        }
     },
     computed: {
         result() {

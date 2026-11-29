@@ -6,11 +6,11 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: boolean): void }>
 </script>
 
 <template>
-    <label v-if="shadcn" class="team-trigger-switch">
+    <label class="team-trigger-switch">
         <UiSwitch :model-value="modelValue === true" :aria-label="label" @update:model-value="emit('update:modelValue', $event)" />
         <span>{{ label }}</span>
     </label>
-    <el-switch v-else :model-value="modelValue" :active-text="label" @update:model-value="emit('update:modelValue', $event)" />
+
 </template>
 
 <style scoped>

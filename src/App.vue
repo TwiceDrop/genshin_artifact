@@ -1,13 +1,11 @@
 <template>
-    <!-- Element 组件自带的默认文字（暂无数据、无匹配数据等）跟随界面语言，原来没设置时一律是英文 -->
-    <el-config-provider :locale="elementLocale">
     <ContentShareDialog />
     <CalculationToaster />
     <ArtifactPromptDialog :controller="legacyArtifactShareDialogs" width="min(420px, calc(100vw - 32px))" />
     <main-page></main-page>
     <usage-stats-notice v-if="!migrationNoticePending" />
-    <OnboardingHubDialog />
-    <OnboardingOverlay />
+    <OnboardingHubDialog v-if="!migrationNoticePending" />
+    <OnboardingOverlay v-if="!migrationNoticePending" />
     <web-version-notice v-if="migrationNoticePending" @closed="migrationNoticePending = false" />
     <UiDialog v-model="updateVisible" title="发现新版本" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
         content-class="app-dialog release-update-dialog" focus-container hide-close prevent-outside
@@ -69,7 +67,6 @@
             </UiButton>
         </template>
     </UiDialog>
-    </el-config-provider>
 </template>
 
 <script setup>
@@ -77,10 +74,8 @@ import {onMounted, onBeforeUnmount, ref, computed, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {createPatchChecker, startPatchChecks} from '@/platform/patch-update.mjs'
 import {refreshPatchInfo} from '@/platform/patch-info.mjs'
-import {isNative} from '@/platform/native.mjs'
-import {shouldShowWebVersionNotice} from '@/platform/web-version.mjs'
+import {migrationNoticePending} from '@/router/router'
 import {ProgressIndicator, ProgressRoot, RadioGroupIndicator, RadioGroupItem, RadioGroupRoot} from 'radix-vue'
-import {elementLocale} from '@/i18n/element-locale'
 import {showCalculationNotice} from '@/store/calculation-history'
 import ContentShareDialog from '@/components/share/ContentShareDialog.vue'
 import CalculationToaster from '@/components/CalculationToaster.vue'
@@ -100,11 +95,6 @@ import {createReleaseCheckCoordinator, isAutomaticUpdateEnabled, setAutomaticUpd
     sourceUrl, getUpdatePlatform, probeUpdateSource,
     startUpdateDownload, getUpdateStatus, getResumableUpdateStatus, cancelUpdateDownload, installDownloadedUpdate} from '@/platform/release-update.mjs'
 
-const migrationNoticePending = ref(shouldShowWebVersionNotice({
-    development: process.env.NODE_ENV === 'development',
-    native: isNative,
-    tauri: window.__MONA_TAURI__ === true,
-}))
 const updateVisible = ref(false), availableRelease = ref(null), suppressAutomaticUpdates = ref(false)
 const platform = ref(null), sources = ref([]), otherSourcesVisible = ref(false)
 const otherSource = ref('github'), testing = ref(false), busy = ref(false), updateError = ref('')

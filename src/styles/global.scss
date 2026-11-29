@@ -5,7 +5,6 @@ body {
 
 * {
     //font-family: "Helvetica Neue",Helvetica,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;
-    /* el-drawer will have black outline when focused, use this to eliminate */
     outline: none;
 }
 
@@ -58,15 +57,6 @@ body {
     text-decoration: none;
 }
 
-
-.el-drawer__body {
-    overflow: auto;
-    /* overflow-x: auto; */
-}
-
-.el-drawer__container ::-webkit-scrollbar{
-    display: none;
-}
 
 .single-item {
     font-size: 12px;
@@ -166,14 +156,3 @@ body {
 //* {
 //    font-family: "Helvetica Neue",Helvetica,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","微软雅黑",Arial,sans-serif;
 //}
-@media only screen and (max-width: 992px) {
-    .el-message-box {
-        width: 98%!important;
-        max-width: 420px;
-    }
-
-    //.el-message {
-    //    width: 98vw!important;
-    //    max-width: 420px;
-    //}
-}

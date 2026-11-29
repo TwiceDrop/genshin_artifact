@@ -1,7 +1,8 @@
 <template>
-    <UiDialog v-model="visible" title="版本迁移通知" :width="deviceIsPC ? 'var(--app-dialog-width, 480px)' : 'var(--app-dialog-width, 92%)'"
-        top="var(--app-dialog-top)" content-class="app-dialog" focus-container hide-close @closed="onClosed">
-        <p class="web-version-notice">莫娜占卜铺正逐步迁移至本地程序版。请及时备份网页版中的全部数据，并将备份导入本地程序版。</p>
+    <UiDialog :model-value="visible" title="版本迁移通知" :width="deviceIsPC ? 'var(--app-dialog-width, 480px)' : 'var(--app-dialog-width, 92%)'"
+        top="var(--app-dialog-top)" content-class="app-dialog" focus-container hide-close prevent-outside
+        @escape-key-down="$event.preventDefault()" @closed="onClosed">
+        <p class="web-version-notice">莫娜占卜铺已迁移至本地程序版。请及时备份网页版中的全部数据，并将备份导入本地程序版。</p>
         <p class="web-version-notice">您可以通过登录莫娜占卜铺同步数据，或在设置页选择「导出数据」进行迁移。</p>
         <p class="web-version-notice">您可以点击下方按钮加入 QQ 群下载本地程序版，也可以前往 CNB 或 GitHub 下载。</p>
         <div class="web-version-links">
@@ -10,8 +11,8 @@
             <a class="github-link" href="https://github.com/TwiceDrop/genshin_artifact/releases" target="_blank" rel="noopener noreferrer">前往 GitHub 下载</a>
         </div>
         <template #footer>
-            <UiButton @click="openExportSettings">导出数据</UiButton>
-            <UiButton variant="primary" @click="visible = false">继续使用网页版</UiButton>
+            <UiButton @click="openPage({ name: 'setup', hash: '#export-data' })">导出数据</UiButton>
+            <UiButton variant="primary" @click="openPage({ name: 'login' })">登录</UiButton>
         </template>
     </UiDialog>
 </template>
@@ -26,20 +27,20 @@ import {deviceIsPC} from '@/utils/device'
 const emit = defineEmits(['closed'])
 const visible = ref(true)
 const router = useRouter()
-let exportRequested = false
+let destination
 
-function openExportSettings() {
-    exportRequested = true
+function openPage(target) {
+    destination = target
     visible.value = false
 }
 
 async function onClosed() {
     try {
-        if (!exportRequested) return
-        exportRequested = false
-        await router.push({ name: 'setup', hash: '#export-data' })
-        await nextTick()
-        document.getElementById('export-data')?.focus()
+        await router.push(destination)
+        if (destination.name === 'setup') {
+            await nextTick()
+            document.getElementById('export-data')?.focus()
+        }
     } finally {
         emit('closed')
     }

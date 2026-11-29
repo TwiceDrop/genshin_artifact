@@ -1,39 +1,6 @@
 import { titleDistance } from './ocr-name-match.mjs'
 import { slotLabels } from './artifact-screenshot.mjs'
 
-// The Genshin battle-record export puts a row of evenly spaced gold stars below
-// each artifact icon. Anchor to these rows, since the character header can vary in height.
-function findCards(canvas) {
-    const w = canvas.width, h = canvas.height
-    if (h < w * 2) return []
-    const pixels = canvas.getContext('2d').getImageData(0, 0, w, h).data
-    const cards = []
-    for (const offset of [0, .454]) {
-        let start = 0, stars = 0
-        for (let y = Math.floor(h / 3); y < h; y++) {
-            const runs = []
-            let begin = 0
-            for (let x = Math.floor(w * (.368 + offset)); x <= Math.ceil(w * (.465 + offset)); x++) {
-                const i = 4 * (y*w+x), gold = pixels[i] > 200 && pixels[i+1] > 150 && pixels[i+2] < 125
-                if (gold && !begin) begin = x
-                if (!gold && begin) {
-                    if (x-begin >= w*.0018 && x-begin <= w*.015) runs.push(begin)
-                    begin = 0
-                }
-            }
-            const row = runs.length >= 3 && runs.length <= 5 && runs.every((x,i) => !i || (x-runs[i-1] >= w*.012 && x-runs[i-1] <= w*.021))
-            if (row) {
-                if (!start) start = y
-                stars = Math.max(stars, runs.length)
-            } else if (start) {
-                if (y-start >= w*.0045) cards.push({offset, y:(start+y-1)/2, stars})
-                start = 0; stars = 0
-            }
-        }
-    }
-    return cards.sort((a,b) => Math.abs(a.y-b.y) < w*.015 ? a.offset-b.offset : a.y-b.y)
-}
-
 // Convert light or gold lettering on the blue card to dark text for the OCR worker.
 function field(canvas, x, y, width, height) {
     const out = document.createElement('canvas')
@@ -52,7 +19,7 @@ function field(canvas, x, y, width, height) {
 
 // Check the number of printed glyphs: adjacent narrow ones in the game's font
 // can collapse into a single character when the entire value is read as a word.
-async function readNumber(patch, reader, signal) {
+async function readNumber(patch, reader, signal, percentGlyphWidth) {
     const read = async image => (await reader.readLine(image)).trim().replace(/\s/g,'')
     const text = await read(patch)
     const w = patch.width, h = patch.height, pixels = patch.getContext('2d').getImageData(0,0,w,h).data
@@ -68,6 +35,13 @@ async function readNumber(patch, reader, signal) {
     if (!glyphs.length) return null
     if (glyphs.length === text.length && /^\d+(\.\d)?%?$/.test(text)) return text
     const tallest = Math.max(...glyphs.map(g => g.bottom-g.top+1))
+    const last = glyphs.at(-1)
+    if (percentGlyphWidth && /^\d+\.\d%$/.test(text) && glyphs.length + 1 === text.length && last.right-last.left+1 > tallest*1.3) {
+        // In this font the decimal digit can overlap the percent sign in the
+        // column projection. Split off the sign using its width-to-height ratio.
+        const right = last.right - Math.round(tallest * percentGlyphWidth)
+        glyphs.splice(-1, 1, {...last, right}, {...last, left:right+1})
+    }
     const chars = []
     let joinedDigits = false
     for (const [i,g] of glyphs.entries()) {
@@ -103,8 +77,7 @@ function identifyPiece(title, pieces) {
     return best && best.distance <= best.piece.name.length*.45 && second?.distance >= best.distance+2 ? best.piece : null
 }
 
-export async function readShareCards(canvas, reader, signal, sets, locale, tags) {
-    const cards = findCards(canvas)
+export async function readShareCards(canvas, reader, signal, {cards, layout}, {sets, locale, tags}) {
     if (!cards.length) return null
     const pieces = Object.entries(sets).flatMap(([setName,set]) => Object.keys(slotLabels)
         .filter(position => locale[set[position]?.text])
@@ -116,7 +89,7 @@ export async function readShareCards(canvas, reader, signal, sets, locale, tags)
         const text = await reader.readLine(patch)
         return text.normalize('NFKC').replace(/\s/g,'')
     }
-    const rows = [.072,.143,.212,.282,.351]
+    const {rows, cardHeight} = layout
     const headers = []
     await reader.configure('chi_sim', '')
     for (const card of cards) {
@@ -133,7 +106,7 @@ export async function readShareCards(canvas, reader, signal, sets, locale, tags)
         const lines = []
         for (const [i,row] of rows.entries()) {
             const patch = field(canvas,(card.offset+.325)*w,card.y+(row-.023)*w,.137*w,.046*w)
-            const reading = await readNumber(patch,reader,signal)
+            const reading = await readNumber(patch,reader,signal,layout.percentGlyphWidth)
             const num = reading?.match(/^(\d+(?:\.\d)?)(%?)$/)
             const label = labels[i]
             const found = Object.values(tags).filter(tag => label.includes(tag.chs.replace(/%$/,'')))
@@ -145,7 +118,7 @@ export async function readShareCards(canvas, reader, signal, sets, locale, tags)
         const [mainTag,...normalTags] = lines
         drafts.push({setName:piece?.setName || '',position:piece?.position || '',star:card.stars,
             level:level != null && Number(level)<=20 ? Number(level) : '', mainTag,normalTags,
-            region:{left:card.offset+.057,top:card.y/w-.09,width:.43,height:.49}})
+            region:{left:card.offset+.057,top:card.y/w-.09,width:.43,height:cardHeight}})
     }
     return drafts.length ? drafts : null
 }

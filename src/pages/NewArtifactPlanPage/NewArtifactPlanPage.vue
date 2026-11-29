@@ -2441,9 +2441,6 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 </script>
 
 <style lang="scss" scoped>
-@media(max-width:700px){
-   }
-
 .calc-content {
     container: single-calculator / inline-size;
     padding: clamp(10px, 1.3vw, 18px);
@@ -2452,7 +2449,6 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
     color: var(--cx-letter);
     font-family: system-ui, "Microsoft YaHei", sans-serif;
     font-variant-numeric: tabular-nums;
-    --el-component-size: 36px;
 }
 .card-heading, .card-actions, .panel-actions {
     display: flex;
@@ -2508,23 +2504,17 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 .weapon-picker-trigger img { width: 100%; height: 100%; object-fit: contain; }
 .weapon-picker-trigger:hover, .weapon-picker-trigger:focus-visible { background: var(--cx-step); border-color: var(--cx-gold); }
 .enemy-infusion { max-width: 560px; margin-bottom: 16px; container: enemy-infusion / inline-size; }
-.enemy-infusion :deep(.el-radio-group) { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); }
-.enemy-infusion :deep(.el-radio-button__inner) { display: block; width: 100%; box-sizing: border-box; padding-inline: 3px; }
-@container enemy-infusion (max-width: 410px) {
-    .enemy-infusion :deep(.el-radio-group) { grid-template-columns: repeat(4,minmax(0,1fr)); }
-}
 .enemy-infusion .common-title2 { margin-top: 0; }
 .calc-field > :last-child { width: 100%; min-width: 0; }
 .character-extra-config, .weapon-extra-config { margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--cx-step); }
 .weapon-extra-config { grid-template-columns: minmax(0, 1fr); }
-.card-actions :deep(.el-button-group), .artifact-tool :deep(.el-button-group) { display: flex; flex-wrap: wrap; gap: 6px; }
 .artifacts { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); grid-auto-rows: minmax(64px,auto); }
 @container single-gear (min-width: 555px) { .artifacts { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @container single-gear (min-width: 910px) { .artifacts { grid-template-columns: repeat(5,minmax(0,1fr)); } }
 .artifact-item-or-button { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .slot-name { color: var(--cx-dim); font-size: 14px; font-weight: 600; }
 .artifact-tool { margin: 14px 0 10px; display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
-.score-basis-button,.score-status{margin-left:auto}.score-error{color:var(--el-color-danger);overflow-wrap:anywhere}
+.score-basis-button,.score-status{margin-left:auto}.score-error{color:var(--cx-up);overflow-wrap:anywhere}
 .artifacts-card .artifact-comparison-controls { margin: 0; }
 .artifacts :deep(.artifact .up .buttons button) { margin-left: 3px; }
 .artifacts :deep(.artifact .down .sec-tag) { font-size: 13px; color: var(--cx-dim); }
@@ -2537,8 +2527,6 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 .attributes-body :deep(.attribute-item) { padding: 4px 0; line-height: 1.45; border-bottom: 1px solid var(--cx-step-2); }
 .attributes-body :deep(.attribute-item .title) { color: var(--cx-dim); font-weight: 500; }
 .attributes-body :deep(.attribute-item .value) { font-weight: 650; }
-@container single-weapon (max-width: 480px) {
-}
 @container single-calculator (max-width: 820px) {
     .calc-workspace { grid-template-columns: minmax(0,1fr); }
     .config-weapon { border-left: 0; padding: 16px 0 0; border-top: 1px solid var(--hairline); }
@@ -2550,15 +2538,14 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 
 .transformative-damage{margin-top:24px}.transformative-damage summary{cursor:pointer}
 .preset-menu { width: 360px; max-width: calc(100vw - 32px); }
-.preset-menu-filters { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--el-border-color-light); }
-.preset-menu-filters .el-select { flex: 1; min-width: 0; }
+.preset-menu-filters { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--cx-step-2); }
 .preset-menu-list { max-height: min(55vh, 480px); overflow-y: auto; }
 .manual-buff-source { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 8px 8px; color: var(--cx-dim); font-size: 12px; }
 .manual-buff-source :deep(.select-trigger) { min-width: min(130px, 100%); flex: 1; }
-.artifact-grade-summary{padding:4px 10px;background:var(--el-color-primary-light-9);border-radius:6px;color:var(--el-text-color-primary)}
-.artifact-grade-summary>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}.artifact-grade-summary strong{font-size:20px;color:var(--el-color-primary)}.artifact-grade-summary b{font-size:19px;color:var(--el-color-primary)}
-.artifact-piece-score{padding:7px 8px;border-top:1px solid var(--el-border-color-lighter);font-size:12px;color:var(--el-color-primary);display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.artifact-change-marker{display:inline-block;border-radius:3px;padding:2px 6px;background:var(--el-color-warning-light-9);color:var(--el-color-warning-dark-2);font-size:12px;line-height:1.4}
+.artifact-grade-summary{padding:4px 10px;background:var(--cx-step);border-radius:6px;color:var(--cx-letter)}
+.artifact-grade-summary>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px}.artifact-grade-summary strong{font-size:20px;color:var(--cx-gold)}.artifact-grade-summary b{font-size:19px;color:var(--cx-gold)}
+.artifact-piece-score{padding:7px 8px;border-top:1px solid var(--cx-step-2);font-size:12px;color:var(--cx-gold);display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.artifact-change-marker{display:inline-block;border-radius:3px;padding:2px 6px;background:var(--cx-step);color:var(--cx-gold);font-size:12px;line-height:1.4}
 /* 装备差异：换了的部位各一张小表；数值变多用 --cx-up、变少用 --cx-down（与伤害涨跌同色） */
 .artifact-diffs { display: grid; gap: 8px; margin-top: 12px; }
 .artifact-diff { padding: 10px 12px; border-radius: 12px; background: var(--cx-step); }
@@ -2637,7 +2624,7 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 
 
 .panel-range-error {
-    color: var(--el-color-danger);
+    color: var(--cx-up);
 }
 
 .common-description {

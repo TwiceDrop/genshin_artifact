@@ -7,6 +7,7 @@ import { computed, effectScope, nextTick, reactive, ref, shallowRef, watch } fro
 import { CloudGateway } from '../server/cloud.mjs'
 import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
 import { dslShareId, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
+import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
 
 const firstService = 'https://first.example.test'
 const secondService = 'https://second.example.test'
@@ -33,17 +34,21 @@ function load(path, modules, globals = {}) {
     return exports
 }
 
-function createGateway(platform, events) {
+function createGateway(platform, events, operation) {
     let saved = { url:firstService }
+    const storage = new Map()
+    const localStorage = { getItem:key => storage.get(key) ?? null, setItem:(key, value) => storage.set(key, value) }
+    events.localStorage = localStorage
     const reached = gate()
     const remote = gate()
     const delivery = gate()
+    const path = operation === 'catalog' ? 'v1/dsl-catalog/Amber' : 'v1/dsl-shares/' + shareId
     async function serve(url, headers) {
-        assert.equal(url, firstService + '/v1/dsl-shares/' + shareId)
+        assert.equal(url, firstService + '/' + path)
         assert.equal(headers.Authorization, undefined)
         reached.resolve()
         await remote.promise
-        return { document }
+        return operation === 'catalog' ? { character:'Amber', revision:3, entries:[{ id:shareId, document }] } : { document }
     }
     const desktop = new CloudGateway({
         sessionStore:{ get:async () => saved, upsert:async value => { saved=value } },
@@ -57,40 +62,50 @@ function createGateway(platform, events) {
         } },
         '../../server/cookie.mjs':{}, '../../server/cloud-config.mjs':{ withDefaultCloudUrl },
     }, { URL, Error })
-    const { cloudApi } = load('src/platform/cloud.mjs', {
+    const cloudFor = window => load('src/platform/cloud.mjs', {
         './native.mjs':{ isNative:platform === 'android' },
         './cloud-mobile.mjs':{ mobileCloudApi:async (...args) => {
             const result = await mobileCloudApi(...args)
-            if (args[0].startsWith('v1/dsl-shares/')) await delivery.promise
+            if (args[0] === path) await delivery.promise
             return result
         } },
-    }, { window:events, Event, Error, fetch:async (path, options) => {
+    }, { window, Event, Error, fetch:async (urlPath, options) => {
         const headers=options.headers, url=headers['X-Mona-Cloud-Url']
         const context=url ? { url:decodeURIComponent(url), userId:headers['X-Mona-Cloud-User'] } : undefined
-        const result=await desktop.handle(path.slice('/api/cloud'.length), options.method,
+        const result=await desktop.handle(urlPath.slice('/api/cloud'.length), options.method,
             options.body ? JSON.parse(options.body) : undefined, context)
-        if (path.includes('/v1/dsl-shares/')) await delivery.promise
+        if (urlPath.endsWith(path)) await delivery.promise
         return Response.json(result.data, { status:result.status })
     } })
     const changeServiceFromOutside = () => platform === 'android'
         ? mobileCloudApi('config', 'PUT', { url:secondService })
         : desktop.handle('/config', 'PUT', { url:secondService })
-    return { cloudApi, changeServiceFromOutside, reached, remote, delivery }
+    const otherWindow = new EventTarget()
+    otherWindow.localStorage = localStorage
+    const changeFromAnotherWindow = () => cloudFor(otherWindow).cloudApi('config', 'PUT', { url:secondService })
+    const changeOnlineUser = () => { saved = { ...saved, user:{ id:'other-user' } } }
+    return { ...cloudFor(events), changeServiceFromOutside, changeFromAnotherWindow, changeOnlineUser, reached, remote, delivery }
 }
 
-async function fixture(t, platform = 'windows') {
+async function fixture(t, platform = 'windows', operation = 'link') {
     const events = new EventTarget()
-    const gateway = createGateway(platform, events)
+    const gateway = createGateway(platform, events, operation)
     const account = { currentAccountId:ref(1), reloadGeneration:ref(0), applyingCloud:ref(false) }
     const rows = new Map([[1,[existing]],[2,[{ ...existing, id:'other', name:'另一个账号的手法' }]]])
-    const queued = gate(), committed = gate()
+    const queued = gate(), checked = gate(), committed = gate(), allowCheck = gate()
     const beforeWrite = gate(), finishMirror = gate()
-    const { listDslEntries, saveDslEntry } = load('src/store/dsl-library.ts', {
+    const { listDslEntries, saveDslEntry, updateDistributedDslEntries } = load('src/store/dsl-library.ts', {
         './backend':{
             getItem:async key => rows.get(Number(key.split('_').at(-1))),
-            async updateAccountItem(id, key, update) {
+            async updateAccountItem(id, key, update, confirmContext) {
                 assert.equal(key, 'mona_account_dsl_library_' + id)
                 queued.resolve()
+                if (confirmContext) {
+                    await allowCheck.promise
+                    const current = await confirmContext()
+                    checked.resolve()
+                    if (!current) return { entries:undefined }
+                }
                 await beforeWrite.promise
                 // This is the synchronous read/modify/write callback of the IndexedDB transaction.
                 const entries = update(rows.get(id))
@@ -104,17 +119,17 @@ async function fixture(t, platform = 'windows') {
     const { useDslManagement } = load('src/pages/dsl-management/useDslManagement.ts', {
         vue:{ computed, onActivated() {}, reactive, shallowRef, watch },
         '@vueuse/core':{ useMediaQuery:() => ref(false) },
-        '@/assets/character':{ characterData:{ Amber:{ name:'Amber' } } },
-        '@/assets/weapon':{}, '@/assets/buff':{}, '@/assets/target_function':{},
+        '@/assets/character':{ characterData:{ Amber:{ name:'Amber', weapon:'Bow' } } },
+        '@/assets/weapon':{ weaponByType:{ Bow:[{ name:'TestBow' }] } }, '@/assets/buff':{}, '@/assets/target_function':{},
         '@/i18n/i18n':{ useI18n:() => ({ ta:x => x }) },
         '@/composables/character':{ useCharacter:() => ({ characterName:ref('Amber') }) },
         '@/composables/enemy':{ newEnemyConfig:() => ({}) },
-        '@/utils/weapon':{}, '@/utils/common':{},
+        '@/utils/weapon':{}, '@/utils/common':{ deepCopy:value => JSON.parse(JSON.stringify(value)) },
         '@/import/character-summary.mjs':{ isPickerCharacter:() => true },
         '@/wasm/mona':{ useMona:async () => ({}) },
         '@/store/pinia/account':{ useAccountStore:() => account },
-        '@/platform/cloud.mjs':{ cloudApi:gateway.cloudApi }, '@/components/share/content-share.mjs':{},
-        '@/store/dsl-library':{ listDslEntries, saveDslEntry }, '@/algorithms/dsl-generator.mjs':{},
+        '@/platform/cloud.mjs':{ cloudApi:gateway.cloudApi, cloudContextRevision:gateway.cloudContextRevision }, '@/components/share/content-share.mjs':{},
+        '@/store/dsl-library':{ listDslEntries, saveDslEntry, updateDistributedDslEntries }, '@/algorithms/dsl-generator.mjs':{ generateDsl },
         '@/algorithms/dsl-library.mjs':{ dslShareId, validateDslDocument },
         './default-target-preview':{ defaultTargetPreview:() => ({ hits:[], source:'', language:'Rust' }) },
         '../../../beta-data/dsl-skill-names.json':{ Amber:[] },
@@ -123,14 +138,101 @@ async function fixture(t, platform = 'windows') {
     t.after(() => scope.stop())
     const vm = scope.run(useDslManagement)
     await nextTick()
-    vm.openLinkImport()
-    vm.shareLink = firstService + '/s/' + shareId
-    const importing = vm.importLink()
+    if (!operation) return {vm}
+    if (operation === 'link') {
+        vm.openLinkImport()
+        vm.shareLink = firstService + '/s/' + shareId
+    }
+    const importing = operation === 'catalog' ? vm.updateOnline() : vm.importLink()
     await gateway.reached.promise
-    return { ...gateway, vm, account, rows, importing, queued, committed, beforeWrite, finishMirror,
+    return { ...gateway, vm, account, rows, importing, queued, checked, allowCheck, committed, beforeWrite, finishMirror,
         finishRequest() { gateway.remote.resolve(); gateway.delivery.resolve() },
     }
 }
+
+test('editing an available BUFF leaves identical instances in existing named states alone', async t => {
+    const {vm} = await fixture(t, 'windows', false)
+    const buff = {name: 'BennettQ', config: {BennettQ: {base_atk: 800}}}
+    vm.openEdit({...existing, generator: {character: 'Amber', entries: [], states: [
+        {name: 'opening', buffs: [buff]}, {name: 'tail', buffs: [structuredClone(buff)]},
+    ]}})
+    vm.updateBuff(0, {base_atk: 900})
+
+    assert.equal(vm.availableBuffs[0].config.BennettQ.base_atk, 900)
+    assert.deepEqual(vm.draft.generator.states.map(state => state.buffs[0].config.BennettQ.base_atk), [800, 800])
+})
+
+for (const scenario of ['unchanged', 'service while queued', 'online user while queued', 'service in another window after check',
+    'account after check', 'same account reload after check']) {
+    test('online catalog write: ' + scenario, { timeout:3000 }, async t => {
+        const f = await fixture(t, 'windows', 'catalog')
+        f.finishRequest()
+        await f.queued.promise
+        if (scenario === 'service while queued') await f.changeServiceFromOutside()
+        if (scenario === 'online user while queued') f.changeOnlineUser()
+        f.allowCheck.resolve()
+        await f.checked.promise
+        if (scenario === 'service in another window after check') await f.changeFromAnotherWindow()
+        if (scenario === 'account after check') f.account.currentAccountId.value = 2
+        if (scenario === 'same account reload after check') f.account.reloadGeneration.value++
+        f.beforeWrite.resolve()
+        f.finishMirror.resolve()
+        await f.importing
+        const count = scenario === 'unchanged' ? 2 : 1
+        assert.equal(f.rows.get(1).length, count)
+        assert.equal(f.rows.get(2).length, 1)
+        assert.equal(f.vm.onlineStatus, scenario === 'unchanged' ? '已更新' : '')
+        assert.equal(f.vm.error, '')
+    })
+}
+
+test('switching to hand-written DSL carries across the latest generated source', async t => {
+    const {vm} = await fixture(t, 'windows', false)
+    for (const existingEntry of [false, true]) {
+        if (existingEntry) vm.openEdit({ ...existing, generator:{ character:'Amber', entries:[] } })
+        else vm.openNew()
+        vm.draft.generator.entries.push({ token:'Normal11', params:{}, infusion:'None', reaction:'normal',
+            value:'e', count:2, weight:1 })
+        const latest = generateDsl(vm.draft.generator)
+        vm.setEditorMode('source')
+        assert.equal(vm.draft.mode, 'source')
+        assert.equal(vm.draft.source, latest)
+        vm.draft.source = 'result = 42'
+        vm.setEditorMode('source')
+        assert.equal(vm.draft.source, 'result = 42')
+        vm.closeEditor()
+    }
+})
+
+test('viewing a saved target in the hand-written tab keeps its source account and role', async t => {
+    const { useSavedDslTarget } = load('src/pages/NewArtifactPlanPage/useSavedDslTarget.ts', {
+        vue: { computed, ref, shallowRef, watch },
+        '@/store/dsl-library': { listDslEntries: async () => [existing] },
+    })
+    for (const context of ['role', 'account']) {
+        const scope = effectScope()
+        t.after(() => scope.stop())
+        const options = { open:ref(true), character:ref('Amber'), accountId:ref(1),
+            reloadGeneration:ref(0), mode:ref('normal'), source:ref('') }
+        const target = scope.run(() => useSavedDslTarget(options))
+        target.optimizationTargetTab.value = 'saved'
+        await new Promise(setImmediate)
+        assert.equal(target.savedTargets.value[0]?.id, existing.id)
+        target.selectSavedTarget(existing.id)
+        target.optimizationTargetTab.value = 'dsl'
+        assert.equal(target.activeSavedTarget.value?.id, existing.id)
+        assert.equal(options.source.value, existing.source)
+        target.optimizationTargetTab.value = 'saved'
+        await new Promise(setImmediate)
+        assert.equal(target.savedTargetId.value, existing.id)
+        target.optimizationTargetTab.value = 'dsl'
+        if (context === 'role') options.character.value = 'Kaeya'
+        else options.accountId.value = 2
+        assert.equal(target.activeSavedTarget.value, null)
+        assert.equal(target.optimizationTargetTab.value, 'normal')
+        assert.equal(options.source.value, '')
+    }
+})
 
 for (const platform of ['windows', 'android']) {
     test('link import ignores an old service response after a queued service change on ' + platform, { timeout:3000 }, async t => {

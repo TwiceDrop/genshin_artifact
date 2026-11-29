@@ -1,17 +1,10 @@
 <template>
-    <div class="attribute-item" :class="{ 'calculator-attribute': shadcn }">
-        <UiHoverDetails v-if="shadcn" enabled :tap-label="title">
+    <div class="attribute-item calculator-attribute">
+        <UiHoverDetails enabled :tap-label="title">
             <template #trigger><button class="title stat-details-trigger" type="button">{{ title }}</button></template>
             <attribute-composition :composition="composition" :percentage="percentage" />
         </UiHoverDetails>
-        <el-tooltip v-else>
-            <span class="title">{{ title }}</span>
-            <template #content>
-<!--                <div slot="content">-->
-                    <attribute-composition :composition="composition" :percentage="percentage"></attribute-composition>
-<!--                </div>-->
-            </template>
-        </el-tooltip>
+
         <span class="value">
             <span v-if="comparison.before !== null" class="before-value">{{ comparison.before }} →</span>
             <span :class="comparison.direction">{{ comparison.current }}<span v-if="comparison.before !== null">（{{ comparison.delta }}）</span></span>

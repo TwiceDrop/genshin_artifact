@@ -56,9 +56,9 @@ Windows 安装器的简体中文界面使用 Inno Setup 社区翻译 `installer/
 
 ## 圣遗物截图识别
 
-开发页对单件截图进行备用识别时使用本地 [PP-OCRv6_tiny_det ONNX](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx/tree/2ba1506c0380b8f0b03dd142459aac66d4421f6c)（Apache-2.0）定位文字行。
+随包提供的 [PP-OCRv6_tiny_det ONNX](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx/tree/2ba1506c0380b8f0b03dd142459aac66d4421f6c)（Apache-2.0）用于定位文字行。
 
-开发页的米游社原神战绩分享图使用 [PP-OCRv6_tiny_rec ONNX](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/tree/2612ab37152ae0a677521bae4e1e3d4fb4cf7c30)（Apache-2.0）。`characters.json` 按模型 `inference.yml` 中的 CTC 字典顺序导出。模型、[ONNX Runtime Web 1.22.0](https://www.npmjs.com/package/onnxruntime-web/v/1.22.0) 的 WASM 运行时（MIT）及许可声明均保存在 `public/artifact-ocr/paddle-tiny/`。
+开发版和发布版的米游社及 HoYoLAB 原神战绩分享图均使用 [PP-OCRv6_tiny_rec ONNX](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/tree/2612ab37152ae0a677521bae4e1e3d4fb4cf7c30)（Apache-2.0）。`characters.json` 按模型 `inference.yml` 中的 CTC 字典顺序导出。模型、[ONNX Runtime Web 1.22.0](https://www.npmjs.com/package/onnxruntime-web/v/1.22.0) 的 WASM 运行时（MIT）及许可声明均保存在 `public/artifact-ocr/paddle-tiny/`。
 
 仓库在本机使用 [Tesseract.js 6.0.1](https://github.com/naptha/tesseract.js)、[tesseract.js-core 6.0.0](https://github.com/naptha/tesseract.js-core) 和 4.0.0_best_int 的 [chi_sim](https://www.npmjs.com/package/@tesseract.js-data/chi_sim) 与 [eng](https://www.npmjs.com/package/@tesseract.js-data/eng) 模型。浏览器脚本、LSTM 内核、语言模型、Apache-2.0 许可证及随包声明保存在 `public/artifact-ocr/`。
 

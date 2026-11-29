@@ -12,7 +12,7 @@ import { deepCopy, downloadString } from '@/utils/common'
 import { isPickerCharacter } from '@/import/character-summary.mjs'
 import { useMona } from '@/wasm/mona'
 import { useAccountStore } from '@/store/pinia/account'
-import { cloudApi } from '@/platform/cloud.mjs'
+import { cloudApi, cloudContextRevision } from '@/platform/cloud.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
 import { listDslEntries, removeDslEntry, saveDslEntry, updateDistributedDslEntries } from '@/store/dsl-library'
 import { generateDsl } from '@/algorithms/dsl-generator.mjs'
@@ -33,6 +33,17 @@ interface Editor {
     generator: IDslGeneratorState
     weapon: string
     buffs: DslNamedBuff[]
+}
+
+interface DslServiceContext {
+    url: string
+    userId?: string
+}
+
+interface DslOperationContext {
+    service: DslServiceContext
+    isCurrent: () => boolean
+    checkService: () => Promise<boolean>
 }
 
 interface ConfigField {
@@ -61,11 +72,10 @@ const defaultWeapon = (name: string): IWeapon => ({
 })
 const newEntryId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const hasWeaponOverrides = (generator: IDslGeneratorState | null) => generator?.states?.some(state => state.weapon) === true
-const buffIdentity = ({ name, config }: DslNamedBuff) => JSON.stringify([name, config])
-
 function generatorBuffs(generator: IDslGeneratorState | null): DslNamedBuff[] {
     const buffs = generator?.states?.flatMap(state => state.buffs) ?? []
-    return [...new Map(buffs.map(buff => [buffIdentity(buff), buff])).values()]
+    // Identical configurations can share a template in the available BUFF list.
+    return [...new Map(buffs.map(buff => [JSON.stringify([buff.name, buff.config]), buff])).values()]
 }
 
 export function useDslManagement() {
@@ -122,6 +132,7 @@ export function useDslManagement() {
         openNew,
         openEdit,
         closeEditor,
+        setEditorMode,
         save,
         askDelete,
         closeDelete,
@@ -218,6 +229,12 @@ export function useDslManagement() {
         vm.error = ''
     }
 
+    function setEditorMode(mode: Editor['mode']) {
+        const current = draft()
+        if (current.mode === 'generator' && mode === 'source') current.source = generateDsl(current.generator)
+        current.mode = mode
+    }
+
     function askDelete(entry: DslLibraryEntry) {
         vm.error = ''
         vm.deleteTarget = entry
@@ -285,10 +302,16 @@ export function useDslManagement() {
 
     function importFile(file: File) {
         return run(async id => {
+            const generation = account.reloadGeneration.value
+            const isCurrent = () => !account.applyingCloud.value && account.currentAccountId.value === id
+                && account.reloadGeneration.value === generation
             const raw = await file.text()
-            if (contextAccount !== id) return
+            if (!isCurrent()) return
             const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
-            await addImportedDocument(id, document)
+            const { DSLInterface } = await useMona()
+            if (!isCurrent()) return
+            DSLInterface.validateSource(document.source)
+            await addImportedDocument(id, document, isCurrent)
         })
     }
 
@@ -311,40 +334,50 @@ export function useDslManagement() {
         vm.shareLink = vm.error = ''
     }
 
-    function importLink() {
-        const link = vm.shareLink.trim()
-        const generation = account.reloadGeneration.value
-        return run(async accountId => {
+    function withDslService(action: (accountId: number, context: DslOperationContext) => Promise<void>) {
+        return run(async id => {
+            const revision = cloudContextRevision()
             let invalidated = false
             const invalidate = () => { invalidated = true }
             const isCurrent = () => {
-                if (account.applyingCloud.value || account.currentAccountId.value !== accountId
-                    || account.reloadGeneration.value !== generation) invalidate()
+                if (account.applyingCloud.value || account.currentAccountId.value !== id
+                    || cloudContextRevision() !== revision) invalidate()
                 return !invalidated
             }
 
+            const stop = watch([account.currentAccountId, account.reloadGeneration, account.applyingCloud], invalidate, { flush: 'sync' })
             window.addEventListener('mona-cloud-context-change', invalidate)
             try {
                 if (!isCurrent()) return
                 const config = await cloudApi('config')
                 if (!isCurrent()) return
-                const id = dslShareId(link, config.url)
-                const context = { url: config.url, userId: config.user?.id }
-                const result = await cloudApi('v1/dsl-shares/' + id, 'GET', undefined, context)
-                if (!isCurrent()) return
-                // A config write queued behind the share request can complete before this read.
-                const latest = await cloudApi('config')
-                if (!isCurrent() || latest.url !== context.url || latest.user?.id !== context.userId) return
-
-                const document: DslLibraryDocument = validateDslDocument(result.document, catalog.value)
-                if (await addImportedDocument(accountId, document, isCurrent)) {
-                    vm.linkImportOpen = false
-                    vm.shareLink = ''
+                const service = { url: config.url, userId: config.user?.id }
+                const checkService = async () => {
+                    if (!isCurrent()) return false
+                    const latest = await cloudApi('config')
+                    if (latest.url !== service.url || latest.user?.id !== service.userId) invalidate()
+                    return isCurrent()
                 }
+                await action(id, { service, isCurrent, checkService })
             } catch (error) {
                 if (isCurrent()) throw error
             } finally {
+                stop()
                 window.removeEventListener('mona-cloud-context-change', invalidate)
+            }
+        })
+    }
+
+    function importLink() {
+        const link = vm.shareLink.trim()
+        return withDslService(async (accountId, { service, isCurrent, checkService }) => {
+            const id = dslShareId(link, service.url)
+            const result = await cloudApi('v1/dsl-shares/' + id, 'GET', undefined, service)
+            if (!await checkService()) return
+            const document: DslLibraryDocument = validateDslDocument(result.document, catalog.value)
+            if (await addImportedDocument(accountId, document, isCurrent)) {
+                vm.linkImportOpen = false
+                vm.shareLink = ''
             }
         })
     }
@@ -357,15 +390,11 @@ export function useDslManagement() {
 
     function updateOnline() {
         const character = selectedRole()
-        const accountGeneration = account.reloadGeneration.value
         vm.onlineStatus = ''
-        return run(async id => {
-            const config = await cloudApi('config')
-            const context = { url: config.url, userId: config.user?.id }
-            const result = await cloudApi('v1/dsl-catalog/' + character, 'GET', undefined, context)
-            if (contextAccount !== id || accountGeneration !== account.reloadGeneration.value) return
-            const latest = await cloudApi('config')
-            if (latest.url !== context.url || contextAccount !== id || accountGeneration !== account.reloadGeneration.value) return
+        return withDslService(async (id, guard) => {
+            const { service, isCurrent } = guard
+            const result = await cloudApi('v1/dsl-catalog/' + character, 'GET', undefined, service)
+            if (!isCurrent()) return
             if (result.character !== character || !Number.isInteger(result.revision) || result.revision < 0 || !Array.isArray(result.entries)) {
                 throw new Error('DSL 发布版本或条目列表无效')
             }
@@ -376,10 +405,10 @@ export function useDslManagement() {
                     throw new Error('DSL 条目标识、角色或重复项无效')
                 }
                 ids.add(entry.id)
-                return { ...document, id: 'online:' + context.url + ':' + entry.id, distribution: { service: context.url, revision: result.revision } }
+                return { ...document, id: 'online:' + service.url + ':' + entry.id, distribution: { service: service.url, revision: result.revision } }
             })
-            const saved = await updateDistributedDslEntries(id, character, context.url, result.revision, entries)
-            if (acceptEntries(id, saved) && selectedRole() === character) vm.onlineStatus = '已更新'
+            const saved = await updateDistributedDslEntries(id, character, service.url, result.revision, entries, guard)
+            if (isCurrent() && acceptEntries(id, saved) && selectedRole() === character) vm.onlineStatus = '已更新'
         })
     }
 
@@ -414,12 +443,7 @@ export function useDslManagement() {
     function updateBuff(index: number, config: Record<string, unknown>) {
         const current = draft()
         const buff = current.buffs[index]
-        const before = buffIdentity(buff)
-        const next = { name: buff.name, config: { [buff.name]: config } }
-        current.buffs[index] = next
-        for (const state of current.generator.states ?? []) {
-            state.buffs = state.buffs.map(saved => buffIdentity(saved) === before ? deepCopy(next) : saved)
-        }
+        current.buffs[index] = { name: buff.name, config: { [buff.name]: config } }
     }
 
     return vm

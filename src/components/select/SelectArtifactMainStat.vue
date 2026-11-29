@@ -1,27 +1,10 @@
 <template>
-    <UiMultiSelect v-if="shadcn && props.multiple" :model-value="props.modelValue as ArtifactMainStatName[]"
+    <UiMultiSelect v-if="props.multiple" :model-value="props.modelValue as ArtifactMainStatName[]"
         :options="uiOptions" :label="props.placeholder" @update:model-value="emits('update:modelValue', $event as ArtifactMainStatName[])" />
-    <UiSelect v-else-if="shadcn" :model-value="(props.modelValue as ArtifactMainStatName | null) ?? undefined"
+    <UiSelect v-else :model-value="(props.modelValue as ArtifactMainStatName | null) ?? undefined"
         :options="uiOptions" :label="props.placeholder" :placeholder="props.placeholder"
         @update:model-value="emits('update:modelValue', $event as ArtifactMainStatName | 'any')" />
-    <el-select v-else
-        :model-value="props.modelValue"
-        @update:modelValue="emits('update:modelValue', $event)"
-        :multiple="props.multiple"
-        :placeholder="props.placeholder"
-    >
-        <el-option
-            v-if="props.includeAny"
-            :label="t('misc.any')"
-            value="any"
-        ></el-option>
-        <el-option
-            v-for="item in tagList"
-            :key="item.name"
-            :label="item.title"
-            :value="item.name"
-        ></el-option>
-    </el-select>
+
 </template>
 
 <script setup lang="ts">

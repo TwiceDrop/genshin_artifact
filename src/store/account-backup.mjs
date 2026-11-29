@@ -1,6 +1,7 @@
 import { mergeTeamDpsTaskFields, teamDpsTaskFieldsKey } from '../../beta-data/team-dps-library.mjs'
-import { profileDomains } from './profile-domains.mjs'
+import { backupDomains, profileDomains } from './profile-domains.mjs'
 import { historyKey } from '../algorithms/calculation-history.mjs'
+import { nextAccountId } from './account-storage.mjs'
 
 const format = 'mona-account-backup'
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -37,6 +38,7 @@ export function validateBackup(pack) {
         if (data.presets && Object.values(data.presets).some(p => !object(p) || !object(p.item))) invalid('角色预设')
         if (data.miyoushe?.entries !== undefined && !Array.isArray(data.miyoushe.entries)) invalid('UID 角色')
         if (data.teamDpsConfigurations && !Array.isArray(data.teamDpsConfigurations.entries)) invalid('轴库')
+        if (Object.hasOwn(data, 'dslLibrary') && data.dslLibrary !== null && !Array.isArray(data.dslLibrary)) invalid('dslLibrary')
         if (!id(history?.nextId) || !Array.isArray(history.records)) invalid('历史索引')
         const rows = new Set()
         for (const record of history.records) {
@@ -56,7 +58,7 @@ export async function captureBackup(get, appVersion, preferences) {
     const registry = stored(await get('mona_accounts'))
     if (!registry) throw new Error('本地账号列表尚未就绪')
     const accounts = await Promise.all(registry.allAccounts.map(async ({ id, name }) => {
-        const fields = await Promise.all(profileDomains.map(async ([field, type]) => {
+        const fields = await Promise.all(backupDomains.map(async ([field, type]) => {
             const [value, taskFields] = await Promise.all([get(accountKey(type, id)),
                 field === 'teamDpsTasks' ? get(teamDpsTaskFieldsKey(id)) : null])
             return [field, mergeTeamDpsTaskFields(stored(value), stored(taskFields)) ?? null]
@@ -86,20 +88,16 @@ export function backupCounts({ data, history }) {
 export function appendBackup(pack, registry, keys) {
     const receipt = 'mona_imported_backup_' + pack.backupId
     if (keys.includes(receipt)) throw new Error('这份备份已导入')
-    let lastId = 0
-    for (const account of registry.allAccounts) lastId = Math.max(lastId, account.id)
-    // Deleted accounts can leave axes or history behind. Never reuse those namespaces.
-    for (const key of keys) {
-        const match = /^mona_account_[a-z_]+_(\d+)(?:_\d+)?$/.exec(key)
-        if (match) lastId = Math.max(lastId, Number(match[1]))
-    }
+    const firstId = nextAccountId(registry, keys)
     const allAccounts = [...registry.allAccounts], entries = [], imported = []
     for (const account of pack.accounts) {
-        const target = ++lastId
+        const target = firstId + imported.length
         if (!id(target)) throw new Error('无法分配新的本地账号编号')
         allAccounts.push({ id: target, name: account.name })
         imported.push(target)
-        for (const [field, type] of profileDomains) entries.push([accountKey(type, target), account.data[field]])
+        for (const [field, type] of backupDomains) {
+            if (Object.hasOwn(account.data, field)) entries.push([accountKey(type, target), account.data[field]])
+        }
         const key = historyKey(target), rows = []
         for (const { row, detail } of account.history.records) {
             rows.push({ ...row, accountId: target })
@@ -107,6 +105,6 @@ export function appendBackup(pack, registry, keys) {
         }
         entries.push([key, { nextId: account.history.nextId, entries: rows }])
     }
-    entries.push(['mona_accounts', { ...registry, allAccounts }], [receipt, imported])
+    entries.push(['mona_accounts', { ...registry, allAccounts, lastAccountId: imported.at(-1) }], [receipt, imported])
     return entries
 }

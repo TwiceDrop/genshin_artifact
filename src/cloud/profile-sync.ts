@@ -34,11 +34,9 @@ const core = createProfileSync({
     storage: backend,
     capture,
     restore: (accountId: number, data: any, extra: [string, any][], guard: () => void) =>
-        applyCloudAccount(accountId, data.name, [...storageEntries(accountId, data), ...extra], false, guard),
+        applyCloudAccount(accountId, data.name, id => [...storageEntries(id, data), ...extra], guard),
     createLocal: async (data: any, entriesFor: (accountId: number) => [string, any][], guard: () => void) => {
-        await accountReady
-        const accountId = useAccountStore().reserveAccountId()
-        await applyCloudAccount(accountId, data.name, [...storageEntries(accountId, data), ...entriesFor(accountId)], true, guard)
+        await applyCloudAccount(null, data.name, id => [...storageEntries(id, data), ...entriesFor(id)], guard)
     },
     currentAccountId: () => useAccountStore().currentAccountId.value,
     accountNames,

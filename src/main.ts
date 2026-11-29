@@ -6,7 +6,6 @@ import "./styles/content-theme.css";
 import "./styles/global.scss";
 import "./styles/select.css";
 import './styles/mobile.scss'
-import 'element-plus/theme-chalk/display.css'
 
 import router from "./router/router"
 
@@ -25,14 +24,7 @@ declare global {
 
 async function mount() {
     const monaApp = createApp({
-        render: () => {
-            return h(App)
-        },
-        methods: {
-            message(msg: string) {
-                this.$message(msg)
-            }
-        }
+        render: () => h(App)
     })
 
     // i18n

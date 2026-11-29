@@ -1,5 +1,7 @@
 import localforage from "localforage"
 import { appendBackup, captureBackup } from './account-backup.mjs'
+import { accountOwnerId } from './account-storage.mjs'
+import { SYNC_KEY, LOCAL_GENERATIONS_KEY } from '@/cloud/profile-sync-core.mjs'
 
 const BACKEND_META_KEY = 'backend_meta'
 const BACKEND_VERSION = 1
@@ -7,6 +9,44 @@ const BACKEND_VERSION = 1
 export interface BackendMeta {
     version: number;
     lastModified: number;
+}
+
+export interface AccountRegistry {
+    currentAccountId: number
+    allAccounts: { id: number; name: string }[]
+    lastAccountId?: number
+}
+
+interface AccountMutation {
+    registry: AccountRegistry
+    entries?: [string, any][]
+    removals?: string[]
+}
+
+interface AccountMutationOptions {
+    scanKeys?: boolean
+    initialRegistry?: AccountRegistry
+    deletedId?: number
+    source?: string
+    beforeWrite?: () => void
+}
+
+interface LocalCloudBinding {
+    bindingId: string
+    localAccountId: number
+}
+
+interface LocalCloudMetadata {
+    bindings: LocalCloudBinding[]
+}
+
+const accountRegistryKey = 'mona_accounts'
+const stored = (value: any) => typeof value === 'string' ? JSON.parse(value) : value
+const withLiveBindings = (sync: LocalCloudMetadata, live: Set<number>) => ({
+    ...sync, bindings: sync.bindings.filter(binding => live.has(binding.localAccountId)),
+})
+class AccountRemovedError extends Error {
+    constructor(accountId: number) { super('本地账号不存在：' + accountId) }
 }
 
 function genMeta(): BackendMeta {
@@ -21,6 +61,16 @@ function requestValue<T>(request: IDBRequest<T>): Promise<T> {
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
     })
+}
+
+async function scanAccountKeys(store: IDBObjectStore, registry: AccountRegistry) {
+    const [keys, raw] = await Promise.all([requestValue(store.getAllKeys()), requestValue(store.get(SYNC_KEY))])
+    const sync: LocalCloudMetadata | undefined = stored(raw)
+    // Older installations may retain a local binding after its account was deleted.
+    for (const binding of sync?.bindings ?? []) {
+        registry.lastAccountId = Math.max(registry.lastAccountId ?? 0, binding.localAccountId)
+    }
+    return keys
 }
 
 async function openLocalDatabase() {
@@ -61,20 +111,78 @@ class LocalBackend {
         await localforage.setItem(BACKEND_META_KEY, meta)
     }
 
-    async batch(entries: [string, any][], removals: string[], meta: BackendMeta, beforeWrite: () => void = () => {}) {
+    private async writeTransaction<T>(write: (store: IDBObjectStore) => Promise<T>) {
         const { db, storeName } = await openLocalDatabase()
         try {
-            beforeWrite()
-            await new Promise<void>((resolve, reject) => {
-                const transaction = db.transaction(storeName, 'readwrite'), store = transaction.objectStore(storeName)
+            const transaction = db.transaction(storeName, 'readwrite')
+            const committed = new Promise<void>((resolve, reject) => {
                 transaction.oncomplete = () => resolve()
-                transaction.onabort = () => reject(transaction.error || new Error('云档案写入已中止'))
-                transaction.onerror = () => reject(transaction.error)
-                for (const key of removals) store.delete(key)
-                for (const [key, value] of entries) store.put(value, key)
-                store.put(meta, BACKEND_META_KEY)
+                transaction.onabort = () => reject(transaction.error || new Error('本地存储写入已中止'))
             })
+            let result: T
+            try { result = await write(transaction.objectStore(storeName)) }
+            catch (error) {
+                try { transaction.abort() } catch { /* A failed request may have already aborted the transaction. */ }
+                await committed.catch(() => {})
+                throw error
+            }
+            await committed
+            return result
         } finally { db.close() }
+    }
+
+    async batch(entries: [string, any][], removals: string[], meta: BackendMeta, beforeWrite?: () => void) {
+        return this.writeTransaction(async store => {
+            const accountIds = entries.map(([key]) => accountOwnerId(key)).filter((id): id is number => id !== undefined)
+            if (accountIds.length || entries.some(([key]) => key === SYNC_KEY)) {
+                const registry: AccountRegistry | null = stored(await requestValue(store.get(accountRegistryKey)))
+                const live = new Set(registry?.allAccounts.map(({ id }) => id))
+                for (const id of accountIds) if (!live.has(id)) throw new AccountRemovedError(id)
+                entries = entries.map(([key, value]) => [key, key === SYNC_KEY
+                    ? withLiveBindings(value, live) : value])
+            }
+            if (entries.some(([key]) => key === LOCAL_GENERATIONS_KEY)) {
+                const sync: LocalCloudMetadata | undefined = stored(await requestValue(store.get(SYNC_KEY)))
+                const bindingIds = new Set(sync?.bindings.map(binding => binding.bindingId))
+                entries = entries.map(([key, value]) => [key, key === LOCAL_GENERATIONS_KEY
+                    ? Object.fromEntries(Object.entries(value).filter(([id]) => bindingIds.has(id))) : value])
+            }
+            beforeWrite?.()
+            for (const key of removals) store.delete(key)
+            for (const [key, value] of entries) store.put(value, key)
+            store.put(meta, BACKEND_META_KEY)
+            return entries
+        })
+    }
+
+    async mutateAccounts(prepare: (registry: AccountRegistry, keys: IDBValidKey[], initializing: boolean) => AccountMutation,
+        meta: BackendMeta, { scanKeys, initialRegistry, deletedId, beforeWrite }: AccountMutationOptions) {
+        return this.writeTransaction(async store => {
+            const saved: AccountRegistry | undefined = stored(await requestValue(store.get(accountRegistryKey)))
+            const registry = saved ?? initialRegistry
+            if (!registry) throw new Error('本地账号列表尚未就绪')
+            const keys = scanKeys ? await scanAccountKeys(store, registry) : []
+            beforeWrite?.()
+            const { registry: next, entries: pending = [], removals = [] } = prepare(registry, keys, !saved)
+            const live = new Set(next.allAccounts.map(({ id }) => id))
+            const entries = pending.map(([key, value]): [string, any] => [key, key === SYNC_KEY ? withLiveBindings(value, live) : value])
+            const snapshot = JSON.parse(JSON.stringify(entries)) as [string, any][]
+            snapshot.push([accountRegistryKey, next])
+            if (deletedId !== undefined) {
+                const sync: LocalCloudMetadata | undefined = stored(await requestValue(store.get(SYNC_KEY)))
+                if (sync) {
+                    const removed = new Set(sync.bindings.filter(binding => binding.localAccountId === deletedId).map(binding => binding.bindingId))
+                    const generations = stored(await requestValue(store.get(LOCAL_GENERATIONS_KEY)))
+                    snapshot.push([SYNC_KEY, { ...sync, bindings: sync.bindings.filter(binding => !removed.has(binding.bindingId)) }])
+                    if (generations) snapshot.push([LOCAL_GENERATIONS_KEY,
+                        Object.fromEntries(Object.entries(generations).filter(([id]) => !removed.has(id)))])
+                }
+            }
+            for (const key of removals) store.delete(key)
+            for (const [key, value] of snapshot) store.put(value, key)
+            store.put(meta, BACKEND_META_KEY)
+            return { registry: next, entries: snapshot, removals }
+        })
     }
 
     async getMeta(): Promise<BackendMeta | null> {
@@ -119,8 +227,12 @@ class LocalBackend {
     }
 
     async setItem(key: string, value: any, meta: BackendMeta) {
+        if (accountOwnerId(key) !== undefined || key === SYNC_KEY || key === LOCAL_GENERATIONS_KEY) {
+            return this.batch([[key, value]], [], meta)
+        }
         await localforage.setItem(key, value)
         await localforage.setItem(BACKEND_META_KEY, meta)
+        return [[key, value]] as [string, any][]
     }
 
     async removeItem(key: string, meta: BackendMeta) {
@@ -362,12 +474,15 @@ class MixedBackend {
         return () => this.mutationListeners.delete(callback)
     }
 
-    private enqueue(keys: string[], action: () => Promise<void>, event: any) {
+    private enqueue(keys: string[], action: () => Promise<void>, event?: any) {
         const task = this.writeQueue.then(action)
         this.writeQueue = task.then(() => { for (const key of keys) this.writeErrors.delete(key) }, error => {
-            for (const key of keys) this.writeErrors.set(key, error)
+            for (const key of keys) {
+                if (error instanceof AccountRemovedError) this.writeErrors.delete(key)
+                else this.writeErrors.set(key, error)
+            }
         })
-        for (const callback of this.mutationListeners) callback(event)
+        if (event) for (const callback of this.mutationListeners) callback(event)
         return task
     }
     constructor(
@@ -432,9 +547,9 @@ class MixedBackend {
                     tx.onabort = () => reject(tx.error || new Error('导入事务已中止'))
                 })
                 try {
-                    const [raw, keys] = await Promise.all([requestValue(store.get('mona_accounts')), requestValue(store.getAllKeys())])
-                    const registry = typeof raw === 'string' ? JSON.parse(raw) : raw
+                    const registry = stored(await requestValue(store.get(accountRegistryKey)))
                     if (!registry) throw new Error('本地账号列表尚未就绪')
+                    const keys = await scanAccountKeys(store, registry)
                     entries = appendBackup(pack, registry, keys) as [string, any][]
                     for (const [key, value] of entries) store.put(value, key)
                     store.put(meta, BACKEND_META_KEY)
@@ -485,16 +600,39 @@ class MixedBackend {
         return await this.localBackend.getItem(key)
     }
 
+    async mutateAccounts(prepare: (registry: AccountRegistry, keys: IDBValidKey[], initializing: boolean) => AccountMutation, options: AccountMutationOptions = {}) {
+        let registry: AccountRegistry, mirrorError: unknown
+        await this.enqueue([], async () => {
+            await this.checkConsistency()
+            const meta = genMeta()
+            const result = await this.localBackend.mutateAccounts(prepare, meta, options)
+            registry = result.registry
+            for (const key of result.removals) this.writeErrors.delete(key)
+            const keys = [...result.entries.map(([key]) => key), ...result.removals]
+            for (const callback of this.mutationListeners) callback({
+                keys, entries: result.entries, source: options.source || 'local', deletedId: options.deletedId,
+            })
+            try { await this.mirror(result.entries, result.removals, meta) }
+            catch (error) { mirrorError = error }
+        })
+        return { registry: registry!, mirrorError }
+    }
+
     setItem(key: string, value: any, options: { source?: string } = {}) {
         const snapshot = JSON.parse(JSON.stringify(value))
         return this.setSnapshot(key, snapshot, options.source || 'local')
     }
 
-    async updateAccountItem<T>(accountId: number, key: string, update: (value: T | null) => T | undefined) {
+    async updateAccountItem<T>(accountId: number, key: string, update: (value: T | null) => T | undefined, confirmContext?: () => Promise<boolean>) {
         let next: T | undefined
         let mirrorError: unknown
+        let contextError: { cause: unknown } | undefined
         await this.enqueue([key], async () => {
             await this.checkConsistency()
+            if (confirmContext) {
+                try { if (!await confirmContext()) return }
+                catch (cause) { contextError = { cause }; return }
+            }
             const meta = genMeta()
             next = await this.localBackend.updateAccountItem(accountId, key, update, meta)
             if (next !== undefined) {
@@ -502,6 +640,7 @@ class MixedBackend {
                 catch (error) { mirrorError = error }
             }
         }, { keys: [key], source: 'local' })
+        if (contextError) throw contextError.cause
         return { entries: next, mirrorError }
     }
 
@@ -516,8 +655,8 @@ class MixedBackend {
             if (paint) await paint
             await this.checkConsistency()
             const meta = genMeta()
-            await this.localBackend.setItem(key, snapshot, meta)
-            await this.mirror([[key, snapshot]], [], meta)
+            const entries = await this.localBackend.setItem(key, snapshot, meta)
+            await this.mirror(entries, [], meta)
         }, { keys: [key], entries: [[key, snapshot]], source })
     }
 
@@ -536,8 +675,8 @@ class MixedBackend {
             await this.checkConsistency()
             options.beforeWrite?.()
             const meta = genMeta()
-            await this.localBackend.batch(snapshot, removals, meta, options.beforeWrite)
-            await this.mirror(snapshot, removals, meta)
+            const written = await this.localBackend.batch(snapshot, removals, meta, options.beforeWrite)
+            await this.mirror(written, removals, meta)
         }, { keys, entries: snapshot, source: options.source || 'local' })
     }
 

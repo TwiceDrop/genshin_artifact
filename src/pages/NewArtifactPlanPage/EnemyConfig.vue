@@ -1,5 +1,5 @@
 <template>
-    <div v-if="shadcn" class="enemy-fields" :class="{ 'enemy-row-layout': rowLayout }">
+    <div class="enemy-fields" :class="{ 'enemy-row-layout': rowLayout }">
         <div class="enemy-level">
             <span>{{ t('misc.lvl') }}</span>
             <TeamNumberInput v-if="rowLayout" :model-value="modelValue.level" :min="60" :max="120"
@@ -27,34 +27,7 @@
             </div>
         </div>
     </div>
-    <template v-else>
-    <div class="item">
-        <span class="title">{{ t("misc.lvl") }}</span>
-        <el-input-number
-            :model-value="modelValue.level"
-            @update:modelValue="handleInput('level', $event)"
-            :min="60"
-            :max="120"
-        ></el-input-number>
-    </div>
 
-    <div
-        v-for="ele in elements8"
-        :key="ele"
-        class="item"
-    >
-        <span class="title">{{ t("res", ele) }}</span>
-        <el-slider
-            :model-value="modelValue[resNameMap[ele]]"
-            @update:modelValue="handleInput(ele, $event)"
-            class="input"
-            :min="-1"
-            :max="1"
-            :step="0.1"
-            :show-input="true"
-        ></el-slider>
-    </div>
-    </template>
 </template>
 
 <script>

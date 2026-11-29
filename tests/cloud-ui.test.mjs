@@ -10,7 +10,7 @@ const { JSDOM } = require('jsdom')
 // 合成数据。云端和本机网关用内存模拟；加解密用真实的 WebCrypto，验证页面只把密文和派生密钥交出去。
 test('cookie vault panel encrypts Cookies before upload, unlocks with the passphrase on a new device and re-encrypts on passphrase change', async () => {
     const dom = new JSDOM('<html><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1/online-account', pretendToBeVisual: true })
-    for (const key of ['window', 'document', 'DocumentFragment', 'HTMLElement', 'SVGElement', 'Element', 'Node', 'MutationObserver', 'getComputedStyle', 'Event', 'MouseEvent']) globalThis[key] = typeof dom.window[key] === 'function' && key === 'getComputedStyle' ? dom.window[key].bind(dom.window) : dom.window[key]
+    for (const key of ['window', 'document', 'DocumentFragment', 'HTMLElement', 'HTMLInputElement', 'SVGElement', 'Element', 'Node', 'NodeFilter', 'MutationObserver', 'getComputedStyle', 'Event', 'CustomEvent', 'MouseEvent']) globalThis[key] = typeof dom.window[key] === 'function' && key === 'getComputedStyle' ? dom.window[key].bind(dom.window) : dom.window[key]
     globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
     globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window)
     globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window)
@@ -52,13 +52,14 @@ test('cookie vault panel encrypts Cookies before upload, unlocks with the passph
         '@/platform/cloud.mjs': { cloudApi },
         '@/platform/mys-api.mjs': { mysApi },
         '@/import/uid-import-session': {
-            bindCookieRole: async (roles, accountId, assertCurrent) => {
+            bindCookieRole: async (roles, accountId, assertCurrent, _beforeBinding, dialogs) => {
                 assert.equal(roles[0].nickname, '合成角色')
                 assert.equal(accountId, currentAccountId.value)
                 assertCurrent()
+                await dialogs.confirm('合成导入确认', '选择要保存的原神 UID', { confirmButtonText: '确定', cancelButtonText: '取消' })
                 return '123456789'
             },
-            cancelledImport: () => false,
+            cancelledImport: error => error === 'cancel' || error === 'close',
         },
         '@/store/pinia/account': { useAccountStore: () => ({ currentAccountId }) },
         '@/cloud/online-user.mjs': { setOnlineUser },
@@ -103,12 +104,27 @@ test('cookie vault panel encrypts Cookies before upload, unlocks with the passph
         assert.equal(alert(), ''); assert.ok(storedKey)
         const imported = []
         window.addEventListener('mona-cloud-cookie-imported', event => imported.push(event.detail))
-        await click('导入本机')
+        const importButton = button('导入本机')
+        async function openImport() {
+            importButton.click()
+            for (let i = 0; i < 200 && !document.querySelector('[role="dialog"]'); i++) {
+                await new Promise(resolve => setTimeout(resolve, 5))
+            }
+            assert.match(document.querySelector('[role="dialog"]')?.textContent ?? '', /选择要保存的原神 UID/)
+        }
+        await openImport()
+        await click('取消')
+        assert.equal(imported.length, 0)
+        assert.equal(document.activeElement, importButton)
+        await openImport()
+        await click('确定')
         assert.equal(imported.length, 1)
+        assert.equal(document.activeElement, importButton)
         assert.equal(imported[0].account.id, imported[0].accounts[0].id)
         assert.equal(imported[0].uid, '123456789')
         assert.equal(JSON.stringify(imported).includes('synthetic-read-token'), false)
-        assert.deepEqual(mysCalls, [{ path: 'accounts', method: 'POST', body: { cookie: localCookie, platform: 'miyoushe', source: 'cloud-vault' } }])
+        const importCall = { path: 'accounts', method: 'POST', body: { cookie: localCookie, platform: 'miyoushe', source: 'cloud-vault' } }
+        assert.deepEqual(mysCalls, [importCall, importCall])
 
         // 修改解密密码：409 时什么都不改；成功后云端密文换成新密钥加密
         const oldKey = structuredClone(storedKey)

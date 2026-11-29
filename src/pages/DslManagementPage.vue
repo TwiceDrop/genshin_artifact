@@ -112,6 +112,7 @@
         </div>
       </li>
     </ul>
+    <UiEmpty v-else-if="!vm.loading" class="cx-panel" data-tour="dsl.list" />
 
     <UiDialog
       v-if="pageActive"
@@ -181,21 +182,23 @@
               <div class="dsl-radios">
                 <label class="dsl-radio">
                   <input
-                    v-model="vm.draft.mode"
+                    :checked="vm.draft.mode === 'source'"
                     type="radio"
                     name="dsl-draft-mode"
                     value="source"
                     :disabled="vm.busy"
+                    @change="vm.setEditorMode('source')"
                   />
                   <span>MONA-DSL</span>
                 </label>
                 <label class="dsl-radio">
                   <input
-                    v-model="vm.draft.mode"
+                    :checked="vm.draft.mode === 'generator'"
                     type="radio"
                     name="dsl-draft-mode"
                     value="generator"
                     :disabled="vm.busy"
+                    @change="vm.setEditorMode('generator')"
                   />
                   <span>DSL 生成器</span>
                 </label>
@@ -291,6 +294,7 @@ import { computed, onActivated, onDeactivated, ref, watch } from 'vue'
 import { useI18n } from '@/i18n/i18n'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import DslGenerator from './NewArtifactPlanPage/DslGenerator.vue'
 import CharacterAvatarPicker from '@/components/select/CharacterAvatarPicker.vue'
 import DslInputs from './dsl-management/DslInputs.vue'

@@ -34,9 +34,9 @@ test('every page route that is not a redirect has a usage feature', () => {
     }
 })
 
-test('every page feature points at a page route in the router', () => {
+test('every current page feature points at a page route in the router', () => {
     const pages = new Set(routeRecords().filter(r => !r.redirect).map(r => r.path))
-    for (const feature of listUsageFeatures().filter(f => f.category === 'page'))
+    for (const feature of listUsageFeatures().filter(f => f.route))
         assert.ok(pages.has(feature.route), `${feature.id} points at ${feature.route}, which is not a page route`)
 })
 
@@ -47,11 +47,18 @@ test('feature ids are unique and every feature is complete', () => {
         assert.match(f.id, /^(page|action)\.[a-z][a-z0-9-]*$/)
         assert.equal(f.id.split('.')[0], f.category)
         assert.ok(f.name.trim(), `${f.id} has no name`)
-        if (f.category === 'page') assert.match(f.route, /^\//)
-        else assert.equal(f.route, undefined)
+        if (f.route) assert.match(f.route, /^\//)
+        if (f.category === 'action') assert.equal(f.route, undefined)
     }
-    assert.equal(features.filter(f => f.category === 'page').length, 14)
+    assert.equal(features.filter(f => f.category === 'page').length, 15)
     assert.equal(features.filter(f => f.category === 'action').length, 15)
+})
+
+test('removed pages keep their feature IDs for older uploads', () => {
+    const legacy = listUsageFeatures().filter(f => f.category === 'page' && !f.route)
+    assert.deepEqual(legacy.map(f => f.id), ['page.presets', 'page.playground'])
+    assert.equal(usageFeatureIdForRoute('/presets'), undefined)
+    assert.equal(usageFeatureIdForRoute('/playground'), undefined)
 })
 
 test('lookups return nothing for unknown ids and routes, and the registry cannot be changed', () => {

@@ -42,7 +42,8 @@ export function useSavedDslTarget({ open, character, accountId, reloadGeneration
             if (tab === 'saved') {
                 browsingSavedTargets.value = true
             } else {
-                forgetSavedTarget()
+                browsingSavedTargets.value = false
+                if (tab !== 'dsl') selected.value = null
                 mode.value = tab
             }
         },

@@ -105,7 +105,6 @@ test('the calculator BUFF picker stays open through consecutive additions in eve
     let childState, pickerState
     const character = component('src/components/select/CharacterBuffGroups.vue', {
         vue, 'radix-vue': radix,
-        'element-plus': { ElButton: button, ElCollapse: wrapper, ElCollapseItem: wrapper, ElInputNumber: wrapper },
         '@/assets/buff': { buffData }, '@/assets/_gen_character': { default: { Mona: { element: 'Hydro', nameLocale: 'Mona' } } },
         '@/assets/character': { characterByElement: { Hydro: [] } },
         '@/assets/element-icons': { default: { Hydro: 'hydro.png' } },
@@ -129,8 +128,7 @@ test('the calculator BUFF picker stays open through consecutive additions in eve
         selectedNames: state.buffs.value.map(buff => buff.name),
         onSelect: (...args) => { pendingSelection = handleSelectBuff(...args) },
     }) })
-    app.component('el-input', searchInput)
-    for (const name of ['el-tabs', 'el-tab-pane', 'el-select', 'el-option', 'el-tag', 'el-empty', 'i-ep-arrow-down']) app.component(name, wrapper)
+    app.component('i-ep-arrow-down', wrapper)
     const root = { children: [] }
     app.mount(root)
     nodes(root).find(node => node.type === 'input').props.onInput({ target: { value: 'Sample' } })

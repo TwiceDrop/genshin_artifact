@@ -208,6 +208,5 @@ html[data-color-mode="dark"] .buff-bar:hover::after{filter:brightness(1.9)}
 .skill-hit span:nth-child(2){color:var(--cx-letter)}
 .block-properties{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px}
 .block-properties label{display:flex;align-items:center;gap:8px;color:var(--cx-dim);font-size:12px}
-.block-properties .el-input-number{width:125px}
 button:focus-visible{outline:2px solid var(--cx-gold);outline-offset:2px}
 </style>

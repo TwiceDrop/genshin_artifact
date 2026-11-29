@@ -1,16 +1,16 @@
 <template>
     <div>
-        <div class="filters" :class="{ 'shadcn-filters': shadcn }">
+        <div class="filters shadcn-filters">
 <!--            <span>主词条：</span>-->
             <select-artifact-main-stat
                 v-model="filterMainTag"
-                :shadcn="shadcn"
+                :shadcn="true"
                 placeholder="主词条"
             ></select-artifact-main-stat>
 <!--            <span>套装：</span>-->
             <select-artifact-set
                 v-model="filterArtifactSetName"
-                :shadcn="shadcn"
+                :shadcn="true"
                 any-option
                 placeholder="套装"
             ></select-artifact-set>
@@ -26,11 +26,10 @@
             ></artifact-card>
         </UiHoverPreview>
         <div v-show="artifactListDisplayed.length === 0" class="no-artifacts">
-            <UiEmpty v-if="shadcn" />
-            <el-empty v-else />
+            <UiEmpty />
         </div>
 
-        <PaginationRoot v-if="shadcn" v-model:page="currentPage" :items-per-page="PAGE_SIZE"
+        <PaginationRoot v-model:page="currentPage" :items-per-page="PAGE_SIZE"
             :total="artifactListFiltered.length" :disabled="!artifactListFiltered.length" :sibling-count="1" show-edges>
             <PaginationList v-slot="{ items }" class="artifact-picker-pages">
                 <PaginationPrev as-child><UiButton size="small" :aria-label="locale === 'en' ? 'Previous page' : '上一页'"><i-ep-arrow-left aria-hidden="true" /></UiButton></PaginationPrev>
@@ -39,18 +38,10 @@
                         <UiButton size="small">{{ item.value }}</UiButton>
                     </PaginationListItem>
                     <PaginationEllipsis v-else :index="index">…</PaginationEllipsis>
-                </template>
+</template>
                 <PaginationNext as-child><UiButton size="small" :aria-label="locale === 'en' ? 'Next page' : '下一页'"><i-ep-arrow-right aria-hidden="true" /></UiButton></PaginationNext>
             </PaginationList>
         </PaginationRoot>
-        <el-pagination
-            v-else
-            v-model:current-page="currentPage"
-            :page-size="PAGE_SIZE"
-            :total="artifactListFiltered.length"
-            layout="prev, pager, next"
-            :small="!deviceIsPC"
-        ></el-pagination>
     </div>
 </template>
 
@@ -128,7 +119,7 @@ const artifactListFiltered = computed((): IArtifact[] => {
 // pager
 const currentPage = toRef(pickerState, 'page')
 watch(() => artifactListFiltered.value.length, total => {
-    if (props.shadcn) currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(total / PAGE_SIZE)))
+    currentPage.value = Math.min(currentPage.value, Math.max(1, Math.ceil(total / PAGE_SIZE)))
 }, { immediate: true })
 
 const artifactListDisplayed = computed(() => {
@@ -197,9 +188,6 @@ const { locale } = useI18n()
 
 @media only screen and (max-width: 992px) {
     .filters {
-        .el-select {
-            width: 100%;
-        }
         :deep(.select-trigger) {
             width: 100%;
         }

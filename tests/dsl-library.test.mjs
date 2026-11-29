@@ -90,6 +90,20 @@ test('malformed JSON, a new format version and unsupported record data report th
     assert.throws(restore, /命名状态配置无效/)
 })
 
+test('file source syntax uses the MONA parser without requiring an equipment or character context', () => {
+    const validate = (source, character = 'Amber') => {
+        const doc = importDslDocument(exportDslDocument({ ...fixture(), character, source }), catalog)
+        return api.DSLInterface.validateSource(doc.source)
+    }
+    assert.doesNotThrow(() => validate('// 保留原始源码\r\nresult = 25\r\n'))
+    assert.doesNotThrow(() => validate('dmg hit = LumineCryo.E1\nresult = hit.normal.e', 'LumineCryo'))
+    assert.doesNotThrow(() => validate('state active = { buffs: [] }\ndmg hit = Amber.Charged2 @active\nresult = hit.normal.e'))
+    assert.throws(() => validate('result ='), /1:9/)
+    assert.throws(() => validate('result = 1\nresult ='), /2:9/)
+    assert.throws(() => validate('state active = { buffs: [] }\ndmg hit = Amber.Charged2 @active\nresult ='), /3:9/)
+    assert.throws(() => validate('dmg hit = Amber.Charged2 @missing\nresult = hit.normal.e'), /未声明的状态 missing/)
+})
+
 test('DSL share import uses only a public id from the configured service', () => {
     const host = 'https://mona.example.test'
     const id = '10203040-1234-1234-1234-123412341234'

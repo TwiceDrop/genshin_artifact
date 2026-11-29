@@ -180,6 +180,18 @@ export default {
 
         // add artifact dialog
         newArt: "添加圣遗物",
+        selectSubstat: "选择词条",
+        totalRolls: "总档位",
+        rollTier: "档位",
+        rollsOnLine: "{count} 次",
+        addRoll: "增加副词条",
+        removeRoll: "减少副词条",
+        randomSubstats: "随机词条",
+        randomRolls: "随机次数",
+        conflictingSubstats: "副词条不能重复或与主词条相同",
+        badRollValue: "该数值无法由合法档位组成",
+        badSubstatCount: "副词条数量不符（已录入 {count} / 需要 {required} 条）",
+        badRollBudget: "总档位与当前副词条数量、星级或等级不符",
         dup: "检测到已有相同圣遗物，是否继续？",
     },
     kumiPage: {

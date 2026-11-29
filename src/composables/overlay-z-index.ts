@@ -1,12 +1,12 @@
 import { ref, watch, type WatchSource } from 'vue'
-import { useZIndex } from 'element-plus'
+
+let overlayZIndex = 2000
 
 export function useOverlayZIndex(open: WatchSource<boolean>) {
-    const { nextZIndex } = useZIndex()
     const zIndex = ref<number>()
-    // Portalled Radix overlays and Element Plus dialogs share opening order.
+    // Portalled overlays share opening order across component types.
     watch(open, visible => {
-        if (visible) zIndex.value = nextZIndex()
+        if (visible) zIndex.value = ++overlayZIndex
     }, { immediate: true })
     return zIndex
 }

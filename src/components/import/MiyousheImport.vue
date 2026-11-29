@@ -26,7 +26,7 @@
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openScreenshot" :disabled="busy">
                             <span class="add-source-icon"><i-ep-picture /></span>
-                            <span class="add-source-label">识图导入<small>米游社原神战绩分享图</small></span>
+                            <span class="add-source-label">识图导入<small>米游社 / HoYoLAB 原神战绩分享图</small></span>
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openAction('file')" :disabled="busy">
                             <span class="add-source-icon"><i-ep-folder-opened /></span>
@@ -367,7 +367,7 @@ async function save(snapshot, accountId, source = snapshot.source === 'hoyolab' 
         if (disposed || run !== generation || accounts.currentAccountId.value !== accountId) throw new Error('同步已取消或莫娜账号已切换，数据未写入')
     }
     const session = uidImportSession(accountId, checkActive, importPrompt.value)
-    result.value = await saveGameSnapshot(snapshot, accountId, source, checkActive, preserveEquipped, session)
+    result.value = await saveGameSnapshot(snapshot, source, session, preserveEquipped)
 }
 async function bindCookieUid(accountId, run) {
     try {

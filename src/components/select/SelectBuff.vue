@@ -1,6 +1,6 @@
 <template>
     <div class="select-buff-root">
-        <template v-if="shadcn">
+
             <UiSearchInput v-model="searchString" class="buff-search-input" :placeholder="t('misc.search')" />
             <TabsRoot v-model="activeTab" class="buff-selection">
                 <TabsList class="buff-tab-list" aria-label="BUFF">
@@ -18,52 +18,9 @@
                                 <span v-if="buff.description" class="buff-description" v-html="buff.description" />
                             </span>
                         </UiButton>
-                    </template>
+</template>
                 </TabsContent>
             </TabsRoot>
-        </template>
-        <template v-else>
-        <el-input
-            v-model="searchString"
-            class="buff-search-input"
-            :placeholder="t('misc.search')"
-            clearable
-        >
-            <template #prefix>
-                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="M20 20l-3.5-3.5" />
-                </svg>
-            </template>
-        </el-input>
-        <el-tabs v-model="activeTab" class="buff-tabs">
-            <template
-                v-for="genre in genres"
-                :key="genre"
-            >
-                <el-tab-pane
-                    :label="t('buffGenre', genre)"
-                    :name="genre"
-                    class="tab-pane mona-scroll"
-                >
-                    <character-buff-groups v-if="genre === 'Character'" :buffs="buffsFlatWithLocale" :search="searchString" :preferred-uid="preferredUid" :selected-names="selectedNames" @select="(name, options) => emits('select', name, options)" />
-                    <div
-                        v-else
-                        v-for="buff in buffByGenre[genre]"
-                        :key="buff.name"
-                        class="buff-item"
-                        @click="handleClick(buff.name)"
-                    >
-                        <img :src="buff.badge" class="buff-image" loading="lazy">
-                        <div class="detail-right">
-                            <p class="buff-name">{{ buff.title }}</p>
-                            <p v-if="buff.description" class="buff-description" v-html="buff.description"></p>
-                        </div>
-                    </div>
-                </el-tab-pane>
-            </template>
-        </el-tabs>
-        </template>
     </div>
 </template>
 

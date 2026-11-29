@@ -29,9 +29,7 @@ html[data-color-mode] .team-configurations .dps-card {
     border-radius: var(--cx-radius);
 }
 
-html[data-color-mode] .team-configurations .setting-field > label,
-html[data-color-mode] .team-configurations .el-form-item__label,
-html[data-color-mode] .team-dps-dialog .el-form-item__label {
+html[data-color-mode] .team-configurations .setting-field > label {
     color: var(--cx-dim);
 }
 
@@ -106,48 +104,6 @@ html[data-color-mode] .team-configurations .panel-stats dd {
 
 html[data-color-mode] .team-configurations .action-effect,
 html[data-color-mode] .team-configurations .timeline-toolbar span {
-    color: var(--cx-dim);
-}
-
-/* Element Plus 控件 */
-html[data-color-mode] .team-configurations .el-slider__runway {
-    background: var(--cx-step-2);
-}
-
-html[data-color-mode] .team-configurations .el-slider__bar {
-    background: var(--cx-gold);
-}
-
-html[data-color-mode] .team-configurations .el-slider__button {
-    background: var(--cx-gold);
-    border-color: var(--cx-gold);
-    box-shadow: none;
-}
-
-html[data-color-mode] .team-configurations .el-input-number__decrease,
-html[data-color-mode] .team-configurations .el-input-number__increase,
-html[data-color-mode] .team-dps-dialog .el-input-number__decrease,
-html[data-color-mode] .team-dps-dialog .el-input-number__increase {
-    background: var(--cx-step);
-    color: var(--cx-dim);
-}
-
-html[data-color-mode] .team-configurations .el-table,
-html[data-color-mode] .team-dps-dialog .el-table {
-    --el-table-bg-color: var(--cx-card);
-    --el-table-tr-bg-color: var(--cx-card);
-    --el-table-header-bg-color: var(--cx-step);
-    --el-table-row-hover-bg-color: var(--cx-step-2);
-    --el-table-border-color: var(--cx-step-2);
-    --el-table-text-color: var(--cx-letter);
-    --el-table-header-text-color: var(--cx-dim);
-}
-
-html[data-color-mode] .team-configurations .el-collapse-item__header {
-    color: var(--cx-letter);
-}
-
-html[data-color-mode] .team-configurations .el-collapse-item__content {
     color: var(--cx-dim);
 }
 

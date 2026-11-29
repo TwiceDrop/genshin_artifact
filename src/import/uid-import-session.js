@@ -1,5 +1,4 @@
 import { h, nextTick, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import backend from '@/store/backend'
@@ -43,9 +42,7 @@ async function importDestination(accounts, uid, currentUid, origin, dialogs) {
             match = matches.find(m => String(m.account.id) === value)
         }
         const options = matches.map(m => ({ value: String(m.account.id), label: m.account.name }))
-        const AccountSelect = () => dialogs === ElMessageBox
-            ? h('select', { 'aria-label': label, onChange: e => selectAccount(e.target.value) }, options.map(o => h('option', { value: o.value }, o.label)))
-            : h(UiSelect, { label, modelValue: selectedAccount.value, options, 'onUpdate:modelValue': selectAccount })
+        const AccountSelect = () => h(UiSelect, { label, modelValue: selectedAccount.value, options, 'onUpdate:modelValue': selectAccount })
         const picker = matches.length === 1 ? '本地账户「' + match.account.name + '」已保存 UID ' + uid + '。'
             : h('div', ['多个本地账户已保存 UID ' + uid + '。', h(AccountSelect)])
         try {
@@ -78,9 +75,8 @@ async function review(groups, dialogs) {
             if (value) kept.delete(group)
             else kept.add(group)
         }
-        const ReviewCheckbox = () => dialogs === ElMessageBox
-            ? h('label', [h('input', { type: 'checkbox', checked: checked.value, onChange: e => selectGroup(e.target.checked) }), ' ' + names])
-            : h(UiCheckbox, { 'modelValue': checked.value, 'onUpdate:modelValue': selectGroup }, { default: () => names })
+        const ReviewCheckbox = () => h(UiCheckbox,
+            { modelValue: checked.value, 'onUpdate:modelValue': selectGroup }, { default: () => names })
         return h('div', { style: { marginBottom: '10px' } }, [
             h(ReviewCheckbox),
             h('div', { style: { marginLeft: '22px' } }, [
@@ -99,7 +95,7 @@ async function review(groups, dialogs) {
     return kept
 }
 
-export async function bindCookieRole(roles, accountId, checkActive, beforeBinding, dialogs = ElMessageBox) {
+export async function bindCookieRole(roles, accountId, checkActive, beforeBinding, dialogs) {
     if (!roles?.length) return ''
     await accountReady
     const session = uidImportSession(accountId, checkActive, dialogs)
@@ -113,10 +109,8 @@ export async function bindCookieRole(roles, accountId, checkActive, beforeBindin
         const value = ref(uid)
         const label = '原神 UID'
         const options = roles.map(role => ({ value: String(role.uid), label: [role.nickname, role.uid].filter(Boolean).join(' · ') }))
-        const RoleSelect = () => dialogs === ElMessageBox
-            ? h('select', { 'aria-label': label, onChange: e => { value.value = e.target.value } },
-                options.map(o => h('option', { value: o.value }, o.label)))
-            : h(UiSelect, { label, modelValue: value.value, options, 'onUpdate:modelValue': selected => { value.value = selected } })
+        const RoleSelect = () => h(UiSelect,
+            { label, modelValue: value.value, options, 'onUpdate:modelValue': selected => { value.value = selected } })
         await dialogs.confirm(h(RoleSelect),
             '选择要保存的原神 UID', { confirmButtonText: '确定', cancelButtonText: '取消' })
         uid = value.value
@@ -125,7 +119,7 @@ export async function bindCookieRole(roles, accountId, checkActive, beforeBindin
     return uid
 }
 
-export function uidImportSession(accountId, checkActive = () => {}, dialogs = ElMessageBox) {
+export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
     let expected = accountId
     const accounts = useAccountStore()
     const check = () => {

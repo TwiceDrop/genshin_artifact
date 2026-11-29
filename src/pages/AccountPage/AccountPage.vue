@@ -1,54 +1,10 @@
 <template>
     <div class="account-page cx-scope">
-<!--        <el-dialog-->
-<!--            :title="t('accountPage.chooseSyncBase')"-->
-<!--            width="30%"-->
-<!--            v-model="showSyncDialog"-->
-<!--            @closed="handleSyncDialogClosed"-->
-<!--        >-->
-<!--            <div>-->
-<!--                <el-button-->
-<!--                    @click="selectSyncType('local')"-->
-<!--                >-->
-<!--                    {{ t('accountPage.browserBase') }} ( {{ t('accountPage.lastModifiedAt') + new Date(localLastModified).toLocaleString()}} )-->
-<!--                </el-button>-->
-<!--            </div>-->
-<!--            <div style="margin-top: 10px;">-->
-<!--                <el-button-->
-<!--                @click="selectSyncType('file')"-->
-<!--                >-->
-<!--                    {{ t('accountPage.fileBase') }} ( {{ t('accountPage.lastModifiedAt') + new Date(fileLastModified).toLocaleString()}} )-->
-<!--                </el-button>-->
-<!--            </div>-->
-<!--        </el-dialog>-->
-
-<!--        <div class="top-things">-->
-<!--            <el-row>-->
-<!--                <el-col :span="6">-->
-<!--                    <span>{{ t('accountPage.title') }}</span>-->
-<!--                </el-col>-->
-<!--                <el-col :span="18">-->
-<!--                    <div style="float: right">-->
-<!--                        <el-button-->
-<!--                            type="primary"-->
-
-<!--                            :icon="IconEpSort"-->
-<!--                            :disabled="accountStore.syncStatus.value !== 'no sync'"-->
-<!--                            @click="handleSync"-->
-<!--                        >-->
-<!--                            {{ t('accountPage', accountStore.syncStatus.value === 'no sync' ? 'syncButton' : 'syncedButton') }}-->
-<!--                        </el-button>-->
-<!--                    </div>-->
-<!--                </el-col>-->
-<!--            </el-row>-->
-<!--            <el-divider></el-divider>-->
-<!--        </div>-->
-
         <header class="account-bar" data-tour="account.header">
             <h2>{{ t('nav.account') }} <PageGuideButton guide-id="detail-account-sync" /></h2>
             <span class="account-actions">
                 <button v-if="onlineUser.ready && !onlineUser.user" type="button" class="account-login" @click="router.push({ name: 'login' })"><icon-ep-user aria-hidden="true" />登录在线账号</button>
-                <button type="button" class="account-add" @click="addAccount"><icon-ep-plus aria-hidden="true" />{{ t('accountPage.addAccount') }}</button>
+                <button type="button" class="account-add" @click="handleAddAccount"><icon-ep-plus aria-hidden="true" />{{ t('accountPage.addAccount') }}</button>
             </span>
         </header>
 
@@ -93,9 +49,7 @@
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
 import UiConfirmPopover from "@/components/ui/UiConfirmPopover.vue"
 import UiLoadingOverlay from "@/components/ui/UiLoadingOverlay.vue"
-import { ElMessage } from "element-plus"
 import ClickEditLabel from "@c/misc/ClickEditLabel"
-import IconEpSort from "~icons/ep/sort"
 import {useI18n} from "@/i18n/i18n"
 import {useRouter} from "vue-router"
 import {onlineUser} from "@/cloud/online-user.mjs"
@@ -104,8 +58,8 @@ import IconEpPlus from "~icons/ep/plus"
 import IconEpCircleCheckFilled from "~icons/ep/circle-check-filled"
 import IconEpDelete from "~icons/ep/delete"
 
-import { useAccountStore, deleteAccount, changeAccount, reload } from "@/store/pinia/account"
-import storeBackend, { BackendMeta } from "@/store/backend"
+import { useAccountStore, addAccount, deleteAccount, changeAccount, changeAccountName } from "@/store/pinia/account"
+import { showCalculationNotice } from "@/store/calculation-history"
 
 // i18n
 const { t } = useI18n()
@@ -114,14 +68,17 @@ const accountStore = useAccountStore()
 const router = useRouter()
 const loadingMessage = ref('')
 
-function addAccount() {
-    accountStore.addAccount(t('accountPage.newAccountName'))
+async function handleAddAccount() {
+    try { await addAccount(t('accountPage.newAccountName')) }
+    catch (error) { showCalculationNotice('error', String(error)) }
 }
 
 async function handleDeleteAccount(id: number) {
     loadingMessage.value = t('accountPage.deletingAccount')
     try {
         await deleteAccount(id)
+    } catch (error) {
+        showCalculationNotice('error', String(error))
     } finally {
         loadingMessage.value = ''
     }
@@ -134,76 +91,20 @@ async function handleChangeAccount(id: number) {
     loadingMessage.value = t('accountPage.switchingAccount')
     try {
         await changeAccount(id)
+    } catch (error) {
+        showCalculationNotice('error', String(error))
     } finally {
         loadingMessage.value = ''
     }
 }
 
-function handleChangeName(id: number, oldName: string, newName: string) {
+async function handleChangeName(id: number, oldName: string, newName: string) {
     if (newName !== oldName && newName !== '') {
-        accountStore.changeAccountName(id, newName)
+        try { await changeAccountName(id, newName) }
+        catch (error) { showCalculationNotice('error', String(error)) }
     }
 }
 
-
-const showSyncDialog = ref(false)
-const localLastModified = ref(0)
-const fileLastModified = ref(0)
-const selectSyncType = ref<((t: 'local' | 'file') => void) | null>(null)
-const handleSyncDialogClosed = ref<(() => void) | null>(null)
-
-function querySyncType(localMeta: BackendMeta | null, fileMeta: BackendMeta | null) {
-    return new Promise<string>((resolve, reject) => {
-        if (!fileMeta) {
-            resolve('local')
-            return
-        }
-        if (!localMeta) {
-            resolve('')
-            return
-        }
-        if (localMeta.lastModified === fileMeta.lastModified) {
-            resolve('')
-            return
-        }
-        localLastModified.value = localMeta.lastModified
-        fileLastModified.value = fileMeta.lastModified
-        let resolved = false
-        selectSyncType.value = (type) => {
-            resolved = true
-            showSyncDialog.value = false
-            resolve(type)
-        };
-        handleSyncDialogClosed.value = () => {
-            if (!resolved) {
-                storeBackend.disconnectFileBackend()
-                reject(new Error(t('accountPage.cancelSyncing')))
-            }
-        }
-        showSyncDialog.value = true
-    })
-}
-
-async function handleSync() {
-    const metas = await storeBackend.prompt()
-    if (!metas) {
-        // alert(t('accountPage.cancelSyncing'))
-        // ElMessage.error(t('accountPage.cancelSyncing'))  // TODO: not work
-        return
-    }
-    let type: string
-    try {
-        type = await querySyncType(metas[0], metas[1])
-    } catch (err) {
-        storeBackend.disconnectFileBackend()
-        // alert(t('accountPage.cancelSyncing'))
-        ElMessage.error({ message: t('accountPage.cancelSyncing') })
-        return
-    }
-    await storeBackend.sync(type)
-    await reload()
-    accountStore.syncStatus.value = 'synced'
-}
 
 </script>
 

@@ -7,24 +7,22 @@
                 <span>{{ option.summary.weapon }}</span>
                 <span>{{ option.summary.talents }}</span>
             </button>
-            <component :is="shadcn ? UiPopover : ElPopover"
-                v-bind="shadcn ? { open: openGear === option.key, label: option.choice.name + ' · 圣遗物' } : legacyPreview"
+            <UiPopover :open="openGear === option.key" :label="option.choice.name + ' · 圣遗物'"
                 @update:open="openGear = $event ? option.key : null">
-                <template #[previewSlot]>
+                <template #trigger>
                     <button type="button" class="gear-preview"><span>圣遗物</span> · {{ option.sets }}</button>
-                </template>
+</template>
                 <strong>{{ option.choice.name }} · 圣遗物</strong>
                 <div class="preset-gear" tabindex="0" :aria-label="option.choice.name + '的圣遗物'">
                     <ArtifactPiecePreview v-for="position in POSITIONS" :key="position" :position="position"
                         :item="option.pieces[position]" :highlight-tags="highlightedTags" />
                 </div>
-            </component>
+            </UiPopover>
         </article>
     </div>
 </template>
 <script setup>
 import { computed, ref } from 'vue'
-import { ElPopover } from 'element-plus'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import { useArtifactStore } from '@/store/pinia/artifact'
 import { presetForRosterLoadout } from '@/import/roster-equipment.mjs'
@@ -39,13 +37,8 @@ import artifacts from '@/assets/_gen_artifact'
 import locale from '@/i18n/generated/zh-cn.json'
 
 const props = defineProps({ entry: { type: Object, required: true }, shadcn: Boolean })
-const previewSlot = computed(() => props.shadcn ? 'trigger' : 'reference')
 const emit = defineEmits(['select'])
 const openGear = ref(null)
-const legacyPreview = {
-    placement: 'bottom-start', trigger: ['hover', 'focus', 'click'], persistent: false,
-    width: 'min(640px, 92vw)', showAfter: 100, popperClass: 'cx-scope preset-gear-popover',
-}
 const { ta } = useI18n()
 const inventory = useArtifactStore()
 const highlightedTags = computed(() => characterArtifactHighlights(props.entry.characterName))

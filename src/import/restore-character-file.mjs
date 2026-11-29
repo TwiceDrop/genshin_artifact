@@ -1,4 +1,3 @@
-import { ElMessageBox } from 'element-plus'
 import { goodRosterSnapshot, validateGoodRoster } from '@/import/good-roster.mjs'
 import { convertGoodArtifacts } from '@/import/good'
 import characters from '@/assets/_gen_character'
@@ -49,10 +48,10 @@ async function travelerForGood(file, uid, entries, dialogs) {
     return input.value === '空' ? 'Aether' : 'Lumine'
 }
 
-export async function restoreCharacterFile(file, accountId, checkAccount, dialogs = ElMessageBox) {
+export async function restoreCharacterFile(file, accountId, checkAccount, dialogs) {
     const store = useMiyousheStore()
     const session = uidImportSession(accountId, checkAccount, dialogs)
-    const save = snapshot => saveGameSnapshot(snapshot, accountId, file.name, checkAccount, false, session)
+    const save = snapshot => saveGameSnapshot(snapshot, file.name, session)
     if (file.size > 50 * 1024 * 1024) throw new Error('文件超过 50 MB')
     const raw = JSON.parse(await file.text())
     if (isRolePresetFile(raw)) {

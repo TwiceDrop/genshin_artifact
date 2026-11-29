@@ -47,9 +47,23 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         if(activeJob?.accountId===accountId)throw busyError();
         await flush(accountId);
         if(activeJob?.accountId===accountId)throw busyError();
+        clearAccount(accountId);
+    }
+    function clearAccount(accountId){
         loads.delete(accountId);delete state.accounts[accountId];
         const prefix=`${historyKey(accountId)}_`;
         for(const key of details.keys())if(key.startsWith(prefix))details.delete(key);
+    }
+    async function removeAccount(accountId){
+        const job=activeJob;
+        if(job?.accountId===accountId){
+            job.controller.abort();
+            await Promise.allSettled([job.promise]);
+        }
+        await Promise.allSettled([loads.get(accountId)]);
+        await writes.get(accountId);
+        clearAccount(accountId);
+        writes.delete(accountId);storageErrors.delete(accountId);dirtySyncIds.delete(accountId);
     }
     async function exportSync(accountId){
         await load(accountId);await flush(accountId);
@@ -139,5 +153,5 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         return job;
     }
     function cancel(accountId,id){if(activeJob?.accountId===accountId&&activeJob.id===id)activeJob.controller.abort();}
-    return {load,read,start,cancel,flush,invalidate,exportSync,importSync};
+    return {load,read,start,cancel,flush,invalidate,removeAccount,exportSync,importSync};
 }

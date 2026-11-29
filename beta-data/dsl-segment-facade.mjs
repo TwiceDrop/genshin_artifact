@@ -2,6 +2,7 @@ import {normalizeBonusInput} from './interface-contracts.mjs';
 import {assertNoExplicitDamagePanel} from './lunar-context-facade.mjs';
 import {searchSegmentBuilds} from './dsl-segment-search.mjs';
 import {parseSegmentDsl} from './dsl-segment-source.mjs';
+import {assertDirectReactionDsl} from './direct-reaction-scope.mjs';
 import {prepareDslSegmentTarget} from './dsl-segment-target.mjs';
 import {rollValue, STATS} from '../src/algorithms/stat-gain/curve.mjs';
 
@@ -33,7 +34,7 @@ function segmentedSource(target) {
     return target?.use_dsl === true ? target.dsl_source : null;
 }
 
-export function withDslSegmentTargets(api, SegmentExpression, metadata) {
+export function withDslSegmentTargets(api, SegmentExpression, validateDslSyntax, metadata) {
     function prepare(source, parsed, input) {
         assertNoExplicitDamagePanel(input);
         return prepareDslSegmentTarget(api, SegmentExpression, metadata, source, parsed, input);
@@ -50,6 +51,11 @@ export function withDslSegmentTargets(api, SegmentExpression, metadata) {
 
     const methods = {
         DSLInterface: {
+            validateSource(source) {
+                assertDirectReactionDsl(source);
+                const parsed = parseSegmentDsl(source);
+                validateDslSyntax(parsed ? parsed.expressionSource : source);
+            },
             run(source, input, artifacts) {
                 try {
                     const parsed = parseSegmentDsl(source);

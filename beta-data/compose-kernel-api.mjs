@@ -29,7 +29,7 @@ export function originalApiFromBindings(bindings) {
 // core: exports of the effect-bridge kernel instance; extension: the initialised extension kernel module.
 // overlay: optional content-patch data that replaces entries of `data` (see data-overlay.mjs); every entry
 // reaches the data through this function, so the overlay is applied here and nowhere else.
-export function composeKernelApi({rawOriginal, core, extension, SegmentExpression, data: packaged, overlay}) {
+export function composeKernelApi({rawOriginal, core, extension, SegmentExpression, validateDslSyntax, data: packaged, overlay}) {
     const data = applyDataOverlay(packaged, overlay);
     const original = withLegacyEffectBridge(withLegacyEnemyBridge(rawOriginal, core), core);
     const base = createFacade(original, extension, data.vodyanitsa, data.support, data.characters);
@@ -39,7 +39,7 @@ export function composeKernelApi({rawOriginal, core, extension, SegmentExpressio
     const api = withInterfaceContracts(withDirectReactionScope(withLunarDamageContexts(withLumineTraveler(withHybridTeamOptimization(
         createExpandedWeaponsFacade(createPreview7201Facade(strengthened, extension), original, extension))))));
     const panelApi = withDamagePanelRangeOptimization(api, validateCandidates);
-    return {api: SegmentExpression ? withDslSegmentTargets(panelApi, SegmentExpression, {
+    return {api: SegmentExpression ? withDslSegmentTargets(panelApi, SegmentExpression, validateDslSyntax, {
         characters: data.characters, weapons, skillNames: data.skillNames,
     }) : panelApi, original};
 }

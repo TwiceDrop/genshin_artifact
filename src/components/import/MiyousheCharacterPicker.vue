@@ -50,7 +50,7 @@
                     <template v-if="manage">
                         <UiButton size="small" :disabled="!visibleEntries.length" @click="toggleVisible">{{ allChecked ? '取消全选' : '全选' }}</UiButton>
                         <UiButton size="small" variant="danger" :disabled="!checked.length" @click="requestRemoval(checked)">删除 {{ checked.length }}</UiButton>
-                    </template>
+</template>
                 </div>
                 <CharacterElementFilter v-model="element" />
                 <div class="character-picker-list">
@@ -77,14 +77,11 @@
                 </div>
             </div>
         </component>
-        <UiDialog v-if="!roster && shadcn" :model-value="!!choosingFor" @update:model-value="open => { if (!open) choosingFor = null }"
+        <UiDialog v-if="!roster" :model-value="!!choosingFor" @update:model-value="open => { if (!open) choosingFor = null }"
             title="使用哪一套预设计算？" width="min(720px, 94vw)">
             <CharacterPresetOptions v-if="choosingFor" shadcn :entry="choosingFor" @select="applyChoice" />
         </UiDialog>
-        <el-dialog v-else-if="!roster" :model-value="!!choosingFor" @update:model-value="open => { if (!open) choosingFor = null }"
-            title="使用哪一套预设计算？" width="min(720px, 94vw)" custom-class="cx-scope viewport-dialog" append-to-body destroy-on-close>
-            <CharacterPresetOptions v-if="choosingFor" :entry="choosingFor" @select="applyChoice" />
-        </el-dialog>
+
         <UiDialog v-if="roster" v-model="confirmOpen" title="删除角色" width="400px">
             <p>删除{{ removal.length === 1 ? '「' + removal[0].label + '」' : '选中的 ' + removal.length + ' 名角色' }}？已穿戴的圣遗物会留在该 UID 的仓库中。</p>
             <p>{{ removal.length === 1 ? '该角色' : '所选角色' }}的所有预设都会删除。</p>

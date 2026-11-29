@@ -1,7 +1,7 @@
 import { normalizeSyncSettings, hasDisabledProfileFields, mergeForUpload, mergeForDownload } from './sync-categories.mjs'
 
 export const SYNC_KEY = 'mona_cloud_profiles_v1'
-const LOCAL_GENERATIONS_KEY = 'mona_cloud_profiles_local_generations_v1'
+export const LOCAL_GENERATIONS_KEY = 'mona_cloud_profiles_local_generations_v1'
 const clone = value => JSON.parse(JSON.stringify(value))
 const contextKey = context => context ? `${context.url}\n${context.userId}` : ''
 const changed = () => Object.assign(new Error('在线身份或本地档案已变化，请重新同步'), { code: 'CLOUD_CONTEXT_CHANGED' })
@@ -171,6 +171,14 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
         for (const binding of [...visible()]) await syncBinding(binding, scope)
     }
     function mutation(event) {
+        if (event.deletedId !== undefined) {
+            mutationSequence++
+            metadata.bindings = metadata.bindings.filter(binding => binding.localAccountId !== event.deletedId)
+            const accountEntry = event.entries.find(([key]) => key === 'mona_accounts')
+            names = Object.fromEntries(accountEntry[1].allAccounts.map(account => [account.id, account.name]))
+            visible()
+            return
+        }
         if (event.source !== 'local') { if (event.keys.includes('mona_accounts')) names = accountNames(); return }
         mutationSequence++
         const ids = new Set(event.keys.map(key => domainPattern.exec(key)?.[2]).filter(Boolean).map(Number))

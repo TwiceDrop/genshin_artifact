@@ -1,33 +1,11 @@
 <template>
 <!-- use :key to force rerender, or there will be a bug   -->
-    <div v-if="props.shadcn" :key="props.characterName" class="skill-select">
+    <div :key="props.characterName" class="skill-select">
         <span class="skill-prefix" aria-hidden="true">{{ t('misc.skill') }}</span>
         <UiSelect :label="t('misc.skill')" :model-value="String(props.modelValue)" :options="skillOptions"
             @update:model-value="emits('update:modelValue', Number($event))" />
     </div>
-    <el-select v-else
-        :model-value="props.modelValue"
-        @update:modelValue="emits('update:modelValue', $event)"
-        :key="props.characterName"
-    >
-        <template #prefix>
-            <span>{{ t("misc.skill") }}</span>
-        </template>
 
-        <el-option-group
-            v-for="group in skillGroups"
-            :key="group.title"
-            :label="group.title"
-        >
-            <el-option
-                v-for="item in group.items"
-                :key="item.index.toString()"
-                :label="item.label"
-                :value="item.index"
-            >
-            </el-option>
-        </el-option-group>
-    </el-select>
 </template>
 
 <script setup lang="ts">

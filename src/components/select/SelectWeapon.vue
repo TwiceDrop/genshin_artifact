@@ -1,71 +1,18 @@
 <template>
-    <el-select
-        :model-value="modelValue"
-        @update:modelValue="$emit('update:modelValue', $event)"
-        :placeholder="t('misc.weapon')"
-    >
-        <el-option
-            v-for="weapon in weaponList"
-            :key="weapon.name"
-            :value="weapon.name"
-            :label="ta(weapon.nameLocale)"
-        >
-            <div class="option-item">
-                <img :src="weapon.url">
-                <span :style="{ color: getColor(weapon.star) }">{{ ta(weapon.nameLocale) }}</span>
-            </div>
-        </el-option>
-        
-    </el-select>
+    <UiSelect :model-value="modelValue" :label="t('misc.weapon')" :placeholder="t('misc.weapon')"
+        :options="options" @update:model-value="$emit('update:modelValue', $event)" />
 </template>
 
-<script>
-import { weaponByType } from "@weapon";
-import qualityColors from "@const/quality_colors";
-import {useI18n} from "@/i18n/i18n";
+<script setup>
+import { computed } from 'vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import { weaponByType } from '@weapon'
+import { useI18n } from '@/i18n/i18n'
 
-export default {
-    name: "SelectWeapon",
-    props: {
-        type: {
-            default: "Bow",
-        },
-        modelValue: {},
-    },
-    emits: ["update:modelValue"],
-    computed: {
-        weaponList() {
-            return weaponByType[this.type] ?? []
-        }
-    },
-    methods: {
-        getColor(star) {
-            return qualityColors[star - 1];
-        }
-    },
-    setup() {
-        const { t, ta } = useI18n()
-
-        return {
-            t, ta
-        }
-    }
-}
+const props = defineProps({ type: { default: 'Bow' }, modelValue: {} })
+defineEmits(['update:modelValue'])
+const { t, ta } = useI18n()
+const options = computed(() => (weaponByType[props.type] ?? []).map(weapon => ({
+    value: weapon.name, label: ta(weapon.nameLocale), icon: weapon.url,
+})))
 </script>
-
-<style lang="scss" scoped>
-.option-item {
-    display: flex;
-    align-items: center;
-
-    img {
-        width: 32px;
-        height: 32px;
-        margin-right: 8px;
-    }
-
-    span {
-        font-size: 14px;
-    }
-}
-</style>

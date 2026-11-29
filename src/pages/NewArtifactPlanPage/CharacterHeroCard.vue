@@ -116,7 +116,7 @@ function handleResultKeydown(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     const target = event.target
     if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="radio"], [role="tab"], [role="combobox"], [role="listbox"]')) return
-    const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"], .el-overlay'))
+    const overlayOpen = Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]'))
         .some(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
     if (overlayOpen) return
     const previous = event.key === 'ArrowLeft'

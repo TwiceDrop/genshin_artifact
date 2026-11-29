@@ -1,5 +1,5 @@
 <template>
-    <section class="character-buff-groups" :class="{ 'character-buffs-migrated': shadcn }">
+    <section class="character-buff-groups character-buffs-migrated">
         <div class="group-filters">
             <div class="character-element-tabs" role="group" aria-label="筛选 BUFF 元素">
                 <button type="button" :aria-pressed="buffElement === ''" @click="selectElement('')">全部</button>
@@ -7,30 +7,14 @@
                     <img v-if="elementIcons[element]" :src="elementIcons[element]" alt="" />{{ t('ele', element) }}
                 </button>
             </div>
-            <UiSelect v-if="shadcn && uidOptions.length" v-model="uid" class="uid-select" label="BUFF 来源 UID" placeholder="选择 UID" :options="uidOptions" />
-            <el-select v-else-if="store.uidGroups.value.length" v-model="uid" class="uid-select" size="small" aria-label="BUFF 来源 UID" placeholder="选择 UID">
-                <el-option v-for="g in store.uidGroups.value" :key="g.uid" :value="g.uid" :label="`${g.nickname} · UID ${g.uid}`" />
-            </el-select>
+            <UiSelect v-if="uidOptions.length" v-model="uid" class="uid-select" label="BUFF 来源 UID" placeholder="选择 UID" :options="uidOptions" />
         </div>
-        <component :is="shadcn ? AccordionRoot : ElCollapse" v-model="expanded"
-            v-bind="shadcn ? { type: 'single', collapsible: true } : { accordion: true }">
-            <component :is="shadcn ? AccordionItem : ElCollapseItem" v-for="g in visibleGroups" :key="g.character"
-                v-bind="shadcn ? { value: g.character, class: 'character-accordion-item' } : { name: g.character }">
-                <template v-if="!shadcn" #title>
-                    <div class="character-group-title" :data-element="g.element || 'None'">
-                        <span class="element-accent" aria-hidden="true" />
-                        <span class="character-avatar"><img :src="g.badge" alt="" loading="lazy" /></span>
-                        <img v-if="g.element && elementIcons[g.element]" class="character-element-icon" :src="elementIcons[g.element]" :alt="`${t('ele', g.element)}元素`" />
-                        <strong>{{ g.label }}</strong>
-                        <span class="buff-count">{{ g.buffs.length }}项 BUFF</span>
-                        <span v-if="profile(g.character).imported" class="saved-badge">{{ profile(g.character).constellation }}命 · 已保存</span>
-                        <span class="character-group-actions">
-                            <span v-if="selectedCount(g)" class="selected-badge">已添加 {{ selectedCount(g) }}</span>
-                            <button v-if="available(g).length" type="button" class="quick-add-btn" :aria-label="`一键添加${g.label}全部可用 BUFF`" @click.stop="addAll(g)">一键全加</button>
-                        </span>
-                    </div>
-                </template>
-                <div v-if="shadcn" class="character-accordion-heading">
+        <AccordionRoot v-model="expanded"
+            v-bind="{ type: 'single', collapsible: true }">
+            <AccordionItem v-for="g in visibleGroups" :key="g.character"
+                v-bind="{ value: g.character, class: 'character-accordion-item' }">
+
+                <div class="character-accordion-heading">
                     <AccordionHeader as="div" class="character-accordion-header">
                         <AccordionTrigger class="character-accordion-trigger">
                             <span class="character-group-title" :data-element="g.element || 'None'">
@@ -53,49 +37,47 @@
                     </AccordionHeader>
                     <UiButton v-if="available(g).length" size="small" :aria-label="`一键添加${g.label}全部可用 BUFF`" @click="addAll(g)">一键全加</UiButton>
                 </div>
-                <component v-if="shadcn || expanded === g.character" :is="shadcn ? AccordionContent : 'div'"
-                    :class="{ 'character-accordion-content': shadcn }" :inert="shadcn && expanded !== g.character">
+                <AccordionContent
+                    class="character-accordion-content" :inert="expanded !== g.character">
                     <div class="character-accordion-body">
                         <div class="character-buff-profile">
                             <template v-if="g.character !== 'Traveler' && g.character !== 'Unmapped'">
                                 <label v-for="field in profileFields" :key="field.key">
                                     {{ field.label }}
-                                    <component :is="shadcn ? UiNumberInput : ElInputNumber"
-                                        v-bind="shadcn ? { step: 1 } : { size: 'small' }"
+                                    <UiNumberInput
+                                        v-bind="{ step: 1 }"
                                         :model-value="profile(g.character)[field.key]" :min="field.min" :max="field.max"
                                         :aria-label="g.label + field.label" @update:model-value="value => setProfile(g.character, field.key, value)" />
                                 </label>
-                                <component :is="shadcn ? UiButton : ElButton" size="small" @click="reset(g.character)">{{ profile(g.character).imported ? '恢复已保存数据' : '恢复默认值' }}</component>
-                            </template>
-                            <component :is="shadcn ? UiButton : ElButton" class="add-all-buffs" size="small"
-                                v-bind="shadcn ? { variant: 'primary' } : { type: 'primary' }"
-                                :disabled="!available(g).length" :aria-label="`添加${g.label}全部可用 BUFF`" @click="addAll(g)">{{ available(g).length ? `添加全部可用 BUFF（${available(g).length}）` : '无待添加的可用 BUFF' }}</component>
+                                <UiButton size="small" @click="reset(g.character)">{{ profile(g.character).imported ? '恢复已保存数据' : '恢复默认值' }}</UiButton>
+</template>
+                            <UiButton class="add-all-buffs" size="small"
+                                v-bind="{ variant: 'primary' }"
+                                :disabled="!available(g).length" :aria-label="`添加${g.label}全部可用 BUFF`" @click="addAll(g)">{{ available(g).length ? `添加全部可用 BUFF（${available(g).length}）` : '无待添加的可用 BUFF' }}</UiButton>
                         </div>
                         <article v-for="buff in orderedBuffs(g)" :key="buff.name" class="group-buff-row" :class="{ unavailable: !availability(buff,g).allowed, selected: selectedNames.includes(buff.name) }">
                             <div class="group-buff-heading"><strong>{{ buff.title }}</strong>
-                                <span v-if="shadcn" class="group-buff-status" :class="{ unavailable: !availability(buff,g).allowed }">{{ availability(buff,g).label }}</span>
-                                <el-tag v-else :type="availability(buff,g).allowed ? 'info' : 'warning'" size="small">{{ availability(buff,g).label }}</el-tag>
-                                <component :is="shadcn ? UiButton : ElButton" size="small"
-                                    v-bind="shadcn ? { variant: 'primary' } : { type: 'primary' }"
-                                    :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</component>
+                                <span class="group-buff-status" :class="{ unavailable: !availability(buff,g).allowed }">{{ availability(buff,g).label }}</span>
+
+                                <UiButton size="small"
+                                    v-bind="{ variant: 'primary' }"
+                                    :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</UiButton>
                             </div>
                             <p v-if="buff.description" v-html="buff.description" />
                             <details v-if="manualFields(buff,g).length && availability(buff,g).allowed" class="group-buff-params"><summary>调整 BUFF 参数</summary>
-                                <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" :shadcn="shadcn" @update:modelValue="v => setConfig(buff,g,v)" />
+                                <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" :shadcn="true" @update:modelValue="v => setConfig(buff,g,v)" />
                             </details>
                         </article>
                     </div>
-                </component>
-            </component>
-        </component>
-        <p v-if="shadcn && !visibleGroups.length" class="buff-groups-empty">没有匹配的角色或 BUFF</p>
-        <el-empty v-else-if="!visibleGroups.length" description="没有匹配的角色或 BUFF" />
+                </AccordionContent>
+            </AccordionItem>
+        </AccordionRoot>
+        <p v-if="!visibleGroups.length" class="buff-groups-empty">没有匹配的角色或 BUFF</p>
     </section>
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'radix-vue'
-import { ElButton, ElCollapse, ElCollapseItem, ElInputNumber } from 'element-plus'
 import { buffData } from '@/assets/buff'
 import characters from '@/assets/_gen_character'
 import {characterByElement} from '@/assets/character'
@@ -192,10 +174,6 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
 .character-element-tabs button:focus-visible, .quick-add-btn:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
 .character-element-tabs img { width: 17px; height: 17px; object-fit: contain; }
 .uid-select { width: 220px; flex-shrink: 0; }
-.character-buff-groups :deep(.el-collapse) { border-top: 0; }
-.character-buff-groups :deep(.el-collapse-item__header) { height: auto; min-height: 58px; padding: 0 6px; border-radius: 10px; transition: background-color 140ms ease; }
-.character-buff-groups :deep(.el-collapse-item__header:hover) { background: var(--cx-step); }
-.character-buff-groups :deep(.el-collapse-item__content) { padding: 8px 6px 14px; }
 .character-group-title { --ele-color: var(--cx-step-2); display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; text-align: left; line-height: 1.5; padding: 6px 8px 6px 0; flex-wrap: wrap; }
 .character-group-title[data-element="Pyro"] { --ele-color: #e26a4b; }
 .character-group-title[data-element="Hydro"] { --ele-color: #3b9be8; }
@@ -215,11 +193,8 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
 .character-group-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .quick-add-btn { height: 26px; padding: 0 10px; border: 1px solid var(--cx-step-2); border-radius: 8px; background: var(--cx-card); color: var(--cx-letter); font: inherit; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 140ms ease, border-color 140ms ease, color 140ms ease; }
 .quick-add-btn:hover { border-color: var(--cx-gold); color: var(--cx-gold); }
-.character-buff-groups :deep(.el-collapse-item__header:hover) .quick-add-btn,
-.character-buff-groups :deep(.el-collapse-item__header:focus-within) .quick-add-btn { opacity: 1; }
 .character-buff-profile { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; background: var(--cx-step); border: 1px solid var(--cx-step-2); padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; }
 .character-buff-profile label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--cx-dim); }
-.character-buff-profile .el-input-number { width: 98px; }
 .character-buff-profile .add-all-buffs { margin-left: auto; }
 .group-buff-row { padding: 12px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--cx-step); border: 1px solid var(--cx-step-2); transition: border-color 140ms ease; }
 .group-buff-row:last-child { margin-bottom: 0; }
@@ -227,7 +202,6 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
 .group-buff-row.selected { border-left: 3px solid var(--cx-gold); }
 .group-buff-row.unavailable { background: var(--cx-card); opacity: 0.65; }
 .group-buff-heading { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.group-buff-heading .el-button { margin-left: auto; }
 .group-buff-row p { margin: 8px 0 0; color: var(--cx-dim); font-size: 13px; line-height: 1.65; }
 .group-buff-params { margin-top: 8px; }
 .group-buff-params summary { cursor: pointer; color: var(--cx-gold); font-size: 13px; padding: 4px 0; }
@@ -247,9 +221,7 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
     .uid-select { width: 100%; }
     .quick-add-btn { opacity: 1; }
     .character-buff-profile label { flex: 1 1 42%; }
-    .character-buff-profile .el-input-number { width: 100%; }
     .character-buff-profile .add-all-buffs { width: 100%; margin-left: 0; }
     .group-buff-heading strong { flex-basis: 100%; }
-    .group-buff-heading .el-button { min-height: 36px; }
 }
 </style>

@@ -1,4 +1,5 @@
-import { readShareCards } from './miyoushe-artifact-share'
+import { readShareCards } from './artifact-share-cards'
+import { locateArtifactShare } from './artifact-screenshot.mjs'
 import { recognizeWithBackup } from './screenshot-ocr-retry.mjs'
 
 const base = new URL('artifact-ocr/', new URL(process.env.BASE_URL || './', document.baseURI)).href
@@ -76,18 +77,17 @@ export async function readArtifactScreenshot(image, signal, sets, locale, tags, 
                 canvas.width = 1080
                 canvas.height = Math.round(canvas.width * source.naturalHeight / source.naturalWidth)
                 canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height)
+                const share = locateArtifactShare(canvas)
                 const read = async reader => {
-                    const role = await readRole(canvas, reader, signal)
-                    const drafts = await readShareCards(canvas, reader, signal, sets, locale, tags)
+                    const role = await readRole(canvas, reader, signal, share.layout)
+                    const drafts = await readShareCards(canvas, reader, signal, share, {sets, locale, tags})
                     return {role, drafts: drafts || []}
                 }
-                const tesseract = () => withTesseractLines(signal, read)
-                return process.env.NODE_ENV === 'development'
-                    ? await recognizeWithBackup(signal, () => withTiny(signal, read), tesseract, ['PP-OCRv6 tiny', 'Tesseract'], panelMatches)
-                    : await tesseract()
+                return await recognizeWithBackup(signal, () => withTiny(signal, read),
+                    () => withTesseractLines(signal, read), ['PP-OCRv6 tiny', 'Tesseract'], panelMatches)
             }
         } finally { URL.revokeObjectURL(url) }
     }
-    throw new Error('请选择米游社原神战绩的完整角色分享图')
+    throw new Error('请选择米游社或 HoYoLAB 原神战绩的完整角色分享图')
 }
 

@@ -53,9 +53,9 @@ function setBound(stat, side, input) {
     min-width: 0;
     box-sizing: border-box;
     padding: 8px;
-    border: 1px solid var(--el-border-color);
+    border: 1px solid var(--cx-step-2);
     border-radius: 5px;
-    background: var(--el-bg-color);
+    background: var(--cx-card);
     color: inherit;
 }
 </style>

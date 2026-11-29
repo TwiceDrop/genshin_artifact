@@ -5,12 +5,11 @@ import targets from '@/assets/_gen_tf'
 import locale from '@/i18n/generated/zh-cn.json'
 import { createMysConverter } from '@/import/miyoushe.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
-import { uidImportSession } from './uid-import-session'
 import { artifactFingerprint } from './miyoushe.mjs'
 import { selectUidInventory } from './uid-inventory.mjs'
 import { useMona } from '@/wasm/mona'
 
-export function saveGameSnapshot(snapshot, accountId, source, checkActive, preserveEquipped = false, session = uidImportSession(accountId, checkActive)) {
+export function saveGameSnapshot(snapshot, source, session, preserveEquipped = false) {
     return savePreparedSnapshot(String(snapshot.role.uid), () => snapshot, source, session, preserveEquipped)
 }
 

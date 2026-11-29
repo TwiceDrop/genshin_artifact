@@ -1,5 +1,6 @@
 <template>
     <div class="cookie-panel">
+        <ArtifactPromptDialog :controller="importPrompt" width="min(420px, calc(100vw - 32px))" />
         <UiAlert v-if="error" tone="error" class="cookie-alert">{{ error }}</UiAlert>
 
         <!-- 本区块的文案均为占位，待开发者确认（docs/specs/online-accounts/issues/08-cookie-client-encryption.md 的 Comments） -->
@@ -56,7 +57,8 @@
                         <div class="oa-meta">上传于 {{ dateText(vault.updatedAt) }}</div>
                     </div>
                     <div class="oa-actions oa-actions-end">
-                        <UiButton size="small" variant="primary" :disabled="busy || !cookieKey" @click="importVault(vault)">导入本机</UiButton>
+                        <UiButton size="small" variant="primary" :disabled="busy || !cookieKey"
+                            @click="importVault(vault, $event.currentTarget)">导入本机</UiButton>
                         <UiConfirmPopover title="删除这条云端 Cookie？" confirm-text="删除" cancel-text="取消" @confirm="deleteVault(vault)">
                             <UiButton size="small" class="oa-quiet-danger" variant="danger" :disabled="busy">删除</UiButton>
                         </UiConfirmPopover>
@@ -85,7 +87,9 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, onMounted, onBeforeUnmount } from 'vue'
+import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
+import { createArtifactPrompt } from '@/pages/ArtifactsPage/artifact-prompt'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiConfirmPopover from '@/components/ui/UiConfirmPopover.vue'
@@ -103,6 +107,7 @@ import { communityAccount } from '../../../server/cookie.mjs'
 
 // 本面板只在已登录时由账户管理与同步页显示；登录、退出、改资料都在页面的其他部分
 const error = ref(''), busy = ref(false)
+const importPrompt = createArtifactPrompt()
 const localAccounts = ref([]), localAccountId = ref(''), vaults = ref([]), sessions = ref([]), cookieKey = ref(null)
 const manualOpen = ref(false), changeOpen = ref(false), cookie = ref(''), platform = ref('miyoushe'), passphrase = ref(''), passphraseConfirm = ref(''), notice = ref('')
 let disposed = false, generation = 0
@@ -195,22 +200,26 @@ function uploadCookie() { return run(async () => {
     await upload({ platform: platform.value, accountUid, cookie: normalized }); manualOpen.value = false
 }) }
 // 解密后走本地米游社导入：存进本机已保存账号，之后在米游社导入里选择它拉取角色。
-function importVault(vault) { return run(async () => {
-    const accountId = useAccountStore().currentAccountId.value, started = generation
-    const value = await open(await readVault(vault))
-    const { account } = await mysApi('accounts', 'POST', { cookie: value, platform: vault.platform, source: 'cloud-vault' })
-    const { accounts } = await cloudApi('local-accounts')
-    localAccounts.value = accounts
-    localAccountId.value = account.id
-    let uid
-    try {
-        uid = await bindCookieRole(account.roles, accountId, () => {
-            if (disposed || started !== generation) throw new Error('账户已切换，请重新导入')
-        })
-    } catch (e) { if (cancelledImport(e)) return; throw e }
-    window.dispatchEvent(new window.CustomEvent('mona-cloud-cookie-imported', { detail: { accounts, account, uid } }))
-    notice.value = `已存入本机：${accountLabel(account)}`
-}) }
+async function importVault(vault, trigger) {
+    await run(async () => {
+        const accountId = useAccountStore().currentAccountId.value, started = generation
+        const value = await open(await readVault(vault))
+        const { account } = await mysApi('accounts', 'POST', { cookie: value, platform: vault.platform, source: 'cloud-vault' })
+        const { accounts } = await cloudApi('local-accounts')
+        localAccounts.value = accounts
+        localAccountId.value = account.id
+        let uid
+        try {
+            uid = await bindCookieRole(account.roles, accountId, () => {
+                if (disposed || started !== generation) throw new Error('账户已切换，请重新导入')
+            }, undefined, importPrompt)
+        } catch (e) { if (cancelledImport(e)) return; throw e }
+        window.dispatchEvent(new window.CustomEvent('mona-cloud-cookie-imported', { detail: { accounts, account, uid } }))
+        notice.value = `已存入本机：${accountLabel(account)}`
+    })
+    await nextTick()
+    if (trigger.isConnected) trigger.focus({ preventScroll: true })
+}
 function deleteVault(vault) { return run(async () => { await cloudApi(vaultPath(vault), 'DELETE'); await loadVaults() }) }
 onMounted(() => run(loadAll))
 onBeforeUnmount(() => { disposed = true; generation++; clearSecrets() })

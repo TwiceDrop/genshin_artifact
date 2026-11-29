@@ -1,11 +1,9 @@
-/* 内容页的夜空配色。根节点提供公共控件与传送到 body 的弹层所需变量，cx-scope 和抽屉沿用同一份。目的：弹层脱离页面后仍跟随主题。
+/* 内容页的夜空配色。根节点提供公共控件与传送到 body 的弹层所需变量，cx-scope 沿用同一份。目的：弹层脱离页面后仍跟随主题。
    变量名避开 script/postcss-mona-colors.cjs 识别的角色词（background、text、line、
    edge、accent、color 等），否则深色模式下会被它再映射一次。
-   抽屉挂在 body 上（内容区的容器查询会困住固定定位），所以变量同时定义在 .side-drawer 上；
    本文件在 main.ts 全局引入。 */
 html[data-color-mode],
-.cx-scope,
-.side-drawer {
+.cx-scope {
     --cx-ground: #eef0f6;
     --cx-card: #ffffff;
     --cx-step: #f3f5fa;
@@ -21,8 +19,7 @@ html[data-color-mode],
 }
 
 html[data-color-mode="dark"],
-html[data-color-mode="dark"] .cx-scope,
-html[data-color-mode="dark"] .side-drawer {
+html[data-color-mode="dark"] .cx-scope {
     --cx-ground: #0f1428;
     --cx-card: #161d38;
     --cx-step: #1b2343;
@@ -88,131 +85,4 @@ html[data-color-mode="dark"] .side-drawer {
 .cx-panel-body {
     min-width: 0;
     padding: 12px var(--cx-panel-padding);
-}
-
-/* 内容区和抽屉里的 Element Plus 控件用金色做主色。加 html 前缀是为了压过计算器旧「雾蓝」主题的 scoped 规则 */
-html[data-color-mode],
-html[data-color-mode] .cx-scope,
-html[data-color-mode] .side-drawer {
-    --el-color-primary: var(--cx-gold);
-    --el-color-primary-dark-2: var(--cx-gold);
-    --el-color-primary-light-3: var(--cx-gold);
-    --el-color-primary-light-5: var(--cx-step-2);
-    --el-color-primary-light-7: var(--cx-step-2);
-    --el-color-primary-light-8: var(--cx-step);
-    --el-color-primary-light-9: var(--cx-step);
-    --el-bg-color: var(--cx-card);
-    --el-bg-color-overlay: var(--cx-card);
-    --el-text-color-primary: var(--cx-letter);
-    --el-text-color-regular: var(--cx-letter);
-    --el-text-color-secondary: var(--cx-dim);
-    --el-border-color: var(--cx-step-2);
-    --el-border-color-light: var(--cx-step-2);
-    --el-border-color-lighter: var(--cx-step-2);
-    --el-fill-color-light: var(--cx-step);
-    --el-fill-color-blank: var(--cx-card);
-}
-
-/* 控件直接使用主题金色及其前景色。目的：浅色和深色的选中态都保持可读。 */
-html[data-color-mode] .el-radio-button,
-html[data-color-mode] .cx-scope .el-radio-button,
-html[data-color-mode] .side-drawer .el-radio-button {
-    --el-radio-button-checked-bg-color: var(--cx-gold);
-    --el-radio-button-checked-border-color: var(--cx-gold);
-    --el-radio-button-checked-text-color: var(--cx-gold-on);
-}
-
-html[data-color-mode] .el-switch,
-html[data-color-mode] .cx-scope .el-switch,
-html[data-color-mode] .side-drawer .el-switch {
-    --el-switch-on-color: var(--cx-gold);
-}
-
-html[data-color-mode] .el-checkbox {
-    --el-checkbox-checked-icon-color: var(--cx-gold-on);
-}
-
-html[data-color-mode] .el-button--primary,
-html[data-color-mode] .cx-scope .el-button--primary,
-html[data-color-mode] .side-drawer .el-button--primary {
-    --el-button-bg-color: var(--cx-gold);
-    --el-button-border-color: var(--cx-gold);
-    --el-button-text-color: var(--cx-gold-on);
-    --el-button-hover-bg-color: var(--cx-gold);
-    --el-button-hover-border-color: var(--cx-gold);
-    --el-button-hover-text-color: var(--cx-gold-on);
-    --el-button-active-bg-color: var(--cx-gold);
-    --el-button-active-border-color: var(--cx-gold);
-    --el-button-active-text-color: var(--cx-gold-on);
-    --el-button-disabled-bg-color: var(--cx-step-2);
-    --el-button-disabled-border-color: var(--cx-step-2);
-    --el-button-disabled-text-color: var(--cx-dim);
-}
-
-/* 目的：所有对话框（包括传送到 body 的弹层）统一使用主题圆角。 */
-html[data-color-mode] .el-dialog {
-    --el-dialog-border-radius: var(--cx-radius);
-    border-radius: var(--el-dialog-border-radius);
-}
-
-/* 目的：长列表、配置和图表弹窗共用高度上限，避免内容撑出屏幕。 */
-.optimization-target-overlay .el-overlay-dialog,
-.condition-settings-overlay .el-overlay-dialog {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    box-sizing: border-box;
-}
-
-.el-dialog.viewport-dialog {
-    display: flex;
-    flex-direction: column;
-    max-height: 80vh;
-    margin-top: 10vh;
-    margin-bottom: 10vh;
-}
-
-.condition-settings-overlay .condition-settings-dialog {
-    margin: 0;
-}
-
-/* 目的：长内容在窗口内滚动，标题、关闭按钮和底部操作始终可见。 */
-.viewport-dialog > .el-dialog__header,
-.viewport-dialog > .el-dialog__footer {
-    flex-shrink: 0;
-}
-
-.viewport-dialog > .el-dialog__body {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-/* 套用新配色的弹窗（如计算预设的编辑弹窗）：底色跟随内容区卡片 */
-.el-dialog.cx-scope {
-    --el-dialog-bg-color: var(--cx-card);
-    --el-bg-color: var(--cx-card);
-    background: var(--cx-card);
-}
-
-/* 弹层可以位于主题容器内，也可以自带 cx-scope 并挂到 body。 */
-html[data-color-mode] :is(.cx-scope .el-popover.el-popper, .cx-scope.el-popover.el-popper) {
-    --el-popover-bg-color: var(--cx-card);
-    --el-popover-border-color: var(--cx-step-2);
-    --el-popover-border-radius: 12px;
-    --el-popover-padding: 12px 14px;
-    background: var(--cx-card);
-    border-color: var(--cx-step-2);
-    color: var(--cx-letter);
-    box-shadow: 0 10px 28px var(--cx-veil, rgba(0, 0, 0, .28));
-}
-
-html[data-color-mode] :is(.cx-scope .el-popover.el-popper, .cx-scope.el-popover.el-popper) .el-popper__arrow::before {
-    border-color: var(--cx-step-2);
-    background: var(--cx-card);
-}
-
-html[data-color-mode] .cx-scope .el-popconfirm__action .el-button:not(.el-button--primary) {
-    color: var(--cx-dim);
 }

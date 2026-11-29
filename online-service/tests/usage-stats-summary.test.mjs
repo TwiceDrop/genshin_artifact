@@ -53,7 +53,7 @@ test('the summary counts each install once per feature and window', async t => {
     const calculate = body.features.find(x => x.id === 'page.calculate')
     assert.equal(calculate.name, '配装计算')
     assert.equal(calculate.category, 'page')
-    assert.equal(body.features.length, 29)                       // server/usage-stats-features.mjs; f1a342d added page.login, 4bad0b8 added page.online-account
+    assert.equal(body.features.length, 30)
     assert.deepEqual(body.platforms, ['windows', 'android'])
     assert.deepEqual(body.versions, ['7.2.04', '7.2.05'])
     // 90 days ending today; A on 11-07 in two versions is one install.
@@ -62,6 +62,22 @@ test('the summary counts each install once per feature and window', async t => {
     assert.deepEqual(body.daily[0], { day: '2026-08-10', installs: 0 })
     const nonZero = Object.fromEntries(body.daily.filter(d => d.installs).map(d => [d.day, d.installs]))
     assert.deepEqual(nonZero, { '2026-10-01': 1, '2026-10-20': 1, '2026-10-31': 1, '2026-11-01': 1, '2026-11-06': 1, '2026-11-07': 1 })
+})
+
+test('DSL management and removed page IDs are accepted and listed in usage statistics', async t => {
+    const f = await fixture(); t.after(() => f.close())
+    f.config.usageStatsAdminToken = TOKEN
+    const pageIds = ['page.dsl-management', 'page.playground', 'page.presets']
+    const posted = await f.request('/v1/usage-stats', { method:'POST', body:{
+        installId:A, platform:'windows', version:'7.2.06',
+        records:pageIds.map(feature => ({ feature, day:'2026-11-07' })),
+    } })
+    assert.equal(posted.status, 200)
+    assert.equal(posted.body.accepted, 3)
+    const { status, body } = await f.request('/v1/usage-stats/summary', { token:TOKEN })
+    assert.equal(status, 200)
+    assert.equal(body.features.find(feature => feature.id === 'page.dsl-management').name, 'DSL管理')
+    for (const id of pageIds) assert.deepEqual(pick(body, id), { total:1, last7:1, last30:1, share30:1 })
 })
 
 test('platform and version filters narrow every number', async t => {

@@ -3,7 +3,7 @@ import { weaponBaseStats } from '@/algorithms/roster-attributes.mjs'
 import rosterCatalog from '../../beta-data/roster-attributes.mjs'
 
 // readArtifactScreenshot normalizes the full battle-record card to 1080 pixels wide.
-export async function readRoleHeader(canvas, reader, signal, catalog) {
+export async function readRoleHeader(canvas, reader, signal, catalog, layout) {
     const ctx = canvas.getContext('2d')
     const transcript = []
     async function read(label, x, y, width, height, darkText = false) {
@@ -66,7 +66,7 @@ export async function readRoleHeader(canvas, reader, signal, catalog) {
         talents: ['', '', ''], ascend:'', weaponAscend:'', transcript, stats:{}}
     await reader.configure('eng', '0123456789')
     const digits = async (...args) => (await read(...args)).match(/^\d+$/)?.[0] || ''
-    form.uid = await digits('UID', 244, 126, 210, 40)
+    form.uid = await digits('UID', layout.uidX, 126, 210, 40)
     if (!/^\d{8,10}$/.test(form.uid)) form.uid = ''
     form.level = right > left + 40 ? await digits('角色等级', right - 46, 989, 44, 35, true) : ''
     // Level follows the weapon name inside a dark badge, including a Latin Lv prefix.
@@ -106,7 +106,7 @@ export async function readRoleHeader(canvas, reader, signal, catalog) {
         form.talents[i] = await digits(['普通攻击','元素战技','元素爆发'][i],center-Math.floor(width/2),1192,width,24)
     }
     // Read the luminosity of each node's rim, never the varying artwork inside it.
-    const nodes = [[918,343],[970,435],[998,533],[998,633],[970,733],[918,827]].map(([x,y])=>{
+    const nodes = [[918,343],[970,435],[998,533],[998,layout.fourthConstellationY],[970,733],[918,827]].map(([x,y])=>{
         const pixels = ctx.getImageData(x-32,y-32,65,65).data, ring = []
         let lockInk = 0
         for(let j=-32;j<=32;j++) for(let k=-32;k<=32;k++) {

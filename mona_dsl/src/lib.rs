@@ -15,12 +15,14 @@
 
 
 use crate::compiler::compiler::CodeObject;
+use crate::ast::program::ASTProgram;
 use crate::compiler::simple_compiler::MonaCompilerASTToCode;
 use crate::error::CompileError;
 use crate::parser::pest::parse_to_cst;
 use crate::parser::pest::{MonaParser, MonaRule};
 use crate::parser::to_ast::ToAST;
 use pest::Parser;
+use std::{cell::RefCell, rc::Rc};
 
 pub mod ast;
 pub mod compiler;
@@ -46,10 +48,16 @@ pub fn compile_source_to_code_object(source: &str) -> Result<CodeObject, Compile
 }
 
 pub fn compile_complete_source(source: &str) -> Result<CodeObject, String> {
+    MonaCompilerASTToCode::new(parse_complete_source(source)?).compile().map_err(|error| error.to_string())
+}
+
+fn parse_complete_source(source: &str) -> Result<Rc<RefCell<ASTProgram<'_>>>, String> {
     let program = MonaParser::parse(MonaRule::complete_program, source)
         .map_err(|error| error.to_string())?
         .next().unwrap();
-    let ast = ToAST { input: source }.convert_program(program)
-        .map_err(|error| error.to_string())?;
-    MonaCompilerASTToCode::new(ast).compile().map_err(|error| error.to_string())
+    ToAST { input: source }.convert_program(program).map_err(|error| error.to_string())
+}
+
+pub fn validate_source_syntax(source: &str) -> Result<(), String> {
+    parse_complete_source(source).map(|_| ())
 }

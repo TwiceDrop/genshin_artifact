@@ -4,17 +4,29 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import {artifactGroupCharacterNames} from '../src/algorithms/artifact-ownership.mjs'
-import TreeStore from 'element-plus/es/components/tree/src/model/tree-store.mjs'
 
 const require = createRequire(import.meta.url)
 const ts = require('typescript'), vue = require('vue')
 
-test('filter group avatars require five existing artifact IDs and react to warehouse deletion', () => {
-    const source = fs.readFileSync(new URL('../src/pages/NewArtifactPlanPage/NewArtifactPlanPage.vue', import.meta.url), 'utf8')
-    const computedSource = source.slice(source.indexOf('const filterKumiTreeData ='), source.indexOf('function filterKumiNode'))
-    const code = ts.transpileModule(computedSource + '\nexports.filterKumiTreeData = filterKumiTreeData', {
+function loadBindings(file, names, globals) {
+    const source = fs.readFileSync(new URL(file, import.meta.url), 'utf8')
+        .match(/<script setup[^>]*>([\s\S]*?)<\/script>/)[1]
+    const ast = ts.createSourceFile('component.ts', source, ts.ScriptTarget.Latest, true)
+    const picked = ast.statements.filter(statement => ts.isFunctionDeclaration(statement)
+        ? names.includes(statement.name?.text) : ts.isVariableStatement(statement)
+            && statement.declarationList.declarations.some(declaration => names.includes(declaration.name.getText(ast))))
+        .map(statement => statement.getText(ast)).join('\n')
+    const code = ts.transpileModule(picked + '\nObject.assign(exports, {' + names.join(',') + '})', {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
     }).outputText
+    const bindings = {}
+    vm.runInNewContext(code, { exports: bindings, ...vue, ...globals })
+    return bindings
+}
+
+const pageFile = '../src/pages/NewArtifactPlanPage/NewArtifactPlanPage.vue'
+
+test('filter group avatars require five existing artifact IDs and react to warehouse deletion', () => {
     const groups = [
         { id: 1, artifactIds: [] },
         { id: 2, artifactIds: [1, 2, 3, 4] },
@@ -26,10 +38,9 @@ test('filter group avatars require five existing artifact IDs and react to wareh
     ]
     const preset = (name, ids) => ({ item: { character: { name }, artifactIds: ids } })
     const artifacts = vue.ref(new Map([1, 2, 3, 4, 5].map(id => [id, { id }])))
-    const page = {}
-    vm.runInNewContext(code, {
-        exports: page, computed: vue.computed, artifactGroupCharacterNames, artifactStore: { artifacts },
-        kumiTreeDataForElementUI: vue.ref([{ id: 100, label: '合成收藏夹', children: groups.map(group => ({ id: group.id, label: String(group.id) })) }]),
+    const page = loadBindings(pageFile, ['filterKumiTreeData'], {
+        artifactGroupCharacterNames, artifactStore: { artifacts },
+        kumiTreeData: vue.ref([{ id: 100, label: '合成收藏夹', children: groups.map(group => ({ id: group.id, label: String(group.id) })) }]),
         kumiStore: { kumiById: vue.ref(new Map(groups.map(group => [group.id, group]))) },
         presetStore: { allFlat: vue.ref([
             preset('Mona', [1, 2, 3, 4, 5]), preset('Amber', [1, 2, 3, 4, 5]),
@@ -50,18 +61,6 @@ test('filter group avatars require five existing artifact IDs and react to wareh
 })
 
 test('filter tree search retains checks, sorts names, identifies exact preset gear and preserves current gear within other constraints', () => {
-    const source = fs.readFileSync(new URL('../src/pages/NewArtifactPlanPage/NewArtifactPlanPage.vue', import.meta.url), 'utf8')
-        .match(/<script setup[^>]*>([\s\S]*?)<\/script>/)[1]
-    const names = ['filterKumiSearch', 'filteredKumiIds', 'kumiTreeDataForElementUI', 'filterKumiTreeData',
-        'filterKumiNode', 'handleFilterKumiCheck', 'getAllArtifactsFiltered']
-    const ast = ts.createSourceFile('page.ts', source, ts.ScriptTarget.Latest, true)
-    const picked = ast.statements.filter(statement => ts.isFunctionDeclaration(statement)
-        ? names.includes(statement.name?.text) : ts.isVariableStatement(statement)
-            && statement.declarationList.declarations.some(declaration => names.includes(declaration.name.getText(ast))))
-        .map(statement => statement.getText(ast)).join('\n')
-    const code = ts.transpileModule(picked + '\nObject.assign(exports, {' + names.join(',') + '})', {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-    }).outputText
     const gear = start => Array.from({ length: 5 }, (_, index) => start + index)
     const kumis = [
         { id: 100, title: '收藏夹', dir: true, children: [103, 102, 101, 104, 105] },
@@ -81,7 +80,7 @@ test('filter tree search retains checks, sorts names, identifies exact preset ge
             mainTag: { name: 'lifePercentage' } }]
     }))) }
     const globals = {
-        ...vue, artifactStore, artifactGroupCharacterNames, characterName: vue.ref('Mona'),
+        artifactStore, artifactGroupCharacterNames, characterName: vue.ref('Mona'),
         kumiStore: { dirs: vue.ref(kumis.filter(item => item.dir)), kumiById: vue.ref(new Map(kumis.map(item => [item.id, item]))) },
         presetStore: { allFlat: vue.ref([preset('Mona', gear(1)), preset('Zhongli', gear(6)), preset('Amber', gear(11)),
             preset('Amber', gear(21)), preset('Mona', gear(21))]) },
@@ -92,44 +91,44 @@ test('filter tree search retains checks, sorts names, identifies exact preset ge
         allowBorrowEquipped: vue.ref(false), reservedArtifactIds: vue.ref(gear(6)), selectedTeamArtifactIds: vue.ref([]),
         constraintSandMainStats: vue.ref([]), constraintGobletMainStats: vue.ref([]), constraintHeadMainStats: vue.ref([]),
     }
-    const page = {}
-    vm.runInNewContext(code, { exports: page, ...globals })
+    const page = loadBindings(pageFile, ['filterKumiSearch', 'filteredKumiIds', 'kumiTreeData', 'filterKumiTreeData', 'getAllArtifactsFiltered'], globals)
+    const filter = loadBindings('../src/pages/NewArtifactPlanPage/ArtifactGroupFilter.vue', ['search', 'visible', 'setChecked'], {
+        props: {
+            get query() { return page.filterKumiSearch.value },
+            get groups() { return page.filterKumiTreeData.value },
+            get modelValue() { return page.filteredKumiIds.value },
+        },
+        emit(event, ids) {
+            assert.equal(event, 'update:modelValue')
+            page.filteredKumiIds.value = ids
+        },
+    })
     const plain = value => JSON.parse(JSON.stringify(value))
-    const original = plain(page.kumiTreeDataForElementUI.value)
-    const tree = new TreeStore({ data: page.filterKumiTreeData.value, key: 'id',
-        props: { label: 'label', children: 'children' }, checkStrictly: false, checkDescendants: false,
-        filterNodeMethod: page.filterKumiNode })
-    tree.initialize()
+    const original = plain(page.kumiTreeData.value)
+    const group = id => page.filterKumiTreeData.value.find(dir => dir.id === id)
+    const item = id => page.filterKumiTreeData.value.flatMap(dir => dir.children).find(node => node.id === id)
     assert.deepEqual(plain(page.filterKumiTreeData.value.map(dir => dir.label)), ['备用', '收藏夹'])
     assert.deepEqual(plain(page.filterKumiTreeData.value[1].children.map(node => node.label)), ['安柏', '空位组', '莫娜', '莫娜备用', '钟离'])
-    assert.deepEqual(plain(tree.getNode(102).data.characters), [{ name: 'Mona', label: '莫娜', avatar: 'mona.png' }])
-    assert.equal(tree.getNode(104).data.characters.length, 0)
-    assert.equal(tree.getNode(105).data.characters.length, 0)
-    assert.deepEqual(plain(tree.getNode(201).data.characters.map(character => character.name)), ['Amber', 'Mona'])
-    assert.deepEqual(plain(page.kumiTreeDataForElementUI.value), original)
+    assert.deepEqual(plain(item(102).characters), [{ name: 'Mona', label: '莫娜', avatar: 'mona.png' }])
+    assert.equal(item(104).characters.length, 0)
+    assert.equal(item(105).characters.length, 0)
+    assert.deepEqual(plain(item(201).characters.map(character => character.name)), ['Amber', 'Mona'])
+    assert.deepEqual(plain(page.kumiTreeData.value), original)
 
-    function check(id) {
-        tree.getNode(id).setChecked(true, true)
-        page.handleFilterKumiCheck(tree.getNode(id).data, { checkedNodes: tree.getCheckedNodes() })
-        tree.setDefaultCheckedKey(page.filteredKumiIds.value)
+    filter.setChecked(group(100).children, true)
+    const checked = plain(page.filteredKumiIds.value)
+    function search(query) {
+        page.filterKumiSearch.value = query
+        return plain(filter.visible.value.flatMap(({items}) => items.map(node => node.id)))
     }
-    check(100)
-    const checked = [...tree.getCheckedKeys(true)]
-    tree.filter('莫娜')
-    assert.equal(tree.getNode(102).visible, true)
-    assert.equal(tree.getNode(103).visible, false)
-    assert.equal(tree.getNode(201).visible, true)
-    assert.deepEqual(tree.getCheckedKeys(true), checked)
-    tree.filter('收藏夹')
-    assert.equal(tree.getNode(103).visible, true)
-    assert.equal(tree.getNode(201).visible, false)
-    tree.filter('mona')
-    assert.equal(tree.getNode(102).visible, true)
-    tree.filter('')
-    assert.equal(tree.getNode(103).visible, true)
+    assert.deepEqual(search('莫娜'), [201, 102, 104])
+    assert.deepEqual(search('收藏夹'), [101, 105, 102, 104, 103])
+    assert.deepEqual(search('mona'), [201, 102])
+    assert.deepEqual(search(''), [201, 101, 105, 102, 104, 103])
+    assert.deepEqual(plain(page.filteredKumiIds.value), checked)
     globals.presetStore.allFlat.value.push(preset('Zhongli', gear(16)))
-    tree.setData(page.filterKumiTreeData.value)
-    assert.deepEqual(tree.getCheckedKeys(true), checked)
+    assert.deepEqual(plain(item(104).characters.map(character => character.name)), ['Zhongli'])
+    assert.deepEqual(plain(page.filteredKumiIds.value), checked)
 
     const candidateIds = () => plain(page.getAllArtifactsFiltered().map(artifact => artifact.id))
     assert.deepEqual(candidateIds(), [2, 3, 4, 5, ...gear(21), ...gear(26)])

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 前端框架 | Vue 3、Vue Router 4、Pinia 2、vue-i18n 9，TypeScript 4.5 与 JS 混写 | `package.json`、`package-lock.json` |
 | 前端构建 | Vue CLI 5（webpack 5）、Babel、Sass | `package.json`、`vue.config.js` |
-| 桌面 UI | Element Plus 2、unplugin 自动导入、ECharts 5、Monaco Editor | `package.json` |
+| 界面 | shadcn-vue 风格的 `Ui*` 封装、Radix Vue、Iconify、unplugin 自动导入、ECharts 5、Monaco Editor | `package.json`、`src/components/ui/` |
 | 浏览器存储 | localforage（IndexedDB）与 localStorage | `package.json` |
 | 原始发布内核、效果桥接内核 | 上游 v5.33.58 的 WASM；桥接内核用 Python 加 WABT 改写 WAT 生成 | `THIRD_PARTY_NOTICES.md`、`mona_wasm/pkg/release.json` |
 | 扩展内核 | Rust nightly-2024-10-10、wasm-bindgen 0.2.92、pest、askama | `rust-toolchain.toml`、`mona_wasm/Cargo.lock`、`beta-tools/compiler-source.json` |

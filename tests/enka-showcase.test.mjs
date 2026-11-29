@@ -56,7 +56,7 @@ test('UID import refreshes the chosen local account, can create a separate copy,
         prompt() { calls.push('命名'); return { value: '副本' } },
     }
     const { uidImportSession } = loadWith(readFileSync(new URL('../src/import/uid-import-session.js', import.meta.url), 'utf8'), {
-        vue, 'element-plus': { ElMessageBox: {} },
+        vue,
         '@/components/ui/UiCheckbox.vue': { default: { name: 'UiCheckbox' } },
         '@/components/ui/UiSelect.vue': { default: UiSelect },
         '@/store/backend': { default: { allReady() {}, getItem(key) {
@@ -193,7 +193,6 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
         './CharacterImportResult.vue': loadComponent('../src/components/import/CharacterImportResult.vue', 'import-result'),
         vue, './MiyousheCharacterPicker.vue': { default: { inheritAttrs: false, render() { return this.$slots.actions?.({ openManual() {} }) } } }, './MiyousheVerification.vue': { default: stub },
         'vue-router': { useRoute: () => ({ path: '/uid-data' }), useRouter: () => ({}) },
-        'element-plus': { ElMessageBox: {} },
         '@/pages/ArtifactsPage/ArtifactPromptDialog.vue': { default: { setup: (_, { expose }) => {
             expose({ prompt: async label => { prompts.push(label); return { value: uid } } })
             return () => null
@@ -227,10 +226,10 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
                 inventory: modules['@/store/pinia/artifact'].useArtifactStore(), presets: modules['@/store/pinia/preset'].usePresetStore() })
             writes.push([snapshot.role.uid, session.account, source])
             return { imported: 1, added: 0, reused: 0 }
-        }, saveGameSnapshot: async (snapshot, account, label, check) => {
-            check()
+        }, saveGameSnapshot: async (snapshot, source, session) => {
+            session.check()
             await new Promise(resolve => { finishSave = resolve })
-            writes.push([snapshot.role.uid, account, label])
+            writes.push([snapshot.role.uid, session.account, source])
             return { imported: 1, added: 1, reused: 0 }
         } },
     })

@@ -4,18 +4,11 @@
             <header class="buff-column-heading"><h4>{{ column.label }}</h4><span>{{ column.buffs.length }}</span></header>
             <template v-if="column.key === 'Character'">
                 <slot name="character-controls" />
-                <component v-if="groups.length" :is="shadcn ? AccordionRoot : ElCollapse" v-model="expanded"
-                    :type="shadcn ? 'multiple' : undefined">
-                    <component :is="shadcn ? AccordionItem : ElCollapseItem" v-for="group in groups" :key="group.character"
-                        v-bind="shadcn ? { value: group.character, class: 'selected-buff-accordion-item' } : { name: group.character }">
-                        <template v-if="!shadcn" #title>
-                            <div class="selected-buff-title">
-                                <img :src="group.badge" alt="" />
-                                <strong>{{ group.label }}</strong>
-                                <span>{{ group.buffs.length }}项 BUFF · {{ group.buffs.filter(b => !b.lock).length }}项启用</span>
-                            </div>
-                        </template>
-                        <template v-if="shadcn">
+                <AccordionRoot v-if="groups.length" v-model="expanded"
+                    :type="'multiple'">
+                    <AccordionItem v-for="group in groups" :key="group.character"
+                        v-bind="{ value: group.character, class: 'selected-buff-accordion-item' }">
+
                             <AccordionHeader as="div">
                                 <AccordionTrigger class="selected-buff-trigger">
                                     <span class="selected-buff-title">
@@ -29,16 +22,14 @@
                             <AccordionContent class="selected-buff-content">
                                 <slot v-for="buff in group.buffs" :key="buff.id" :buff="buff" />
                             </AccordionContent>
-                        </template>
-                        <template v-else><slot v-for="buff in group.buffs" :key="buff.id" :buff="buff" /></template>
-                    </component>
-                </component>
+                    </AccordionItem>
+                </AccordionRoot>
                 <section v-if="resonanceBuffs.length" class="selected-resonance">
                     <header class="buff-column-heading"><h4>{{ t('buffGenre', 'Resonance') }}</h4><span>{{ resonanceBuffs.length }}</span></header>
                     <slot v-for="buff in resonanceBuffs" :key="buff.id" :buff="buff" />
                 </section>
                 <slot v-for="buff in ungroupedBuffs" :key="buff.id" :buff="buff" />
-            </template>
+</template>
             <template v-else>
                 <slot v-for="buff in column.buffs" :key="buff.id" :buff="buff" />
                 <p v-if="!column.buffs.length" class="buff-empty">无BUFF</p>
@@ -49,7 +40,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'radix-vue'
-import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { buffData } from '@/assets/buff'
 import characters from '@/assets/_gen_character'
 import { useI18n } from '@/i18n/i18n'
@@ -119,18 +109,12 @@ watch(groupNames, names => {
 .selected-buff-title img { width: 30px; height: 30px; object-fit: contain; }
 .selected-buff-title strong { font-size: 14px; }
 .selected-buff-title span { font-size: 12px; color: var(--quiet); }
-.selected-buff-groups :deep(.el-collapse-item__header) { height: auto; min-height: 48px; }
-.selected-buff-groups :deep(.el-collapse-item__content) { padding: 8px 0 0; }
 .selected-buff-groups :deep(.buff-root .top) { padding: 4px 0; gap: 6px; }
 .selected-buff-groups :deep(.buff-title) { min-width: 0; margin-right: 0; color: var(--ink); overflow-wrap: anywhere; }
 .selected-buff-groups :deep(.buff-root .buttons) { flex-shrink: 0; }
 .selected-buff-groups :deep(.buff-root .detail) { padding: 8px 0; line-height: 1.6; }
 .selected-buff-groups :deep(.buff-root .detail > img) { width: 36px; height: 36px; margin-right: 8px; flex-shrink: 0; }
 .selected-buff-groups :deep(.buff-root .detail > div) { min-width: 0; overflow-wrap: anywhere; }
-.selected-buff-groups :deep(.el-input-number), .selected-buff-groups :deep(.el-select), .selected-buff-groups :deep(.el-input) { max-width: 100%; min-width: 0; }
-.selected-buff-groups :deep(.el-radio-group) { display: flex; flex-wrap: wrap; }
-.selected-buff-groups :deep(.el-switch) { max-width: 100%; height: auto; min-height: 32px; }
-.selected-buff-groups :deep(.el-switch__label) { height: auto; white-space: normal; line-height: 1.5; }
 @container buff-board (max-width: 820px) {
     .selected-buff-groups { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .buff-column:nth-child(odd) { padding-left: 0; border-left: 0; }

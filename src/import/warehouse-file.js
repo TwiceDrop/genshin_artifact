@@ -1,4 +1,3 @@
-import { ElMessageBox } from 'element-plus'
 import { shallowRef } from 'vue'
 import { positions } from '@/constants/artifact'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
@@ -19,7 +18,7 @@ export function isWarehouseFile(file) {
     return file?.format !== 'mona-uid' && positions.some(position => Array.isArray(file?.[position]))
 }
 
-export async function importWarehouseFile(file, removeUnseen, backup, cleanup, dialogs = ElMessageBox) {
+export async function importWarehouseFile(file, removeUnseen, backup, cleanup, dialogs) {
     if (file?.format !== 'GOOD') return importMonaJson(file, removeUnseen, backup, cleanup)
     const { artifacts, failures } = convertGoodWarehouse(file)
     const pieces = Object.values(artifacts).flat()

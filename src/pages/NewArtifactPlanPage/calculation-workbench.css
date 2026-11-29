@@ -10,14 +10,6 @@
     --sans: system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --radius-control: 6px; --radius-sheet: 10px;
     --primary: 41 62% 33%; --primary-foreground: 0 0% 100%;
-    --el-color-primary: var(--accent); --el-color-primary-light-3: var(--cx-gold);
-    --el-color-primary-light-5: var(--cx-step-2); --el-color-primary-light-7: var(--cx-step-2);
-    --el-color-primary-light-8: var(--cx-step); --el-color-primary-light-9: var(--tint);
-    --el-color-primary-dark-2: var(--accent-hover); --el-text-color-primary: var(--ink);
-    --el-text-color-regular: var(--ink-secondary); --el-border-color: var(--rule);
-    --el-border-color-light: var(--hairline); --el-border-color-lighter: var(--hairline);
-    --el-fill-color-light: var(--surface-inset); --el-bg-color: var(--surface);
-    --el-fill-color-blank: var(--surface);
 }
 .calc-content {
     box-sizing: border-box; max-width: 2150px; margin-inline: auto; border-radius: 0;
@@ -25,17 +17,14 @@
 }
 .calc-content :deep(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .preset-actions { grid-area: preset; max-width: clamp(110px,18cqi,280px); }
-.calc-content .el-button--primary { --el-button-bg-color: var(--accent); --el-button-border-color: var(--accent); --el-button-hover-bg-color: var(--accent-hover); --el-button-hover-border-color: var(--accent-hover); --el-button-text-color: var(--on-action); }
 .card-heading { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--hairline); gap: 8px; }
 .card-heading h3 { min-width: 0; overflow-wrap: break-word; font: 650 19px/1.3 var(--sans); letter-spacing: 0; gap: 8px; color: var(--ink); }
 .card-heading h3 svg { color: var(--accent); width: 17px; height: 17px; }
 .calc-field > span, .constellation-line > span, .talent-fields legend, .common-title2 { color: var(--ink-secondary); font-size: 14px; }
-.card-actions .el-button { padding-inline: 8px; }
 .talent-fields { margin-top: 12px; }
 .talent-row { padding: 4px 0; }
 .talent-row + .talent-row, .constellation-line { border-color: var(--hairline); }
 .talent-row > span { color: var(--ink); }
-.talent-row :deep(.el-input-number__increase), .talent-row :deep(.el-input-number__decrease) { color: var(--accent); background: var(--surface-inset); }
 .constellation-line button { background: var(--surface); color: var(--ink-secondary); border: 1px solid var(--rule); border-radius: var(--radius-control); }
 .constellation-line button:hover { border-color: var(--accent); }
 .constellation-line button[aria-pressed=true] { background: var(--tint); color: var(--accent-hover); border-color: var(--accent); }
@@ -81,7 +70,6 @@
 .artifact-toolbar .export-artifact-loadout[data-size="small"] { flex: none; min-height: 24px; height: 24px; padding: 0 8px; white-space: nowrap; }
 .artifact-toolbar .score-status, .artifact-toolbar .score-error { white-space: nowrap; }
 .artifact-bottom-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; overflow-x: auto; padding: 2px; }
-.artifact-bottom-actions .el-button { flex: none; margin-left: 0; }
 .hero-equipment .artifacts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hero-equipment .artifact-item-or-button { border-radius: 12px; overflow: hidden; }
 .hero-equipment .slot-name { padding: 8px 10px; border-radius: 0; }
@@ -113,22 +101,14 @@
 }
 
 .card-heading h3 { text-wrap: balance; }
-.calc-content .el-button--primary.is-plain, .panel-actions .el-button--primary { background: var(--tint); border-color: var(--rule); color: var(--accent); }
 .buff-empty { margin: 12px 0 0; padding: 8px 0; color: var(--quiet); font-size: 14px; }
 .calc-content :deep(span[style*="#409EFF" i]) { color: var(--accent) !important; }
-.calc-content :deep(.el-input__wrapper), .calc-content :deep(.el-select__wrapper) { --el-input-border-color: var(--field-edge); --el-border-color: var(--field-edge); }
-.calc-content :deep(.el-select__input) { min-height: 32px; }
 /* Keep the surrounding navigation readable when this light workspace is open. */
-:global(body:has(.calculator-page) .el-menu-item-group__title) { color: var(--el-text-color-regular); }
-:global(body:has(.calculator-page) .el-menu-item.is-active) { color: var(--el-text-color-primary); }
 .calc-workspace { isolation: isolate; }
 .talent-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
 .talent-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; border: 0; }
 .talent-row + .talent-row { border-top: 0; }
 .talent-row > span { font-size: 14px; }
-.talent-row .el-input-number { width: 100%; max-width: none; }
-.talent-row :deep(.el-input__wrapper) { padding-inline: 26px; }
-.talent-row :deep(.el-input-number__increase), .talent-row :deep(.el-input-number__decrease) { width: 24px; }
 .config-weapon :deep(.detail) { display: flow-root; }
 .config-weapon :deep(.detail .image) { float: left; width: 48px; height: 48px; margin: 0 10px 4px 0; }
 .config-weapon :deep(.detail-body) { padding-left: 0; }
@@ -141,6 +121,4 @@
 .buffs .team-source-card { padding: 8px; }
 .buffs .team-trigger-grid { grid-template-columns: minmax(0,1fr); }
 .buffs .team-source-id { flex-wrap: wrap; }
-.buffs .team-source-id :deep(.el-input) { flex-basis: 100%; }
 .buffs .manual-buff-source { display: grid; grid-template-columns: minmax(0,1fr); padding-inline: 0; }
-.buffs .manual-buff-source :deep(.el-select) { min-width: 0; width: 100%; }

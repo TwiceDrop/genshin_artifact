@@ -237,8 +237,15 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
             if (!file.startsWith(path.resolve(root) + path.sep)) return json({ error: '路径无效' }, 403)
             if (!(await stat(file)).isFile()) throw new Error()
             const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2' }
+            let body
+            if (req.method !== 'HEAD') {
+                body = await readFile(file)
+                if (file === path.resolve(root, 'index.html')) {
+                    body = body.toString('utf8').replace('</head>', '<meta name="mona-local-program" content="true"></head>')
+                }
+            }
             res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
-            res.end(req.method === 'HEAD' ? undefined : await readFile(file))
+            res.end(body)
         } catch { res.writeHead(404); res.end('Not found. Run npm run build:local first.') }
     }
 }

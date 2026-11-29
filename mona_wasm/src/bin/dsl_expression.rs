@@ -8,6 +8,11 @@ use mona_dsl::vm::stream::StringOutputStream;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen]
+pub fn validate_dsl_syntax(source: &str) -> Result<(), String> {
+    mona_dsl::validate_source_syntax(source)
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Binding {

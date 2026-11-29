@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from 'radix-vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiSlider from '@/components/ui/UiSlider.vue'
 import { useI18n } from '@/i18n/i18n'
 
 const props = defineProps<{ modelValue: number; max: number; slider?: boolean }>()
@@ -24,11 +24,8 @@ function restoreLevel(event: FocusEvent) {
 
 <template>
     <div class="artifact-level">
-        <SliderRoot v-if="slider" class="level-slider" :model-value="[modelValue]" :min="0" :max="max" :step="1"
-            @update:model-value="changeLevel($event[0])">
-            <SliderTrack class="level-track"><SliderRange class="level-range" /></SliderTrack>
-            <SliderThumb class="level-thumb" :aria-label="t('misc.lvl')" />
-        </SliderRoot>
+        <UiSlider v-if="slider" :model-value="modelValue" :min="0" :max="max" :label="t('misc.lvl')"
+            @update:model-value="changeLevel" />
         <div class="level-stepper">
             <UiButton size="small" :disabled="modelValue <= 0" aria-label="−" @click="changeLevel(modelValue - 1)">−</UiButton>
             <UiInput type="number" :model-value="modelValue" :min="0" :max="max" :aria-label="t('misc.lvl')"
@@ -40,11 +37,6 @@ function restoreLevel(event: FocusEvent) {
 
 <style scoped>
 .artifact-level { display: flex; align-items: center; gap: 16px; }
-.level-slider { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; height: 34px; touch-action: none; }
-.level-track { position: relative; flex: 1; height: 5px; border-radius: 9px; background: var(--cx-step-2); }
-.level-range { position: absolute; height: 100%; border-radius: inherit; background: var(--cx-gold); }
-.level-thumb { display: block; width: 15px; height: 15px; border: 2px solid var(--cx-gold); border-radius: 50%; background: var(--cx-card); }
-.level-thumb:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
 .level-stepper { display: grid; grid-template-columns: 30px minmax(34px, 64px) 30px; }
 .level-stepper :deep(input) { border-radius: 0; text-align: center; appearance: textfield; }
 .level-stepper :deep(input::-webkit-inner-spin-button) { appearance: none; }

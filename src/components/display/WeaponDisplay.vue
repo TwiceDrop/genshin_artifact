@@ -1,21 +1,11 @@
 <template>
-<!--    <div class="root">-->
-<!--        <el-popover-->
-<!--            placement="right"-->
-<!--            trigger="hover"-->
-<!--            :visible-arrow="true"-->
-<!--        >-->
-<!--            <img class="image" :src="data.url" slot="reference" >-->
-            <div class="detail">
-                <slot name="image" :src="data.url"><img class="image" :src="data.url" alt="" /></slot>
-                <div class="detail-body">
-                    <p class="name">{{ ta(nameLocaleIndex) }}<WeaponBaseStats :weapon="weapon" /></p>
-                    <p class="description" v-if="data.effect && ta(effectLocaleIndex)" v-html="ta(effectLocaleIndex)"></p>
-                </div>
-
-            </div>
-<!--        </el-popover>-->
-<!--    </div>-->
+    <div class="detail">
+        <slot name="image" :src="data.url"><img class="image" :src="data.url" alt="" /></slot>
+        <div class="detail-body">
+            <p class="name">{{ ta(nameLocaleIndex) }}<WeaponBaseStats :weapon="weapon" /></p>
+            <p class="description" v-if="data.effect && ta(effectLocaleIndex)" v-html="ta(effectLocaleIndex)"></p>
+        </div>
+    </div>
 </template>
 
 <script>

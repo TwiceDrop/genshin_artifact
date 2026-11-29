@@ -1,8 +1,8 @@
 <template>
-    <div class="buff-root" :class="{ 'buff-root-migrated': shadcn }">
+    <div class="buff-root buff-root-migrated">
         <div class="top" :class="{ lock }">
             <p class="buff-title">{{ displayName }}</p>
-            <div v-if="shadcn" class="buttons">
+            <div class="buttons">
                 <UiButton class="button" size="small" variant="danger" :aria-label="`删除${displayName}`" @click="emits('delete')">
                     <IconEpDelete aria-hidden="true" />
                 </UiButton>
@@ -10,24 +10,6 @@
                     :aria-label="`${lock ? '启用' : '停用'}${displayName}`" @click="emits('toggle')">
                     <component :is="lock ? IconEpUnlock : IconEpLock" aria-hidden="true" />
                 </UiButton>
-            </div>
-            <div v-else class="buttons">
-                <el-button
-                    text
-                    circle
-                    class="button"
-                    :icon="IconEpDelete"
-                    :aria-label="`删除${displayName}`"
-                    @click="emits('delete')"
-                ></el-button>
-                <el-button
-                    text
-                    circle
-                    class="button"
-                    :icon="lock ? IconEpUnlock : IconEpLock"
-                    :aria-label="`${lock ? '启用' : '停用'}${displayName}`"
-                    @click="emits('toggle')"
-                ></el-button>
             </div>
         </div>
 
@@ -37,13 +19,13 @@
                 <p v-if="description"><span v-html="description"></span></p>
             </div>
         </div>
-        
+
         <item-config
             v-if="data.config.length > 0"
             :model-value="props.buffConfig"
             @update:modelValue="handleChangeConfig"
             :item-name="props.buff.name"
-            :shadcn="shadcn"
+            :shadcn="true"
             :configs="data.config"
         ></item-config>
     </div>
