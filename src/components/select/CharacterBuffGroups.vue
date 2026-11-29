@@ -53,35 +53,38 @@
                     </AccordionHeader>
                     <UiButton v-if="available(g).length" size="small" :aria-label="`一键添加${g.label}全部可用 BUFF`" @click="addAll(g)">一键全加</UiButton>
                 </div>
-                <component v-if="expanded === g.character" :is="shadcn ? AccordionContent : 'div'" :class="{ 'character-accordion-content': shadcn }">
-                    <div class="character-buff-profile">
-                        <template v-if="g.character !== 'Traveler' && g.character !== 'Unmapped'">
-                        <label v-for="field in profileFields" :key="field.key">
-                            {{ field.label }}
-                            <component :is="shadcn ? UiNumberInput : ElInputNumber"
-                                v-bind="shadcn ? { step: 1 } : { size: 'small' }"
-                                :model-value="profile(g.character)[field.key]" :min="field.min" :max="field.max"
-                                :aria-label="g.label + field.label" @update:model-value="value => setProfile(g.character, field.key, value)" />
-                        </label>
-                        <component :is="shadcn ? UiButton : ElButton" size="small" @click="reset(g.character)">{{ profile(g.character).imported ? '恢复已保存数据' : '恢复默认值' }}</component>
-                        </template>
-                        <component :is="shadcn ? UiButton : ElButton" class="add-all-buffs" size="small"
-                            v-bind="shadcn ? { variant: 'primary' } : { type: 'primary' }"
-                            :disabled="!available(g).length" :aria-label="`添加${g.label}全部可用 BUFF`" @click="addAll(g)">{{ available(g).length ? `添加全部可用 BUFF（${available(g).length}）` : '无待添加的可用 BUFF' }}</component>
-                    </div>
-                    <article v-for="buff in orderedBuffs(g)" :key="buff.name" class="group-buff-row" :class="{ unavailable: !availability(buff,g).allowed, selected: selectedNames.includes(buff.name) }">
-                        <div class="group-buff-heading"><strong>{{ buff.title }}</strong>
-                            <span v-if="shadcn" class="group-buff-status" :class="{ unavailable: !availability(buff,g).allowed }">{{ availability(buff,g).label }}</span>
-                            <el-tag v-else :type="availability(buff,g).allowed ? 'info' : 'warning'" size="small">{{ availability(buff,g).label }}</el-tag>
-                            <component :is="shadcn ? UiButton : ElButton" size="small"
+                <component v-if="shadcn || expanded === g.character" :is="shadcn ? AccordionContent : 'div'"
+                    :class="{ 'character-accordion-content': shadcn }" :inert="shadcn && expanded !== g.character">
+                    <div class="character-accordion-body">
+                        <div class="character-buff-profile">
+                            <template v-if="g.character !== 'Traveler' && g.character !== 'Unmapped'">
+                                <label v-for="field in profileFields" :key="field.key">
+                                    {{ field.label }}
+                                    <component :is="shadcn ? UiNumberInput : ElInputNumber"
+                                        v-bind="shadcn ? { step: 1 } : { size: 'small' }"
+                                        :model-value="profile(g.character)[field.key]" :min="field.min" :max="field.max"
+                                        :aria-label="g.label + field.label" @update:model-value="value => setProfile(g.character, field.key, value)" />
+                                </label>
+                                <component :is="shadcn ? UiButton : ElButton" size="small" @click="reset(g.character)">{{ profile(g.character).imported ? '恢复已保存数据' : '恢复默认值' }}</component>
+                            </template>
+                            <component :is="shadcn ? UiButton : ElButton" class="add-all-buffs" size="small"
                                 v-bind="shadcn ? { variant: 'primary' } : { type: 'primary' }"
-                                :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</component>
+                                :disabled="!available(g).length" :aria-label="`添加${g.label}全部可用 BUFF`" @click="addAll(g)">{{ available(g).length ? `添加全部可用 BUFF（${available(g).length}）` : '无待添加的可用 BUFF' }}</component>
                         </div>
-                        <p v-if="buff.description" v-html="buff.description" />
-                        <details v-if="manualFields(buff,g).length && availability(buff,g).allowed" class="group-buff-params"><summary>调整 BUFF 参数</summary>
-                            <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" :shadcn="shadcn" @update:modelValue="v => setConfig(buff,g,v)" />
-                        </details>
-                    </article>
+                        <article v-for="buff in orderedBuffs(g)" :key="buff.name" class="group-buff-row" :class="{ unavailable: !availability(buff,g).allowed, selected: selectedNames.includes(buff.name) }">
+                            <div class="group-buff-heading"><strong>{{ buff.title }}</strong>
+                                <span v-if="shadcn" class="group-buff-status" :class="{ unavailable: !availability(buff,g).allowed }">{{ availability(buff,g).label }}</span>
+                                <el-tag v-else :type="availability(buff,g).allowed ? 'info' : 'warning'" size="small">{{ availability(buff,g).label }}</el-tag>
+                                <component :is="shadcn ? UiButton : ElButton" size="small"
+                                    v-bind="shadcn ? { variant: 'primary' } : { type: 'primary' }"
+                                    :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</component>
+                            </div>
+                            <p v-if="buff.description" v-html="buff.description" />
+                            <details v-if="manualFields(buff,g).length && availability(buff,g).allowed" class="group-buff-params"><summary>调整 BUFF 参数</summary>
+                                <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" :shadcn="shadcn" @update:modelValue="v => setConfig(buff,g,v)" />
+                            </details>
+                        </article>
+                    </div>
                 </component>
             </component>
         </component>
@@ -153,8 +156,8 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
 </script>
 <style scoped>
 .character-accordion-item { border-bottom: 1px solid var(--cx-step-2); }
-.character-accordion-heading { display: flex; align-items: center; gap: 6px; }
-.character-accordion-header { flex: 1; min-width: 0; }
+.character-accordion-heading { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: 6px; }
+.character-accordion-heading > [data-slot="button"] { min-width: 0; padding-inline: 8px; white-space: nowrap; }
 .character-accordion-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--cx-letter); font: inherit; cursor: pointer; }
 .character-accordion-trigger:is(:hover, [data-state="open"]) { background: var(--cx-step); }
 .character-accordion-trigger:focus-visible, .group-buff-params summary:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: -2px; }
@@ -166,7 +169,15 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
 .character-heading-name { gap: 5px; }
 .character-heading-name strong { overflow-wrap: anywhere; }
 .character-heading-meta > span { white-space: nowrap; }
-.character-accordion-content { padding: 8px 6px 14px; }
+.character-accordion-content { overflow: hidden; }
+.character-accordion-content > .character-accordion-body { padding: 8px 6px 14px; }
+@media (prefers-reduced-motion: no-preference) {
+    .character-accordion-chevron { transition: transform 160ms ease-out; }
+    .character-accordion-content[data-state="open"] { animation: character-buff-expand 170ms ease-out; }
+    .character-accordion-content[data-state="closed"] { animation: character-buff-collapse 150ms ease-out; }
+    @keyframes character-buff-expand { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
+    @keyframes character-buff-collapse { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+}
 .group-buff-status { padding: 2px 7px; border-radius: 6px; background: var(--cx-card); color: var(--cx-dim); font-size: 12px; }
 .group-buff-status.unavailable { color: var(--cx-gold); }
 .group-buff-heading [data-slot="button"] { margin-left: auto; }
@@ -228,9 +239,11 @@ function addAll(g) { for (const buff of available(g)) add(buff,g) }
     .character-accordion-trigger .character-group-title { gap: 6px; padding-inline-end: 0; }
     .character-accordion-trigger .character-avatar { width: 32px; height: 32px; }
     .character-heading-text { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .character-heading-name { max-width: 100%; }
+    .character-heading-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .character-heading-meta { gap: 3px; }
     .character-heading-meta > span { font-size: 11px; }
-    .character-accordion-heading > [data-slot="button"] { flex: none; min-height: 34px; }
+    .character-accordion-heading > [data-slot="button"] { min-height: 34px; }
     .uid-select { width: 100%; }
     .quick-add-btn { opacity: 1; }
     .character-buff-profile label { flex: 1 1 42%; }

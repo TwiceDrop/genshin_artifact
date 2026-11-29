@@ -163,18 +163,20 @@ function handleClick(name: string) {
 
 <style lang="scss" scoped>
 .buff-tab-list { display: flex; overflow-x: auto; margin-bottom: 15px; border-bottom: 1px solid var(--cx-step-2); }
-.buff-tab { flex: none; height: 39px; padding: 0 20px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cx-dim); font: inherit; cursor: pointer; }
-.buff-tab:first-child { padding-inline-start: 0; }
-.buff-tab:last-child { padding-inline-end: 0; }
+.buff-tab { display: inline-flex; flex: none; align-items: center; justify-content: center; height: 39px; padding: 0 20px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cx-dim); font: inherit; cursor: pointer; }
 .buff-tab:hover { color: var(--cx-letter); }
 .buff-tab[data-state="active"] { border-bottom-color: var(--cx-gold); color: var(--cx-gold); font-weight: 600; }
 @media (max-width: 767px) {
     .buff-tab-list { flex-wrap: wrap; gap: 2px 4px; overflow: visible; }
-    .buff-tab, .buff-tab:is(:first-child, :last-child) { height: 34px; padding-inline: 7px; font-size: 13px; white-space: nowrap; }
+    .buff-tab { height: 34px; padding-inline: 7px; font-size: 13px; white-space: nowrap; }
 }
 .buff-tab:focus-visible, .buff-tab-pane:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: -2px; }
 .buff-tab-pane { overflow: auto; }
 .buff-tab-pane[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .buff-tab-pane[data-state="active"]:not([hidden]) { animation: buff-pane-enter 130ms ease-out; }
+    @keyframes buff-pane-enter { from { opacity: 0; transform: translateY(2px); } }
+}
 .buff-choice { width: 100%; justify-content: flex-start; background: var(--cx-card); text-align: start; font-weight: 400; }
 .buff-choice .buff-name, .buff-choice .buff-description { display: block; }
 

@@ -8,6 +8,12 @@ const props = defineProps<{ modelValue?: string; label: string; id?: string; pla
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>()
 const open = ref(false)
 const zIndex = useOverlayZIndex(open)
+// Radix reserves the empty string for its placeholder, even when it is a valid option for the caller.
+const selectValue = computed(() => {
+    const { modelValue, options } = props
+    if (modelValue === undefined || (modelValue === '' && !options.some(option => option.value === ''))) return modelValue
+    return ':' + modelValue
+})
 const groups = computed(() => {
     const ordered = new Map<string | undefined, Option[]>()
     for (const option of props.options) {
@@ -20,7 +26,7 @@ const groups = computed(() => {
 </script>
 
 <template>
-    <SelectRoot :model-value="modelValue" :disabled="disabled" @update:model-value="emit('update:modelValue', $event)" @update:open="open = $event">
+    <SelectRoot :model-value="selectValue" :disabled="disabled" @update:model-value="emit('update:modelValue', $event.slice(1))" @update:open="open = $event">
         <SelectTrigger :id="id" class="select-trigger" data-slot="select-trigger" :aria-label="label">
             <SelectValue class="select-value" :placeholder="placeholder" /><SelectIcon class="chevron" aria-hidden="true" />
         </SelectTrigger>
@@ -29,7 +35,7 @@ const groups = computed(() => {
                 <SelectViewport>
                     <SelectGroup v-for="[group, entries] in groups" :key="group">
                         <SelectLabel v-if="group" class="select-group-label">{{ group }}</SelectLabel>
-                        <SelectItem v-for="option in entries" :key="option.value" class="select-item" :value="option.value">
+                        <SelectItem v-for="option in entries" :key="option.value" class="select-item" :value="':' + option.value">
                             <img v-if="option.icon" :src="option.icon" class="select-icon" alt="" />
                             <SelectItemText class="select-option-text">{{ option.label }}</SelectItemText>
                             <SelectItemIndicator class="check" aria-hidden="true">✓</SelectItemIndicator>
