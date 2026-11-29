@@ -3,9 +3,10 @@
     <section class="cx-panel" aria-labelledby="dsl-page-title">
       <header class="cx-panel-heading cx-panel-heading--page">
         <h1 id="dsl-page-title" class="cx-panel-title">{{ t('nav.dslManagement') }}</h1>
+        <PageGuideButton guide-id="detail-dsl" />
       </header>
       <div class="dsl-toolbar cx-panel-body">
-        <div class="dsl-select-wrap">
+        <div class="dsl-select-wrap" data-tour="dsl.character">
           <CharacterAvatarPicker
             :model-value="vm.character"
             :options="vm.characterOptions"
@@ -14,7 +15,7 @@
             @update:model-value="vm.selectCharacter"
           />
         </div>
-        <div class="dsl-actions">
+        <div class="dsl-actions" data-tour="dsl.actions">
           <UiButton
             variant="primary"
             :disabled="vm.loading || vm.busy"
@@ -53,7 +54,7 @@
     <p v-if="vm.error && !vm.draft && !vm.deleteTarget && !vm.linkImportOpen" class="dsl-error" role="alert">
       {{ vm.error }}
     </p>
-    <section :key="vm.defaultFunction.name" class="cx-panel dsl-default" aria-label="默认">
+    <section :key="vm.defaultFunction.name" class="cx-panel dsl-default" aria-label="默认" data-tour="dsl.default">
       <header class="cx-panel-heading">
         <h2 class="cx-panel-title">{{ vm.defaultFunction.title }}</h2>
         <span class="dsl-default-badge">默认</span>
@@ -65,7 +66,7 @@
       </div>
     </section>
 
-    <ul v-if="vm.entries.length" class="dsl-list">
+    <ul v-if="vm.entries.length" class="dsl-list" data-tour="dsl.list">
       <li v-for="entry in vm.entries" :key="entry.id" class="cx-panel dsl-item">
         <header class="cx-panel-heading">
           <h2 class="cx-panel-title">{{ entry.name }}</h2>
@@ -295,6 +296,7 @@ import CharacterAvatarPicker from '@/components/select/CharacterAvatarPicker.vue
 import DslInputs from './dsl-management/DslInputs.vue'
 import DslEntryPreview from './dsl-management/DslEntryPreview.vue'
 import { useDslManagement } from './dsl-management/useDslManagement'
+import PageGuideButton from '@/onboarding/PageGuideButton.vue'
 
 const { t } = useI18n()
 const vm = useDslManagement()

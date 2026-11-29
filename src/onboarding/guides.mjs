@@ -253,6 +253,43 @@ export const ONBOARDING_GUIDES = [
                 body: '同一局域网下可用「手机互传」快速迁移数据；若已登录在线账号，也可以在「账户管理与同步」开启云端同步。'
             }
         ]
+    },
+    {
+        id: 'detail-dsl',
+        kind: 'detail',
+        title: 'DSL 手法管理',
+        summary: '按角色管理默认目标与自定义 MONA-DSL 手法，支持导入、分享与配装联动。',
+        pageRoutes: ['/dsl-management'],
+        steps: [
+            {
+                id: 'dsl.character',
+                route: '/dsl-management',
+                anchor: 'dsl.character',
+                title: '按角色切换手法列表',
+                body: '先在这里选定角色，页面会展示该角色的内置默认目标，以及你保存或导入的自定义 MONA-DSL 手法。'
+            },
+            {
+                id: 'dsl.default',
+                route: '/dsl-management',
+                anchor: 'dsl.default',
+                title: '对照内置默认目标',
+                body: '默认卡片展示了系统内置的配装目标流程与 Rust 源码，方便核对默认算的是哪些技能，也可作为自定义手法的参考。'
+            },
+            {
+                id: 'dsl.actions',
+                route: '/dsl-management',
+                anchor: 'dsl.actions',
+                title: '新建、导入与在线更新',
+                body: '点「新建手法」可用可视化生成器或手写 DSL 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
+            },
+            {
+                id: 'dsl.list',
+                route: '/dsl-management',
+                anchor: 'dsl.list',
+                title: '分享管理与配装联动',
+                body: '保存后的手法会列在这里，支持在线分享、编辑、导出或删除（在线手法为只读）。创建完成后，前往「单次计算 → 配装目标」即可直接选用这些手法参与自动配装。'
+            }
+        ]
     }
 ]
 
