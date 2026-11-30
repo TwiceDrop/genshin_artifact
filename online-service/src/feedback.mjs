@@ -82,9 +82,13 @@ function parseListQuery(searchParams) {
 
 // Closed feedback keeps its text; screenshots and Debug exports go after FEEDBACK_ATTACHMENT_DAYS.
 export async function pruneFeedbackAttachments(db, now) {
-    await db.query(`WITH gone AS (
-            DELETE FROM feedback_attachments a USING feedback f
-            WHERE a.feedback_id = f.id AND f.closed_at <= $1 RETURNING a.feedback_id)
+    // FOR UPDATE: if an admin is reopening an item right now, wait for that and read its closing date again.
+    await db.query(`WITH due AS (
+            SELECT id FROM feedback f WHERE closed_at <= $1
+                AND EXISTS (SELECT 1 FROM feedback_attachments a WHERE a.feedback_id = f.id)
+            FOR UPDATE),
+        gone AS (
+            DELETE FROM feedback_attachments WHERE feedback_id IN (SELECT id FROM due) RETURNING feedback_id)
         UPDATE feedback SET purged_at = $2 WHERE id IN (SELECT feedback_id FROM gone)`,
     [new Date(now.getTime() - FEEDBACK_ATTACHMENT_DAYS * DAY_MS), now])
 }
