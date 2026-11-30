@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ProgressIndicator, ProgressRoot } from 'radix-vue'
-defineProps<{ modelValue: number | null; label: string }>()
+defineProps<{ modelValue: number | null; label: string; valueText?: string }>()
 </script>
 
 <template>
     <div class="team-progress-meter">
-        <ProgressRoot class="team-progress-track" :model-value="modelValue" :aria-label="label">
+        <ProgressRoot class="team-progress-track" :model-value="modelValue" :aria-label="label" :get-value-label="valueText ? () => valueText! : undefined">
             <ProgressIndicator class="team-progress-fill"
                 :style="modelValue === null ? undefined : { width: modelValue + '%' }" />
         </ProgressRoot>
-        <span v-if="modelValue !== null" aria-hidden="true">{{ modelValue }}%</span>
+        <span v-if="valueText || modelValue !== null" aria-hidden="true">{{ valueText || modelValue + '%' }}</span>
     </div>
 </template>
 

@@ -5,13 +5,15 @@ import {compileTeamDpsModel} from './team-dps-model.mjs';
 import {createTeamDpsScorePool} from './team-dps-score-pool.mjs';
 import('../wasm/team-dps-native-api.mjs').then(api=>{
  const complete=result=>self.postMessage({type:'result',data:result});
- const fail=error=>self.postMessage({type:'error',message:error.message,stack:error.stack});
+ const fail=error=>self.postMessage({type:'error',name:error.name,message:error.message,stack:error.stack});
  const progress=data=>self.postMessage({type:'progress',data});
+ let searchStop;
  self.onmessage=async({data})=>{
+  if(data.type==='stop-search'){searchStop?.abort();return;}
   let pool,computation;
   try{
    const {input,artifacts,mode,parallelism,ports,batchSize}=data,started=performance.now();let updated=-Infinity,compileMs=0;
-   const total=mode==='evaluate'?1:input.team_dps.max_evaluations;
+   const total=mode==='evaluate'?1:input.team_dps.max_evaluations??null;
    let state={phase:'initialize',evaluated_teams:0,total_teams:total,remaining_teams:total,eta_ms:null};
    const update=(patch,force=false)=>{
     const changed=patch.phase&&patch.phase!==state.phase,backendChanged=patch.backendStage&&patch.backendStage!==state.backendStage;
@@ -43,6 +45,7 @@ import('../wasm/team-dps-native-api.mjs').then(api=>{
     update({phase:'complete',evaluated_teams:1,remaining_teams:0,eta_ms:0},true);
     complete({results:[{...row,artifacts:equippedRows}],baseline:row,artifacts:[equippedRows],evaluated_teams:1,search_complete:true,metric:input.team_dps.metric,objective:input.team_dps.objective||'damage',elapsed_ms:performance.now()-started-compileMs});return;
    }
+   searchStop=new AbortController();
    pool=createTeamDpsScorePool(ports,model,artifacts,{batchSize});
    const evaluateDetail=async(team,phase)=>{
     update({phase,eta_ms:null},true);
@@ -52,9 +55,9 @@ import('../wasm/team-dps-native-api.mjs').then(api=>{
    const score=teams=>{update({phase:'search'});return pool.score(teams,false,p=>update(p));};
    // Search snapshots are already throttled by the optimizer. Deliver them even
    // when a scoring worker just reported backend progress for the same batch.
-   const result=await optimizeTeamDpsParallel(api,input,artifacts,score,parallelism,p=>update({...p,segment:undefined,segments:undefined,backendStage:undefined},true),evaluatorFactory,{evaluateDetail});
+   const result=await optimizeTeamDpsParallel(api,input,artifacts,score,parallelism,p=>update({...p,segment:undefined,segments:undefined,backendStage:undefined},true),evaluatorFactory,{evaluateDetail,stopSignal:searchStop.signal});
    complete({...result,elapsed_ms:performance.now()-started-compileMs});
-  }catch(error){fail(error);}finally{pool?.dispose();computation?.dispose();for(const port of data.ports)port.close();}
+  }catch(error){fail(error);}finally{searchStop=undefined;pool?.dispose();computation?.dispose();for(const port of data.ports)port.close();}
  };
  self.postMessage({type:'ready'});
 }).catch(error=>self.postMessage({type:'error',message:error.message,stack:error.stack}));

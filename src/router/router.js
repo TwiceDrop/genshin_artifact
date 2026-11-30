@@ -26,7 +26,6 @@ const webMigrationRequired = shouldShowWebVersionNotice({
     development: process.env.NODE_ENV === 'development',
     native: isNative,
     tauri: window.__MONA_TAURI__ === true,
-    localProgram: document.querySelector('meta[name="mona-local-program"]') !== null,
 })
 export const migrationNoticePending = ref(webMigrationRequired)
 

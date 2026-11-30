@@ -6,6 +6,8 @@
 
 从 7.2.06.04 之后的下一次发布起，公开附件使用 Windows 桌面版 EXE 和 Android APK。Windows 网页安装包和网页便携 ZIP 停止发布。
 
+7.2.07 按本次发版要求保留两个 Windows 网页迁移包，方便旧用户导出存档。README 与发布说明将 Windows Tauri 版列为日常使用入口。
+
 ## 1. 同步版本号
 
 界面和成品文件名使用 `package.json` 的 `displayVersion`。客户端检查更新、内容补丁适用范围和发布标签使用 `updateVersion`。仓库改名前的过渡版两项均为 `7.2.07`，GitHub 与 CNB 标签用 `v7.2.07`。仓库切换后计划从显示版本 `1.0.0`、更新版本 `8.0.0.0` 起算。此后每次发版都递增四段式 `updateVersion`，例如 `8.0.0.1`、`8.0.1.0`。
@@ -36,7 +38,7 @@
 - [ ] 新成品输出到新目录或带修订后缀，保留已验证的旧版成品，不覆盖。
 - [ ] 运行 `script/stage-desktop-release.ps1`，用 `-BuildDirectory` 指定含有 `mona-tauri.exe` 的构建目录，用 `-OutputDirectory` 指定发版目录。核对 `genshin_artifact_V<版本>_windows_desktop_tauri_x64.exe` 的实际内容、版本和升级识别。
 - [ ] `7.2.07` 继续提供以 `_tauri_x64.exe` 结尾的桌面包，便于尚未安装过渡版的客户端更新。过渡版同时能识别 `_windows_x64.exe`。
-- [ ] Android APK 核对实际内容、版本和渠道。发布前检查附件清单，移除网页安装包和网页便携 ZIP。
+- [ ] Android APK 核对实际内容、版本和渠道。7.2.07 发布附件另含网页安装迁移包和网页便携迁移包。
 - [ ] 用当前网页入口检查更新，CNB 和 GitHub 的下载按钮都指向 Windows 桌面版 EXE。桌面客户端和 Android 分别确认能够下载本平台的包。
 - [ ] Android 用原签名目录构建，应用 ID、端口、主机名保持不变，保证能覆盖升级、保留用户存档。
 - [ ] 发布包里没有账号、UID、库存、预设、Debug 导出、浏览器存储、密钥或签名资料。

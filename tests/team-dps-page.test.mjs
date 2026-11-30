@@ -57,7 +57,7 @@ test('the current lineup selector commits a whole number after a decimal edit',(
 test('repair 4: real page state, UID refresh, result snapshots, cancellation and late responses',async()=>{
  const source=sourceText('../src/pages/TeamOptimizationPage/TeamDpsPage.vue');
  let script=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'');
- script+='\nglobalThis.ui={names,members,editingRole,editingMember,editingCharacterEntry,changeTalentLevels,changeWeapon,weaponPickerOpen,panelProfile,searchAlgorithm,initialHp,selectedHealth,healthBranch,weaponConfigs,availableWeapons,availableSets,artifactSetChoices,availableArtifactSet,rolePresets,weaponConditions,widsithMode,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,hitBranch,showHitBranch,output,selectedIndex,selected,selectedItems,sortedResults,sortMetric,selectResult,run,minLevel,busy,error,resultContext,resultHasFurina,showMemberSettings,settingsRole,settingsTab,openMemberSettings,showHitAnalysis,activeHit,hitAnalysisComponent,openHitAnalysis,number,progress,progressPercent,saveTask,restoreTask,clearResults,budget,abort:()=>controller.abort()};';
+ script+='\nglobalThis.ui={names,members,editingRole,editingMember,editingCharacterEntry,changeTalentLevels,changeWeapon,weaponPickerOpen,panelProfile,searchAlgorithm,initialHp,selectedHealth,healthBranch,weaponConfigs,availableWeapons,availableSets,artifactSetChoices,availableArtifactSet,rolePresets,weaponConditions,widsithMode,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,hitBranch,showHitBranch,output,selectedIndex,selected,selectedItems,sortedResults,sortMetric,selectResult,run,minLevel,busy,error,resultContext,resultHasFurina,showMemberSettings,settingsRole,settingsTab,openMemberSettings,showHitAnalysis,activeHit,hitAnalysisComponent,openHitAnalysis,number,progress,progressPercent,saveTask,restoreTask,clearResults,searchIntensity,stopCalculation,abort:cancelCalculation};';
  const profiles=TEAM_DPS_ROLES.map(fixture),builds=profiles.map((p,r)=>p.artifacts.map(a=>({...a,id:a.id+100*r}))),records={};
  for(const group of ['first','second'])for(let r=0;r<4;r++){
   const item={...structuredClone(profiles[r]),artifactIds:builds[r].map(a=>a.id),artifactConfig:{},constraint:{setNames:[],minRecharge:1,minCritical:0,minCriticalDamage:0,minElementalMastery:0},filter:{sandMainStats:[],gobletMainStats:[],headMainStats:[]}};
@@ -140,6 +140,7 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   u.members.value[0].artifactConfig={config_berserker:{rate:.37},config_brave_heart:{rate:.42},config_bloodstained_chivalry:{rate:.61}};
   assert.equal(u.searchAlgorithm.value,'auto');u.searchAlgorithm.value='branch_bound';
   const job=u.run('optimize'),req=await takeRequest();assert.equal(req.input.team_dps.axis.id,importedAxis().id);
+  assert.equal(req.input.team_dps.search_duration_ms,20000);assert.ok(req.options.stopSignal);
   assert.equal(req.input.team_dps.search_algorithm,'branch_bound');u.searchAlgorithm.value='auto';assert.equal(req.input.team_dps.search_algorithm,'branch_bound');
   assert.deepEqual(Array.from(req.input.team_dps.initial_hp),[.65,1,1,1]);u.initialHp.value[0]=20;assert.equal(req.input.team_dps.initial_hp[0],.65);assert.equal('fanfare' in req.input.team_dps,false);
   assert.equal(req.input.single_interfaces[0].artifact_config.config_bloodstained_chivalry.rate,.61);
@@ -147,7 +148,9 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   assert.equal(req.input.team_dps.weapon_conditions[0].ToukabouShigure.rate,.37);assert.equal(req.input.team_dps.widsith_mode[3],'t2_rate');assert.equal(req.input.team_dps.enemy_is_slime,true);assert.equal(req.input.team_dps.enemy_count,3);assert.equal(req.input.team_dps.damage_scope,'all');assert.equal(req.input.team_dps.narzissenkreuz_enabled,false);
   u.weaponConditions.value[0].ToukabouShigure.rate=.5;assert.equal(req.input.team_dps.weapon_conditions[0].ToukabouShigure.rate,.37);
   assert.equal(req.input.team_dps.weapon_conditions[0].AmosBow.stack,3);assert.equal(req.input.team_dps.weapon_conditions[0].Slingshot.close_rate,.4);assert.equal(req.input.team_dps.weapon_conditions[0].UltimateOverlordsMegaMagicSword.rate,.6);
-  req.options.onProgress({total_teams:3,evaluated_teams:1});assert.equal(u.progressPercent.value,33.33);assert.equal(u.progress.value.evaluated_teams,1);assert.equal(u.progress.value.total_teams,3);
+  req.options.onProgress({phase:'compile',evaluated_teams:0});assert.equal(u.progressPercent.value,null);
+  req.options.onProgress({phase:'search',search_duration_ms:20000,search_deadline_ms:performance.timeOrigin+performance.now()+15000,evaluated_teams:1,best_dps:35000});
+  assert.ok(Math.abs(u.progressPercent.value-25)<1);assert.equal(u.progress.value.evaluated_teams,1);assert.equal(u.progress.value.best_dps,35000);
   assert.equal(u.number(1234.56789),'1,234.57');assert.equal(u.number(2),'2');
   req.resolve(makeResult('old'));await job;
   assert.equal(u.resultHasFurina.value,true);const displayedContext=u.resultContext.value;
@@ -184,6 +187,7 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   // Since calculation history (7.2.03) one calculation runs at a time: a second run is refused, not swapped in.
   const first=u.run('optimize'),firstReq=await takeRequest();
   await u.run('optimize');assert.equal(pending.length,0);assert.equal(notices.at(-1),'当前有计算线程正在进行');
+  u.stopCalculation();assert.equal(firstReq.options.stopSignal.aborted,true);assert.equal(firstReq.options.signal.aborted,false);
   firstReq.resolve(makeResult('latest'));await first;assert.equal(u.output.value.results[0].marker,'latest0');assert.equal(u.busy.value,false);
   const eventBatch=makeResult('events'),state={time:1,role:0,analysis:{atk:{compiled:100,'天赋':20},normal:{expectation:10}}};delete eventBatch.results[0].hits;delete eventBatch.results[0].health;delete eventBatch.results[0].enemy;
   eventBatch.results[0].eventTrace={semantics:'event-local-joint-values',events:[{id:'hit/0',channel:'hits',probability:1,states:[{state:0,probability:.25,value:state},{state:1,probability:.75,value:{...state,time:2}}]}]};
@@ -198,7 +202,9 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   assert.deepEqual(Object.keys(savedTasks.at(-1).state),['fields']);
   u.saveTask();assert.equal(savedTasks.length,writesBeforeSwitch+1);
   taskRecords.second={...currentTask,engineRulesVersion:'mona-team-engine/23',fields:{...currentTask.fields,budget:17}};
-  u.clearResults();u.restoreTask('second');assert.equal(u.output.value,null);assert.equal(u.budget.value,17);assert.equal(u.members.value[0].weapon.name,'CoolSteel');assert.equal(presetStore.presets.value.second0.item.weapon.name,'DullBlade');
+  delete taskRecords.second.fields.searchIntensity;
+  u.searchIntensity.value=5;
+  u.clearResults();u.restoreTask('second');assert.equal(u.output.value,null);assert.equal(u.searchIntensity.value,2);assert.equal(u.members.value[0].weapon.name,'CoolSteel');assert.equal(presetStore.presets.value.second0.item.weapon.name,'DullBlade');
   taskRecords.second=currentTask;u.restoreTask('second');assert.equal(u.output.value.results[0].marker,'events0');assert.equal(u.selected.value.eventTrace.events[0].states[0].probability,.25);
   const previousMembers=currentTask.fields.members.map((member,r)=>({...member,artifactIds:env.buildIds(other[r])}));
   const writesBeforeRestore=savedTasks.length;

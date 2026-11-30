@@ -2,9 +2,9 @@
     <UiDialog :model-value="visible" title="版本迁移通知" :width="deviceIsPC ? 'var(--app-dialog-width, 480px)' : 'var(--app-dialog-width, 92%)'"
         top="var(--app-dialog-top)" content-class="app-dialog" focus-container hide-close prevent-outside
         @escape-key-down="$event.preventDefault()" @closed="onClosed">
-        <p class="web-version-notice">莫娜占卜铺已迁移至本地程序版。请及时备份网页版中的全部数据，并将备份导入本地程序版。</p>
+        <p class="web-version-notice">莫娜占卜铺已迁移至 Tauri 桌面版。请及时备份网页版中的全部数据，并将备份导入 Tauri 桌面版。</p>
         <p class="web-version-notice">您可以通过登录莫娜占卜铺同步数据，或在设置页选择「导出数据」进行迁移。</p>
-        <p class="web-version-notice">您可以点击下方按钮加入 QQ 群下载本地程序版，也可以前往 CNB 或 GitHub 下载。</p>
+        <p class="web-version-notice">您可以点击下方按钮加入 QQ 群下载 Tauri 桌面版，也可以前往 CNB 或 GitHub 下载。</p>
         <div class="web-version-links">
             <a class="qq-link" href="./qq-group.html" target="_blank" rel="noopener noreferrer">进入 QQ 群</a>
             <a class="cnb-link" href="https://cnb.cool/twicedrop/genshin_artifact/-/releases" target="_blank" rel="noopener noreferrer">前往 CNB 下载</a>

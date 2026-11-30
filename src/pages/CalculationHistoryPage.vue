@@ -60,7 +60,10 @@
               <div class="detail-title"><h3>记录详情</h3><span class="status" :class="selected.status">{{ statuses[selected.status] }}</span></div>
               <div class="timestamp"><time>{{ date(selected.startedAt) }}</time><span>{{ selected.status === 'running' ? '已用时间' : '用时' }} {{ calculationDuration(selected.status === 'running' ? now - selected.startedAt : selected.elapsedMs) }}</span></div>
             </div>
-            <UiButton v-if="selected.status === 'running'" @click="calculationHistory.cancel(account.currentAccountId.value, selected.id)">取消计算</UiButton>
+            <div v-if="selected.status === 'running'" class="history-running-actions">
+              <UiButton @click="calculationHistory.cancel(account.currentAccountId.value, selected.id)">取消计算</UiButton>
+              <UiButton v-if="canStopTeamSearch || stopping" variant="primary" :loading="stopping" @click="calculationHistory.stop(account.currentAccountId.value, selected.id)">停止并保留结果</UiButton>
+            </div>
             <UiButton v-else variant="primary" @click="view(selected)">查看计算<i-ep-right aria-hidden="true" /></UiButton>
           </header>
 
@@ -69,9 +72,9 @@
               <ProgressRoot class="history-progress" aria-label="计算进度" :model-value="progressValue">
                 <ProgressIndicator class="history-progress-fill" :style="progressValue === null ? undefined : { width: `${progressValue}%` }" />
               </ProgressRoot>
-              <span v-if="selected.kind !== 'team' || progressValue !== null" class="history-progress-value" aria-hidden="true">{{ percent(selected) }}%</span>
+              <span v-if="selected.kind !== 'team' || teamSearchTime || progressValue !== null" class="history-progress-value" aria-hidden="true">{{ teamSearchTime || `${Number((progressValue ?? 0).toFixed(1))}%` }}</span>
             </div>
-            <p v-if="selected.kind === 'team'">{{ teamDpsProgressText(selected.progress) }}</p>
+            <p v-if="selected.kind === 'team'">{{ teamDpsProgressText(visibleTeamProgress) }}<template v-if="selected.progress?.search_duration_ms !== undefined"> · 已评估 {{ number(selected.progress.evaluated_teams) }} 组<span v-if="selected.progress.best_dps != null"> · 当前最高 DPS {{ number(selected.progress.best_dps) }}</span></template></p>
           </div>
           <p v-if="selected.error" class="history-alert" :data-tone="selected.status === 'failed' ? 'error' : 'warning'" role="alert">{{ selected.error }}</p>
           <p v-if="selected.storageError" class="history-alert" data-tone="error" role="alert">历史保存失败：{{ selected.storageError }}</p>
@@ -120,7 +123,7 @@ import IconSearch from '~icons/ep/search'
 import { useAccountStore } from '@/store/pinia/account'
 import { calculationHistory, calculationState } from '@/store/calculation-history'
 import { calculationDuration } from '@/algorithms/calculation-history.mjs'
-import { teamDpsProgressText, teamDpsProgressIndeterminate } from '../../beta-data/team-dps-progress.mjs'
+import { teamDpsProgressText, teamDpsProgressValue, teamDpsCanStop, teamDpsSearchActive, teamDpsSearchRemaining, teamDpsDisplayProgress } from '../../beta-data/team-dps-progress.mjs'
 import ArtifactCard from '@/components/display/ArtifactCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -210,10 +213,28 @@ const date = value => {
   const d = new Date(value), pad = n => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
-const indeterminate = row => row.kind === 'team' ? teamDpsProgressIndeterminate(row.progress) : row.progress?.percent == null
-const percent = row => Math.max(0, Math.min(100, Number((row.progress?.percent ?? (row.progress?.total_teams ? row.progress.evaluated_teams / row.progress.total_teams * 100 : 0)).toFixed(1))))
-const progressValue = computed(() => selected.value?.status === 'running' && !indeterminate(selected.value) ? percent(selected.value) : null)
+const stopping = computed(() => {
+  const active = calculationState.active
+  return active?.stopping === true && active.accountId === account.currentAccountId.value && active.id === selected.value?.id
+})
+const visibleTeamProgress = computed(() => teamDpsDisplayProgress(selected.value?.progress, now.value, stopping.value))
+const canStopTeamSearch = computed(() => selected.value?.kind === 'team' && visibleTeamProgress.value?.search_duration_ms !== undefined && teamDpsCanStop(visibleTeamProgress.value))
+const teamSearchTime = computed(() => {
+  const progress = visibleTeamProgress.value
+  if (selected.value?.kind !== 'team' || progress?.search_duration_ms === undefined || !teamDpsSearchActive(progress)) return null
+  return progress.search_duration_ms === null ? `已搜索 ${calculationDuration(now.value - progress.search_started_ms)} · 无上限` :
+    `剩余 ${calculationDuration(Math.ceil(teamDpsSearchRemaining(progress, now.value) / 1000) * 1000)}`
+})
+const progressValue = computed(() => {
+  if (selected.value?.status !== 'running') return null
+  if (selected.value.kind === 'team') return teamDpsProgressValue(visibleTeamProgress.value, now.value)
+  const percent = selected.value.progress?.percent
+  return percent == null ? null : Math.max(0, Math.min(100, percent))
+})
 function view(row) { router.push({ path: row.kind === 'single' ? '/calculate' : '/team-optimization', query: { history: String(row.id) } }) }
 </script>
 
 <style scoped src="./calculation-history.css"></style>
+<style scoped>
+.history-running-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+</style>

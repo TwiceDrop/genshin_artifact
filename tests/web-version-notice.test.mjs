@@ -6,20 +6,19 @@ import {shouldShowWebVersionNotice} from '../src/platform/web-version.mjs'
 import {createLocalServer} from '../server/local.mjs'
 
 test('development browser sessions skip the migration notice and restriction', () => {
-    assert.equal(shouldShowWebVersionNotice({development: true, native: false, tauri: false, localProgram: false}), false)
+    assert.equal(shouldShowWebVersionNotice({development: true, native: false, tauri: false}), false)
 })
 
 test('production web sessions show the migration notice', () => {
     assert.equal(shouldShowWebVersionNotice({development: false, native: false, tauri: false}), true)
 })
 
-test('the local Node launcher, Tauri and native Android skip the browser restriction', () => {
-    assert.equal(shouldShowWebVersionNotice({localProgram: true, development: false}), false)
+test('Tauri and native Android skip the browser restriction', () => {
     assert.equal(shouldShowWebVersionNotice({native: false, tauri: true}), false)
     assert.equal(shouldShowWebVersionNotice({native: true, tauri: false}), false)
 })
 
-test('the local launcher marks the entry HTML without changing the shared build', async t => {
+test('the production browser served by the local Node launcher shows the migration notice', async t => {
     const root = fileURLToPath(new URL('../public/', import.meta.url))
     const server = createLocalServer({root, credentialStore: {}})
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -28,7 +27,9 @@ test('the local launcher marks the entry HTML without changing the shared build'
     const marker = /<meta name="mona-local-program" content="true">/
     const entry = await fetch(origin)
     assert.equal(entry.status, 200)
-    assert.match(await entry.text(), marker)
+    const html = await entry.text()
+    assert.match(html, marker)
+    assert.equal(shouldShowWebVersionNotice({localProgram: marker.test(html), development: false, native: false, tauri: false}), true)
     assert.doesNotMatch(await readFile(new URL('../public/index.html', import.meta.url), 'utf8'), marker)
     const head = await fetch(origin, {method: 'HEAD'})
     assert.equal(head.status, 200)

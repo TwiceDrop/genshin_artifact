@@ -125,10 +125,16 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         await load(accountId);await writes.get(accountId);
         return details.get(detailKey(accountId,id))||storage.getItem(detailKey(accountId,id));
     }
-    function start(metadata,initialDetail,execute){
+    function start(metadata,initialDetail,execute,{stoppable=false}={}){
         if(activeJob)throw new Error('当前有计算线程正在进行');
         const controller=new AbortController(),job={controller,accountId:metadata.accountId,id:null};
+        const stopController=stoppable?new AbortController():null;
         activeJob=job;state.active={accountId:metadata.accountId,id:null,kind:metadata.kind};
+        job.stop=()=>{
+            if(activeJob!==job||!stopController||stopController.signal.aborted)return;
+            state.active.stopping=true;
+            stopController.abort();
+        };
         job.promise=(async()=>{
             let row;
             try{
@@ -139,7 +145,7 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
                 row=account.entries[0];state.active.id=job.id;
                 await persist(metadata.accountId,row,initialDetail);
                 if(controller.signal.aborted)throw new DOMException('计算已取消','AbortError');
-                const value=await execute({signal:controller.signal,onProgress:progress=>{row.progress=copy(progress);row.elapsedMs=Date.now()-row.startedAt;}});
+                const value=await execute({signal:controller.signal,stopSignal:stopController?.signal,onProgress:progress=>{row.progress=copy(progress);row.elapsedMs=Date.now()-row.startedAt;}});
                 if(controller.signal.aborted)throw new DOMException('计算已取消','AbortError');
                 Object.assign(row,copy(value.summary||{}),{status:'completed',finishedAt:Date.now(),elapsedMs:Date.now()-row.startedAt});
                 await persist(metadata.accountId,row,value.detail);
@@ -153,5 +159,6 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         return job;
     }
     function cancel(accountId,id){if(activeJob?.accountId===accountId&&activeJob.id===id)activeJob.controller.abort();}
-    return {load,read,start,cancel,flush,invalidate,removeAccount,exportSync,importSync};
+    function stop(accountId,id){if(activeJob?.accountId===accountId&&activeJob.id===id)activeJob.stop();}
+    return {load,read,start,cancel,stop,flush,invalidate,removeAccount,exportSync,importSync};
 }

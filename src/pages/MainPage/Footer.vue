@@ -3,6 +3,7 @@
         <span>©{{ year }} 莫娜占卜铺</span>
         <span>#{{ revision }} {{ date }}</span>
         <a target="_blank" rel="noopener" href="https://github.com/TwiceDrop/genshin_artifact">Github</a>
+        <strong>星幕既落，霜月初升。</strong>
     </footer>
 </template>
 

@@ -8,6 +8,7 @@ import {weapon} from '../beta-tools/interface-audit-7108.mjs';
 import {api} from '../beta-tools/runtime.mjs';
 import {createTeamDpsEvaluator,sum} from '../beta-data/team-dps-evaluator.mjs';
 import {createTeamDpsScorePool} from '../src/workers/team-dps-score-pool.mjs';
+import {optimizeTeamDpsParallel} from '../beta-data/team-dps-optimizer.mjs';
 import {FakeTeamWorker as Worker,simpleTeamModel} from './helpers/team-dps-fake-worker.mjs';
 
 test('search ETA survives scoring batches in automatic and branch searches',async()=>{
@@ -22,6 +23,50 @@ test('search ETA survives scoring batches in automatic and branch searches',asyn
   assert.ok(searching.every(p=>Number.isFinite(p.eta_ms)&&p.eta_ms>0),algorithm+' must retain the estimate');
   assert.equal(updates.at(-1).eta_ms,0);
  }
+});
+
+test('timed searches start after baseline, report the highest legal DPS and finish without another batch after the deadline',async t=>{
+ let now=0;
+ t.mock.method(performance,'now',()=>now);
+ const input=sample(),artifacts=builds(input).flat(),updates=[],phases=[],batchStarts=[];
+ Object.assign(input.team_dps,{search_duration_ms:5000,max_evaluations:1,result_count:1,objective:'damage'});
+ const rows=[{expectation:100,duration:10},{expectation:70,duration:2},{expectation:200,duration:20}];
+ const profiles=input.single_interfaces.map(profile=>({...profile,constraint:{}}));
+ const output=await optimizeTeamDpsParallel(null,input,artifacts,async teams=>{
+  batchStarts.push(now);now+=2300;
+  return teams.map(()=>({...rows[batchStarts.length-1],panels:[{},{},{},{}]}));
+ },1,p=>updates.push(p),()=>({profiles}),{evaluateDetail:async(_team,phase)=>{
+  phases.push(phase);now+=80000;return rows[phase==='baseline'?0:2];
+ }});
+ assert.deepEqual(phases,['baseline','finalize']);
+ assert.deepEqual(batchStarts,[80000,82300,84600]);
+ assert.equal(updates[0].search_remaining_ms,5000);
+ assert.equal(updates.find(p=>p.evaluated_teams===2).best_dps,35);
+ assert.equal(updates.at(-1).best_dps,35);
+ assert.equal(output.results[0].expectation,200);
+ assert.equal(output.evaluated_teams,3);
+ assert.equal(output.search_elapsed_ms,5000);
+ assert.equal(output.search_stop_reason,'time_limit');
+ assert.equal(output.search_complete,false);
+});
+
+test('Ultra preserves completed results when the next scoring batch never responds',{timeout:1500},async()=>{
+ const input=sample(),artifacts=builds(input).flat(),updates=[],stop=new AbortController();
+ Object.assign(input.team_dps,{search_duration_ms:null,max_evaluations:1});
+ const profiles=input.single_interfaces.map(profile=>({...profile,constraint:{}}));
+ const detail={expectation:300,duration:15,panels:[{},{},{},{}]};
+ let batches=0;const detailPhases=[];
+ const output=await optimizeTeamDpsParallel(null,input,artifacts,async teams=>{
+  if(++batches===2){stop.abort();return new Promise(()=>{});}
+  return teams.map(()=>detail);
+ },1,p=>updates.push(p),()=>({profiles}),{stopSignal:stop.signal,evaluateDetail:async(_team,phase)=>{detailPhases.push(phase);return detail;}});
+ assert.equal(output.search_stop_reason,'stopped');
+ assert.equal(output.search_complete,false);
+ assert.equal(batches,2);assert.equal(output.evaluated_teams,1);
+ assert.deepEqual(detailPhases,['baseline']);
+ assert.equal(output.results[0].expectation,300);
+ assert.equal(updates[0].search_deadline_ms,null);
+ assert.equal(updates[0].percent,null);
 });
 
 test('parallel: real scoring workers keep full serial output and candidate order',async()=>{

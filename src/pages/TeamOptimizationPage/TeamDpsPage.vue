@@ -67,14 +67,14 @@
    <label>搜索算法 <UiSelect v-model="searchAlgorithm" label="搜索算法" :disabled="busy" :options="[{value:'auto',label:'自动搜索'},{value:'branch_bound',label:'分支搜索·属性剪枝'}]"/></label>
    <label>计算方式 <UiSelect v-model="computeBackend" label="计算方式" :disabled="busy" :options="[{value:'gpu',label:'CPU＋GPU'},{value:'cpu',label:'CPU 多线程'}]"/></label>
    <label>结果套数 <TeamNumberInput v-model="count" :min="1" :disabled="busy" aria-label="结果套数"/></label>
-   <label>联合评估预算 <TeamNumberInput v-model="budget" :min="1" :step="100" :disabled="busy" aria-label="联合评估预算"/></label>
+   <TeamSearchIntensity v-model="searchIntensity" class="optimization-intensity" :levels="searchLevels" :disabled="busy"/>
    <label>最低圣遗物等级 <TeamNumberInput v-model="minLevel" :min="0" :max="20" :disabled="busy" aria-label="最低圣遗物等级"/></label>
    <UiCheckbox v-if="members.some(p=>p.weapon.name==='BlackTassel')" v-model="enemyIsSlime" :disabled="busy">敌人为史莱姆</UiCheckbox>
    <UiCheckbox v-if="members.some(p=>p.weapon.name==='SwordOfNarzissenkreuz')" v-model="narzissenkreuzEnabled" :disabled="busy">计算水仙十字追加</UiCheckbox>
   </div>
   <div class="actions">
-   <UiButton variant="primary" @click="run('optimize')">开始计算</UiButton>
-   <UiButton :disabled="!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
+   <UiButton variant="primary" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
+   <UiButton :disabled="busy||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
    <UiCheckbox v-model="debug">Debug</UiCheckbox><UiButton v-if="debug&&lastInput" @click="exportDebug">导出Debug</UiButton>
   </div>
   </section>
@@ -85,7 +85,7 @@
    <header class="card-heading"><h3><i-ep-data-analysis/>计算结果</h3><UiButton @click="showResults=true">查看搭配结果</UiButton></header>
    <div class="summary"><div class="metric-total"><span>总伤害</span><strong>{{ number(selected[sortMetric]) }}</strong></div><div class="metric-dps"><span>DPS</span><strong>{{ number(selected[sortMetric]/selected.duration) }}</strong></div><div class="metric-time"><span>轴长</span><strong>{{ number(selected.duration) }}<small>s</small></strong></div></div>
    <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" :precision="0" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
-   <div class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支 · {{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina">最高气氛 {{ number(selected.fanfare) }}</span></div>
+   <div class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支</span><span v-if="output.search_stop_reason==='stopped'">已停止并保留结果</span><span v-else-if="output.search_stop_reason==='time_limit'">搜索时间已到</span><span v-else-if="output.search_stats">{{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina">最高气氛 {{ number(selected.fanfare) }}</span></div>
    <div class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
    </section>
    <section class="dps-card builds-card"><header class="card-heading"><h3><i-ep-box/>四人装备</h3></header>
@@ -170,11 +170,25 @@
    </div>
   </TeamDialog>
   <TeamDialog :model-value="busy&&showProgress" title="计算进度" width="560px" prevent-outside hide-close @escape-key-down="$event.preventDefault()">
-   <TeamProgress :model-value="teamDpsProgressIndeterminate(progress) ? null : progressPercent" label="计算进度"/>
-   <p class="team-progress-phase">{{ teamDpsProgressText(progress) }} · {{ progress.total_teams }}组评估预算</p><p>已评估 {{ progress.evaluated_teams }} 组　剩余预算 {{ progress.remaining_teams }} 组</p>
-   <p v-if="progress.visited_nodes">已访问 {{ progress.visited_nodes }} 个节点 · 剪枝 {{ progress.pruned_nodes }} 个分支</p>
-   <p>已用时间 {{ duration(elapsed) }}　{{ progress.eta_scope==='compile'?'构图预计剩余':'预计剩余' }} {{ formatComputeTime(progress.eta_ms) }}</p>
-   <template #footer><div class="team-dialog-actions"><UiButton @click="backgroundCalculation">后台计算</UiButton><UiButton @click="controller?.abort()">取消计算</UiButton></div></template>
+   <div class="search-progress-heading">
+    <p role="status"><span aria-hidden="true"/>{{ teamDpsProgressText(displayProgress) }}</p>
+    <span v-if="activeSearchLevel"><strong>{{ activeSearchLevel.label }}</strong> · {{ activeSearchLevel.time }}</span>
+   </div>
+   <TeamProgress :model-value="progressPercent" :label="searchActive&&activeSearchLevel?.ms!==null ? '剩余搜索时间' : '计算进度'" :value-text="searchTimeText"/>
+   <dl class="search-progress-metrics">
+    <div><dt>当前最高 DPS</dt><dd>{{ progress.best_dps==null?'—':number(progress.best_dps) }}</dd></div>
+    <div><dt>已评估</dt><dd>{{ number(progress.evaluated_teams) }} <small>组</small></dd></div>
+   </dl>
+   <div class="search-progress-details">
+    <span>已用总时间 {{ duration(elapsed) }}</span>
+    <span v-if="progress.phase==='compile'&&progress.eta_ms!=null">构图预计剩余 {{ formatComputeTime(progress.eta_ms) }}</span>
+    <span v-if="progress.visited_nodes">已访问 {{ number(progress.visited_nodes) }} 个节点 · 剪枝 {{ number(progress.pruned_nodes) }} 个分支</span>
+   </div>
+   <template #footer><div class="search-progress-actions">
+    <UiButton @click="backgroundCalculation">后台计算</UiButton>
+    <UiButton variant="danger" @click="cancelCalculation">取消计算</UiButton>
+    <UiButton v-if="canStopSearch||stopping" variant="primary" :loading="stopping" @click="stopCalculation">停止并保留结果</UiButton>
+   </div></template>
   </TeamDialog>
   <TeamResultsDialog v-model:visible="showResults" v-model:sort-metric="sortMetric"
     :damage-modes="damageModes" :results="sortedResults" :selected-index="selectedIndex"
@@ -215,6 +229,7 @@ import {usageStatsDebugInfo, recordUsage, recordCharacterUsage} from '../../usag
 import {patchDebugInfo} from '../../platform/patch-info.mjs'
 import {normalizeEnemy} from '../../../beta-data/enemy-interface.mjs'
 import TeamDpsEvents from './TeamDpsEvents.vue'
+import TeamSearchIntensity from './TeamSearchIntensity.vue'
 import {useEnemy} from '@/composables/enemy'
 import EnemyConfig from '@/pages/NewArtifactPlanPage/EnemyConfig.vue'
 import ArtifactConfig from '@/pages/NewArtifactPlanPage/ArtifactConfig.vue'
@@ -241,7 +256,7 @@ import {characterPackages} from '../../../beta-data/team-engine/character-packag
 import {calculationHistory,calculationState,showCalculationNotice} from '@/store/calculation-history'
 import {historyMembers,buildIds} from '@/algorithms/calculation-history.mjs'
 import {formatComputeTime} from '@/algorithms/optimization-results.mjs'
-import {teamDpsProgressText,teamDpsProgressIndeterminate} from '../../../beta-data/team-dps-progress.mjs'
+import {teamDpsProgressText,teamDpsProgressValue,teamDpsSearchActive,teamDpsCanStop,teamDpsSearchRemaining,teamDpsDisplayProgress} from '../../../beta-data/team-dps-progress.mjs'
 const props=defineProps<{configuration:any,taskKey:number,tasks:Record<string,any>,axisFileName:string,historyDetail?:any}>()
 const axisDurationMs=computed(()=>props.configuration.format==='mona-action-axis'?actionAxisDurationMs(props.configuration,members.value):props.configuration.durationMs)
 const engineRulesVersion=TEAM_ACTION_RULES_VERSION
@@ -285,7 +300,10 @@ function changeTalentLevels([normal, skill, burst]: number[]) {
  character.skill3 = burst - 1
 }
 const weaponConfigs=(r:number)=>{const name=members.value[r].weapon.name;return (weaponData[name].configs||[]).filter((c:any)=>!AUTO_WEAPON_FIELDS[name]?.includes(c.name))}
-const objective=ref('damage'),metric=ref('expectation'),sortMetric=ref<(typeof damageModes)[number][0]>('expectation'),count=ref(100),budget=ref(2000),minLevel=ref(0),initialHp=ref([100,100,100,100]),healthBranch=ref(0)
+const searchLevels=[{label:'即时',time:'5 秒',ms:5000},{label:'低',time:'10 秒',ms:10000},{label:'中',time:'20 秒',ms:20000},
+ {label:'高',time:'1 分钟',ms:60000},{label:'极高',time:'2 分钟',ms:120000},{label:'Ultra',time:'无上限',ms:null}] as const
+const defaultSearchIntensity=2
+const objective=ref('damage'),metric=ref('expectation'),sortMetric=ref<(typeof damageModes)[number][0]>('expectation'),count=ref(100),searchIntensity=ref(defaultSearchIntensity),minLevel=ref(0),initialHp=ref([100,100,100,100]),healthBranch=ref(0)
 const searchAlgorithm=ref('auto')
 const computeBackend=ref('gpu')
 const errorDialog=ref(false)
@@ -293,6 +311,12 @@ const busy=ref(false),detailBusy=ref(false),error=ref(''),debug=ref(false),outpu
 const showProgress=ref(false)
 let backgrounded=false,pageActive=true
 function backgroundCalculation(){backgrounded=true;showProgress.value=false}
+function reopenProgress(){backgrounded=false;showProgress.value=true}
+function cancelCalculation(){controller?.abort();showProgress.value=false}
+function stopCalculation(){
+ const job=calculationState.active;
+ if(job?.kind==='team'&&job.accountId===taskAccount)calculationHistory.stop(job.accountId,job.id);
+}
 onActivated(()=>{pageActive=true;autoLoad()})
 const resultContext=shallowRef<any>(null)
 const resultHasFurina=computed(()=>resultContext.value?.input.single_interfaces.some((p:any)=>p.character.name==='Furina'))
@@ -302,14 +326,18 @@ function openMemberSettings(r:number){settingsRole.value=r;settingsTab.value='co
 const showHitAnalysis=ref(false),activeHit=shallowRef<any>(null),hitBranch=ref(0),hitAnalysisComponent=shallowRef<InstanceType<typeof DamageAnalysis>|null>(null)
 const activeHitState=computed(()=>activeHit.value?.hit.branches?activeHit.value.hit.branches[hitBranch.value]:activeHit.value?.hit)
 const clock=ref(0),started=ref(0),progress=ref<any>({evaluated_teams:0,total_teams:0,remaining_teams:0,eta_ms:null})
+const activeSearchLevel=shallowRef<(typeof searchLevels)[number]|null>(null)
 let controller:AbortController|null=null,detailController:AbortController|null=null,timer:ReturnType<typeof setInterval>|null=null,lastInput:any=null,loadedUid:string|null=null
 const taskAccount=accountStore.currentAccountId.value
 let restoringTask=false,taskRestored=false
 watch(error,message=>{if(message)errorDialog.value=true})
-const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,budget,minLevel,initialHp,searchAlgorithm,computeBackend,selectedIndex,healthBranch,debug}
+const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,searchIntensity,minLevel,initialHp,searchAlgorithm,computeBackend,selectedIndex,healthBranch,debug}
 const clone=(value:any)=>JSON.parse(JSON.stringify(value))
 const readTaskFields=()=>JSON.stringify(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])))
 const taskDefaults=readTaskFields()
+function applyTaskFields(fields:any){
+ for(const [key,value]of Object.entries(taskFields))value.value=key==='searchIntensity'&&!(key in fields)?defaultSearchIntensity:fields[key];
+}
 const packResult=createTeamDpsResultPacker()
 let savedFields='',savedResult:any=null,savedContext:any=null
 function rememberTask(fields:string){
@@ -332,7 +360,7 @@ function saveTask(){
 function restoreTask(uid:string){
  const saved=props.tasks?.[uid];restoringTask=true;taskRestored=!!saved;
  const fields=saved?clone(saved.fields):JSON.parse(taskDefaults);
- for(const [key,value]of Object.entries(taskFields))value.value=fields[key];
+ applyTaskFields(fields);
  if(saved){
   lastInput=saved.lastInput;
   if(canRestoreTeamDpsResult(saved,props.configuration,engineRulesVersion)){
@@ -377,7 +405,19 @@ const sortedResults=computed(()=>{const rows=(output.value?.results||[]).map((re
 const panelSum=(values:any)=>Object.values(values||{}).reduce((n:number,v:any)=>n+v,0)
 const number=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const duration=(ms:number)=>{const s=Math.max(0,Math.floor(ms/1000));return `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`}
-const elapsed=computed(()=>clock.value-started.value),progressPercent=computed(()=>progress.value.total_teams?Number(Math.min(100,progress.value.evaluated_teams/progress.value.total_teams*100).toFixed(2)):0)
+const elapsed=computed(()=>clock.value-started.value)
+const searchClock=computed(()=>performance.timeOrigin+clock.value)
+const stopping=computed(()=>busy.value&&calculationState.active?.stopping===true)
+const displayProgress=computed(()=>teamDpsDisplayProgress(progress.value,searchClock.value,stopping.value))
+const searchActive=computed(()=>teamDpsSearchActive(displayProgress.value))
+const canStopSearch=computed(()=>teamDpsCanStop(displayProgress.value))
+const progressPercent=computed(()=>teamDpsProgressValue(displayProgress.value,searchClock.value))
+const searchTimeText=computed(()=>{
+ if(!searchActive.value)return undefined;
+ if(activeSearchLevel.value?.ms===null)return `已搜索 ${duration(searchClock.value-progress.value.search_started_ms)} · 无上限`;
+ const remaining=teamDpsSearchRemaining(progress.value,searchClock.value);
+ return `剩余 ${duration(Math.ceil(remaining/1000)*1000)}`;
+})
 function openEventHit({hit,probability}:any){return openHitAnalysis(hit,probability)}
 async function openHitAnalysis(hit:any,probability?:number){
  const detail={hit,probability:typeof probability==='number'?probability:undefined,enemy:selected.value.enemy??normalizeEnemy(resultContext.value.input.team_dps.enemy),character:selected.value.profiles[hit.role].character};
@@ -410,21 +450,30 @@ function allArtifacts(items:any[]=[...artifactStore.artifacts.value.values()]){r
 async function run(mode:string){
  if(calculationState.active){showCalculationNotice('info', '当前有计算线程正在进行');return}
  detailController?.abort();showHitAnalysis.value=false;activeHit.value=null;
- const input=JSON.parse(JSON.stringify({single_interfaces:members.value.map(convertPresetToWasmInterface),team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:searchAlgorithm.value,compute_backend:computeBackend.value,result_count:count.value,max_evaluations:budget.value,minimum_artifact_level:minLevel.value}}))
+ const level=mode==='optimize'?searchLevels[searchIntensity.value]:null;
+ const input=JSON.parse(JSON.stringify({single_interfaces:members.value.map(convertPresetToWasmInterface),team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:searchAlgorithm.value,compute_backend:computeBackend.value,result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
  const items:any[]=JSON.parse(JSON.stringify([...artifactStore.artifacts.value.values()])),artifacts=allArtifacts(items);
  const snapshot={input,artifacts,items:new Map(items.map(a=>[a.id,a]))};
- lastInput=input;busy.value=true;error.value='';started.value=clock.value=performance.now();progress.value={phase:'initialize',evaluated_teams:0,total_teams:mode==='evaluate'?1:budget.value,remaining_teams:mode==='evaluate'?1:budget.value,eta_ms:null};const taskTimer=setInterval(()=>clock.value=performance.now(),250);timer=taskTimer
+ lastInput=input;activeSearchLevel.value=level;busy.value=true;error.value='';started.value=clock.value=performance.now();progress.value={phase:'initialize',evaluated_teams:0,eta_ms:null};const taskTimer=setInterval(()=>clock.value=performance.now(),100);timer=taskTimer
  backgrounded=false;showProgress.value=true
  const accountId=accountStore.currentAccountId.value,uid=loadedUid;
  const itemMap=Object.fromEntries(items.map(a=>[a.id,a]));
  const historyDetail={input,artifacts,items:itemMap,view:{fields:clone(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value]))),axisFileName:props.axisFileName,uid},resultVersion:TEAM_DPS_RESULT_VERSION,engineRulesVersion,axis:props.configuration};
- const job=calculationHistory.start({accountId,kind:'team',label:labels.join('／'),axisFileName:props.axisFileName,members:historyMembers(input.single_interfaces,itemMap,input.single_interfaces.map(()=>[]))},historyDetail,async({signal,onProgress}:any)=>{
-  const result:any=await teamDps(input,artifacts,{mode,signal,onProgress:(p:any)=>{onProgress(p);progress.value=p}});
+ const job=calculationHistory.start({accountId,kind:'team',label:labels.join('／'),axisFileName:props.axisFileName,members:historyMembers(input.single_interfaces,itemMap,input.single_interfaces.map(()=>[]))},historyDetail,async({signal,stopSignal,onProgress}:any)=>{
+  const result:any=await teamDps(input,artifacts,{mode,signal,stopSignal,onProgress:(p:any)=>{onProgress(p);clock.value=performance.now();progress.value=p}});
   const first=result.results[0],total=first?.[input.team_dps.metric];
   return {detail:{...historyDetail,output:packResult(result)},summary:{members:historyMembers(input.single_interfaces,itemMap,first?first.artifacts.map(buildIds):input.single_interfaces.map(()=>[])),...(first?{totalDamage:total,dps:total/first.duration,axisDuration:first.duration}:{})}};
- });
+ },{stoppable:mode==='optimize'});
  const task=job.controller;controller=task
- try{const {detail}:any=await job.promise;recordUsage('action.team-dps');recordCharacterUsage('action.team-dps',input.single_interfaces.map((x:any)=>x.character.name));if(task.signal.aborted||controller!==task||backgrounded||!pageActive||accountStore.currentAccountId.value!==accountId||loadedUid!==uid)return;resultContext.value=snapshot;output.value=unpackTeamDpsResult(detail.output);sortMetric.value=input.team_dps.metric;if(output.value.results.length)await selectResult(0)}
+ try{
+  const {detail}:any=await job.promise;recordUsage('action.team-dps');recordCharacterUsage('action.team-dps',input.single_interfaces.map((x:any)=>x.character.name));
+  if(task.signal.aborted||controller!==task||backgrounded||!pageActive||accountStore.currentAccountId.value!==accountId||loadedUid!==uid)return;
+  resultContext.value=snapshot;output.value=unpackTeamDpsResult(detail.output);sortMetric.value=input.team_dps.metric;
+  if(output.value.results.length){
+   if(output.value.search_stop_reason==='stopped')void selectResult(0);
+   else await selectResult(0);
+  }
+ }
  catch(e:any){if(e.name==='AbortError'){if(controller===task)showCalculationNotice('info', '计算已取消')}else{console.error(e);if(controller===task)error.value=e.message}}
  finally{clearInterval(taskTimer);if(controller===task){clock.value=performance.now();busy.value=false;showProgress.value=false;controller=null;timer=null}}
 }
@@ -440,7 +489,7 @@ onBeforeUnmount(()=>{pageActive=false;backgroundCalculation();detailController?.
 onDeactivated(()=>{pageActive=false;weaponPickerOpen.value=false;if(busy.value)backgroundCalculation();saveTask()})
 if(props.historyDetail){
  restoringTask=true;taskRestored=true;
- for(const [key,value]of Object.entries(taskFields))value.value=clone(props.historyDetail.view.fields[key]);
+ applyTaskFields(clone(props.historyDetail.view.fields));
  lastInput=clone(props.historyDetail.input);
  resultContext.value={input:clone(props.historyDetail.input),artifacts:clone(props.historyDetail.artifacts),items:new Map(Object.entries(clone(props.historyDetail.items)).map(([id,item])=>[Number(id),item]))};
  if(props.historyDetail.output&&canRestoreTeamDpsResult(props.historyDetail,props.configuration,engineRulesVersion))output.value=unpackTeamDpsResult(props.historyDetail.output);
@@ -483,4 +532,19 @@ if(props.historyDetail){
 .enemy-extra-controls :deep(.select-trigger){width:148px}
 .actions > .check-label{margin-left:auto}
 @media(max-width:550px){.team-constraint-fields{grid-template-columns:1fr}.actions > .check-label{margin-left:0}}
+.optimization-fields { align-items: start; }
+.search-progress-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px 16px; flex-wrap:wrap; margin-bottom:10px; color:var(--cx-dim); font-size:13px; }
+.search-progress-heading p { display:flex; align-items:baseline; gap:7px; margin:0; color:var(--cx-letter); font-weight:600; }
+.search-progress-heading p span { flex:0 0 6px; width:6px; height:6px; align-self:center; border-radius:50%; background:var(--cx-gold); }
+.search-progress-heading strong { color:var(--cx-gold); }
+.search-progress-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0 12px; font-variant-numeric:tabular-nums; }
+.search-progress-metrics div { min-width:0; padding:12px; border:1px solid var(--cx-step-2); border-radius:10px; background:var(--cx-step); }
+.search-progress-metrics dt { color:var(--cx-dim); font-size:13px; }
+.search-progress-metrics dd { margin:5px 0 0; color:var(--cx-letter); font-size:clamp(20px,5vw,27px); font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+.search-progress-metrics div:first-child dd { color:var(--cx-gold); }
+.search-progress-metrics small { color:var(--cx-dim); font-size:13px; }
+.search-progress-details { display:flex; flex-wrap:wrap; gap:4px 14px; color:var(--cx-dim); font-size:13px; font-variant-numeric:tabular-nums; }
+.search-progress-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; width:100%; gap:8px; }
+.search-progress-actions > :first-child { margin-right:auto; }
+@media(max-width:550px) { .optimization-intensity { grid-column:1 / -1; } }
 </style>
