@@ -1,0 +1,144 @@
+/* PROTOTYPE（试完即删）：去掉星盘，换成月下少女；两种版式、三种标题字体。 */
+html[data-frost]:not([data-frost="o"]) .welcome .welcome-dial { visibility:hidden; }
+html[data-frost="b"] .welcome .frost-art i:nth-child(1) { display:none; }
+
+html[data-font="xiaowei"]:not([data-frost="o"]) .welcome .welcome-name, html[data-font="xiaowei"] .frost-opening .words { font-family:"ZCOOL XiaoWei",serif; }
+html[data-font="zhimang"]:not([data-frost="o"]) .welcome .welcome-name, html[data-font="zhimang"] .frost-opening .words { font-family:"Zhi Mang Xing",serif; }
+html[data-font="songti"]:not([data-frost="o"]) .welcome .welcome-name, html[data-font="songti"] .frost-opening .words { font-family:"Noto Serif SC",serif; font-weight:700; }
+
+.frost-scene { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+.frost-moon { position:absolute; aspect-ratio:1; border-radius:50%; translate:-50% -50%;
+    background-image:radial-gradient(circle closest-side,var(--wl-letter) 0 62%,var(--wl-gold) 70%,transparent 100%);
+    opacity:.2; filter:blur(2px); }
+html[data-frost="c"] .frost-moon { background-image:radial-gradient(circle closest-side,var(--fr-3) 0 60%,var(--fr-4) 78%,transparent 100%); opacity:1; }
+.frost-girl { position:absolute; display:block; width:auto; max-width:none;
+    -webkit-mask-image:linear-gradient(var(--wl-letter) 72%,transparent 98%); mask-image:linear-gradient(var(--wl-letter) 72%,transparent 98%);
+    filter:drop-shadow(0 0 28px var(--wl-gold-stroke)); animation:frost-in 1.1s ease both, frost-float 7s 1.1s ease-in-out infinite alternate; }
+@keyframes frost-in { from { opacity:0; transform:translateY(40px); } }
+@keyframes frost-float { to { transform:translateY(-14px); } }
+.frost-flake { position:absolute; top:-12px; left:calc(mod(var(--n) * 47, 100) * 1%);
+    width:calc(3px + mod(var(--n), 4) * 1.5px); aspect-ratio:1; border-radius:50%; background-color:var(--wl-star); opacity:.7;
+    animation:frost-fall calc(9s + mod(var(--n), 7) * 1.7s) linear calc(var(--n) * -1.3s) infinite; }
+@keyframes frost-fall { to { translate:40px 105vh; } }
+
+/* 版式一：少女立于右侧，标题和入口靠左 */
+html[data-layout="side"] .frost-girl { right:1%; top:3%; height:min(100%,900px); }
+html[data-layout="side"] .frost-moon { left:78%; top:36%; width:min(60%,720px); }
+@media (min-width:900px) {
+    html[data-layout="side"]:not([data-frost="o"]) .welcome .welcome-hero { right:40%; }
+    html[data-layout="side"]:not([data-frost="o"]) .welcome { --wl-name-size:clamp(52px,12cqi,190px); --wl-splash-center:44vh; }
+    html[data-layout="side"]:not([data-frost="o"]) .welcome .welcome-launch { width:min(56%,640px); align-self:flex-start; margin-left:2%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    html[data-layout="side"]:not([data-frost="o"]) .welcome .launch-card { min-height:88px; padding-block:12px; }
+}
+
+/* 版式二：少女在月中，标题压在下方 */
+html[data-layout="moon"] .frost-girl { left:50%; translate:-50% 0; top:0; height:58vh;
+    -webkit-mask-image:linear-gradient(var(--wl-letter) 60%,transparent 96%); mask-image:linear-gradient(var(--wl-letter) 60%,transparent 96%); }
+html[data-layout="moon"] .frost-moon { left:50%; top:27vh; width:min(76vh,80%); opacity:.32; }
+html[data-layout="moon"]:not([data-frost="o"]) .welcome { --wl-dock-top:40vh; --wl-portrait-size:0px; --wl-brand-gap:0px; --wl-hero-scale:.6; --wl-launch-gap:18px; --wl-splash-center:62vh; --wl-name-size:clamp(52px,12cqi,180px); }
+html[data-layout="moon"]:not([data-frost="o"]) .welcome .frost-emblem { display:none; }
+html[data-layout="moon"]:not([data-frost="o"]) .welcome .launch-card { min-height:80px; padding-block:10px; }
+html[data-layout="moon"] .welcome-hero { z-index:1; }
+
+@media (max-width:899px) {
+    html[data-layout="side"] .frost-girl { right:auto; left:50%; translate:-50% 0; top:0; height:62vh; opacity:.28; }
+    html[data-layout="side"] .frost-moon { left:50%; top:28vh; width:110%; }
+    html[data-layout="moon"] .frost-girl { height:42vh; }
+    html[data-layout="moon"]:not([data-frost="o"]) .welcome { --wl-dock-top:34vh; --wl-hero-scale:.8; }
+}
+@media (prefers-reduced-motion:reduce) { .frost-girl, .frost-flake { animation:none; } .frost-flake { display:none; } }
+
+/* 法阵跟着月亮走：侧立版在少女身后，月中版在上方居中 */
+html[data-layout="side"] .frost-dial { left:76%; top:42%; width:min(74%,880px); }
+html[data-layout="moon"] .frost-dial { left:50%; top:30vh; width:min(104vh,100%); }
+html[data-frost="c"] .frost-dial { --wl-letter:var(--fr-5); }
+html[data-frost="c"] .frost-dial .fd-glow { filter:none; }
+@media (max-width:899px) {
+    html[data-layout="side"] .frost-dial { left:50%; top:30vh; width:125%; opacity:.6; }
+    html[data-layout="moon"] .frost-dial { top:22vh; width:112%; }
+}
+
+/* 少女头像标志：从立绘里取脸部，做成和原来莫娜一样的圆形。 */
+html[data-frost]:not([data-frost="o"]) .mona-portrait { position:relative; overflow:hidden; box-shadow:0 0 0 2px var(--sh-gold), 0 0 26px var(--sh-gold-faint);
+    background-image:url("~@/images/character-portraits/Columbina.webp"); background-size:213.4% auto; background-position:79.5% 9.5%; background-repeat:no-repeat; }
+html[data-frost]:not([data-frost="o"]) .mona-portrait img { visibility:hidden; }
+html[data-frost]:not([data-frost="o"]) .welcome .welcome-icon { background-color:var(--wl-card); box-shadow:0 0 0 3px var(--wl-gold), 0 0 0 11px var(--wl-gold-faint), 0 0 48px var(--wl-gold-stroke); }
+
+/* 立绘左右两边是裁平的，四周做渐隐 */
+html[data-layout] .welcome .frost-girl {
+    -webkit-mask-image:linear-gradient(to right,transparent,var(--wl-letter) 18%,var(--wl-letter) 86%,transparent),linear-gradient(var(--wl-letter) 68%,transparent 97%);
+    mask-image:linear-gradient(to right,transparent,var(--wl-letter) 18%,var(--wl-letter) 86%,transparent),linear-gradient(var(--wl-letter) 68%,transparent 97%);
+    -webkit-mask-composite:source-in; mask-composite:intersect; }
+.welcome .welcome-footer { z-index:1; }
+
+/* 版式三：不放全身立绘，只有头像标志和法阵 */
+html[data-layout="logo"] .frost-girl { display:none; }
+html[data-layout="logo"] .frost-moon { left:50%; top:30vh; width:min(90vh,80%); }
+html[data-layout="logo"] .frost-dial { left:50%; top:38vh; width:min(122vh,110%); opacity:.75; }
+html[data-layout="logo"]:not([data-frost="o"]) .welcome { --wl-portrait-size:calc(var(--wl-dial) * .22); }
+
+/* 英文名：中文名下方，两侧带细线。 */
+.welcome .welcome-en { --en:max(22px, calc(var(--wl-name-size) * .19)); display:flex; align-items:center; gap:.9em; margin:calc(var(--en) * .1 - var(--wl-brand-gap) * .6) 0 0; font:600 var(--en)/1.2 'Cinzel','Noto Serif SC',serif; letter-spacing:.46em; white-space:nowrap; color:var(--wl-gold); }
+.welcome .welcome-en::before, .welcome .welcome-en::after { content:''; width:2.2em; height:2px; background-image:linear-gradient(90deg,transparent,var(--wl-gold),transparent); }
+.welcome .welcome-en::before { margin-right:-.1em; }
+.welcome .welcome-en::after { margin-left:-.46em; }
+html[data-frost]:not([data-frost='o']) .welcome { --wl-launch-gap:calc(clamp(24px,4vh,52px) + var(--wl-name-size) * .12); }
+html[data-layout='moon']:not([data-frost='o']) .welcome { --wl-launch-gap:calc(14px + var(--wl-name-size) * .12); --wl-dock-top:38vh; }
+.welcome .welcome-en { text-shadow:0 0 10px var(--wl-ground), 0 0 4px var(--wl-ground); }
+
+/* 沿用旧店名的龙藏体（原项目里只裁了旧店名五个字，试用版从网上加载整套）。 */
+html[data-font='longcang']:not([data-frost='o']) .welcome .welcome-name, html[data-font='longcang'] .frost-opening .words { font-family:'Long Cang',cursive; font-weight:400; }
+html[data-font='longcang'][data-layout='side']:not([data-frost='o']) .welcome .welcome-name { font-size:calc(var(--wl-name-size) * 1.2); margin-block:calc(var(--wl-name-size) * -.1); }
+
+/* 新色板：霜月白 #EFF0F7、月辉银 #B9BED4、暮月紫 #8275AD、绯羽红 #A63D61、空月黑 #191825。
+   #A79BCE、#5B5478 和卡片底色是为对比度补的衍生色。 */
+html[data-frost='d'][data-frost] { --sh-night:#191825; --sh-foot:#1e1d2c; --sh-hover:#28263a; --sh-raised:#353250; --sh-letter:#EFF0F7; --sh-dim:#B9BED4; --sh-quiet:#8275AD;
+    --sh-gold:#A79BCE; --sh-gold-faint:rgba(130,117,173,.45); --sh-sheen-1:#EFF0F7; --sh-sheen-2:#B9BED4; --sh-sheen-3:#8275AD; --sh-glow:#353250; }
+html[data-frost='d'][data-frost] .wl-palette { --wl-ground:#191825; --wl-glow:rgba(130,117,173,.38); --wl-letter:#EFF0F7; --wl-dim:#B9BED4; --wl-gold:#A79BCE;
+    --wl-gold-stroke:rgba(130,117,173,.85); --wl-gold-faint:rgba(185,190,212,.22); --wl-star:#EFF0F7; --wl-sheen-1:#EFF0F7; --wl-sheen-2:#B9BED4; --wl-sheen-3:#8275AD;
+    --wl-chip:rgba(185,190,212,.12); --wl-chip-hover:#A63D61; --wl-chip-hover-on:#EFF0F7; --wl-card:rgba(38,36,56,.82); --wl-card-hover:rgba(56,50,80,.94);
+    --wl-card-ring:rgba(130,117,173,.5); --wl-card-ring-hover:#A63D61; --wl-card-glow:rgba(166,61,97,.55); --wl-badge:#A63D61; --wl-badge-hover:#8275AD; }
+html[data-frost='e'][data-frost] { --sh-night:#EFF0F7; --sh-foot:#e6e7f1; --sh-hover:#dcdeeb; --sh-raised:#cfd2e3; --sh-letter:#191825; --sh-dim:#5B5478; --sh-quiet:#8275AD;
+    --sh-gold:#A63D61; --sh-gold-faint:rgba(166,61,97,.35); --sh-sheen-1:#191825; --sh-sheen-2:#8275AD; --sh-sheen-3:#A63D61; --sh-glow:#ffffff; --fr-5:#A63D61; }
+html[data-frost='e'][data-frost] .wl-palette { --wl-ground:#EFF0F7; --wl-glow:#ffffff; --wl-letter:#191825; --wl-dim:#5B5478; --wl-gold:#8275AD;
+    --wl-gold-stroke:rgba(130,117,173,.7); --wl-gold-faint:rgba(130,117,173,.28); --wl-star:#8275AD; --wl-sheen-1:#191825; --wl-sheen-2:#8275AD; --wl-sheen-3:#A63D61;
+    --wl-chip:rgba(185,190,212,.4); --wl-chip-hover:#A63D61; --wl-chip-hover-on:#EFF0F7; --wl-card:rgba(255,255,255,.8); --wl-card-hover:#ffffff;
+    --wl-card-ring:#B9BED4; --wl-card-ring-hover:#A63D61; --wl-card-glow:rgba(166,61,97,.28); --wl-badge:#A63D61; --wl-badge-hover:#8275AD; }
+html[data-frost='d'][data-frost] .launch-badge, html[data-frost='e'][data-frost] .launch-badge { color:#EFF0F7; border-color:transparent; }
+html[data-frost='e'] .frost-moon { background-image:radial-gradient(circle closest-side,var(--wl-glow) 0 58%,var(--wl-card-ring) 76%,transparent 100%); opacity:.9; }
+html[data-frost='e'] .frost-dial { --wl-letter:var(--fr-5); }
+html[data-frost='e'] .frost-dial .fd-glow { filter:none; }
+html[data-frost='d'] .frost-dial .fd-comet { stroke:var(--wl-card-ring-hover); }
+html[data-frost='d'] .welcome .welcome-en::before, html[data-frost='d'] .welcome .welcome-en::after { background-image:linear-gradient(90deg,transparent,var(--wl-card-ring-hover),transparent); }
+
+/* 点缀色：替换绯羽红。只作用于新色板 d / e。 */
+
+html[data-frost='d'][data-frost][data-accent='ice'] .wl-palette { --wl-gold:#9AD8F0; --wl-sheen-2:#9AD8F0; --wl-chip-hover:#9AD8F0; --wl-chip-hover-on:#191825; --wl-card-ring-hover:#9AD8F0; --wl-card-glow:rgba(154,216,240,.5); --wl-badge:#9AD8F0; }
+html[data-frost='d'][data-frost][data-accent='ice'] { --sh-gold:#9AD8F0; --sh-gold-faint:rgba(154,216,240,.5); }
+html[data-frost='d'][data-frost][data-accent='ice'] .welcome .launch-card .launch-badge { color:var(--wl-ground); }
+
+html[data-frost='d'][data-frost][data-accent='teal'] .wl-palette { --wl-gold:#7FD6CC; --wl-sheen-2:#7FD6CC; --wl-chip-hover:#7FD6CC; --wl-chip-hover-on:#191825; --wl-card-ring-hover:#7FD6CC; --wl-card-glow:rgba(127,214,204,.5); --wl-badge:#7FD6CC; }
+html[data-frost='d'][data-frost][data-accent='teal'] { --sh-gold:#7FD6CC; --sh-gold-faint:rgba(127,214,204,.5); }
+html[data-frost='d'][data-frost][data-accent='teal'] .welcome .launch-card .launch-badge { color:var(--wl-ground); }
+
+html[data-frost='d'][data-frost][data-accent='blue'] .wl-palette { --wl-gold:#4F6FC4; --wl-sheen-2:#4F6FC4; --wl-chip-hover:#4F6FC4; --wl-chip-hover-on:#EFF0F7; --wl-card-ring-hover:#4F6FC4; --wl-card-glow:rgba(79,111,196,.65); --wl-badge:#4F6FC4; }
+html[data-frost='d'][data-frost][data-accent='blue'] { --sh-gold:#4F6FC4; --sh-gold-faint:rgba(79,111,196,.65); }
+html[data-frost='d'][data-frost][data-accent='blue'] .welcome .launch-card .launch-badge { color:var(--wl-letter); }
+
+html[data-frost='e'][data-frost][data-accent='ice'] .wl-palette { --wl-sheen-3:#2F6F96; --wl-chip-hover:#2F6F96; --wl-card-ring-hover:#2F6F96; --wl-card-glow:rgba(47,111,150,.28); --wl-badge:#2F6F96; }
+html[data-frost='e'][data-frost][data-accent='ice'] { --sh-gold:#2F6F96; --sh-gold-faint:rgba(47,111,150,.28); --sh-sheen-3:#2F6F96; --fr-5:#2F6F96; }
+
+html[data-frost='e'][data-frost][data-accent='teal'] .wl-palette { --wl-sheen-3:#23706A; --wl-chip-hover:#23706A; --wl-card-ring-hover:#23706A; --wl-card-glow:rgba(35,112,106,.28); --wl-badge:#23706A; }
+html[data-frost='e'][data-frost][data-accent='teal'] { --sh-gold:#23706A; --sh-gold-faint:rgba(35,112,106,.28); --sh-sheen-3:#23706A; --fr-5:#23706A; }
+
+html[data-frost='e'][data-frost][data-accent='blue'] .wl-palette { --wl-sheen-3:#3F5BB0; --wl-chip-hover:#3F5BB0; --wl-card-ring-hover:#3F5BB0; --wl-card-glow:rgba(63,91,176,.28); --wl-badge:#3F5BB0; }
+html[data-frost='e'][data-frost][data-accent='blue'] { --sh-gold:#3F5BB0; --sh-gold-faint:rgba(63,91,176,.28); --sh-sheen-3:#3F5BB0; --fr-5:#3F5BB0; }
+
+/* 钴蓝底上再提亮一点，图标更清楚 */
+html[data-frost='d'][data-frost][data-accent='blue'] .wl-palette { --wl-badge:#5B7FE0; }
+.welcome .launch-badge svg { stroke-width:.3; stroke:currentColor; }
+
+/* 开场揭开后，停在中间那一屏时店名两行字淡入；之后照原样上移。 */
+.welcome.wl-palette[data-name="hidden"] .welcome-name, .welcome.wl-palette[data-name="hidden"] .welcome-en { opacity:0; }
+.welcome.wl-palette[data-name="appear"] .welcome-name, .welcome.wl-palette[data-name="appear"] .welcome-en { animation:frost-name-in 1.3s ease-out both; }
+@keyframes frost-name-in { from { opacity:0 } to { opacity:1 } }

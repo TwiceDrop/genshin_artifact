@@ -1,12 +1,23 @@
 <template>
-    <div class="welcome wl-palette" :data-phase="phase" @click="showLaunch">
+    <div class="welcome wl-palette" :data-phase="phase" :data-name="nameState" @click="showLaunch">
+        <div class="frost-art" aria-hidden="true"><i /><i /><i /></div>
         <star-field />
+        <div v-if="variant !== 'o'" class="frost-scene" aria-hidden="true">
+            <span class="frost-moon" />
+            <prototype-frost-dial />
+            <img class="frost-girl" :src="girl" alt="" />
+            <span v-for="n in 22" :key="n" class="frost-flake" :style="{ '--n': n }" />
+        </div>
+        <prototype-opening v-if="opening" @done="endOpening" />
+        <prototype-bar v-if="showPrototypeBar" :current="variant" :layout="layout" :font="font" :accent="accent" @accent="setQuery('accent', $event)" @change="setQuery('variant', $event)"
+            @layout="setQuery('layout', $event)" @font="setQuery('font', $event)" @replay="startOpening" />
 
         <astrolabe-dial class="welcome-dial" />
         <div class="welcome-hero">
             <div class="welcome-brand" :class="{ rising: playRise }" @animationend="playRise = false">
                 <mona-portrait class="welcome-icon" />
                 <h1 class="welcome-name">{{ webTitle }}</h1>
+                <p v-if="variant !== 'o'" class="welcome-en">KUUTAR LAB</p>
             </div>
         </div>
         <quick-launch-grid :visible="phase === 'ready'" />
@@ -40,13 +51,54 @@ import MonaPortrait from "@/components/misc/MonaPortrait.vue"
 import UiButton from "@/components/ui/UiButton.vue"
 import UiSwitch from "@/components/ui/UiSwitch.vue"
 
-import {onActivated, onBeforeUnmount, onDeactivated, onMounted, ref} from "vue"
+import {computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch} from "vue"
+import {useRoute, useRouter} from "vue-router"
+import PrototypeBar from "./PrototypeBar.vue"
+import PrototypeOpening from "./PrototypeOpening.vue"
+import PrototypeFrostDial from "./PrototypeFrostDial.vue"
+import "./prototype-frost.css"
+import "./prototype-girl.css"
+import girl from "@/images/character-portraits/Columbina.webp"
 import {useI18n} from "@/i18n/i18n"
 import {showCalculationNotice} from "@/store/calculation-history"
 import {AUTOMATIC_UPDATE_CHANGED_EVENT, isAutomaticUpdateEnabled,
     requestManualUpdateCheck, setAutomaticUpdateEnabled} from "@/platform/release-update.mjs"
 
 const version = process.env.MONA_VERSION
+// 试用切换条只在开发构建里出现。
+const showPrototypeBar = process.env.NODE_ENV !== 'production'
+
+// PROTOTYPE：配色切换和开场动画。
+const route = useRoute(), router = useRouter()
+const variant = computed(() => String(route.query.variant || (document.documentElement.dataset.frost ?? 'd')))
+const setQuery = (k: string, v: string) => router.replace({ path: route.path, query: { ...route.query, [k]: v } })
+const layout = computed(() => String(route.query.layout || (document.documentElement.dataset.layout ?? 'side')))
+const font = computed(() => String(route.query.font || (document.documentElement.dataset.font ?? 'longcang')))
+const accent = computed(() => String(route.query.accent || (document.documentElement.dataset.accent ?? 'ice')))
+watch(accent, v => { document.documentElement.dataset.accent = v }, { immediate: true })
+watch(layout, v => { document.documentElement.dataset.layout = v }, { immediate: true })
+watch(font, v => { document.documentElement.dataset.font = v }, { immediate: true })
+// 试用字体从网上加载，正式版要裁成本地文件。
+if (!document.getElementById('frost-fonts')) {
+    const link = Object.assign(document.createElement('link'), { id: 'frost-fonts', rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Long+Cang&family=ZCOOL+XiaoWei&family=Cinzel:wght@600&family=Zhi+Mang+Xing&family=Noto+Serif+SC:wght@700&display=swap' })
+    document.head.append(link)
+}
+const opening = ref(false)
+watch(variant, v => { document.documentElement.dataset.frost = v }, { immediate: true })
+// 开场盖住页面时先摆回起始状态并藏起店名，揭开后店名淡入，再上移。
+function startOpening() {
+    clearSplash()
+    phase.value = 'splash'
+    playRise.value = false
+    nameState.value = 'hidden'
+    opening.value = true
+}
+function endOpening() {
+    opening.value = false
+    nameState.value = 'appear'
+    splashTimer = window.setTimeout(showLaunch, 2000)
+}
 const webTitle = process.env.MONA_TITLE
 
 const phase = ref<'splash' | 'ready'>(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'ready' : 'splash')
@@ -60,8 +112,10 @@ function clearSplash() {
 function showLaunch() {
     if (phase.value === 'ready') return
     phase.value = 'ready'
+    nameState.value = undefined
     clearSplash()
 }
+const nameState = ref<'hidden' | 'appear'>()
 function skipOnKey(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') return
     // 侧栏、链接和更新控件保留自己的键盘操作。
