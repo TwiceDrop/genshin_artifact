@@ -14,7 +14,11 @@ test('manager imports, edits, exports, deletes, persists and isolates account ch
  const account={currentAccountId:ref(1),reloadGeneration:ref(0),applyingCloud:ref(false)},data=new Map([['mona_account_presets_1',{existing:'untouched'}]]),saved=JSON.stringify(data.get('mona_account_presets_1')),downloads=[],unmount=[],scope=effectScope();
  const writes=[];
  let failNextSnapshot=false;
- const backend={getItem:async key=>structuredClone(data.get(key)??null),
+ let taskReadGate;
+ const backend={getItem:async key=>{
+   if(key===libraryApi.teamDpsTasksKey(1)&&taskReadGate)await taskReadGate;
+   return structuredClone(data.get(key)??null);
+  },
   setItem:async(key,value)=>{writes.push([key]);data.set(key,structuredClone(value))},
   batch:async entries=>{
    if(failNextSnapshot){failNextSnapshot=false;throw new Error('合成快照写入失败')}
@@ -66,8 +70,29 @@ test('manager imports, edits, exports, deletes, persists and isolates account ch
  assert.equal(ui.tasks.value[1]['synthetic-a'].budget,789);
  assert.equal(ui.tasks.value[1]['fields-case'].fields.editingRole,3);
  assert.equal(ui.tasks.value[1]['fields-case'].output.syntheticSnapshot,true);
+
+ ui.saveTask({key:2,accountId:1,uid:'other-axis',state:{fields:{budget:35},output:{syntheticSnapshot:true}}});
+ await ui.flushTasks();
+ const beforeReload=structuredClone(data.get(libraryApi.teamDpsTasksKey(1)));
+ let finishTaskRead;
+ taskReadGate=new Promise(resolve=>{finishTaskRead=resolve});
+ const stopLeaving=watch(ui.selected,(entry,previous)=>{
+  if(!entry&&previous)ui.saveTask({key:previous.key,accountId:1,uid:'unsaved-uid',state:{fields:{budget:111}}});
+ });
+ try{
+  account.reloadGeneration.value++;
+  await nextTick();
+  assert.equal(ui.loading.value,true);
+  assert.equal(ui.selected.value,undefined);
+  await ui.flushTasks();
+  assert.deepEqual(data.get(libraryApi.teamDpsTasksKey(1)),beforeReload);
+ }finally{stopLeaving();finishTaskRead();taskReadGate=undefined;}
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(ui.tasks.value[1]['synthetic-b'].budget,456);
+ assert.equal(ui.tasks.value[2]['other-axis'].fields.budget,35);
+
  ui.openManager();await ui.removeDraft();assert.equal(ui.library.value.entries.length,0);assert.equal(data.get(libraryApi.teamDpsLibraryKey(1)).entries.length,0);
- await ui.flushTasks();assert.equal(Object.keys(data.get('mona_account_team_dps_tasks_1')).length,0);
+ await ui.flushTasks();assert.deepEqual(Object.keys(data.get('mona_account_team_dps_tasks_1')),['2']);
  assert.equal(JSON.stringify(data.get('mona_account_presets_1')),saved);assert.equal(data.has(libraryApi.teamDpsLibraryKey(2)),false);
  for(const f of unmount)f();scope.stop();
 });

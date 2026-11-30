@@ -92,6 +92,7 @@ export function useDslManagement() {
     const list = shallowRef<DslLibraryEntry[]>([])
     let loadRevision = 0
     let contextAccount = account.currentAccountId.value
+    let generatorOnEntry: { source: string; fromSource: boolean }
 
     const vm = reactive({
         character: roleDefaults.characterName.value,
@@ -202,6 +203,7 @@ export function useDslManagement() {
             generator: { character, entries: [] },
             weapon: weapon.name, buffs: [],
         }
+        rememberGenerator(false)
     }
 
     function openEdit(entry: DslLibraryEntry) {
@@ -214,6 +216,7 @@ export function useDslManagement() {
             weapon: editingWeapon(entry) ?? weaponsByType[roles[entry.character].weapon][0].name,
             buffs: deepCopy(generatorBuffs(entry.generator)),
         }
+        rememberGenerator(false)
     }
 
     function editingWeapon(entry: DslLibraryEntry): string | null {
@@ -229,9 +232,22 @@ export function useDslManagement() {
         vm.error = ''
     }
 
+    function rememberGenerator(fromSource: boolean) {
+        generatorOnEntry = { source: generateDsl(draft().generator), fromSource }
+    }
+
+    function generatorWasEdited(current: Editor, source: string) {
+        return current.generator.entries.length > 0 && source !== generatorOnEntry.source
+    }
+
     function setEditorMode(mode: Editor['mode']) {
         const current = draft()
-        if (current.mode === 'generator' && mode === 'source') current.source = generateDsl(current.generator)
+        if (current.mode === mode) return
+        if (mode === 'generator') rememberGenerator(true)
+        else {
+            const source = generateDsl(current.generator)
+            if (generatorWasEdited(current, source)) current.source = source
+        }
         current.mode = mode
     }
 
@@ -276,13 +292,20 @@ export function useDslManagement() {
     function save() {
         const current = draft()
         return run(async id => {
-            const generator = current.mode === 'generator' ? deepCopy(current.generator) : null
+            let generatedSource: string | null = null
+            if (current.mode === 'generator') {
+                const source = generateDsl(current.generator)
+                if (!generatorOnEntry.fromSource || source === current.source || generatorWasEdited(current, source)) {
+                    generatedSource = source
+                }
+            }
+            const generator = generatedSource === null ? null : deepCopy(current.generator)
             const description = current.description.trim()
             const document: DslLibraryDocument = {
                 name: current.name.trim(),
                 ...(description ? { description } : {}),
                 character: current.generator.character,
-                source: generator ? generateDsl(generator) : current.source,
+                source: generatedSource ?? current.source,
                 generator,
                 weapon: hasWeaponOverrides(generator) ? current.weapon : null,
             }

@@ -23,6 +23,37 @@ import {FakeTeamWorker as Worker} from './helpers/team-dps-fake-worker.mjs';
 import {teamDpsHistoryStandIns} from './helpers/team-dps-history-stand-ins.mjs';
 const sourceText=relative=>fs.readFileSync(new URL(import.meta.resolve(relative)),'utf8');
 
+function numberInputChange(props, values){
+ const inputSource=sourceText('../src/pages/TeamOptimizationPage/TeamNumberInput.vue')
+  .match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'');
+ const env={withDefaults:(_,defaults)=>Object.assign(props,{...defaults,...props}),defineProps:()=>props,
+  defineEmits:()=> (_event,value)=>values.push(value),useI18n:()=>({locale:'zh-cn'})};
+ return vm.runInNewContext(ts.transpileModule(inputSource+'\nchange;',{
+  compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
+ }).outputText,env);
+}
+
+test('required team numbers retain their value when cleared and optional action parameters can be removed',()=>{
+ const props={modelValue:85,min:0,max:100},values=[];
+ const change=numberInputChange(props,values);
+ const input={value:'',valueAsNumber:NaN,validity:{badInput:false}};
+ change({target:input});
+ assert.deepEqual(values,[]);assert.equal(input.value,'85');
+ props.allowEmpty=true;
+ input.value='';change({target:input});
+ assert.deepEqual(values,[null]);assert.equal(input.value,'');
+});
+
+test('the current lineup selector commits a whole number after a decimal edit',()=>{
+ const selector=sourceText('../src/pages/TeamOptimizationPage/TeamDpsPage.vue')
+  .match(/<TeamNumberInput [^>]*aria-label="当前搭配"[^>]*>/)[0];
+ const precision=selector.match(/:precision="(\d+)"/)?.[1];
+ const values=[],change=numberInputChange({modelValue:2,min:1,max:4,precision:precision && Number(precision)},values);
+ const input={value:'2.6',valueAsNumber:2.6,validity:{badInput:false}};
+ change({target:input});
+ assert.deepEqual(values,[3]);assert.equal(input.value,'3');
+});
+
 test('repair 4: real page state, UID refresh, result snapshots, cancellation and late responses',async()=>{
  const source=sourceText('../src/pages/TeamOptimizationPage/TeamDpsPage.vue');
  let script=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'');
@@ -169,6 +200,16 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   taskRecords.second={...currentTask,engineRulesVersion:'mona-team-engine/23',fields:{...currentTask.fields,budget:17}};
   u.clearResults();u.restoreTask('second');assert.equal(u.output.value,null);assert.equal(u.budget.value,17);assert.equal(u.members.value[0].weapon.name,'CoolSteel');assert.equal(presetStore.presets.value.second0.item.weapon.name,'DullBlade');
   taskRecords.second=currentTask;u.restoreTask('second');assert.equal(u.output.value.results[0].marker,'events0');assert.equal(u.selected.value.eventTrace.events[0].states[0].probability,.25);
+  const previousMembers=currentTask.fields.members.map((member,r)=>({...member,artifactIds:env.buildIds(other[r])}));
+  const writesBeforeRestore=savedTasks.length;
+  for(const invalidIndex of [0,1.5,3]){
+   taskRecords.second={...currentTask,fields:{...currentTask.fields,members:previousMembers,selectedIndex:invalidIndex,healthBranch:1}};
+   u.clearResults();u.restoreTask('second');
+   assert.equal(u.selectedIndex.value,1);assert.equal(u.healthBranch.value,0);
+   assert.equal(u.output.value.results.length,2);assert.equal(u.selected.value.marker,'events0');
+   assert.deepEqual(Array.from(u.members.value[0].artifactIds),env.buildIds(eventBatch.results[0].artifacts[0]));
+  }
+  await nextTick();assert.equal(savedTasks.length,writesBeforeRestore);
   const display=u.selectedItems.value[0][0],oldLevel=display.level;artifactStore.artifacts.value.get(display.id).level=0;assert.equal(u.selectedItems.value[0][0].level,oldLevel);
   const pendingDetail=u.selectResult(1),accountReq=await takeRequest();accountStore.currentAccountId.value=2;await nextTick();await pendingDetail;
   assert.ok(accountReq.options.signal.aborted);assert.equal(u.output.value,null);

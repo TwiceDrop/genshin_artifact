@@ -138,7 +138,7 @@ async function fixture(t, platform = 'windows', operation = 'link') {
     t.after(() => scope.stop())
     const vm = scope.run(useDslManagement)
     await nextTick()
-    if (!operation) return {vm}
+    if (!operation) return {vm, rows, beforeWrite, finishMirror}
     if (operation === 'link') {
         vm.openLinkImport()
         vm.shareLink = firstService + '/s/' + shareId
@@ -200,8 +200,31 @@ test('switching to hand-written DSL carries across the latest generated source',
         vm.draft.source = 'result = 42'
         vm.setEditorMode('source')
         assert.equal(vm.draft.source, 'result = 42')
+        vm.setEditorMode('generator')
+        vm.setEditorMode('source')
+        assert.equal(vm.draft.source, 'result = 42')
+        vm.setEditorMode('generator')
+        vm.draft.generator.entries[0].count = 3
+        vm.setEditorMode('source')
+        assert.equal(vm.draft.source, generateDsl(vm.draft.generator))
         vm.closeEditor()
     }
+})
+
+test('visiting the DSL generator preserves a hand-written draft and its saved source', async t => {
+    const {vm, rows, beforeWrite, finishMirror} = await fixture(t, 'windows', false)
+    vm.openEdit(existing)
+    vm.draft.source = 'result = 42\n'
+    vm.setEditorMode('generator')
+    vm.setEditorMode('source')
+    assert.equal(vm.draft.source, 'result = 42\n')
+
+    vm.setEditorMode('generator')
+    beforeWrite.resolve()
+    finishMirror.resolve()
+    await vm.save()
+    assert.equal(rows.get(1)[0].source, 'result = 42\n')
+    assert.equal(rows.get(1)[0].generator, null)
 })
 
 test('viewing a saved target in the hand-written tab keeps its source account and role', async t => {

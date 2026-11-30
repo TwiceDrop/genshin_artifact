@@ -42,7 +42,7 @@
               <UiSelect v-if="row.kind==='action'" :model-value="row.action" label="技能" :options="actionsFor(row).map(a=>({value:a.id,label:a.label}))" :disabled="saving" @update:model-value="row.action=$event;changeAction(row)"/>
               <div v-for="field in parametersFor(row)" :key="field.key" class="action-effect">
                <span>{{ field.label }}</span>
-               <TeamNumberInput :model-value="row.params?.[field.key]===undefined?undefined:row.params[field.key]/(field.scale||1)" :min="field.min/(field.scale||1)" :max="field.max/(field.scale||1)" :step="field.step" :controls="false" :placeholder="field.placeholder" :aria-label="field.label" @update:model-value="setActionParameter(row,field,$event)"/>
+               <TeamNumberInput :model-value="row.params?.[field.key]===undefined?undefined:row.params[field.key]/(field.scale||1)" :min="field.min/(field.scale||1)" :max="field.max/(field.scale||1)" :step="field.step" :controls="false" allow-empty :placeholder="field.placeholder" :aria-label="field.label" @update:model-value="setActionParameter(row,field,$event)"/>
                <small v-if="field.help">{{ field.help }}</small>
               </div>
              </td>
@@ -196,7 +196,7 @@ const actionSupport=[
 let taskWrites=Promise.resolve()
 let writeTasks=createTeamDpsTaskWriter(backend,account.currentAccountId.value)
 function saveTask({key,accountId,uid,state,fieldsOnly}:any){
- if(key<0||account.applyingCloud.value)return;
+ if(key<0||loading.value||account.applyingCloud.value)return;
  if(accountId!==account.currentAccountId.value)return;
  const group=tasks.value[key];
  const next=fieldsOnly?{...group?.[uid],fields:state.fields}:state;

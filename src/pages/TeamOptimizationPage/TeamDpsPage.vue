@@ -84,7 +84,7 @@
    <section class="dps-card result-card">
    <header class="card-heading"><h3><i-ep-data-analysis/>计算结果</h3><UiButton @click="showResults=true">查看搭配结果</UiButton></header>
    <div class="summary"><div class="metric-total"><span>总伤害</span><strong>{{ number(selected[sortMetric]) }}</strong></div><div class="metric-dps"><span>DPS</span><strong>{{ number(selected[sortMetric]/selected.duration) }}</strong></div><div class="metric-time"><span>轴长</span><strong>{{ number(selected.duration) }}<small>s</small></strong></div></div>
-   <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
+   <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" :precision="0" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
    <div class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支 · {{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina">最高气氛 {{ number(selected.fanfare) }}</span></div>
    <div class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
    </section>
@@ -338,6 +338,12 @@ function restoreTask(uid:string){
   if(canRestoreTeamDpsResult(saved,props.configuration,engineRulesVersion)){
    output.value=unpackTeamDpsResult(saved.output);resultContext.value=saved.context?{...clone(saved.context),items:new Map(clone(saved.context.items))}:null;
   }
+  const results=output.value?.results;
+  if(!Number.isInteger(selectedIndex.value)||selectedIndex.value<1||selectedIndex.value>(results?.length||1)){
+   selectedIndex.value=1;
+   healthBranch.value=0;
+   if(results?.length)applyResultBuilds(results[0]);
+  }
  }
  rememberTask(readTaskFields());
  restoringTask=false;
@@ -380,11 +386,15 @@ async function openHitAnalysis(hit:any,probability?:number){
  if(showHitAnalysis.value&&activeHit.value===detail)showHitBranch();
 }
 function showHitBranch(){const h=activeHit.value.hit;hitAnalysisComponent.value!.setValue(teamDamageAnalysis(h.branches?h.branches[hitBranch.value].analysis:h.analysis,h))}
+function applyResultBuilds(row:any){
+ const ids=row.artifacts.map(buildIds);
+ for(let r=0;r<4;r++)members.value[r].artifactIds=[...ids[r]];
+ return ids;
+}
 async function selectResult(index:number){
  selectedIndex.value=index+1;healthBranch.value=0;showResults.value=false;showHitAnalysis.value=false;activeHit.value=null;
  const batch=output.value,snapshot=resultContext.value,row=batch.results[index];
- const ids=row.artifacts.map((b:any)=>['flower','feather','sand','goblet','head'].map(k=>b[k]));
- for(let r=0;r<4;r++)members.value[r].artifactIds=[...ids[r]];
+ const ids=applyResultBuilds(row);
  detailController?.abort();detailController=null;detailBusy.value=false;
  if(row.eventTrace||row.hits)return;
  const task=new AbortController();detailController=task;

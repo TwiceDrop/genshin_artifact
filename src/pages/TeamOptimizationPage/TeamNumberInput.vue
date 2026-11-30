@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<{
     max?: number
     step?: number
     precision?: number
+    allowEmpty?: boolean
     controls?: boolean
     disabled?: boolean
 }>(), { min: -Infinity, max: Infinity, step: 1, controls: true })
@@ -22,22 +23,20 @@ const { locale } = useI18n()
 
 function commit(value: number | null) {
     if (value === null) {
+        if (!props.allowEmpty) return props.modelValue
         if (props.modelValue != null) emit('update:modelValue', null)
-        return
+        return null
     }
     const rounded = props.precision === undefined ? value : Number(value.toFixed(props.precision))
     const next = Math.min(props.max, Math.max(props.min, rounded))
     if (next !== props.modelValue) emit('update:modelValue', next)
+    return next
 }
 
 function change(event: Event) {
     const input = event.target as HTMLInputElement
-    if (input.validity.badInput) {
-        input.value = String(props.modelValue ?? '')
-        return
-    }
-    commit(input.value === '' ? null : input.valueAsNumber)
-    input.value = String(props.modelValue ?? input.value)
+    const next = input.validity.badInput ? props.modelValue : commit(input.value === '' ? null : input.valueAsNumber)
+    input.value = String(next ?? '')
 }
 
 function move(direction: 1 | -1) {

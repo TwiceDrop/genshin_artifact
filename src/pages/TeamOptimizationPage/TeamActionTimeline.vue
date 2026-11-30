@@ -27,7 +27,7 @@
   <div v-if="selected" class="block-properties">
    <strong>{{ actionLabel(selected) }}</strong>
    <label>时间（秒） <TeamNumberInput :model-value="selected.timeMs/1000" :min="0" :step="0.1" :disabled="disabled" aria-label="时间（秒）" @update:model-value="updateTime"/></label>
-   <label v-for="field in parameters" :key="field.key">{{ field.label }}<TeamNumberInput :model-value="selected.params?.[field.key]===undefined?undefined:selected.params[field.key]/(field.scale||1)" :min="field.min/(field.scale||1)" :max="field.max/(field.scale||1)" :step="field.step" :disabled="disabled" :aria-label="field.label" @update:model-value="setParameter(field,$event)"/></label>
+   <label v-for="field in parameters" :key="field.key">{{ field.label }}<TeamNumberInput :model-value="selected.params?.[field.key]===undefined?undefined:selected.params[field.key]/(field.scale||1)" :min="field.min/(field.scale||1)" :max="field.max/(field.scale||1)" :step="field.step" :disabled="disabled" allow-empty :aria-label="field.label" @update:model-value="setParameter(field,$event)"/></label>
    <UiButton :disabled="disabled||selectedIndex===0" @click="reorder(-1)">↑</UiButton><UiButton :disabled="disabled||selectedIndex===axis.timeline.length-1" @click="reorder(1)">↓</UiButton><UiButton variant="danger" :disabled="disabled" @click="remove(selected.id)">删除</UiButton>
   </div>
  </div>
