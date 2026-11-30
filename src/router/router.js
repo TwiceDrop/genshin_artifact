@@ -24,7 +24,6 @@ const KumiPage = () => import (/* webpackChunkName: "kumi-page" */ "@page/KumiPa
 const webName = process.env.MONA_TITLE;
 const webMigrationRequired = shouldShowWebVersionNotice({
     development: process.env.NODE_ENV === 'development',
-    port: window.location.port,
     native: isNative,
     tauri: window.__MONA_TAURI__ === true,
     localProgram: document.querySelector('meta[name="mona-local-program"]') !== null,

@@ -5,9 +5,8 @@ import {fileURLToPath} from 'node:url'
 import {shouldShowWebVersionNotice} from '../src/platform/web-version.mjs'
 import {createLocalServer} from '../server/local.mjs'
 
-test('8082 previews the browser restriction during development', () => {
-    assert.equal(shouldShowWebVersionNotice({development: true, port: '8082'}), true)
-    assert.equal(shouldShowWebVersionNotice({development: true, port: '8080'}), false)
+test('development browser sessions skip the migration notice and restriction', () => {
+    assert.equal(shouldShowWebVersionNotice({development: true, native: false, tauri: false, localProgram: false}), false)
 })
 
 test('production web sessions show the migration notice', () => {
@@ -15,7 +14,6 @@ test('production web sessions show the migration notice', () => {
 })
 
 test('the local Node launcher, Tauri and native Android skip the browser restriction', () => {
-    assert.equal(shouldShowWebVersionNotice({localProgram: true, development: true, port: '8082'}), false)
     assert.equal(shouldShowWebVersionNotice({localProgram: true, development: false}), false)
     assert.equal(shouldShowWebVersionNotice({native: false, tauri: true}), false)
     assert.equal(shouldShowWebVersionNotice({native: true, tauri: false}), false)
