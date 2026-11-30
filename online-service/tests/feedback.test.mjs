@@ -125,23 +125,35 @@ test('deleting a feedback removes its attachments, and the admin page files are 
     }
 })
 
-test('only so many uploads are received at once, and a finished or dropped one frees its place', async t => {
+test('stalled large uploads are limited in total and per address, and text feedback still gets in', async t => {
     const { f, post } = await setup(t)
-    // Uploads that send their headers and the start of the body, then stall.
+    f.config.trustProxy = true
+    const from = address => ({ 'X-Forwarded-For': address })
+    // Larger than FEEDBACK_CAPACITY.smallBytes once encoded.
+    const large = submission({ debug: { name: 'd.json', data: 'A'.repeat(FEEDBACK_CAPACITY.smallBytes) } })
+    const pause = () => new Promise(resolve => setTimeout(resolve, 200))
+    // An upload that sends its headers and the start of a large body, then stalls.
     const stalled = []
-    for (let i = 0; i < FEEDBACK_CAPACITY.concurrent; i++) {
-        const request = http.request(f.base + '/v1/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': 1000 } })
+    const stall = async address => {
+        const request = http.request(f.base + '/v1/feedback', { method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Content-Length': 1000000, ...from(address) } })
         request.on('error', () => {})
         request.write('{')
         await once(request, 'socket')
+        await pause()
         stalled.push(request)
     }
-    await new Promise(resolve => setTimeout(resolve, 200))
-    const busy = await post(submission())
-    assert.deepEqual([busy.status, busy.body.error.message], [503, '提交的人太多，请稍后再试'])
+    await stall('192.0.2.1')
+    const same = await post(large, from('192.0.2.1'))
+    assert.deepEqual([same.status, same.body.error.message], [503, '提交的人太多，请稍后再试'])
+    assert.equal((await post(large, from('192.0.2.2'))).status, 201)
+    await stall('192.0.2.2')
+    assert.equal((await post(large, from('192.0.2.3'))).status, 503)
+    assert.equal((await post(submission(), from('192.0.2.3'))).status, 201)
+    assert.equal((await post(submission(), from('192.0.2.1'))).status, 201)
     for (const request of stalled) request.destroy()
-    await new Promise(resolve => setTimeout(resolve, 200))
-    assert.equal((await post(submission())).status, 201)
+    await pause()
+    assert.equal((await post(large, from('192.0.2.1'))).status, 201)
 })
 
 test('a full attachment store refuses attachments but still takes text', async t => {

@@ -10,8 +10,9 @@ import { USAGE_PLATFORMS } from '../../server/usage-stats-features.mjs'
 import { FEEDBACK_CATEGORIES, FEEDBACK_LIMITS, FEEDBACK_SCREENSHOT_TYPES, FEEDBACK_STATUSES } from '../../server/feedback-rules.mjs'
 
 export const FEEDBACK_RATE = Object.freeze({ requestsPerWindow: 10, windowSeconds: 3600 })
-// Uploads handled at the same time (each may be 36 MB in memory), and the bytes all stored attachments may take.
-export const FEEDBACK_CAPACITY = Object.freeze({ concurrent: 2, attachmentBytes: 2 * 1024 * 1024 * 1024 })
+// Requests up to smallBytes (text only) are always taken. Larger ones may each be 36 MB in memory, so only
+// `concurrent` are received at once, `perAddress` of them from one address. attachmentBytes caps what is stored.
+export const FEEDBACK_CAPACITY = Object.freeze({ concurrent: 2, perAddress: 1, smallBytes: 64 * 1024, attachmentBytes: 2 * 1024 * 1024 * 1024 })
 export const FEEDBACK_PAGE_SIZE = 50
 export const FEEDBACK_ATTACHMENT_DAYS = 90
 const CATEGORY_IDS = new Set(FEEDBACK_CATEGORIES.map(c => c.id))
@@ -114,15 +115,19 @@ export function createFeedback({ pool, config, clock = () => new Date() }) {
         return { id }
     }
 
-    let receiving = 0
+    // The address of each large upload being received.
+    const receiving = []
     // Both limits are checked before the body is read. A busy service does not use up the address's hourly quota.
-    async function receive(address, readBody) {
-        if (receiving >= FEEDBACK_CAPACITY.concurrent)
+    // size is the declared Content-Length; a request without one counts as large.
+    async function receive(address, size, readBody) {
+        const large = !(size <= FEEDBACK_CAPACITY.smallBytes)
+        if (large && (receiving.length >= FEEDBACK_CAPACITY.concurrent
+            || receiving.filter(a => a === address).length >= FEEDBACK_CAPACITY.perAddress))
             throw new ApiError(503, 'FEEDBACK_BUSY', '提交的人太多，请稍后再试', { retryAfterSeconds: 30 })
         limit(address)
-        receiving += 1
+        if (large) receiving.push(address)
         try { return await submit(await readBody()) }
-        finally { receiving -= 1 }
+        finally { if (large) receiving.splice(receiving.indexOf(address), 1) }
     }
 
     async function list(searchParams) {
