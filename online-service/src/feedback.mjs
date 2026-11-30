@@ -96,7 +96,8 @@ export function createFeedback({ pool, config, clock = () => new Date() }) {
         const f = parseSubmission(input), now = clock()
         const id = await transaction(pool, async db => {
             if (f.attachments.length) {
-                // Uploads running side by side can pass this together, so the total may exceed the cap by one upload.
+                // Held until commit, so uploads running side by side count each other. Reading stays possible.
+                await db.query('LOCK TABLE feedback_attachments IN EXCLUSIVE MODE')
                 const stored = await db.query('SELECT COALESCE(sum(size), 0)::float8 AS bytes FROM feedback_attachments')
                 const added = f.attachments.reduce((sum, a) => sum + a.data.length, 0)
                 if (stored.rows[0].bytes + added > FEEDBACK_CAPACITY.attachmentBytes)

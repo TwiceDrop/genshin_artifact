@@ -11,6 +11,8 @@
         </section>
 
         <form v-else class="feedback-card" @submit.prevent="submit">
+            <!-- 发送中整表禁用：成功后会清空表单，这期间补写的内容会丢 -->
+            <fieldset class="fields" :disabled="sending">
             <div class="field">
                 <span>问题类型</span>
                 <UiSelect v-model="category" label="问题类型" :options="categoryOptions" />
@@ -56,6 +58,8 @@
                     <input ref="debugInput" type="file" accept=".json,application/json" hidden @change="pickDebug" />
                 </div>
             </div>
+
+            </fieldset>
 
             <UiAlert v-if="error" tone="error">{{ error }}</UiAlert>
             <div class="actions">
@@ -174,6 +178,8 @@ async function copyId() {
     border-radius: 16px;
     background: var(--cx-card);
 }
+
+.fields { display: contents; }
 
 .field {
     display: flex;
