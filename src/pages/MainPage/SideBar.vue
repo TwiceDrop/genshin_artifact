@@ -57,6 +57,7 @@ import {openHub} from "@/onboarding/controller.mjs"
 import IconEpQuestionFilled from "~icons/ep/question-filled"
 import IconEpHouse from "~icons/ep/house"
 import IconEpDocument from "~icons/ep/document"
+import IconEpDocumentChecked from "~icons/ep/document-checked"
 import {useFeatureLinks} from "./useFeatureLinks"
 import IconEpDownload from "~icons/ep/download"
 import IconEpUser from "~icons/ep/user"
@@ -97,6 +98,9 @@ const groups = computed(() => [
     ] },
     { key: "other", title: t("nav.other"), items: [
         { path: "/help/export-tools", label: t("nav.exportTool"), icon: IconEpDownload },
+    ] },
+    { key: "about", title: t("nav.about"), items: [
+        { path: "/copyright", label: t("nav.copyrightNotice"), icon: IconEpDocumentChecked },
     ] },
 ])
 

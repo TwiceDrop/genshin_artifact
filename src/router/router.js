@@ -79,6 +79,12 @@ const routes = [
         }
     },
     {
+        path: "/copyright",
+        name: "copyright",
+        component: () => import("@page/about/CopyrightNoticePage.vue"),
+        meta: { title: "版权与免责声明" },
+    },
+    {
         path: "/login",
         component: () => import(/* webpackChunkName: "login-page" */ "@page/LoginPage/LoginPage.vue"),
         name: "login",

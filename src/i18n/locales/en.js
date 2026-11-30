@@ -33,6 +33,7 @@ export default {
         monaDB: "Mona DB",
         other: "Other",
         about: "About",
+        copyrightNotice: "Copyright & Disclaimer",
         help: "Help",
         exportTool: "Export Tools",
         setup: "Settings / Export",

@@ -33,6 +33,7 @@ export default {
         monaDB: "莫娜数据库",
         other: "附加功能",
         about: "关于本站",
+        copyrightNotice: "版权与免责声明",
         help: "帮助",
         exportTool: "导出工具",
         setup: "设置/导出",
