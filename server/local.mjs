@@ -10,6 +10,8 @@ import { PatchStore } from './patch-store.mjs'
 import { PatchUpdater } from './patch-updater.mjs'
 import { CloudGateway } from './cloud.mjs'
 import { forwardUsageStats } from './usage-stats-forward.mjs'
+import { forwardFeedback } from './feedback-forward.mjs'
+import { FEEDBACK_LIMITS } from './feedback-rules.mjs'
 import { communityClient } from './hoyolab.mjs'
 import { communityAccount } from './cookie.mjs'
 import { startHoyolabWebLogin } from './hoyolab-web-login.mjs'
@@ -81,6 +83,10 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                 }
                 if (url.pathname === '/api/usage-stats' && req.method === 'POST') {
                     const result = await forwardUsageStats(decodeURIComponent(req.headers['x-mona-usage-stats-url'] || ''), await input(70000))
+                    return json(result.data, result.status)
+                }
+                if (url.pathname === '/api/feedback' && req.method === 'POST') {
+                    const result = await forwardFeedback(decodeURIComponent(req.headers['x-mona-feedback-url'] || ''), await input(FEEDBACK_LIMITS.bodyBytes))
                     return json(result.data, result.status)
                 }
                 if (url.pathname.startsWith('/api/cloud/')) {

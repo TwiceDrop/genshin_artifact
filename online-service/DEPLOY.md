@@ -54,6 +54,41 @@ API 的 `TRUST_PROXY=true` 仅用于本包的单层 Caddy 入口；Caddy 用连�
 
 打开 `https://你的域名/admin/stats`，输入 `secrets/usage_stats_admin_token` 的内容即可查看。口令只保存在当前浏览器标签页。更换口令：改写该文件后执行 `docker compose up -d api`。从旧版本升级时，先重新运行一次初始化脚本补出这个文件，并按上面的命令设好权限。
 
+## 问题反馈
+
+客户端提交接口是 `POST /v1/feedback`，不需要登录，同一来源 IP 每小时最多 10 次（只在 API 进程内存里计数，重启清零）。后台页面是 `https://你的域名/admin/feedback`，口令和使用统计相同（`secrets/usage_stats_admin_token`），两页顶部可以互相切换。规格见 `docs/specs/feedback/spec.md`。
+
+库里存玩家填写的文字、联系方式、软件版本、平台、补丁号和附件，不存 IP、UID 或账号。Debug 导出包里有玩家的圣遗物数据。反馈标成「已解决」或「忽略」满 90 天后，maintenance 删除附件，文字保留到在后台删除为止。
+
+附件直接存在 PostgreSQL 里，`backups/*.dump` 也会带上，备份体积随附件增长；已经备份出去的附件不受 90 天删除影响，按备份的保留期限处理。单次提交的请求体最大 36 MB；API 接收一个请求最长 120 秒（和客户端超时一致）。
+
+目前只有按 IP 的次数限制，没有并发数和附件总量上限：恶意提交可以占用大量内存，未结案的附件也不会自动清理。上线后留意磁盘和 `docker compose logs api`。
+
+### 首次启用
+
+1. 按"更新与排查"升级服务：备份、解压新部署包、复制 `.env` 和 `secrets/`、构建、迁移（`014_feedback.sql` 新建两张表）、启动。没有新的 secret 和环境变量。
+2. 服务前面如果还有 Nginx 等反代，放行 `/v1/feedback`、`/v1/admin/feedback` 和 `/admin/`，请求体上限至少 36 MB（Nginx 是 `client_max_body_size 36m;`）。仓库自带的 Caddyfile 不用改。
+3. 验证接口（不写入数据）。应返回 400，提示"问题类型不正确"：
+
+```bash
+curl -s -X POST https://api.example.com/v1/feedback -H 'Content-Type: application/json' -d '{}'
+```
+
+4. 浏览器打开 `https://api.example.com/admin/feedback`，输入口令，能看到空列表。
+5. 服务端确认可用后，在 `.env.development.yaml` 里把 `MONA_FEEDBACK_URL` 填成服务根地址，再按 `docs/dev/release-checklist.md` 构建客户端。留空时应用里没有反馈入口。
+
+使用统计新增了 `page.feedback` 和 `action.feedback-submit`，所以服务端要先于客户端部署，否则新客户端的统计上报会被整批拒绝。
+
+### 本机试用
+
+不需要 PostgreSQL 和邮件配置，数据在内存里，退出即清空：
+
+```bash
+cd online-service && npm ci && node scripts/local-preview.mjs
+```
+
+打开 `http://127.0.0.1:18095/admin/feedback`，口令 `local-preview`。要让开发版应用提交到这里，把 `MONA_FEEDBACK_URL` 和 `MONA_USAGE_STATS_URL` 临时填成 `http://127.0.0.1:18095`，不要提交这个改动。
+
 ## 备份与恢复
 
 ```bash

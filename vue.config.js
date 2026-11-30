@@ -73,7 +73,7 @@ module.exports = {
             const localPrefixes = ["/api/enka/", "/api/cloud/", "/api/mys/", "/api/update/", "/api/patch/"]
             middlewares.unshift({ name: "mona-local-api", middleware(req, res, next) {
                 const pathname = req.url.split("?", 1)[0]
-                if (pathname !== "/api/calculation/session" && pathname !== "/api/usage-stats"
+                if (pathname !== "/api/calculation/session" && pathname !== "/api/usage-stats" && pathname !== "/api/feedback"
                     && !localPrefixes.some(prefix => pathname.startsWith(prefix))) return next()
                 if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
                     return res.status(403).json({ error: "仅允许本机访问" })

@@ -12,6 +12,7 @@
 !server/
 !server/usage-stats-features.mjs
 !server/usage-stats-characters.mjs
+!server/feedback-rules.mjs
 
 !beta-data/
 !beta-data/axis-format.mjs

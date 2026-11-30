@@ -16,6 +16,7 @@
 | `/api/patch/` | info、status、check、overlay 分别用于读取信息、查看进度、检查补丁和加载数据覆盖。 |
 | `/api/update/` | 查询版本和状态，探测下载源、下载、取消及安装程序更新。 |
 | `/api/calculation/session`、`/api/usage-stats` | 前者返回本次计算会话标识，后者接收客户端统计并转发。 |
+| `/api/feedback` | 把玩家提交的反馈（含附件）转发给在线服务。 |
 
 ## 在线服务与地址选择
 

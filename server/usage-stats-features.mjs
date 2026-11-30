@@ -18,6 +18,7 @@ const PAGES = [
     ['page.intro', '介绍页', '/intro'],
     ['page.login', '登录', '/login'],
     ['page.online-account', '账户管理与同步', '/online-account'],
+    ['page.feedback', '反馈', '/feedback'],
 ]
 
 // The server still accepts queued uploads from clients that had these pages.
@@ -42,6 +43,7 @@ const ACTIONS = [
     ['action.update-check', '检查更新'],
     ['action.update-install', '安装更新'],
     ['action.debug-export', 'Debug 导出'],
+    ['action.feedback-submit', '提交反馈'],
 ]
 
 // The platforms an upload may name. The desktop build reports windows and the Android build android.

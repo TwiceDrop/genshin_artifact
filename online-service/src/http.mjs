@@ -6,6 +6,8 @@ import { ApiError, invalid } from './errors.mjs'
 import { createAuth } from './auth.mjs'
 import { createCookieVaults, COOKIE_VAULT_BODY_LIMIT, COOKIE_VAULT_BATCH_LIMIT } from './cookie-vaults.mjs'
 import { createProfiles, SYNC_BODY_LIMIT } from './profiles.mjs'
+import { createFeedback, feedbackPageFile } from './feedback.mjs'
+import { FEEDBACK_LIMITS } from '../../server/feedback-rules.mjs'
 import { createUsageStats, USAGE_UPLOAD_LIMITS, USAGE_STATS_PAGE_POLICY, usageStatsPageFile } from './usage-stats.mjs'
 
 export function logError(error, event = 'request_error') {
@@ -39,6 +41,7 @@ export function createApi(options) {
     const shares = createShares(options)
     const dslCatalog = createDslCatalog(options)
     const usageStats = createUsageStats(options)
+    const feedback = createFeedback(options)
     return createServer(async (request, response) => {
         const send = (status, value) => {
             if (response.writableEnded) return
@@ -52,10 +55,12 @@ export function createApi(options) {
             const catalogPath = /^\/v1\/dsl-catalog\/([A-Za-z0-9]+)$/.exec(path)
             const publicRead = method === 'GET' && (path.startsWith('/s/') || path.startsWith('/share-assets/'))
             const origin = request.headers.origin
-            // Browsers send Origin for the admin page's same-origin PUT as well.
-            const sameOriginCatalogWrite = catalogPath && method === 'PUT'
+            const adminFeedback = /^\/v1\/admin\/feedback(?:\/(\d{1,9})(?:\/attachments\/(\d{1,9}))?)?$/.exec(path)
+            // Browsers send Origin for the admin pages' same-origin writes and for their module scripts as well.
+            const sameOriginAdmin = ((catalogPath && method === 'PUT') || (adminFeedback && ['PATCH', 'DELETE'].includes(method))
+                || (method === 'GET' && path.startsWith('/admin/')))
                 && (origin === 'https://' + request.headers.host || origin === 'http://' + request.headers.host)
-            if (origin && !publicRead && !sameOriginCatalogWrite) {
+            if (origin && !publicRead && !sameOriginAdmin) {
                 if (!config.allowedOrigins.includes(origin)) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', '此来源不能访问在线服务')
                 response.setHeader('Access-Control-Allow-Origin', origin)
                 response.setHeader('Vary', 'Origin')
@@ -77,6 +82,26 @@ export function createApi(options) {
             if (method === 'POST' && path === '/v1/auth/password/reset') return send(200, await auth.resetPassword(await bodyOf(request), ip))
             if (method === 'POST' && path === '/v1/usage-stats') return send(200, await usageStats.ingest(await bodyOf(request, USAGE_UPLOAD_LIMITS.bodyBytes), ip))
             if (method === 'GET' && path === '/v1/usage-stats/summary') return send(200, await usageStats.summary(url.searchParams, request.headers.authorization))
+            if (method === 'POST' && path === '/v1/feedback') {
+                // Counted before the body is read, so a limited address cannot keep sending attachments.
+                feedback.limit(ip)
+                return send(201, await feedback.submit(await bodyOf(request, FEEDBACK_LIMITS.bodyBytes)))
+            }
+            if (adminFeedback) {
+                feedback.authorize(request.headers.authorization)
+                const [, id, attachmentId] = adminFeedback
+                if (!id && method === 'GET') return send(200, await feedback.list(url.searchParams))
+                if (id && !attachmentId && method === 'GET') return send(200, await feedback.detail(id))
+                if (id && !attachmentId && method === 'PATCH') return send(200, await feedback.update(id, await bodyOf(request)))
+                if (id && !attachmentId && method === 'DELETE') return send(200, await feedback.remove(id))
+                if (attachmentId && method === 'GET') {
+                    const file = await feedback.attachment(id, attachmentId)
+                    const filename = encodeURIComponent(file.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))
+                    response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+                        'Content-Disposition': "attachment; filename*=UTF-8''" + filename })
+                    return response.end(file.data)
+                }
+            }
             if (method === 'GET' && path === '/v1/admin/dsl-catalog') {
                 dslCatalog.authorize(request.headers.authorization)
                 return send(200, await dslCatalog.list())
@@ -87,10 +112,10 @@ export function createApi(options) {
                 return send(200, await dslCatalog.publish(catalogPath[1], await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
             }
             const pageFile = method === 'GET' && path.startsWith('/admin/')
-                ? await dslAdminPageFile(path) ?? await usageStatsPageFile(path) : null
+                ? await dslAdminPageFile(path) ?? await usageStatsPageFile(path) ?? await feedbackPageFile(path) : null
             if (pageFile) {
                 response.writeHead(200, { 'Content-Type': pageFile.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-                    'Content-Security-Policy': USAGE_STATS_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' })
+                    'Content-Security-Policy': pageFile.policy ?? USAGE_STATS_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' })
                 return response.end(pageFile.body)
             }
             const asset = /^\/share-assets\/([a-zA-Z0-9.-]+)$/.exec(path)

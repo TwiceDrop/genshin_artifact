@@ -50,8 +50,8 @@ test('feature ids are unique and every feature is complete', () => {
         if (f.route) assert.match(f.route, /^\//)
         if (f.category === 'action') assert.equal(f.route, undefined)
     }
-    assert.equal(features.filter(f => f.category === 'page').length, 15)
-    assert.equal(features.filter(f => f.category === 'action').length, 15)
+    assert.equal(features.filter(f => f.category === 'page').length, 16)
+    assert.equal(features.filter(f => f.category === 'action').length, 16)
 })
 
 test('removed pages keep their feature IDs for older uploads', () => {

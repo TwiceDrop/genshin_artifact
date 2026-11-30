@@ -59,6 +59,8 @@ import IconEpHouse from "~icons/ep/house"
 import IconEpDocument from "~icons/ep/document"
 import {useFeatureLinks} from "./useFeatureLinks"
 import IconEpDownload from "~icons/ep/download"
+import IconEpChatLineSquare from "~icons/ep/chat-line-square"
+import {feedbackAvailable} from "@/feedback/index.mjs"
 import IconEpUser from "~icons/ep/user"
 import IconEpSetting from "~icons/ep/setting"
 import IconEpAvatar from "~icons/ep/avatar"
@@ -97,6 +99,7 @@ const groups = computed(() => [
     ] },
     { key: "other", title: t("nav.other"), items: [
         { path: "/help/export-tools", label: t("nav.exportTool"), icon: IconEpDownload },
+        ...(feedbackAvailable ? [{ path: "/feedback", label: "反馈", icon: IconEpChatLineSquare }] : []),
     ] },
 ])
 
