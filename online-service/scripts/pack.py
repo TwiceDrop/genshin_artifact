@@ -16,7 +16,7 @@ fixed = [
     "online-service/.env.example", "online-service/.gitignore", "online-service/DEPLOY.md",
     "online-service/scripts/init-secrets.mjs", "online-service/scripts/backup.sh", "online-service/scripts/pack.py",
     "beta-data/axis-format.mjs", "beta-data/shared-axis.mjs",
-    "server/usage-stats-features.mjs", "server/usage-stats-characters.mjs",
+    "server/usage-stats-features.mjs", "server/usage-stats-characters.mjs", "server/feedback-rules.mjs",
 ]
 fixed += [
     "beta-data/buff-rule-registry.mjs",

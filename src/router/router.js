@@ -71,6 +71,7 @@ const routes = [
         component: () => import("@page/DslManagementPage.vue"),
         meta: { title: "DSL管理" },
     },
+    { path: '/feedback', component: () => import(/* webpackChunkName: "feedback-page" */ '@page/FeedbackPage.vue'), meta: { title: '反馈' } },
     {
         path: "/help/export-tools",
         component: ExportToolPage,

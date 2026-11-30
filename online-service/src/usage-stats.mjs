@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises'
 import { ApiError, invalid } from './errors.mjs'
 import { transaction } from './db.mjs'
 import { isUuid } from './auth.mjs'
-import { sameSecret } from './crypto.mjs'
+import { requireAdminToken } from './admin-auth.mjs'
+import { createMemoryLimiter } from './memory-limiter.mjs'
 import { getUsageFeature, listUsageFeatures, USAGE_PLATFORMS, USAGE_UPLOAD_RULES } from '../../server/usage-stats-features.mjs'
 import { getUsageCharacter } from '../../server/usage-stats-characters.mjs'
 
@@ -58,19 +59,6 @@ function dayNumber(value) {
     return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time / DAY_MS : null
 }
 
-function createMemoryLimiter(clock, maximum, seconds) {
-    let current = -1
-    const hits = new Map()
-    return address => {
-        const now = clock().getTime(), window = Math.floor(now / (seconds * 1000))
-        if (window !== current) { hits.clear(); current = window }
-        const count = (hits.get(address) || 0) + 1
-        hits.set(address, count)
-        if (count > maximum) throw new ApiError(429, 'RATE_LIMITED', '上报过于频繁，请稍后重试',
-            { retryAfterSeconds: Math.ceil(((window + 1) * seconds * 1000 - now) / 1000) })
-    }
-}
-
 function parseUpload(input, today) {
     const { installId, platform, version, records } = input
     // 内容补丁号可选：没有补丁的客户端不带这个字段，存成空字符串
@@ -108,14 +96,8 @@ function parseFilters(searchParams) {
 }
 
 export function createUsageStats({ pool, config, clock = () => new Date() }) {
-    function authorize(header) {
-        const expected = config.usageStatsAdminToken
-        const given = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : ''
-        // An unset token closes the page rather than opening it to an empty Authorization header.
-        if (!expected || !given || !sameSecret(given, expected)) throw new ApiError(401, 'UNAUTHORIZED', '统计口令不正确')
-    }
     async function summary(searchParams, authorization) {
-        authorize(authorization)
+        requireAdminToken(config, authorization, '统计口令不正确')
         const { platform, version, patch } = parseFilters(searchParams)
         const today = utcDay(clock())
         // Filter conditions numbered from `first`, so each query can put its own parameters ahead of them.
@@ -182,7 +164,7 @@ export function createUsageStats({ pool, config, clock = () => new Date() }) {
             }),
         }
     }
-    const limit = createMemoryLimiter(clock, USAGE_UPLOAD_LIMITS.requestsPerWindow, USAGE_UPLOAD_LIMITS.windowSeconds)
+    const limit = createMemoryLimiter(clock, USAGE_UPLOAD_LIMITS.requestsPerWindow, USAGE_UPLOAD_LIMITS.windowSeconds, '上报过于频繁，请稍后重试')
     async function ingest(input, address) {
         limit(address)
         const today = Math.floor(clock().getTime() / DAY_MS)

@@ -164,6 +164,7 @@ declare module '@vue/runtime-core' {
     UiSelect: typeof import('./components/ui/UiSelect.vue')['default']
     UiSlider: typeof import('./components/ui/UiSlider.vue')['default']
     UiSwitch: typeof import('./components/ui/UiSwitch.vue')['default']
+    UiTextarea: typeof import('./components/ui/UiTextarea.vue')['default']
     UsageStatsNotice: typeof import('./components/UsageStatsNotice.vue')['default']
     WeaponBaseStats: typeof import('./components/display/WeaponBaseStats.vue')['default']
     WeaponDisplay: typeof import('./components/display/WeaponDisplay.vue')['default']

@@ -14,7 +14,9 @@ const server = createApi({ pool, config, vault: createVault(config.vaultKey),
             disableFileAccess: true, disableUrlAccess: true })
     },
 })
-server.requestTimeout = 45000
+// Whole request, body included: a feedback upload with attachments can be 36 MB on a slow uplink.
+// Matches the clients' 120 s limit.
+server.requestTimeout = 120000
 server.headersTimeout = 10000
 server.listen(config.port, config.host, () => console.log(JSON.stringify({ event: 'api_ready', port: config.port })))
 let closing = false
