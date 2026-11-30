@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
+import { once } from 'node:events'
 import { fixture } from './helpers.mjs'
-import { FEEDBACK_RATE } from '../src/feedback.mjs'
+import { FEEDBACK_CAPACITY, FEEDBACK_RATE } from '../src/feedback.mjs'
 
 const ADMIN = 'synthetic-admin-token'
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
@@ -121,4 +123,34 @@ test('deleting a feedback removes its attachments, and the admin page files are 
         assert.equal(response.status, 200, path)
         assert.match(response.headers.get('content-security-policy'), /img-src 'self' blob:/)
     }
+})
+
+test('only so many uploads are received at once, and a finished or dropped one frees its place', async t => {
+    const { f, post } = await setup(t)
+    // Uploads that send their headers and the start of the body, then stall.
+    const stalled = []
+    for (let i = 0; i < FEEDBACK_CAPACITY.concurrent; i++) {
+        const request = http.request(f.base + '/v1/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': 1000 } })
+        request.on('error', () => {})
+        request.write('{')
+        await once(request, 'socket')
+        stalled.push(request)
+    }
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const busy = await post(submission())
+    assert.deepEqual([busy.status, busy.body.error.message], [503, '提交的人太多，请稍后再试'])
+    for (const request of stalled) request.destroy()
+    await new Promise(resolve => setTimeout(resolve, 200))
+    assert.equal((await post(submission())).status, 201)
+})
+
+test('a full attachment store refuses attachments but still takes text', async t => {
+    const { f, post, admin } = await setup(t)
+    assert.equal((await post(submission(attachments()))).status, 201)
+    // Stand in for gigabytes of earlier uploads: only the recorded sizes count.
+    await f.pool.query("UPDATE feedback_attachments SET size = $1 WHERE kind = 'screenshot'", [FEEDBACK_CAPACITY.attachmentBytes - DEBUG.length - 1])
+    const full = await post(submission(attachments()))
+    assert.deepEqual([full.status, full.body.error.message], [503, '附件空间已满，请去掉附件后再提交'])
+    assert.equal((await post(submission())).status, 201)
+    assert.equal((await admin('?status=all')).body.total, 2)
 })

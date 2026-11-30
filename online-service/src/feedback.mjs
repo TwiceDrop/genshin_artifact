@@ -2,7 +2,7 @@
 // It reads and writes only the feedback tables; accounts, usage stats and game data stay elsewhere.
 // The address is used for rate limiting in memory and never stored or logged.
 import { readFile } from 'node:fs/promises'
-import { invalid, missing } from './errors.mjs'
+import { ApiError, invalid, missing } from './errors.mjs'
 import { transaction } from './db.mjs'
 import { requireAdminToken } from './admin-auth.mjs'
 import { createMemoryLimiter } from './memory-limiter.mjs'
@@ -10,6 +10,8 @@ import { USAGE_PLATFORMS } from '../../server/usage-stats-features.mjs'
 import { FEEDBACK_CATEGORIES, FEEDBACK_LIMITS, FEEDBACK_SCREENSHOT_TYPES, FEEDBACK_STATUSES } from '../../server/feedback-rules.mjs'
 
 export const FEEDBACK_RATE = Object.freeze({ requestsPerWindow: 10, windowSeconds: 3600 })
+// Uploads handled at the same time (each may be 36 MB in memory), and the bytes all stored attachments may take.
+export const FEEDBACK_CAPACITY = Object.freeze({ concurrent: 2, attachmentBytes: 2 * 1024 * 1024 * 1024 })
 export const FEEDBACK_PAGE_SIZE = 50
 export const FEEDBACK_ATTACHMENT_DAYS = 90
 const CATEGORY_IDS = new Set(FEEDBACK_CATEGORIES.map(c => c.id))
@@ -93,6 +95,13 @@ export function createFeedback({ pool, config, clock = () => new Date() }) {
     async function submit(input) {
         const f = parseSubmission(input), now = clock()
         const id = await transaction(pool, async db => {
+            if (f.attachments.length) {
+                // Uploads running side by side can pass this together, so the total may exceed the cap by one upload.
+                const stored = await db.query('SELECT COALESCE(sum(size), 0)::float8 AS bytes FROM feedback_attachments')
+                const added = f.attachments.reduce((sum, a) => sum + a.data.length, 0)
+                if (stored.rows[0].bytes + added > FEEDBACK_CAPACITY.attachmentBytes)
+                    throw new ApiError(503, 'FEEDBACK_STORAGE_FULL', '附件空间已满，请去掉附件后再提交')
+            }
             const { rows } = await db.query(`INSERT INTO feedback(created_at, category, description, expected, contact, version, patch, platform, updated_at)
                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1) RETURNING id`, [now, f.category, f.description, f.expected, f.contact, f.version, f.patch, f.platform])
             for (const a of f.attachments) {
@@ -102,6 +111,17 @@ export function createFeedback({ pool, config, clock = () => new Date() }) {
             return rows[0].id
         })
         return { id }
+    }
+
+    let receiving = 0
+    // Both limits are checked before the body is read. A busy service does not use up the address's hourly quota.
+    async function receive(address, readBody) {
+        if (receiving >= FEEDBACK_CAPACITY.concurrent)
+            throw new ApiError(503, 'FEEDBACK_BUSY', '提交的人太多，请稍后再试', { retryAfterSeconds: 30 })
+        limit(address)
+        receiving += 1
+        try { return await submit(await readBody()) }
+        finally { receiving -= 1 }
     }
 
     async function list(searchParams) {
@@ -153,7 +173,7 @@ export function createFeedback({ pool, config, clock = () => new Date() }) {
         return { name: rows[0].name, mime: rows[0].mime, data: Buffer.from(rows[0].data) }
     }
 
-    return { authorize, limit, submit, list, detail, update, remove, attachment }
+    return { authorize, receive, list, detail, update, remove, attachment }
 }
 
 // The admin page: a fixed set of files. Screenshots are fetched with the token and shown from blob: URLs.

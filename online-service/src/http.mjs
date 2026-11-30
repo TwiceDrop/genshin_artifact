@@ -83,9 +83,7 @@ export function createApi(options) {
             if (method === 'POST' && path === '/v1/usage-stats') return send(200, await usageStats.ingest(await bodyOf(request, USAGE_UPLOAD_LIMITS.bodyBytes), ip))
             if (method === 'GET' && path === '/v1/usage-stats/summary') return send(200, await usageStats.summary(url.searchParams, request.headers.authorization))
             if (method === 'POST' && path === '/v1/feedback') {
-                // Counted before the body is read, so a limited address cannot keep sending attachments.
-                feedback.limit(ip)
-                return send(201, await feedback.submit(await bodyOf(request, FEEDBACK_LIMITS.bodyBytes)))
+                return send(201, await feedback.receive(ip, () => bodyOf(request, FEEDBACK_LIMITS.bodyBytes)))
             }
             if (adminFeedback) {
                 feedback.authorize(request.headers.authorization)
