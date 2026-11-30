@@ -67,6 +67,7 @@ declare module '@vue/runtime-core' {
     IEpHistogram: typeof import('~icons/ep/histogram')['default']
     IEpInfoFilled: typeof import('~icons/ep/info-filled')['default']
     IEpKey: typeof import('~icons/ep/key')['default']
+    IEpLoading: typeof import('~icons/ep/loading')['default']
     IEpLock: typeof import('~icons/ep/lock')['default']
     IEpMenu: typeof import('~icons/ep/menu')['default']
     IEpMinus: typeof import('~icons/ep/minus')['default']

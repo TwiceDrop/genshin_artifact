@@ -28,6 +28,7 @@ test('the login page opens Home for online and offline entry even with an old re
             module, computed, ref, watch, process, isNative: false, setInterval: () => 0,
             IconEpRight: null, StarField: null, AstrolabeDial: null, MonaPortrait: null,
             UiAlert: null, UiButton: null, UiInput: null, UiPasswordInput: null,
+            OnlineLegalDialog: null, onDeactivated() {},
             onMounted: fn => { mount = fn }, onBeforeUnmount() {},
             useRoute: () => ({ name: 'login', query: { redirect: '/team-optimization?share=resume' } }),
             useRouter: () => ({ replace: destination => events.push(destination.name ?? destination) }),

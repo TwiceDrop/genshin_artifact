@@ -1,8 +1,8 @@
 <template>
- <div class="team-configurations cx-scope">
+ <div ref="pageRoot" class="team-configurations cx-scope">
   <header class="toolbar" data-tour="team.toolbar">
    <div class="toolbar-title"><h2><i-ep-data-analysis/>{{ managing?'管理计算配置':'多人优化' }}<PageGuideButton guide-id="detail-team-dps" /></h2><span v-if="!managing" class="technical-credit">技术支持：<a href="https://www.gensri.wiki/" target="_blank" rel="noopener noreferrer">强度研究院</a></span></div>
-   <div v-if="managing" class="toolbar-actions"><UiButton @click="managing=false">返回计算</UiButton><UiButton :disabled="loading||saving" @click="createDraft">新建动作轴</UiButton><UiButton variant="primary" :disabled="loading||saving" @click="fileInput?.click()">导入</UiButton></div>
+   <div v-if="managing" class="toolbar-actions"><UiButton @click="managing=false">返回计算</UiButton><UiButton :disabled="loading||saving" @click="createDraft">新建动作轴</UiButton><AxisImportMenu variant="primary" :disabled="loading||saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
    <UiButton v-else data-tour="team.manage-btn" :disabled="loading||saving" @click="openManager">管理计算配置</UiButton>
   </header>
   <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile"/>
@@ -69,14 +69,15 @@
      </fieldset>
      <div class="editor-actions"><UiButton variant="primary" :disabled="saving" @click="saveDraft(false)">保存</UiButton><UiButton :disabled="saving||actionDraft&&draftDurationMs===0" @click="saveDraft(true)">用于计算</UiButton><UiButton :disabled="saving" @click="exportDraft">导出</UiButton><UiButton :disabled="saving" :class="{'share-pending':share.entryStatus(currentEntry || {})==='待更新'}" @click="share.show()">{{ share.entryStatus(currentEntry || {}) || '分享' }}</UiButton><UiButton variant="danger" class="delete-axis" :disabled="saving" @click="confirmRemoveDraft">删除</UiButton></div>
     </section>
-    <div v-else class="empty"><UiButton variant="primary" @click="createDraft">新建动作轴</UiButton><UiButton @click="fileInput?.click()">导入计算配置</UiButton></div>
+    <div v-else class="empty"><UiButton variant="primary" @click="createDraft">新建动作轴</UiButton><AxisImportMenu :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
    </div>
   </template>
   <template v-else>
-   <div v-if="library.entries.length" class="choose-config" data-tour="team.config-select"><UiSelect :model-value="library.selectedId===null?undefined:String(library.selectedId)" label="选择计算配置" placeholder="选择计算配置" :options="library.entries.map(entry=>({value:String(entry.key),label:entry.axis.title}))" :disabled="saving" @update:model-value="choose(Number($event))"/><UiButton :disabled="saving" @click="fileInput?.click()">导入计算配置</UiButton></div>
+   <div v-if="library.entries.length" class="choose-config" data-tour="team.config-select"><UiSelect :model-value="library.selectedId===null?undefined:String(library.selectedId)" label="选择计算配置" placeholder="选择计算配置" :options="library.entries.map(entry=>({value:String(entry.key),label:entry.axis.title}))" :disabled="saving" @update:model-value="choose(Number($event))"/><AxisImportMenu :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
    <team-dps-page v-if="selected" data-tour="team.workspace" :key="selected.key+'-'+generation" :configuration="selected.axis" :task-key="selected.key" :tasks="tasks[selected.key]||{}" :axis-file-name="selected.sourceFileName||selected.axis.id+'.mona-axis.json'" :history-detail="historyDetail||undefined" @save-task="saveTask"/>
-   <div v-else class="empty" data-tour="team.workspace"><UiButton variant="primary" class="large-button" :disabled="saving" @click="createDraft">新建动作轴</UiButton><UiButton class="large-button" :disabled="saving" @click="fileInput?.click()">导入计算配置</UiButton></div>
+   <div v-else class="empty" data-tour="team.workspace"><UiButton variant="primary" class="large-button" :disabled="saving" @click="createDraft">新建动作轴</UiButton><AxisImportMenu class="large-button" :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
   </template>
+  <OnlineTeamAxisDialog v-model="onlineAxesOpen" :disabled="saving" :import-entry="importOnlineAxis" :return-focus="restoreOnlineFocus" />
   <share-axis-dialog v-if="draft && share.open.value" :share="share" :axis="sharePreviewDraft" />
   <team-multiplier-preview v-if="multiplierPreview" :axis="multiplierPreview.axis" :characters="multiplierPreview.characters" @close="multiplierPreview=null"/>
   <ArtifactPromptDialog ref="deletePrompt" />
@@ -98,12 +99,15 @@
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
 import './team-dps-theme.css'
 import './team-dps-night.css'
-import {ref,shallowRef,computed,watch,onBeforeUnmount,onActivated} from 'vue'
+import {ref,shallowRef,computed,watch,onBeforeUnmount,onActivated,onDeactivated} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {calculationHistory,showCalculationNotice} from '@/store/calculation-history'
 import {TabsRoot,TabsList,TabsContent,TabsTrigger} from 'radix-vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import TeamDialog from './TeamDialog.vue'
+import AxisImportMenu from './AxisImportMenu.vue'
+import OnlineTeamAxisDialog from './OnlineTeamAxisDialog.vue'
+import {loadOnlineAxis} from '@/platform/online-axis-catalog.mjs'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -130,6 +134,8 @@ import {validateTeamDpsConfiguration} from '../../../beta-data/team-dps-config.m
 import {legacyActionAxis} from '../../../beta-data/team-engine/legacy-conversion.mjs'
 const account=useAccountStore(),mys=useMiyousheStore(),library=ref<any>(emptyTeamDpsLibrary()),managing=ref(false),loading=ref(true),saving=ref(false),error=ref(''),generation=ref(0)
 const fileInput=ref<HTMLInputElement|null>(null),editingKey=ref<number|null>(null),draft=ref<any>(null),timelineText=ref(''),coverageText=ref(''),editorTab=ref('timeline')
+const pageRoot=ref<HTMLDivElement|null>(null),onlineAxesOpen=ref(false)
+let onlineTriggerFocus:(()=>boolean)|undefined
 const tasks=shallowRef<Record<string,any>>({})
 const router=useRouter(),route=useRoute(),historyDetail=shallowRef<any>(null),historyId=ref(0)
 const jsonDialog=ref(false),actionDraft=computed(()=>draft.value?.format==='mona-action-axis')
@@ -213,11 +219,35 @@ function openManager(){managing.value=true;const entry=selected.value||library.v
 function currentDraft(){return actionDraft.value?draft.value:{...draft.value,timeline:JSON.parse(timelineText.value),coverage:JSON.parse(coverageText.value)}}
 function convertLegacyDraft(){try{draft.value=legacyActionAxis(validateTeamDpsConfiguration(currentDraft()));editorTab.value='timeline';error.value=''}catch(e){fail(e)}}
 function persist(){return saveTeamDpsLibrary(backend,account.currentAccountId.value,library.value)}
+function showOnlineAxes(focus:()=>boolean){onlineTriggerFocus=focus;onlineAxesOpen.value=true}
+function restoreOnlineFocus(){if(!onlineTriggerFocus?.())pageRoot.value?.querySelector<HTMLButtonElement>('[data-axis-import]')?.focus({preventScroll:true})}
+async function importConfiguration(read:()=>Promise<{text:string,fileName?:string}>,signal?:AbortSignal){
+ if(saving.value||loading.value)return false;
+ const task=sequence,accountId=account.currentAccountId.value;
+ const sameAccount=()=>task===sequence&&accountId===account.currentAccountId.value;
+ saving.value=true;error.value='';
+ try{
+    const {text,fileName}=await read();
+    if(!sameAccount()||signal?.aborted)return false;
+    const nextLibrary={...library.value,entries:[...library.value.entries]};
+    const entry=importTeamDpsConfiguration(nextLibrary,text);entry.sourceFileName=fileName??entry.axis.id+'.mona-axis.json';
+    await saveTeamDpsLibrary(backend,accountId,nextLibrary);
+    if(!sameAccount())return false;
+    library.value=nextLibrary;historyDetail.value=null;generation.value++;edit(entry);
+    showCalculationNotice('success','计算配置已导入');
+    return true;
+ }catch(e){if(sameAccount()&&!signal?.aborted)throw e;if(!signal?.aborted)console.error(e);return false}
+ finally{if(sameAccount())saving.value=false}
+}
 async function importFile(event:Event){
  const input=event.target as HTMLInputElement,file=input.files?.[0];input.value='';if(!file)return;
- const task=sequence;saving.value=true;error.value='';
- try{const text=await file.text();if(task!==sequence)return;const entry=importTeamDpsConfiguration(library.value,text);entry.sourceFileName=file.name;historyDetail.value=null;generation.value++;edit(entry);await persist();if(task===sequence)showCalculationNotice('success', '计算配置已导入')}
- catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}
+ try{await importConfiguration(async()=>({text:await file.text(),fileName:file.name}))}catch(e){fail(e)}
+}
+function importOnlineAxis(id:string,signal:AbortSignal){
+ return importConfiguration(async()=>{
+    const {axis}=await loadOnlineAxis(id,signal);
+    return {text:JSON.stringify(axis)};
+ },signal)
 }
 async function choose(key:number){historyDetail.value=null;library.value.selectedId=key;generation.value++;saving.value=true;const task=sequence;try{await persist()}catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}}
 async function saveDraft(use:boolean,automatic=false,forShare=false){
@@ -260,7 +290,7 @@ async function confirmRemoveDraft(){
 async function removeDraft(){if(editingKey.value===null){draft.value=null;return}const task=sequence;saving.value=true;const snapshot={...tasks.value};delete snapshot[editingKey.value];tasks.value=snapshot;taskWrites=writeTasks(snapshot).catch(fail);deleteTeamDpsConfiguration(library.value,editingKey.value);draft.value=null;editingKey.value=null;generation.value++;try{await persist()}catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}}
 watch(()=>[account.currentAccountId.value,account.reloadGeneration.value],async ([id])=>{
  writeTasks=createTeamDpsTaskWriter(backend,id);
- share.close();const task=++sequence;loading.value=true;saving.value=false;library.value=emptyTeamDpsLibrary();tasks.value={};draft.value=null;editingKey.value=null;selectingMembers.value=false;multiplierPreview.value=null;savedDraft='';error.value='';generation.value++;
+ share.close();onlineAxesOpen.value=false;const task=++sequence;loading.value=true;saving.value=false;library.value=emptyTeamDpsLibrary();tasks.value={};draft.value=null;editingKey.value=null;selectingMembers.value=false;multiplierPreview.value=null;savedDraft='';error.value='';generation.value++;
  try{await taskWrites;const [saved,personal]=await Promise.all([loadTeamDpsLibrary(backend,id),loadTeamDpsTasks(backend,id)]);if(task===sequence){library.value=saved??emptyTeamDpsLibrary();tasks.value=personal??{}}}
  catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)loading.value=false}
 },{immediate:true})
@@ -274,6 +304,7 @@ async function openHistory(){
 watch(()=>route.query.history,openHistory)
 watch(()=>account.currentAccountId.value,()=>{historyDetail.value=null;openHistory()})
 onActivated(openHistory)
+onDeactivated(()=>{onlineAxesOpen.value=false})
 </script>
 <style scoped>
 .share-list-status{display:block;color:var(--cx-gold);font-size:12px}.share-pending{color:var(--cx-gold);border-color:var(--cx-gold-edge)}.editor-actions .delete-axis{margin-left:auto}@media(max-width:800px){.editor-actions .delete-axis{margin-left:0}}

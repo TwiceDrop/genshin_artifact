@@ -3,13 +3,57 @@ const byId = id => document.getElementById(id)
 const unlock = byId('unlock'), tokenInput = byId('token'), workspace = byId('workspace')
 const roles = byId('roles'), entries = byId('entries'), source = byId('source'), file = byId('file')
 const publish = byId('publish'), reload = byId('reload'), add = byId('add'), status = byId('status')
+const legalPanel = byId('legal-panel'), legalForm = byId('legal-form'), legalStatus = byId('legal-status')
+const legalTerms = byId('legal-terms'), legalPrivacy = byId('legal-privacy')
+const legalSave = byId('legal-save'), legalReload = byId('legal-reload')
+const legalPath = '/v1/admin/legal'
+const axisPanel = byId('axis-catalog-panel'), axisForm = byId('axis-catalog-form'), axisStatus = byId('axis-catalog-status')
+const axisEntry = byId('axis-catalog-entry'), axisFile = byId('axis-catalog-file'), axisDescription = byId('axis-catalog-description')
+const axisItems = byId('axis-catalog-items')
+const axisSave = byId('axis-catalog-save'), axisReload = byId('axis-catalog-reload'), axisRemove = byId('axis-catalog-remove')
+const axisAdminPath = '/v1/admin/axis-catalog'
+const sections = { dsl: byId('dsl-panel'), axes: axisPanel, legal: legalPanel }
+const navigation = [...document.querySelectorAll('[data-admin-section]')]
 const roleData = new Map()
 let token = '', current, draft = [], activeId = null, replacingId = null, busy = false
+let publishedLegal
+let axes, editingAxis
+let activeSection = 'dsl'
 const rolePath = role => '/v1/dsl-catalog/' + encodeURIComponent(role)
 const dirty = () => current && JSON.stringify(draft) !== JSON.stringify(current.entries)
+const legalDirty = () => publishedLegal && (legalTerms.value !== publishedLegal.terms || legalPrivacy.value !== publishedLegal.privacy)
+const axisDirty = () => axes && (axisFile.files.length > 0 || axisDescription.value !== (editingAxis?.description ?? ''))
 
-async function request(path, body) {
-    const response = await fetch(path, { method: body ? 'PUT' : 'GET', cache: 'no-store',
+function renderNavigation() {
+    const drafts = { dsl: dirty(), axes: axisDirty(), legal: legalDirty() }
+    for (const button of navigation) {
+        button.disabled = busy
+        const unsaved = Boolean(drafts[button.dataset.adminSection])
+        button.toggleAttribute('data-dirty', unsaved)
+        if (unsaved) button.setAttribute('aria-description', '草稿')
+        else button.removeAttribute('aria-description')
+    }
+}
+
+function renderAxisCatalog() {
+    axisReload.disabled = busy
+    axisEntry.disabled = axisFile.disabled = axisDescription.disabled = busy || !axes
+    axisRemove.disabled = busy || !editingAxis
+    axisSave.disabled = busy || !axisDirty() || (!editingAxis && !axisFile.files.length)
+    for (const button of axisItems.querySelectorAll('[data-axis-entry]')) {
+        button.disabled = busy
+        button.setAttribute('aria-pressed', String(button.dataset.axisEntry === (editingAxis?.id ?? '')))
+    }
+}
+
+function renderLegal() {
+    legalReload.disabled = busy
+    legalTerms.disabled = legalPrivacy.disabled = busy || !publishedLegal
+    legalSave.disabled = busy || !legalDirty()
+}
+
+async function request(path, body, method = body ? 'PUT' : 'GET') {
+    const response = await fetch(path, { method, cache: 'no-store',
         headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}) })
     const data = await response.json()
@@ -28,6 +72,9 @@ function makeButton(label, action, className = '') {
 }
 
 function render() {
+    renderLegal()
+    renderAxisCatalog()
+    renderNavigation()
     roles.disabled = busy
     reload.disabled = add.disabled = busy || !current
     publish.disabled = busy || !dirty()
@@ -159,6 +206,109 @@ publish.addEventListener('click', () => {
         status.textContent = '已发布 · 第 ' + current.revision + ' 版'
     })
 })
+
+function showLegal(documents) {
+    publishedLegal = documents
+    legalTerms.value = documents.terms
+    legalPrivacy.value = documents.privacy
+}
+
+function loadLegal() {
+    if (legalDirty() && !window.confirm('放弃未发布的更改？')) return
+    void perform(async () => { showLegal(await request(legalPath)) }, legalStatus)
+}
+
+legalReload.addEventListener('click', loadLegal)
+legalForm.addEventListener('input', () => { renderLegal(); renderNavigation() })
+legalForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!legalDirty()) return
+    void perform(async () => {
+        showLegal(await request(legalPath, { revision: publishedLegal.revision, terms: legalTerms.value, privacy: legalPrivacy.value }))
+        legalStatus.textContent = '已保存'
+    }, legalStatus)
+})
+
+function editAxis(entry) {
+    editingAxis = entry
+    axisEntry.value = entry?.id ?? ''
+    axisDescription.value = entry?.description ?? ''
+    axisFile.value = ''
+    renderAxisCatalog()
+    renderNavigation()
+}
+
+function showAxes(entries, selectedId) {
+    axes = entries
+    axisEntry.replaceChildren(new Option('新建下发', ''), ...axes.map(entry => new Option(entry.title, entry.id)))
+    axisItems.replaceChildren(...[undefined, ...axes].map(entry => {
+        const li = document.createElement('li')
+        const button = makeButton(entry?.title ?? '新建下发', () => chooseAxis(entry), 'entry-title')
+        button.dataset.axisEntry = entry?.id ?? ''
+        li.append(button)
+        return li
+    }))
+    editAxis(axes.find(entry => entry.id === selectedId))
+}
+
+function loadAxes() {
+    if (axisDirty() && !window.confirm('放弃未发布的更改？')) return
+    void perform(async () => {
+        showAxes((await request('/v1/axis-catalog')).entries, editingAxis?.id)
+    }, axisStatus)
+}
+
+axisReload.addEventListener('click', loadAxes)
+function chooseAxis(entry) {
+    if (entry === editingAxis) return
+    if (axisDirty() && !window.confirm('放弃未发布的更改？')) {
+        axisEntry.value = editingAxis?.id ?? ''
+        return
+    }
+    editAxis(entry)
+}
+axisEntry.addEventListener('change', () => chooseAxis(axes.find(entry => entry.id === axisEntry.value)))
+function updateAxisControls() { renderAxisCatalog(); renderNavigation() }
+axisForm.addEventListener('input', updateAxisControls)
+axisFile.addEventListener('change', updateAxisControls)
+axisForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (axisSave.disabled) return
+    void perform(async () => {
+        const selected = axisFile.files[0]
+        const change = { description: axisDescription.value }
+        if (selected) change.axis = JSON.parse(await selected.text())
+        const saved = editingAxis
+            ? await request(`${axisAdminPath}/${editingAxis.id}`, { ...change, revision: editingAxis.revision })
+            : await request(axisAdminPath, change, 'POST')
+        showAxes([saved, ...axes.filter(entry => entry.id !== saved.id)], saved.id)
+        axisStatus.textContent = '已发布'
+    }, axisStatus)
+})
+axisRemove.addEventListener('click', () => {
+    if (!editingAxis || !window.confirm('删除「' + editingAxis.title + '」？')) return
+    void perform(async () => {
+        const { id, revision } = editingAxis
+        await request(`${axisAdminPath}/${id}`, { revision }, 'DELETE')
+        showAxes(axes.filter(entry => entry.id !== id))
+        axisStatus.textContent = '已下架'
+    }, axisStatus)
+})
+
+for (const button of navigation) {
+    button.addEventListener('click', () => {
+        const next = button.dataset.adminSection
+        if (busy || next === activeSection) return
+        activeSection = next
+        for (const [id, panel] of Object.entries(sections)) panel.hidden = id !== next
+        for (const item of navigation) item.removeAttribute('aria-current')
+        button.setAttribute('aria-current', 'page')
+        window.scrollTo(0, 0)
+        sections[next].querySelector('h1').focus({ preventScroll: true })
+        if (next === 'axes' && !axes) loadAxes()
+        if (next === 'legal' && !publishedLegal) loadLegal()
+    })
+}
 window.addEventListener('beforeunload', event => {
-    if (dirty()) { event.preventDefault(); event.returnValue = true }
+    if (dirty() || legalDirty() || axisDirty()) { event.preventDefault(); event.returnValue = true }
 })

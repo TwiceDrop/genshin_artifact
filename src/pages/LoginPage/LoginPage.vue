@@ -60,8 +60,8 @@
                                :disabled="!ready">{{ submitLabel }}</UiButton>
 
                     <p v-if="mode !== 'reset'" class="login-terms">
-                        登录或注册即表示同意<a :href="legal('terms')" target="_blank" rel="noopener">《用户协议》</a>和<a
-                            :href="legal('privacy')" target="_blank" rel="noopener">《隐私政策》</a>
+                        登录或注册即表示同意<button type="button" @click="legalDocument = 'terms'">《用户协议》</button>和<button
+                            type="button" @click="legalDocument = 'privacy'">《隐私政策》</button>
                     </p>
 
                     <div class="login-links">
@@ -81,6 +81,7 @@
         <button v-if="mode !== 'naming'" type="button" class="login-offline" :disabled="busy" @click="continueOffline">
             以离线模式继续<icon-ep-right aria-hidden="true" />
         </button>
+        <OnlineLegalDialog v-model:document="legalDocument" />
     </main>
 </template>
 
@@ -89,7 +90,7 @@
 // 可用「邮箱或用户名 + 密码」或邮箱验证码登录，也可以注册、重设密码，或「以离线模式继续」（即游客，选择记在本机）。
 // 验证码登录遇到未注册的邮箱时直接转到注册，沿用同一个验证码（服务端不会消耗它）。
 // 服务地址和设备名称不在这里填写；服务端的错误原样显示，只在本机核对两次密码是否一致。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import IconEpRight from '~icons/ep/right'
 import StarField from '@/pages/about/IntroPage/StarField.vue'
@@ -99,6 +100,7 @@ import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiPasswordInput from '@/components/ui/UiPasswordInput.vue'
+import OnlineLegalDialog from '@/components/misc/OnlineLegalDialog.vue'
 import { cloudApi } from '@/platform/cloud.mjs'
 import { isNative } from '@/platform/native.mjs'
 import { chooseOffline, clearOfflineChoice } from '@/platform/login-gate.mjs'
@@ -106,10 +108,11 @@ import { contentShareReturnPath } from '@/components/share/content-share.mjs'
 
 const webTitle = process.env.MONA_TITLE
 const deviceName = isNative ? 'Android' : 'Windows'
-const legal = name => `${process.env.BASE_URL}legal/${name}.html`
 const tabs = [{ mode: 'password', label: '密码登录' }, { mode: 'code', label: '验证码登录' }]
 const router = useRouter()
 const route = useRoute()
+const legalDocument = ref(null)
+onDeactivated(() => { legalDocument.value = null })
 
 // mode：password 密码登录 / code 验证码登录 / register 注册 / reset 重设密码 / naming 登录后设置用户名
 const mode = ref('password')
@@ -387,9 +390,13 @@ onBeforeUnmount(() => clearInterval(timer))
     line-height: 1.6;
     text-align: center;
 
-    a {
+    button {
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        cursor: pointer;
         color: var(--wl-gold);
-        text-decoration: none;
 
         &:hover {
             text-decoration: underline;

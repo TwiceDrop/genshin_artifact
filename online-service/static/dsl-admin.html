@@ -3,41 +3,110 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MONA-DSL 分发管理 · 莫娜占卜铺</title>
+    <title>分发管理 · 莫娜占卜铺</title>
     <link rel="stylesheet" href="/admin/dsl.css">
     <script src="/admin/dsl.js" defer></script>
 </head>
 <body>
-    <header><strong>莫娜占卜铺</strong><span>MONA-DSL 分发管理</span></header>
     <main>
         <form id="unlock" class="panel" method="post" action="/admin/dsl">
+            <header class="unlock-heading"><strong>莫娜占卜铺</strong><h1>分发管理</h1></header>
             <label for="token">管理员口令</label>
             <input id="token" type="password" required autocomplete="off">
             <button class="primary" type="submit">解锁</button>
-            <p id="unlock-status" role="status"></p>
+            <p id="unlock-status" class="section-status" role="status"></p>
         </form>
-        <div id="workspace" hidden>
-            <div class="workspace-heading">
-                <div><h1 id="role-name">角色</h1><p id="revision"></p></div>
-                <div class="actions">
-                    <button id="reload" type="button">刷新</button>
-                    <button id="publish" class="primary" type="button">发布角色手法</button>
-                </div>
-            </div>
-            <p id="status" role="status"></p>
-            <div class="workspace-grid">
-                <section class="panel">
-                    <label for="roles">角色目录</label>
-                    <select id="roles" name="character"></select>
+
+        <div id="workspace" class="admin-shell" hidden>
+            <aside class="admin-rail">
+                <header class="admin-brand"><strong>莫娜占卜铺</strong><span>分发管理</span></header>
+                <nav class="admin-nav" aria-label="管理分区">
+                    <button type="button" data-admin-section="dsl" aria-controls="dsl-panel" aria-current="page">手法下发</button>
+                    <button type="button" data-admin-section="axes" aria-controls="axis-catalog-panel">四人轴下发</button>
+                    <button type="button" data-admin-section="legal" aria-controls="legal-panel">协议管理</button>
+                </nav>
+            </aside>
+
+            <div class="admin-content">
+                <section id="dsl-panel" aria-labelledby="dsl-title">
+                    <header class="section-heading">
+                        <div>
+                            <h1 id="dsl-title" tabindex="-1">手法下发</h1>
+                            <p class="section-meta"><strong id="role-name">角色</strong><span id="revision"></span></p>
+                        </div>
+                        <div class="actions">
+                            <button id="reload" type="button">刷新</button>
+                            <button id="publish" class="primary" type="button">发布角色手法</button>
+                        </div>
+                    </header>
+                    <p id="status" class="section-status" role="status"></p>
+                    <div class="work-grid">
+                        <div class="control-stack">
+                            <section class="panel">
+                                <label for="roles">角色目录</label>
+                                <select id="roles" name="character"></select>
+                            </section>
+                            <section class="panel">
+                                <div class="panel-heading"><h2>手法</h2><button type="button" id="add">添加 JSON</button></div>
+                                <input id="file" type="file" accept=".json,application/json" hidden>
+                                <ul id="entries" class="entry-list"></ul>
+                            </section>
+                        </div>
+                        <section class="panel preview" aria-labelledby="preview-title">
+                            <h2 id="preview-title">源码</h2>
+                            <pre id="source" tabindex="0" aria-labelledby="preview-title"></pre>
+                        </section>
+                    </div>
                 </section>
-                <section class="panel">
-                    <div class="actions"><h2>手法</h2><button type="button" id="add">添加 JSON</button></div>
-                    <input id="file" type="file" accept=".json,application/json" hidden>
-                    <ul id="entries"></ul>
+
+                <section id="axis-catalog-panel" aria-labelledby="axis-catalog-title" hidden>
+                    <header class="section-heading">
+                        <h1 id="axis-catalog-title" tabindex="-1">四人轴下发管理</h1>
+                        <div class="actions">
+                            <button id="axis-catalog-reload" type="button">刷新</button>
+                            <button id="axis-catalog-remove" type="button" class="danger" disabled>下架</button>
+                            <button id="axis-catalog-save" class="primary" type="submit" form="axis-catalog-form" disabled>发布</button>
+                        </div>
+                    </header>
+                    <p id="axis-catalog-status" class="section-status" role="status"></p>
+                    <div class="work-grid">
+                        <section class="panel" aria-labelledby="axis-catalog-list-title">
+                            <h2 id="axis-catalog-list-title">在线计算配置</h2>
+                            <select id="axis-catalog-entry" aria-labelledby="axis-catalog-list-title" disabled hidden></select>
+                            <ul id="axis-catalog-items" class="entry-list"></ul>
+                        </section>
+                        <form id="axis-catalog-form" class="panel editor-form">
+                            <div>
+                                <label for="axis-catalog-file">计算配置文件</label>
+                                <input id="axis-catalog-file" type="file" accept=".json,application/json" disabled>
+                            </div>
+                            <div>
+                                <label for="axis-catalog-description">描述</label>
+                                <textarea id="axis-catalog-description" rows="9" disabled></textarea>
+                            </div>
+                        </form>
+                    </div>
                 </section>
-                <section class="panel preview">
-                    <h2 id="preview-title">源码</h2>
-                    <pre id="source" tabindex="0" aria-labelledby="preview-title"></pre>
+
+                <section id="legal-panel" aria-labelledby="legal-title" hidden>
+                    <header class="section-heading">
+                        <h1 id="legal-title" tabindex="-1">协议管理</h1>
+                        <div class="actions">
+                            <button id="legal-reload" type="button">刷新</button>
+                            <button id="legal-save" class="primary" type="submit" form="legal-form" disabled>保存</button>
+                        </div>
+                    </header>
+                    <p id="legal-status" class="section-status" role="status"></p>
+                    <form id="legal-form" class="legal-grid">
+                        <div class="panel">
+                            <label for="legal-terms">用户协议</label>
+                            <textarea id="legal-terms" rows="14" required disabled></textarea>
+                        </div>
+                        <div class="panel">
+                            <label for="legal-privacy">隐私政策</label>
+                            <textarea id="legal-privacy" rows="14" required disabled></textarea>
+                        </div>
+                    </form>
                 </section>
             </div>
         </div>

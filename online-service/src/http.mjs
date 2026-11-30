@@ -2,6 +2,8 @@ import { createDslCatalog, dslAdminPageFile, DSL_CATALOG_BODY_LIMIT } from './ds
 import { createShares } from './axis-shares.mjs'
 import { renderShare, renderShareError, shareAsset, shareHeaders } from './share-page.mjs'
 import { createServer } from 'node:http'
+import { createLegalDocuments } from './legal-documents.mjs'
+import { createAxisCatalog } from './axis-catalog.mjs'
 import { ApiError, invalid } from './errors.mjs'
 import { createAuth } from './auth.mjs'
 import { createCookieVaults, COOKIE_VAULT_BODY_LIMIT, COOKIE_VAULT_BATCH_LIMIT } from './cookie-vaults.mjs'
@@ -39,6 +41,8 @@ export function createApi(options) {
     const shares = createShares(options)
     const dslCatalog = createDslCatalog(options)
     const usageStats = createUsageStats(options)
+    const legalDocuments = createLegalDocuments(pool)
+    const axisCatalog = createAxisCatalog(pool)
     return createServer(async (request, response) => {
         const send = (status, value) => {
             if (response.writableEnded) return
@@ -49,13 +53,26 @@ export function createApi(options) {
             const url = new URL(request.url, 'http://service.local')
             const path = url.pathname
             const method = request.method
+            if (method === 'GET' && path === '/v1/legal') {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                const { terms, privacy } = await legalDocuments.read()
+                return send(200, { terms, privacy })
+            }
             const catalogPath = /^\/v1\/dsl-catalog\/([A-Za-z0-9]+)$/.exec(path)
+            const legalAdminPath = path === '/v1/admin/legal'
+            const axisAdminPath = /^\/v1\/admin\/axis-catalog(?:\/([^/]+))?$/.exec(path)
+            const axisCatalogPath = /^\/v1\/axis-catalog(?:\/([^/]+))?$/.exec(path)
+            if (method === 'GET' && axisCatalogPath) {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                return send(200, axisCatalogPath[1] ? await axisCatalog.read(axisCatalogPath[1]) : await axisCatalog.list())
+            }
             const publicRead = method === 'GET' && (path.startsWith('/s/') || path.startsWith('/share-assets/'))
             const origin = request.headers.origin
             // Browsers send Origin for the admin page's same-origin PUT as well.
-            const sameOriginCatalogWrite = catalogPath && method === 'PUT'
+            const sameOriginAdminWrite = ((catalogPath || legalAdminPath) && method === 'PUT'
+                || axisAdminPath && ['POST', 'PUT', 'DELETE'].includes(method))
                 && (origin === 'https://' + request.headers.host || origin === 'http://' + request.headers.host)
-            if (origin && !publicRead && !sameOriginCatalogWrite) {
+            if (origin && !publicRead && !sameOriginAdminWrite) {
                 if (!config.allowedOrigins.includes(origin)) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', '此来源不能访问在线服务')
                 response.setHeader('Access-Control-Allow-Origin', origin)
                 response.setHeader('Vary', 'Origin')
@@ -80,6 +97,18 @@ export function createApi(options) {
             if (method === 'GET' && path === '/v1/admin/dsl-catalog') {
                 dslCatalog.authorize(request.headers.authorization)
                 return send(200, await dslCatalog.list())
+            }
+            if (legalAdminPath && (method === 'GET' || method === 'PUT')) {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, method === 'GET' ? await legalDocuments.read() : await legalDocuments.save(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+            }
+            if (axisAdminPath) {
+                dslCatalog.authorize(request.headers.authorization)
+                const id = axisAdminPath[1]
+                if (!id && method === 'POST') return send(201, await axisCatalog.publish(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+                if (id && method === 'PUT') return send(200, await axisCatalog.update(id, await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+                if (id && method === 'DELETE') return send(200, await axisCatalog.remove(id, await bodyOf(request)))
+                return send(404, { error: { code: 'NOT_FOUND' } })
             }
             if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
             if (catalogPath && method === 'PUT') {

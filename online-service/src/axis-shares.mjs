@@ -1,15 +1,13 @@
 import { contentSnapshot } from './content-snapshot.mjs'
 import { randomUUID } from 'node:crypto'
-import metadata from '../static/share-catalog.json' with { type: 'json' }
-import { sharedAxis } from '../../beta-data/shared-axis.mjs'
+import { onlineAxis } from './online-axis.mjs'
 import { ApiError, invalid } from './errors.mjs'
 import { transaction } from './db.mjs'
 
-const catalog = Object.fromEntries(Object.entries(metadata).map(([id, value]) => [id, value.actions]))
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const missing = () => new ApiError(404, 'SHARE_NOT_FOUND', '分享链接不存在')
 function snapshot(axis) {
-    try { return sharedAxis(axis, catalog) }
+    try { return onlineAxis(axis) }
     catch (error) { throw invalid('无法分享四人轴：' + error.message) }
 }
 function state(row, now) {
