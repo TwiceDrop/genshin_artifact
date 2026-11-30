@@ -319,9 +319,10 @@ public class MonaLocalPlugin extends Plugin {
         try {
             String url = call.getString("url", "");
             Uri uri = Uri.parse(url);
-            boolean github = "github.com".equals(uri.getHost()) && uri.getPath().startsWith("/TwiceDrop/genshin_artifact/releases/");
-            boolean cnb = "cnb.cool".equals(uri.getHost()) && (uri.getPath().equals("/twicedrop/genshin_artifact/-/releases") ||
-                uri.getPath().startsWith("/twicedrop/genshin_artifact/-/releases/"));
+            String repository = "(?:genshin_artifact|KuutarLab|kuutar-lab|kuutar_lab)";
+            String path = uri.getPath();
+            boolean github = "github.com".equals(uri.getHost()) && path.matches("(?i)/TwiceDrop/" + repository + "/releases/.*");
+            boolean cnb = "cnb.cool".equals(uri.getHost()) && path.matches("(?i)/twicedrop/" + repository + "/-/releases(?:/.*)?");
             if (!"https".equals(uri.getScheme()) || !(github || cnb)) {
                 call.reject("更新地址无效"); return;
             }

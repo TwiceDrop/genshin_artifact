@@ -1,7 +1,7 @@
 import {CapacitorHttp} from '@capacitor/core'
 import {isNative, MonaLocal} from './native.mjs'
 import {RELEASE_REPOSITORY, RELEASE_API, UPDATE_SOURCES, sourceUrl, officialReleaseUrl,
-    fetchReleaseMetadata, findReleaseAsset, releaseAsset, compareVersions} from '../../server/update-sources.mjs'
+    fetchReleaseMetadata, findReleaseAsset, releaseAsset, compareVersions, legacyWindowsInstaller} from '../../server/update-sources.mjs'
 export {RELEASE_REPOSITORY, RELEASE_API, UPDATE_SOURCES, findReleaseAsset, releaseAsset, compareVersions, sourceUrl}
 export const MANUAL_UPDATE_EVENT = 'mona:check-release-update'
 export const AUTOMATIC_UPDATE_CHANGED_EVENT = 'mona:automatic-release-update-changed'
@@ -28,7 +28,7 @@ export function describeRelease(release, currentVersion, native = isNative, apkK
     if (difference === null) throw new Error('发布版本号无法识别')
     const url = officialReleaseUrl(release.html_url)
     if (!url) throw new Error('发布版本地址无效')
-    const assets = Array.isArray(release.assets) ? release.assets : []
+    const assets = Array.isArray(release.assets) ? release.assets.filter(asset => !legacyWindowsInstaller.test(asset.name)) : []
     const asset = findReleaseAsset({assets}, native ? apkKind : 'tauri')
     return {currentVersion, version, newer: difference > 0, url, assets,
         downloadUrl: asset ? officialReleaseUrl(asset.browser_download_url) : url,
@@ -52,7 +52,7 @@ async function nativeReleaseFetch(url, options) {
     const response = await CapacitorHttp.request({url, method: 'GET',
         headers: options.headers, responseType: 'json',
         connectTimeout: 12000, readTimeout: 12000})
-    return {ok: response.status >= 200 && response.status < 300, status: response.status,
+    return {ok: response.status >= 200 && response.status < 300, status: response.status, url: response.url,
         json: async () => typeof response.data === 'string' ? JSON.parse(response.data) : response.data}
 }
 export function createReleaseCheckCoordinator(currentVersion, fetchImpl) {
@@ -114,7 +114,7 @@ export async function installDownloadedUpdate() {
 export function requestManualUpdateCheck() {window.dispatchEvent(new Event(MANUAL_UPDATE_EVENT))}
 export async function openReleaseDownload(url) {
     const trusted = officialReleaseUrl(url)
-    if (!trusted) throw new Error('更新地址无效')
+    if (!trusted || legacyWindowsInstaller.test(decodeURIComponent(new URL(trusted).pathname.split('/').pop()))) throw new Error('更新地址无效')
     if (isNative) await MonaLocal.openExternal({url: trusted})
     else window.open(trusted, '_blank', 'noopener,noreferrer')
 }

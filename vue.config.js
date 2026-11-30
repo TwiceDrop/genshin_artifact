@@ -11,10 +11,11 @@ const IconsResolver = require("unplugin-icons/resolver")
 const Icons = require("unplugin-icons/webpack")
 const webpack = require('webpack')
 
-const revision = JSON.parse(readFileSync("./package.json").toString()).displayVersion
+const { displayVersion, updateVersion } = JSON.parse(readFileSync("./package.json").toString())
+const revision = displayVersion
 console.log("revision: ", revision)
 
-const version = JSON.parse(readFileSync("./package.json").toString()).displayVersion || "no version"
+const version = displayVersion || "no version"
 
 function getEnv() {
     const filename = process.env.ENV_FILE
@@ -81,7 +82,7 @@ module.exports = {
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
                     createLocalRequestHandler(devServer.server, {
                         devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
-                            ? {version, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
+                            ? {version: updateVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
                     }))
                 return localHandler.then(handle => handle(req, res)).catch(next)
             } })
@@ -173,6 +174,7 @@ module.exports = {
             definitions[0]["process.env"] = Object.assign(definitions[0]["process.env"], definePluginConverted, {
                 VUE_APP_MONA_CLOUD_URL: JSON.stringify(process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
                 MONA_VERSION: `"${version}"`,
+                MONA_UPDATE_VERSION: JSON.stringify(updateVersion),
                 MONA_BUILD_DATE: `"${buildDate}"`,
                 MONA_REVISION: `"${revision}"`
             })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {checkLatestRelease, compareVersions, createReleaseCheckCoordinator, getUpdatePlatform,
+import {checkLatestRelease, compareVersions, createReleaseCheckCoordinator, findReleaseAsset, getUpdatePlatform, openReleaseDownload,
     isAutomaticUpdateEnabled, setAutomaticUpdateEnabled,
     AUTOMATIC_UPDATE_CHANGED_EVENT, RELEASE_API} from '../src/platform/release-update.mjs'
 const githubOnly = fetcher => (url, options) => url.startsWith('https://cnb.cool/') ? Promise.reject(Error('CNB unavailable')) : fetcher(url, options)
@@ -18,7 +18,7 @@ test('EA display and package versions compare consistently without offering an o
                 html_url: 'https://github.com/TwiceDrop/genshin_artifact/releases/tag/' + version})}
         })
         assert.equal((await check('v7.1.12')).newer, false)
-        assert.equal(calls.length, 2, 'an older CNB release must still be followed by GitHub')
+        assert.ok(calls[1].startsWith('https://api.github.com/'), 'an older CNB release must still be followed by GitHub')
         calls.length = 0
         assert.equal((await check('v7.2.02EA')).newer, true)
         assert.equal(calls.length, 1, 'a newer EA release from CNB completes the check')
@@ -51,6 +51,29 @@ test('four-part and zero-padded release versions compare numerically', () => {
     assert.equal(compareVersions('7.1.04','v7.1.4'),0)
     assert.equal(compareVersions('v7.1.10','7.1.09'),1)
     assert.equal(compareVersions('unknown','7.1.04'),null)
+})
+
+test('transition release upgrades old builds without reoffering itself or exposing the old installer', async () => {
+    const kinds = {portable: 'web.zip', tauri: 'windows_x64.exe', android: 'android.apk'}
+    const installer = 'genshin_artifact_V7.2.07_windows_x64_setup.exe'
+    const check = (current, tag = 'v7.2.07') => checkLatestRelease(current, async () => Response.json({
+        tag_name: tag,
+        html_url: 'https://github.com/TwiceDrop/genshin_artifact/releases/tag/' + tag,
+        assets: [{name: installer}, ...Object.values(kinds).map(suffix => ({name: 'genshin_artifact_V7.2.07_' + suffix}))],
+    }))
+    const release = await check('7.2.06.04')
+    assert.equal(release.newer, true)
+    for (const [kind, suffix] of Object.entries(kinds)) {
+        const asset = findReleaseAsset(release, kind)
+        assert.equal(asset.name, 'genshin_artifact_V7.2.07_' + suffix)
+        assert.ok(asset.browser_download_url.endsWith('/v7.2.07/' + asset.name))
+    }
+    assert.equal(release.downloadUrl, findReleaseAsset(release, 'tauri').browser_download_url)
+    assert.equal(release.assets.some(asset => asset.name === installer), false)
+    await assert.rejects(openReleaseDownload('https://github.com/TwiceDrop/KuutarLab/releases/download/v7.2.07/' + installer), /更新地址无效/)
+    await assert.rejects(openReleaseDownload('https://github.com/TwiceDrop/KuutarLab/releases/download/v7.2.07/windows_x64_setup.exe'), /更新地址无效/)
+    assert.equal((await check('7.2.07')).newer, false)
+    assert.equal((await check('7.2.07', 'v8.0.0.0')).newer, true)
 })
 
 test('new release returns notes and official release URL', async () => {

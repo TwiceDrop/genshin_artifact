@@ -14,7 +14,7 @@ import {describeRelease} from '../src/platform/release-update.mjs'
 const require = createRequire(import.meta.url)
 const repository = 'https://github.com/TwiceDrop/genshin_artifact/releases/'
 const metadata = size => ({tag_name: 'v7.1.10', html_url: repository + 'tag/v7.1.10', body: '合成更新',
-    assets: ['windows_x64_setup.exe', 'web.zip', 'android.apk'].map(kind => ({
+    assets: ['windows_x64_setup.exe', 'windows_desktop_tauri_x64.exe', 'web.zip', 'android.apk'].map(kind => ({
         name: 'genshin_artifact_V7.1.10_' + kind,
         browser_download_url: repository + 'download/v7.1.10/genshin_artifact_V7.1.10_' + kind, size,
     }))})
@@ -34,7 +34,8 @@ test('1. release metadata uses an available source and selects EXE, ZIP, APK wit
     const described = describeRelease(release, '7.1.09')
     assert.equal(described.newer, true)
     assert.equal(described.version, 'v7.1.10')
-    assert.match(releaseAsset(described, 'installer').name, /setup\.exe$/)
+    assert.equal(findReleaseAsset(described, 'installer'), undefined)
+    assert.match(releaseAsset(described, 'tauri').name, /tauri_x64\.exe$/)
     assert.match(releaseAsset(described, 'portable').name, /web\.zip$/)
     assert.match(releaseAsset(described, 'android').name, /android\.apk$/)
     assert.deepEqual(urls, ['https://cnb.cool/twicedrop/genshin_artifact/-/releases/latest'])
@@ -119,6 +120,24 @@ test('2. real local API downloads complete bytes; truncation and cancellation do
     }
 })
 
+test('the local update API does not expose or install the old Windows setup package', async () => {
+    const name = 'synthetic_windows_x64_setup.exe'
+    const updater = {
+        kind: 'installer', info: () => ({kind: 'installer', canInstall: true}),
+        latest: async () => ({assets: [{name}, {name: 'synthetic_windows_x64.exe'}]}),
+    }
+    const server = createLocalServer({updater, credentialStore: {}})
+    await listen(server)
+    try {
+        const call = (action, method = 'POST') => fetch(`http://127.0.0.1:${server.address().port}/api/update/${action}`, {
+            method, headers: {'x-mona-local': '1', 'Content-Type': 'application/json'}, ...(method === 'POST' && {body: '{}'}),
+        })
+        assert.deepEqual(await (await call('info', 'GET')).json(), {kind: 'installer', canInstall: false})
+        assert.deepEqual((await (await call('latest')).json()).assets, [{name: 'synthetic_windows_x64.exe'}])
+        for (const action of ['probe', 'download', 'install']) assert.equal((await call(action)).status, 403)
+    } finally { await close(server) }
+})
+
 test('3. portable update accepts the default trailing-separator root and applies a real synthetic ZIP while preserving data', async () => {
     assert.ok(new LocalUpdater().root.endsWith(path.sep))
     const root = await mkdtemp(path.join(tmpdir(), 'mona-update-zip-'))
@@ -183,8 +202,12 @@ test('4. real update component compiles and runs source selection, download prog
     const bindings = {
         ref: value => ({value}), computed: get => ({get value() {return get()}}), onMounted() {}, onBeforeUnmount() {}, watch() {},
         useRoute: () => ({name: 'home'}), createPatchChecker: () => async () => ({status: 'disabled'}), startPatchChecks: () => ({requestCheck() {}, stop() {}}), refreshPatchInfo: async () => ({}),
-        ElMessage: {error: message => {throw Error(message)}, success() {}}, process: {env: {MONA_VERSION: '7.1.09'}},
-        createReleaseCheckCoordinator: () => async () => ({...describeRelease(metadata(128), '7.1.09')}),
+        ElMessage: {error: message => {throw Error(message)}, success() {}},
+        process: {env: {MONA_VERSION: '7.1.09', MONA_UPDATE_VERSION: '7.1.09.0'}},
+        createReleaseCheckCoordinator: version => {
+            assert.equal(version, '7.1.09.0')
+            return async () => describeRelease(metadata(128), version)
+        },
         isAutomaticUpdateEnabled: () => true, setAutomaticUpdateEnabled: () => true, MANUAL_UPDATE_EVENT: 'test',
         openReleaseDownload: () => calls.push('external'), UPDATE_SOURCES: [{id: 'cnb', name: 'CNB.cool'}, {id: 'github', name: 'GitHub'}, {id: 'mirror', name: 'Mirror'}],
         sourceUrl, findReleaseAsset, releaseAsset,

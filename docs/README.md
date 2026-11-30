@@ -32,6 +32,7 @@
 
 ## 发布记录与历史归档
 
+- 待发布：[7.2.07](release-7.2.07-final.md)
 - 7.2 系列：[7.2.06.04](release-7.2.06.04-final.md) · [7.2.06.03](release-7.2.06.03-final.md) · [7.2.06.02](release-7.2.06.02-final.md) · [7.2.06-hotfix1](release-7.2.06-hotfix1-final.md) · [7.2.06](release-7.2.06-final.md) · [7.2.05EA](release-7.2.05EA.md) · [7.2.05](release-7.2.05-final.md) · [7.2.04](release-7.2.04-final.md) · [7.2.03](release-7.2.03-final.md) · [7.2.02](release-7.2.02-final.md) · [7.2.01](release-7.2.01-final.md)
 - 7.1 系列：[7.1.12](release-7.1.12-final.md) · [7.1.11](release-7.1.11-final.md) · [7.1.10](release-7.1.10-final.md) · [7.1.09](release-7.1.09-final.md) · [7.1.08](release-7.1.08-final.md) · [7.1.07](release-7.1.07-final.md)
 

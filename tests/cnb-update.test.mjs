@@ -66,3 +66,36 @@ test('CNB is preferred even with saved acceleration off; GitHub is queried only 
  assert.equal((await fetchReleaseMetadata(fetcher,false,current)).tag_name,'v7.1.13');
  assert.deepEqual(calls,[CNB_RELEASE_API,'https://api.github.com/repos/TwiceDrop/genshin_artifact/releases/latest']);
 });
+
+for (const repository of ['KuutarLab', 'kuutar-lab', 'kuutar_lab']) {
+ test('discovers and keeps the release repository in download links: ' + repository, async()=>{
+  const cnb = `https://cnb.cool/twicedrop/${repository}/-/releases`;
+  const github = `https://github.com/TwiceDrop/${repository}/releases`;
+  const githubApi = `https://api.github.com/repos/TwiceDrop/${repository}/releases/latest`;
+  const name = 'windows_x64.exe', tag = 'v8.0.0.0';
+  const cnbUrl = `${cnb}/download/${tag}/${name}`, githubUrl = `${github}/download/${tag}/${name}`;
+  for (const endpoint of [cnb+'/latest', githubApi]) {
+   const result = await fetchReleaseMetadata(async url=>{
+    if (url === CNB_RELEASE_API) return Response.json(release('7.2.07'));
+    if (url === endpoint) return Response.json({tag_name:tag, html_url:github+'/tag/'+tag, assets:[{name,browser_download_url:githubUrl}]});
+    return new Response(null,{status:404});
+   }, false, '7.2.07');
+   const attached = releaseAsset(result,'tauri').browser_download_url;
+   assert.equal(result.tag_name,tag);
+   assert.equal(sourceUrl(attached,'cnb'),cnbUrl);
+   assert.equal(sourceUrl(attached,'github'),githubUrl);
+  }
+  assert.equal(officialReleaseUrl(github.replace('TwiceDrop/', 'Other/')+'/tag/'+tag),null);
+  assert.equal(officialReleaseUrl(cnb.replace('/-/', '-other/-/')+'/latest'),null);
+ });
+}
+
+test('a redirected CNB release builds asset links under the effective repository',async()=>{
+ const renamed='https://cnb.cool/twicedrop/kuutar-lab/-/releases';
+ const result=await fetchReleaseMetadata(async url=>{
+  assert.equal(url,CNB_RELEASE_API);
+  return {ok:true,url:renamed+'/latest',json:async()=>release('7.2.07')};
+ },false,'7.2.06.04');
+ assert.equal(result.html_url,renamed);
+ assert.ok(releaseAsset(result,'android').browser_download_url.startsWith(renamed+'/download/'));
+});

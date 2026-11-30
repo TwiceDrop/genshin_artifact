@@ -11,7 +11,7 @@
         content-class="app-dialog release-update-dialog" focus-container hide-close prevent-outside
         @escape-key-down="$event.preventDefault()">
         <template v-if="availableRelease">
-            <p>当前版本 {{ availableRelease.currentVersion }}，最新版本 {{ availableRelease.version }}。</p>
+            <p>当前版本 {{ displayVersion }}，最新版本 {{ availableRelease.version }}。</p>
             <p>版本更新日志</p>
             <pre class="release-notes">{{ availableRelease.notes }}</pre>
             <template v-if="platform?.canInstall">
@@ -105,7 +105,8 @@ let cancelRequested = false
 const percentage = computed(() => progress.value.total > 0 ?
     Math.min(100, Math.round(progress.value.downloaded / progress.value.total * 100)) : 0)
 const formatBytes = value => (Math.max(0, value || 0) / 1048576).toFixed(2) + ' MB'
-const runUpdateCheck = createReleaseCheckCoordinator(process.env.MONA_VERSION)
+const displayVersion = process.env.MONA_VERSION
+const runUpdateCheck = createReleaseCheckCoordinator(process.env.MONA_UPDATE_VERSION)
 
 async function checkForUpdates(manual = false) {
     if (updateVisible.value) return
@@ -115,7 +116,7 @@ async function checkForUpdates(manual = false) {
         const detectedPlatform = release.newer ? await getUpdatePlatform() : null
         if (updateVisible.value) return
         if (!detectedPlatform || !findReleaseAsset(release, detectedPlatform.kind)) {
-            if (manual) showCalculationNotice('success', '当前已是最新版本（' + release.currentVersion + '）')
+            if (manual) showCalculationNotice('success', '当前已是最新版本（' + displayVersion + '）')
             return
         }
         availableRelease.value = release

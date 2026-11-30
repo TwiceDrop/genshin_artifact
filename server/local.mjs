@@ -5,6 +5,7 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LocalUpdater } from './updates.mjs'
+import { legacyWindowsInstaller } from './update-sources.mjs'
 import { createAuthPatchChannel } from './auth-patch-channel.mjs'
 import { PatchStore } from './patch-store.mjs'
 import { PatchUpdater } from './patch-updater.mjs'
@@ -114,11 +115,21 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                 }
                 if (url.pathname === '/api/patch/status' && req.method === 'GET') return json(patchUpdater.status())
                 if (url.pathname.startsWith('/api/update/')) {
-                    if (url.pathname === '/api/update/info' && req.method === 'GET') return json(updater.info())
+                    const legacyInstaller = updater.kind === 'installer'
+                    if (url.pathname === '/api/update/info' && req.method === 'GET') {
+                        const info = updater.info()
+                        return json(legacyInstaller ? {...info, canInstall: false} : info)
+                    }
                     if (url.pathname === '/api/update/status' && req.method === 'GET') return json(updater.status())
                     const body = await input()
                     if (req.method !== 'POST') return json({error: '方法无效'}, 405)
-                    if (url.pathname === '/api/update/latest') return json(await updater.latest(body.accelerated, body.currentVersion))
+                    if (url.pathname === '/api/update/latest') {
+                        const release = await updater.latest(body.accelerated, body.currentVersion)
+                        return json({...release, assets: release.assets.filter(asset => !legacyWindowsInstaller.test(asset.name))})
+                    }
+                    if (legacyInstaller && ['/api/update/probe', '/api/update/download', '/api/update/install'].includes(url.pathname)) {
+                        return json({error: '网页版不支持安装包更新'}, 403)
+                    }
                     if (url.pathname === '/api/update/probe') return json(await updater.probe(body.version, body.source))
                     if (url.pathname === '/api/update/download') return json(await updater.start(body.version, body.source))
                     if (url.pathname === '/api/update/cancel') return json(await updater.cancel())
