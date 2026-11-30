@@ -190,6 +190,7 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
             () => [slots.trigger?.(), slots.default?.()] } },
         '@/components/ui/UiDropdownMenuItem.vue': { default: { emits: ['select'], setup: (_, { slots, emit }) =>
             () => vue.h('button', { onClick: () => emit('select') }, slots.default?.()) } },
+        '@/components/ui/UiSelect.vue': { default: stub },
         './CharacterImportResult.vue': loadComponent('../src/components/import/CharacterImportResult.vue', 'import-result'),
         vue, './MiyousheCharacterPicker.vue': { default: { inheritAttrs: false, render() { return this.$slots.actions?.({ openManual() {} }) } } }, './MiyousheVerification.vue': { default: stub },
         'vue-router': { useRoute: () => ({ path: '/uid-data' }), useRouter: () => ({}) },

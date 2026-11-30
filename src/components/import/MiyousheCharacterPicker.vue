@@ -29,8 +29,9 @@
         <CharacterRosterDetail v-if="roster && detailEntry" :key="detailEntry.key" :entry="detailEntry" :base-entry="selectedEntry" :roster="uidEntries"
             :character-presets="characterPresets" @select-preset="selectCharacterPreset" @created-preset="activateNewPreset"
             @remove="requestRemoval([selectedEntry.key])" />
-        <UiDialog v-if="roster" v-model="manualOpen" title="手动添加角色" width="min(1000px, 94vw)">
-            <DefaultCharacterPicker v-if="manualOpen" :added="addedNames" @select="addManual" />
+        <UiDialog v-if="roster" v-model="manualOpen" title="手动添加角色" width="760px"
+            :return-focus="returnManualFocus" v-slot="{ animateHeightChange }">
+            <DefaultCharacterPicker :added="addedNames" :animate-height-change="animateHeightChange" @select="addManual" />
         </UiDialog>
         <component :is="roster ? UiDialog : 'div'" v-bind="roster ? dialogProps : {}"
             @update:model-value="allOpen = $event">
@@ -52,29 +53,31 @@
                         <UiButton size="small" variant="danger" :disabled="!checked.length" @click="requestRemoval(checked)">删除 {{ checked.length }}</UiButton>
 </template>
                 </div>
-                <CharacterElementFilter v-model="element" />
-                <div class="character-picker-list">
-                    <button v-for="entry in visibleEntries" :key="entry.key" type="button" class="character-picker-row"
-                        :disabled="disabled || (!roster && !!entry.error)" :aria-label="`选择${entry.label}，${entry.uid}`"
-                        :aria-pressed="manage ? checked.includes(entry.key) : roster ? entry.key === selectedKey : undefined" @click="manage ? toggleEntry(entry.key) : choose(entry)">
-                        <span v-if="manage" class="manage-check" aria-hidden="true">{{ checked.includes(entry.key) ? '✓' : '' }}</span>
-                        <span class="character-art-frame"><CharacterPortrait v-if="entry.splash" thumbnail :character-name="entry.characterName" :splash="entry.splash" :avatar="entry.avatar" :alt="`${entry.label}立绘`" loading="lazy" /></span>
-                        <span class="character-body">
-                            <span class="character-identity-line"><strong>{{ entry.label }}</strong><span class="character-element"><img v-if="elementIcons[entry.element]" :src="elementIcons[entry.element]" :alt="`${entry.elementLabel}元素`" />{{ entry.elementLabel }}</span></span>
-                            <span class="character-tags"><b>{{ entry.constellation }}命</b><span>{{ entry.weaponType }}</span></span>
-                            <small v-if="multipleUids">UID {{ entry.uid }}</small>
-                            <small v-if="entry.error" class="character-warning">{{ entry.error }}</small>
-                            <small v-else-if="entry.warning" class="character-warning">{{ entry.warning }}</small>
-                            <span class="character-equipment">
-                                <span>{{ entry.weapon }}</span>
-                                <span>圣遗物套装：{{ entry.set }}</span>
-                                <span>{{ entry.talents }}</span>
-                                <span v-if="!roster && entry.choices.length" class="preset-names"><span :title="entry.presetNames">预设：{{ entry.presetNames }}</span><small>共{{ entry.choices.length }}套</small></span>
+                <CharacterElementFilter :model-value="element" @update:model-value="selectElement" />
+                <CharacterResultsTransition :enabled="!roster">
+                    <div class="character-picker-list" :key="roster ? undefined : `${selectedUid}:${element}`">
+                        <button v-for="entry in visibleEntries" :key="entry.key" type="button" class="character-picker-row"
+                            :disabled="disabled || (!roster && !!entry.error)" :aria-label="`选择${entry.label}，${entry.uid}`"
+                            :aria-pressed="manage ? checked.includes(entry.key) : roster ? entry.key === selectedKey : undefined" @click="manage ? toggleEntry(entry.key) : choose(entry)">
+                            <span v-if="manage" class="manage-check" aria-hidden="true">{{ checked.includes(entry.key) ? '✓' : '' }}</span>
+                            <span class="character-art-frame"><CharacterPortrait v-if="entry.splash" thumbnail :character-name="entry.characterName" :splash="entry.splash" :avatar="entry.avatar" :alt="`${entry.label}立绘`" loading="lazy" /></span>
+                            <span class="character-body">
+                                <span class="character-identity-line"><strong>{{ entry.label }}</strong><span class="character-element"><img v-if="elementIcons[entry.element]" :src="elementIcons[entry.element]" :alt="`${entry.elementLabel}元素`" />{{ entry.elementLabel }}</span></span>
+                                <span class="character-tags"><b>{{ entry.constellation }}命</b><span>{{ entry.weaponType }}</span></span>
+                                <small v-if="multipleUids">UID {{ entry.uid }}</small>
+                                <small v-if="entry.error" class="character-warning">{{ entry.error }}</small>
+                                <small v-else-if="entry.warning" class="character-warning">{{ entry.warning }}</small>
+                                <span class="character-equipment">
+                                    <span>{{ entry.weapon }}</span>
+                                    <span>圣遗物套装：{{ entry.set }}</span>
+                                    <span>{{ entry.talents }}</span>
+                                    <span v-if="!roster && entry.choices.length" class="preset-names"><span :title="entry.presetNames">预设：{{ entry.presetNames }}</span><small>共{{ entry.choices.length }}套</small></span>
+                                </span>
                             </span>
-                        </span>
-                    </button>
-                    <p v-if="!visibleEntries.length" class="character-picker-empty">{{ entries.length ? '暂无该元素的已导入角色' : '暂无已导入角色，请先同步账号或恢复角色快照' }}</p>
-                </div>
+                        </button>
+                        <p v-if="!visibleEntries.length" class="character-picker-empty" role="status">{{ entries.length ? '暂无该元素的已导入角色' : '暂无已导入角色，请先同步账号或恢复角色快照' }}</p>
+                    </div>
+                </CharacterResultsTransition>
             </div>
         </component>
         <UiDialog v-if="!roster" :model-value="!!choosingFor" @update:model-value="open => { if (!open) choosingFor = null }"
@@ -94,6 +97,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, onDeactivated } from 'vue'
 import CharacterRosterDetail from './CharacterRosterDetail.vue'
 import CharacterElementFilter from '@/components/select/CharacterElementFilter.vue'
+import CharacterResultsTransition from '@/components/select/CharacterResultsTransition.vue'
 import DefaultCharacterPicker from '@/components/select/DefaultCharacterPicker.vue'
 import CharacterPresetOptions from './CharacterPresetOptions.vue'
 import { characterPresetChoices } from '@/import/role-presets'
@@ -113,13 +117,26 @@ import locale from '@/i18n/generated/zh-cn.json'
 import { characterSummary, isPickerCharacter } from '@/import/character-summary.mjs'
 import elementIcons from "@/assets/element-icons"
 import CharacterPortrait from '@/components/display/CharacterPortrait.vue'
-const props = defineProps({ disabled: Boolean, roster: Boolean, shadcn: Boolean })
+const props = defineProps({ disabled: Boolean, roster: Boolean, shadcn: Boolean, animateHeightChange: Function, returnManualFocus: Function })
 const emit = defineEmits(['apply'])
 const { t } = useI18n()
 const element = ref('all')
 const store = useMiyousheStore(), presets = usePresetStore(), inventory = useArtifactStore()
 const { uidGroups, selectedUid } = store
-function selectUid(uid) { selectedUid.value = uid; element.value = 'all' }
+function changeFilter(update) {
+    if (props.roster) update()
+    else void props.animateHeightChange(update)
+}
+function selectElement(value) {
+    if (element.value !== value) changeFilter(() => { element.value = value })
+}
+function selectUid(uid) {
+    if (selectedUid.value === uid && element.value === 'all') return
+    changeFilter(() => {
+        selectedUid.value = uid
+        element.value = 'all'
+    })
+}
 const entries = computed(() => store.data.value.entries.map(entry => {
     const raw = store.data.value.snapshots[entry.uid]?.characters.find(c => `${entry.uid}:${c.base?.id}:${c.base?.element || ''}` === entry.key)
     const summary = characterSummary(entry, { preset: presets.getPreset(entry.presetName)?.item, raw, characters, weapons, artifacts, locale, inventory: inventory.artifacts.value })
@@ -248,7 +265,11 @@ function stopMotion() {
     resetDock()
 }
 onBeforeUnmount(stopMotion)
-onDeactivated(stopMotion)
+onDeactivated(() => {
+    stopMotion()
+    manualOpen.value = allOpen.value = false
+    choosingFor.value = null
+})
 function moveDockPointer(event) {
     if (event.pointerType !== 'mouse') return
     moveDrag(event)

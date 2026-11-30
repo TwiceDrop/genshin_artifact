@@ -5,7 +5,7 @@ html{overscroll-behavior-y:contain}
     .mys-lead{font-size:17px!important}.mys-login{padding:12px!important}
     .mys-roster{max-height:260px!important}.mys-backup{gap:10px!important}
     .character-uid-list{max-width:100%;scroll-snap-type:x proximity}.character-uid{max-width:90%;scroll-snap-align:start}.character-uid strong{font-size:13px}
-    .character-picker-list{max-height:55dvh!important}
+    .roster-dialog-grid .character-picker-list{max-height:55dvh!important}
     .uid-data-page .character-picker-list{max-height:none!important}.uid-data-page .mys-roster{max-height:none!important}
     .artifact-grade-summary>div{gap:10px!important}.attribute-item{padding:10px 4px!important;border-bottom:1px solid #edf0f5;background:#fff}.attribute-item .value{font-variant-numeric:tabular-nums}
     .right-container{padding:0!important}.right-container .common-title{margin-top:10px}.right-container>div{max-width:100%}

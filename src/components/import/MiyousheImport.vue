@@ -2,7 +2,7 @@
     <section class="mys-import">
         <p v-if="error && !panelOpen" role="alert" class="mys-error">{{ error }}</p>
         <section class="mys-card mys-characters" aria-label="已保存的角色">
-            <miyoushe-character-picker roster :disabled="busy">
+            <miyoushe-character-picker roster :disabled="busy" :return-manual-focus="focusAddTrigger">
                 <template #heading-actions>
                     <PageGuideButton guide-id="detail-import" />
                 </template>
@@ -102,7 +102,7 @@
                 <p v-if="webLoginPending" class="mys-pending">请在 HoYoLAB 官方窗口完成登录。<UiButton size="small" @click="cancelLogin">取消登录</UiButton></p>
             </section>
             <div v-if="panel === panels.cookie" class="mys-manual">
-                <select v-model="loginPlatform" aria-label="Cookie 平台"><option value="miyoushe">米游社</option><option value="hoyolab">HoYoLAB</option></select>
+                <UiSelect v-model="loginPlatform" label="Cookie 平台" :options="platformOptions" />
                 <input v-model="manualCookie" type="password" autocomplete="off" placeholder="粘贴完整 Cookie（支持 v1 / v2）" aria-label="完整 Cookie" />
                 <UiButton :loading="busy" :disabled="!manualCookie.trim() || webLoginPending" @click="addCookie">验证并保存 Cookie</UiButton>
             </div>
@@ -137,6 +137,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
 import QRCode from 'qrcode'
 import { restoreCharacterFile } from '@/import/restore-character-file.mjs'
@@ -176,6 +177,7 @@ const artifactImport = shallowRef(null)
 const savedAccounts = ref([]), activeId = ref(''), manualCookie = ref('')
 const loginPlatform = ref('miyoushe'), webLoginPending = ref(false)
 const platformName = platform => platform === 'hoyolab' ? 'HoYoLAB' : '米游社'
+const platformOptions = ['miyoushe', 'hoyolab'].map(value => ({ value, label: platformName(value) }))
 const panels = { cookie: 'Cookie 导入', account: 'Cookie 账号管理', enka: 'UID 导入（Enka 展柜）', records: '导入记录' }
 const panel = ref(''), panelOpen = ref(false), addTrigger = ref(null)
 const bindingCookie = ref(false)
@@ -512,7 +514,7 @@ onBeforeUnmount(() => {
 .mys-section-title h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .mys-section-title > span { color: var(--cx-dim); font-size: 13px; }
 .mys-error { margin: 0 0 10px; padding: 10px; color: var(--cx-up); background: var(--cx-step); border-radius: 7px; }
-.mys-manual input, .mys-manual select, .mys-actions select { min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--cx-step-2); border-radius: 7px; background: var(--cx-step); color: var(--cx-letter); font: inherit; font-size: 14px; }
+.mys-manual input, .mys-actions select { min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--cx-step-2); border-radius: 7px; background: var(--cx-step); color: var(--cx-letter); font: inherit; font-size: 14px; }
 .mys-account progress { width: 100%; accent-color: var(--cx-gold); }
 
 /* 账号 */
@@ -531,7 +533,7 @@ onBeforeUnmount(() => {
 .mys-actions select { flex: 1 1 200px; }
 .mys-pending { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--cx-dim); font-size: 13px; }
 .mys-manual { display: flex; flex-wrap: wrap; gap: 8px; }
-.mys-manual select { width: 120px; }
+.mys-manual :deep([data-slot="select-trigger"]) { width: 120px; min-height: 36px; }
 .mys-manual input { flex: 1 1 200px; }
 .mys-result { margin: 0; color: var(--cx-down); font-size: 13px; line-height: 1.6; }
 .mys-warnings { margin: 0; padding-left: 18px; color: var(--cx-gold) !important; font-size: 12px; line-height: 1.7; max-height: 150px; overflow: auto; }

@@ -242,11 +242,13 @@
             <artifact-config v-if="artifactEffectMode === 'custom'" v-model="artifactConfig" :search="artifactConfigSearch" />
         </UiDialog>
 
-        <UiDialog v-model="showDefaultCharacters" title="默认角色" width="min(1000px, 96vw)">
-            <default-character-picker v-if="showDefaultCharacters" @select="name => pendingCharacterSwitch = { source: 'default', name }" />
+        <UiDialog v-model="showDefaultCharacters" title="默认角色" width="760px" v-slot="{ animateHeightChange }">
+            <DefaultCharacterPicker :selected="characterName" :animate-height-change="animateHeightChange"
+                @select="name => pendingCharacterSwitch = { source: 'default', name }" />
         </UiDialog>
-        <UiDialog v-model="showMyCharacters" title="选择角色预设" width="min(1000px, 96vw)">
-            <miyoushe-character-picker v-if="showMyCharacters" shadcn @apply="(name, loadout) => pendingCharacterSwitch = { source: 'saved', name, loadout }" />
+        <UiDialog v-model="showMyCharacters" title="选择角色预设" width="min(1000px, 96vw)" v-slot="{ animateHeightChange }">
+            <MiyousheCharacterPicker shadcn :animate-height-change="animateHeightChange"
+                @apply="(name, loadout) => pendingCharacterSwitch = { source: 'saved', name, loadout }" />
         </UiDialog>
         <UiDialog :model-value="!!pendingCharacterSwitch" @update:model-value="open => { if (!open) pendingCharacterSwitch = null }"
             title="切换角色" width="min(400px, 92vw)">
@@ -755,6 +757,8 @@ import UiAlert from '@/components/ui/UiAlert.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
+import DefaultCharacterPicker from '@/components/select/DefaultCharacterPicker.vue'
+import MiyousheCharacterPicker from '@/components/import/MiyousheCharacterPicker.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
 import UiHoverDetails from '@/components/ui/UiHoverDetails.vue'
 import UiNumberField from '@/components/ui/UiNumberField.vue'
@@ -813,8 +817,6 @@ const presetStore = usePresetStore()
 const characterPresetLabel = useCharacterPresetLabel()
 const artifactStore = useArtifactStore()
 const miyousheStore = useMiyousheStore()
-const DefaultCharacterPicker = defineAsyncComponent(() => import('@/components/select/DefaultCharacterPicker.vue'))
-const MiyousheCharacterPicker = defineAsyncComponent(() => import('@/components/import/MiyousheCharacterPicker.vue'))
 const showMyCharacters = ref(false)
 const showDefaultCharacters = ref(false)
 const pendingCharacterSwitch = ref<{ source: 'default' | 'saved', name: string, loadout?: Parameters<typeof usePreset>[3] } | null>(null)

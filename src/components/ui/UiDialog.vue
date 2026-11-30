@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose } from 'radix-vue'
 import { useOverlayZIndex } from '@/composables/overlay-z-index'
 const props = defineProps<{
@@ -27,10 +27,13 @@ const body = ref<HTMLDivElement | null>(null)
 const zIndex = useOverlayZIndex(() => props.modelValue)
 let previousFocus: HTMLElement | null = null
 let heightAnimation: Animation | undefined
+let heightChange = 0
 
 watch(() => props.modelValue, open => {
     if (open) previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    else cancelHeightChange()
 }, { immediate: true, flush: 'sync' })
+onBeforeUnmount(cancelHeightChange)
 
 function focusOnOpen(event: Event) {
     if (props.initialFocus) {
@@ -53,21 +56,27 @@ function restoreFocus(event: Event) {
     if (!props.modelValue) emit('closed')
 }
 
+function cancelHeightChange() {
+    heightChange++
+    heightAnimation?.cancel()
+    heightAnimation = undefined
+}
+
 async function animateHeightChange(update: () => void) {
-    const panel = body.value?.parentElement
-    if (!panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        heightAnimation?.cancel()
-        update()
-        return
-    }
+    const scrollArea = body.value
+    const panel = scrollArea?.parentElement
+    const shouldAnimate = panel && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     // Read the current height before the slot updates, including any in-progress transition.
-    const from = getComputedStyle(panel).height
-    heightAnimation?.cancel()
+    const from = shouldAnimate ? getComputedStyle(panel).height : undefined
+    cancelHeightChange()
+    const change = heightChange
     update()
+    if (scrollArea) scrollArea.scrollTop = 0
+    if (!panel || !from) return
 
     await nextTick()
-    if (!props.modelValue || panel !== body.value?.parentElement) return
+    if (change !== heightChange || !props.modelValue || scrollArea !== body.value) return
     const to = getComputedStyle(panel).height
     if (from === to) return
 
@@ -77,8 +86,6 @@ async function animateHeightChange(update: () => void) {
         if (heightAnimation === animation) heightAnimation = undefined
     }
 }
-
-defineExpose({ animateHeightChange })
 </script>
 <template>
     <DialogRoot :open="modelValue" @update:open="emit('update:modelValue', $event)">
@@ -92,8 +99,8 @@ defineExpose({ animateHeightChange })
                 <header><DialogTitle class="ui-dialog-title"><slot name="title-icon" />{{ title }}</DialogTitle>
                     <DialogClose v-if="!hideClose" class="ui-dialog-close" aria-label="关闭"><i-ep-close aria-hidden="true" /></DialogClose>
                 </header>
-                <div v-if="$slots.toolbar" class="ui-dialog-toolbar"><slot name="toolbar" /></div>
-                <div ref="body" class="ui-dialog-body"><slot /></div>
+                <div v-if="$slots.toolbar" class="ui-dialog-toolbar"><slot name="toolbar" :animate-height-change="animateHeightChange" /></div>
+                <div ref="body" class="ui-dialog-body"><slot :animate-height-change="animateHeightChange" /></div>
                 <footer v-if="$slots.footer"><slot name="footer" /></footer>
             </DialogContent>
         </DialogPortal>
