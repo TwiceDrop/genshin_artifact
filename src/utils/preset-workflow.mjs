@@ -7,6 +7,10 @@ export function presetSource(item) {
     return item.miyousheKey ? 'game' : 'custom'
 }
 
+export function usesPresetGear(item, keepConditions, loadout) {
+    return !keepConditions || (!!item?.miyousheKey && !loadout)
+}
+
 export const gameRosterPresetLabel = uid => `游戏内-${uid}`
 
 export function presetDisplayName(name, item) {

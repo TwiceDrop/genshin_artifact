@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { presetSource, presetDisplayName, filterPresets, createCustomPreset, refreshGamePreset, readPresetConfiguration,
-    snapshotPreset, applyPresetArtifacts } from '../src/utils/preset-workflow.mjs'
+    snapshotPreset, applyPresetArtifacts, usesPresetGear } from '../src/utils/preset-workflow.mjs'
 
 test('旧银昼预设读取时将开关移入武器，并保留原存档', () => {
     const defaults = {enemy: {}, infusion: 'None', skill: {}, singleConfig: {}}
@@ -96,4 +96,12 @@ test('当前面板完整保存并恢复；旧字段使用约定初始值；应�
     assert.throws(() => applyPresetArtifacts(target, [0, 1, 2, 3, 4], items, inventory), /发生变化/)
     inventory.delete(1)
     assert.throws(() => applyPresetArtifacts(target, [0, 1, 2, 3, 4], items, inventory), /仓库移除/)
+})
+
+test('切换到游戏内预设并保留 BUFF 时使用目标装备', () => {
+    const game = {miyousheKey: '100000001:10000021:Pyro', artifactIds: [6, 7, 8, 9, 10]}
+    assert.equal(usesPresetGear(game, true), true)
+    assert.equal(usesPresetGear(game, false), true)
+    assert.equal(usesPresetGear({}, true), false)
+    assert.equal(usesPresetGear(game, true, {ids: [11, 12, 13, 14, 15]}), false)
 })

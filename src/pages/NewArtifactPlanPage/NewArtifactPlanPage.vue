@@ -252,7 +252,7 @@
         </UiDialog>
         <UiDialog :model-value="!!pendingCharacterSwitch" @update:model-value="open => { if (!open) pendingCharacterSwitch = null }"
             title="切换角色" width="min(400px, 92vw)">
-            是否保留当前 BUFF、圣遗物等计算条件？
+            {{ selectedGamePresetGear ? '是否保留当前 BUFF 等计算条件？' : '是否保留当前 BUFF、圣遗物等计算条件？' }}
             <template #footer>
                 <div class="calculation-dialog-actions">
                     <UiButton @click="finishCharacterSwitch(false)">{{ pendingCharacterSwitch?.source === 'saved' ? '否，使用角色预设' : '否，清空' }}</UiButton>
@@ -680,7 +680,7 @@ import TeamBuffSources from '@/components/preset/TeamBuffSources.vue'
 import {applyPresetIdentity, restorePresetConfiguration} from '@/utils/preset-view'
 import {useSingleCalculationRecovery} from '@/composables/singleCalculationRecovery'
 import {characterArtifactHighlights} from '@/utils/character-artifact-highlights'
-import {snapshotPreset, customPresetNameError, assertPresetArtifacts, presetEquipmentChanges} from '@/utils/preset-workflow.mjs'
+import {snapshotPreset, customPresetNameError, assertPresetArtifacts, presetEquipmentChanges, usesPresetGear} from '@/utils/preset-workflow.mjs'
 import RosterEditDialog from '@/components/import/RosterEditDialog.vue'
 import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
 import { createArtifactPrompt } from '@/pages/ArtifactsPage/artifact-prompt'
@@ -821,6 +821,10 @@ const miyousheStore = useMiyousheStore()
 const showMyCharacters = ref(false)
 const showDefaultCharacters = ref(false)
 const pendingCharacterSwitch = ref<{ source: 'default' | 'saved', name: string, loadout?: Parameters<typeof usePreset>[3] } | null>(null)
+const selectedGamePresetGear = computed(() => {
+    const selection = pendingCharacterSwitch.value
+    return selection?.source === 'saved' && usesPresetGear(presetStore.getPreset(selection.name)?.item, true, selection.loadout)
+})
 const calculationPrompt = createArtifactPrompt()
 // 配装前穿着的五件（圣遗物 ID），供「恢复原装备」使用；从计算历史恢复的结果没有这份记录
 const preOptimizationIds = ref<number[] | null>(null)
@@ -1321,12 +1325,17 @@ function usePreset(name: string, historyItem?: IPreset, conditions: 'preset' | '
     prepareCharacterSwitch(item.character.name, conditions === 'current')
     optimizationMode.value = item.optimizationMode ?? 'damage'
     panelSearchOptions.value = item.panelSearch ? deepCopy(item.panelSearch) : newPanelSearchOptions()
-    if (conditions === 'preset') {
+    if (usesPresetGear(item, conditions === 'current', loadout)) {
         artifactEffectMode.value = item.artifactEffectMode ?? (saved.artifactConfig || saved.singleConfig ? 'custom' : 'auto')
         artifactConfig.value = item.singleConfig
-        if (item.artifactIds) {
-            artifactIds.value = [0, 1, 2, 3, 4].map(i => historyItem || artifactStore.getArtifact(item.artifactIds![i]) ? item.artifactIds![i] : -1)
+        if (item.artifactIds || conditions === 'current') {
+            artifactIds.value = [0, 1, 2, 3, 4].map(i => {
+                const id = item.artifactIds?.[i] ?? -1
+                return historyItem || artifactStore.getArtifact(id) ? id : -1
+            })
         }
+    }
+    if (conditions === 'preset') {
         if (item.buffs) {
             const idGenerator = new RandomIDProvider()
             buffs.value = item.buffs.map(buff => ({...buff, id: idGenerator.generateId()}))
