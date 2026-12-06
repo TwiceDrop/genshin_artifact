@@ -22,7 +22,7 @@ export function setAutomaticPatchEnabled(enabled, storage) {
     } catch { return false }
 }
 
-export function createPatchChecker({fetchImpl = globalThis.fetch, version = process.env.MONA_VERSION, baseUrl = process.env.MONA_PATCH_BASE_URL,
+export function createPatchChecker({fetchImpl = globalThis.fetch, version = process.env.MONA_UPDATE_VERSION, baseUrl = process.env.MONA_PATCH_BASE_URL,
     publicKey = process.env.MONA_PATCH_PUBLIC_KEY, storage, native = isNative, now = Date.now, minGap = 10 * 60 * 1000, log = console.warn, onResult} = {}) {
     let last = null, lastAt = 0
     return async function check({force = false} = {}) {

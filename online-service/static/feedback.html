@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>反馈 · 莫娜占卜铺</title>
+<link rel="stylesheet" href="/admin/stats.css">
+<link rel="stylesheet" href="/admin/feedback.css">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="/admin/feedback" aria-label="莫娜占卜铺 后台">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M12 4.5 13.6 10.4 19.5 12 13.6 13.6 12 19.5 10.4 13.6 4.5 12 10.4 10.4Z" fill="currentColor"/>
+        </svg>
+        <span class="brand-name">莫娜占卜铺</span>
+    </a>
+    <nav class="tabs" aria-label="后台页面"><a href="/admin/stats">使用统计</a><a href="/admin/feedback" aria-current="page">反馈</a></nav>
+    <div class="topbar-end">
+        <button id="logout" type="button" class="btn ghost" hidden>退出</button>
+    </div>
+</header>
+
+<main class="page">
+    <form id="login" class="login panel" hidden>
+        <img class="login-art" src="/admin/mona.png" alt="">
+        <div class="login-body">
+            <h1>反馈</h1>
+            <label for="token">管理员口令</label>
+            <input id="token" type="password" autocomplete="off" required>
+            <button type="submit" class="btn primary">查看反馈</button>
+            <p id="login-error" class="error" role="alert"></p>
+        </div>
+    </form>
+
+    <div id="board" hidden>
+        <div class="toolbar">
+            <div id="status-filter" class="segmented" role="group" aria-label="状态"></div>
+            <label class="select"><span>类型</span><select id="category"><option value="">全部</option></select></label>
+            <button id="refresh" type="button" class="btn">刷新</button>
+        </div>
+        <p id="board-error" class="error" role="alert"></p>
+        <div class="grid">
+            <section class="panel span-7" aria-label="反馈列表">
+                <table class="table">
+                    <thead><tr>
+                        <th scope="col">编号</th>
+                        <th scope="col">描述</th>
+                        <th scope="col" class="hide-phone">类型</th>
+                        <th scope="col" class="hide-phone">版本</th>
+                        <th scope="col">状态</th>
+                    </tr></thead>
+                    <tbody id="items"></tbody>
+                </table>
+                <div id="pager" class="pager" hidden>
+                    <button id="previous" type="button" class="btn">上一页</button>
+                    <span id="page-label" class="muted num"></span>
+                    <button id="next" type="button" class="btn">下一页</button>
+                </div>
+            </section>
+            <section id="detail" class="panel span-5 detail" aria-label="反馈详情" hidden>
+                <header class="panel-head">
+                    <h2 id="detail-title"></h2>
+                    <span id="detail-time" class="panel-meta num"></span>
+                </header>
+                <p id="description" class="body-text"></p>
+                <dl id="facts" class="facts"></dl>
+                <div id="screenshots" class="screenshots"></div>
+                <div id="files" class="files"></div>
+                <label class="field">状态<select id="status"></select></label>
+                <label class="field">备注<textarea id="note" rows="5"></textarea></label>
+                <div class="actions">
+                    <button id="save" type="button" class="btn primary">保存</button>
+                    <span id="saved" class="muted" role="status"></span>
+                    <button id="remove" type="button" class="btn danger">删除</button>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+<script type="module" src="/admin/feedback.js"></script>
+</body>
+</html>

@@ -1,8 +1,15 @@
+import { createDslCatalog, dslAdminPageFile, DSL_CATALOG_BODY_LIMIT } from './dsl-catalog.mjs'
+import { createShares } from './axis-shares.mjs'
+import { renderShare, renderShareError, shareAsset, shareHeaders } from './share-page.mjs'
 import { createServer } from 'node:http'
+import { createLegalDocuments } from './legal-documents.mjs'
+import { createAxisCatalog } from './axis-catalog.mjs'
 import { ApiError, invalid } from './errors.mjs'
 import { createAuth } from './auth.mjs'
 import { createCookieVaults, COOKIE_VAULT_BODY_LIMIT, COOKIE_VAULT_BATCH_LIMIT } from './cookie-vaults.mjs'
 import { createProfiles, SYNC_BODY_LIMIT } from './profiles.mjs'
+import { createFeedback, feedbackPageFile } from './feedback.mjs'
+import { FEEDBACK_LIMITS } from '../../server/feedback-rules.mjs'
 import { createUsageStats, USAGE_UPLOAD_LIMITS, USAGE_STATS_PAGE_POLICY, usageStatsPageFile } from './usage-stats.mjs'
 
 export function logError(error, event = 'request_error') {
@@ -33,7 +40,12 @@ async function bodyOf(request, maximumBytes = 32768) {
 export function createApi(options) {
     const { pool, config, onError = logError } = options
     const auth = createAuth({ ...options, onError }), cookieVaults = createCookieVaults(options), profiles = createProfiles(options)
+    const shares = createShares(options)
+    const dslCatalog = createDslCatalog(options)
     const usageStats = createUsageStats(options)
+    const legalDocuments = createLegalDocuments(pool)
+    const axisCatalog = createAxisCatalog(pool)
+    const feedback = createFeedback(options)
     return createServer(async (request, response) => {
         const send = (status, value) => {
             if (response.writableEnded) return
@@ -41,8 +53,32 @@ export function createApi(options) {
             response.end(JSON.stringify(value))
         }
         try {
+            const url = new URL(request.url, 'http://service.local')
+            const path = url.pathname
+            const method = request.method
+            if (method === 'GET' && path === '/v1/legal') {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                const { terms, privacy } = await legalDocuments.read()
+                return send(200, { terms, privacy })
+            }
+            const catalogPath = /^\/v1\/dsl-catalog\/([A-Za-z0-9]+)$/.exec(path)
+            const legalAdminPath = path === '/v1/admin/legal'
+            const axisAdminPath = /^\/v1\/admin\/axis-catalog(?:\/([^/]+))?$/.exec(path)
+            const axisCatalogPath = /^\/v1\/axis-catalog(?:\/([^/]+))?$/.exec(path)
+            if (method === 'GET' && axisCatalogPath) {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                return send(200, axisCatalogPath[1] ? await axisCatalog.read(axisCatalogPath[1]) : await axisCatalog.list())
+            }
+            const publicRead = method === 'GET' && (path.startsWith('/s/') || path.startsWith('/share-assets/'))
             const origin = request.headers.origin
-            if (origin) {
+            const adminFeedback = /^\/v1\/admin\/feedback(?:\/(\d{1,9})(?:\/attachments\/(\d{1,9}))?)?$/.exec(path)
+            // Browsers send Origin for the admin pages' same-origin writes and for their module scripts as well.
+            const sameOriginAdmin = (((catalogPath || legalAdminPath) && method === 'PUT')
+                || (axisAdminPath && ['POST', 'PUT', 'DELETE'].includes(method))
+                || (adminFeedback && ['PATCH', 'DELETE'].includes(method))
+                || (method === 'GET' && path.startsWith('/admin/')))
+                && (origin === 'https://' + request.headers.host || origin === 'http://' + request.headers.host)
+            if (origin && !publicRead && !sameOriginAdmin) {
                 if (!config.allowedOrigins.includes(origin)) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', '此来源不能访问在线服务')
                 response.setHeader('Access-Control-Allow-Origin', origin)
                 response.setHeader('Vary', 'Origin')
@@ -51,9 +87,6 @@ export function createApi(options) {
                 response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Max-Age': '600' })
                 response.end(); return
             }
-            const url = new URL(request.url, 'http://service.local')
-            const path = url.pathname
-            const method = request.method
             if (method === 'GET' && path === '/healthz') {
                 await pool.query('SELECT 1')
                 return send(200, { ok: true })
@@ -67,14 +100,96 @@ export function createApi(options) {
             if (method === 'POST' && path === '/v1/auth/password/reset') return send(200, await auth.resetPassword(await bodyOf(request), ip))
             if (method === 'POST' && path === '/v1/usage-stats') return send(200, await usageStats.ingest(await bodyOf(request, USAGE_UPLOAD_LIMITS.bodyBytes), ip))
             if (method === 'GET' && path === '/v1/usage-stats/summary') return send(200, await usageStats.summary(url.searchParams, request.headers.authorization))
-            const pageFile = method === 'GET' && path.startsWith('/admin/') ? await usageStatsPageFile(path) : null
+            if (method === 'POST' && path === '/v1/feedback') {
+                const size = Number(request.headers['content-length'] ?? NaN)
+                return send(201, await feedback.receive(ip, size, () => bodyOf(request, FEEDBACK_LIMITS.bodyBytes)))
+            }
+            if (adminFeedback) {
+                feedback.authorize(request.headers.authorization)
+                const [, id, attachmentId] = adminFeedback
+                if (!id && method === 'GET') return send(200, await feedback.list(url.searchParams))
+                if (id && !attachmentId && method === 'GET') return send(200, await feedback.detail(id))
+                if (id && !attachmentId && method === 'PATCH') return send(200, await feedback.update(id, await bodyOf(request)))
+                if (id && !attachmentId && method === 'DELETE') return send(200, await feedback.remove(id))
+                if (attachmentId && method === 'GET') {
+                    const file = await feedback.attachment(id, attachmentId)
+                    const filename = encodeURIComponent(file.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))
+                    response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+                        'Content-Disposition': "attachment; filename*=UTF-8''" + filename })
+                    return response.end(file.data)
+                }
+            }
+            if (method === 'GET' && path === '/v1/admin/dsl-catalog') {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, await dslCatalog.list())
+            }
+            if (legalAdminPath && (method === 'GET' || method === 'PUT')) {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, method === 'GET' ? await legalDocuments.read() : await legalDocuments.save(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+            }
+            if (axisAdminPath) {
+                dslCatalog.authorize(request.headers.authorization)
+                const id = axisAdminPath[1]
+                if (!id && method === 'POST') return send(201, await axisCatalog.publish(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+                if (id && method === 'PUT') return send(200, await axisCatalog.update(id, await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+                if (id && method === 'DELETE') return send(200, await axisCatalog.remove(id, await bodyOf(request)))
+                return send(404, { error: { code: 'NOT_FOUND' } })
+            }
+            if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
+            if (catalogPath && method === 'PUT') {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, await dslCatalog.publish(catalogPath[1], await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
+            }
+            const pageFile = method === 'GET' && path.startsWith('/admin/')
+                ? await dslAdminPageFile(path) ?? await usageStatsPageFile(path) ?? await feedbackPageFile(path) : null
             if (pageFile) {
                 response.writeHead(200, { 'Content-Type': pageFile.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-                    'Content-Security-Policy': USAGE_STATS_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' })
+                    'Content-Security-Policy': pageFile.policy ?? USAGE_STATS_PAGE_POLICY, 'Referrer-Policy': 'no-referrer' })
                 return response.end(pageFile.body)
+            }
+            const asset = /^\/share-assets\/([a-zA-Z0-9.-]+)$/.exec(path)
+            if (method === 'GET' && asset) {
+                const file = await shareAsset(asset[1])
+                if (!file) return send(404, { error: { code: 'NOT_FOUND' } })
+                response.writeHead(200, { ...shareHeaders, 'Content-Type': file.type })
+                return response.end(file.body)
+            }
+            const publicLink = /^\/s\/([^/]+)(\/download)?$/.exec(path)
+            if (method === 'GET' && publicLink) {
+                let published
+                try { published = await shares.read(publicLink[1]) }
+                catch (error) {
+                    if (publicLink[2]) throw error
+                    if (!(error instanceof ApiError)) onError(error)
+                    response.writeHead(error.status || 500, { ...shareHeaders, 'Content-Type':'text/html; charset=utf-8' })
+                    return response.end(renderShareError(error.code))
+                }
+                if (publicLink[2]) {
+                    if (published.kind !== 'axis') throw new ApiError(404, 'NOT_FOUND', '此分享没有轴文件')
+                    const filename = encodeURIComponent(published.axis.id.replace(/[^\p{L}\p{N}._-]/gu, '_').slice(0,80)) + '.mona-axis.json'
+                    response.setHeader('Content-Disposition', "attachment; filename=axis.mona-axis.json; filename*=UTF-8''" + filename)
+                    return send(200, published.axis)
+                }
+                response.writeHead(200, { ...shareHeaders, 'Content-Type':'text/html; charset=utf-8' })
+                return response.end(renderShare(published, publicLink[1]))
+            }
+            const dslShare = /^\/v1\/dsl-shares\/([^/]+)$/.exec(path)
+            if (method === 'GET' && dslShare) {
+                const published = await shares.read(dslShare[1])
+                if (published.kind !== 'dsl') throw new ApiError(404, 'SHARE_NOT_FOUND', '此链接没有分享 MONA-DSL')
+                const { title, character, source, description } = published.content
+                return send(200, { document: { name:title, character, source, description, generator:null, weapon:null } })
             }
             const identity = await auth.authenticate(request.headers.authorization)
             const userId = identity.user.id
+            if (path === '/v1/shares' && method === 'POST') return send(200, await shares.create(userId, await bodyOf(request, 524288)))
+            if (path === '/v1/shares' && method === 'GET') return send(200, await shares.list(userId))
+            const sharePath = /^\/v1\/shares\/([^/]+)$/.exec(path)
+            if (sharePath) {
+                if (method === 'GET') return send(200, await shares.info(userId, sharePath[1]))
+                if (method === 'PUT') return send(200, await shares.update(userId, sharePath[1], await bodyOf(request, 524288)))
+                if (method === 'DELETE') return send(200, await shares.revoke(userId, sharePath[1]))
+            }
             if (method === 'GET' && path === '/v1/me') return send(200, { user: identity.user })
             if (method === 'PATCH' && path === '/v1/me') return send(200, await auth.updateMe(identity, await bodyOf(request)))
             if (method === 'POST' && path === '/v1/me/password') return send(200, await auth.changePassword(identity, await bodyOf(request)))

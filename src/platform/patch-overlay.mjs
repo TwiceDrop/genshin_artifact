@@ -5,7 +5,7 @@
 //   rejected    补丁存在但没通过校验或不适用（stage、reason 说明原因），按安装包原数据运行
 //   unavailable 本机服务取不到（Android、开发服务器、服务没启动），按安装包原数据运行
 // 有补丁但被拒绝时在控制台留下原因；Debug 导出的接入见任务 06。
-export async function loadPatchOverlay({fetchImpl = globalThis.fetch, version = process.env.MONA_VERSION, log = console.warn} = {}) {
+export async function loadPatchOverlay({fetchImpl = globalThis.fetch, version = process.env.MONA_UPDATE_VERSION, log = console.warn} = {}) {
     let response
     try {
         response = await fetchImpl('/api/patch/overlay?version=' + encodeURIComponent(version || ''), {headers: {'x-mona-local': '1'}, cache: 'no-store'})

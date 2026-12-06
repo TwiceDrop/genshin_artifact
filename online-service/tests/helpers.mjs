@@ -7,7 +7,7 @@ import { createVault } from '../src/crypto.mjs'
 import { createApi } from '../src/http.mjs'
 import { createMaintenance } from '../src/maintenance.mjs'
 
-async function database() {
+export async function database() {
     if (process.env.TEST_DATABASE_URL) {
         const schema = `synthetic_${randomUUID().replaceAll('-', '')}`
         const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL })

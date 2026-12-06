@@ -43,6 +43,12 @@ function modes(domains){
 // read from the published evaluator. Xiphos' cross-role EM conversion is added
 // separately using the same public effect formula as ordinary scoring.
 export function createTeamConstraintBounds(api,input,pools,onProgress=()=>{},evaluatorFactory=createTeamDpsEvaluator){
+ const build=buildTeamConstraintBounds(api,input,pools,evaluatorFactory);
+ let step=build.next();
+ while(!step.done){onProgress();step=build.next();}
+ return step.value;
+}
+export function* buildTeamConstraintBounds(api,input,pools,evaluatorFactory){
  const evaluator=evaluatorFactory(api,input),profiles=evaluator.profiles;
  const required=profiles.map(p=>setRequirements(p.constraint?.set_mode));
  const hasStats=profiles.some(p=>fields.some(([,field])=>p.constraint?.[field]>0));
@@ -53,15 +59,20 @@ export function createTeamConstraintBounds(api,input,pools,onProgress=()=>{},eva
   return TEAM_DPS_SLOTS.map((slot,k)=>({id:serial++,slot,set_name:labels[k]||'Empty',star:5,level:20,main_stat:['HPFixed',0],sub_stats:[]}));
  };
  const baseTeam=profiles.map((_,r)=>blank(r,[]));
- const modesByRole=hasStats?profiles.map((_,r)=>modes(pools[r]).map(mode=>{
-  onProgress();
+ const modesByRole=[];
+ if(hasStats)for(let r=0;r<profiles.length;r++){
+  const roleModes=[];
+  for(const mode of modes(pools[r])){
+  yield;
   const team=baseTeam.map((b,j)=>j===r?blank(r,mode):b),panels=profiles.map((_,j)=>evaluator.constraints(j,team));
   const values=Object.fromEntries(fields.map(([stat])=>[stat,sum(panels[r][stat])]));
   for(let j=0;j<profiles.length;j++)if(profiles[j].weapon.name==='XiphosMoonlight')values.recharge-=xiphosRecharge(sum(panels[j].elemental_mastery),profiles[j].weapon.refine,j===r?1:.3);
   const magnitude=Object.fromEntries(fields.map(([stat])=>[stat,Object.values(panels[r][stat]).reduce((n,v)=>n+Math.abs(v),0)]));
   const terms=Object.fromEntries(fields.map(([stat])=>[stat,Object.keys(panels[r][stat]).length]));
-  return {sets:mode,values,magnitude,terms};
- })):[];
+  roleModes.push({sets:mode,values,magnitude,terms});
+  }
+  modesByRole.push(roleModes);
+ }
 
  function upper(domains){
   const rounding=[];

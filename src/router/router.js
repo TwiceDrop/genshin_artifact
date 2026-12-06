@@ -1,16 +1,15 @@
 import NewArtifactPlanPage from "@page/NewArtifactPlanPage"
 import TeamOptimizationPage from "@page/TeamOptimizationPage"
-import MonaPlaygroundPage from "@page/MonaPlaygroundPage"
 import ArtifactsPage from "@page/ArtifactsPage"
 import AccountPage from "@page/AccountPage"
 import SetupPage from "@page/SetupPage"
 
 import { createRouter, createWebHashHistory, createWebHistory } from "vue-router"
 import {getRepo} from "@/api/repo"
-import {ElMessageBox} from "element-plus"
-import "element-plus/es/components/message-box/style/css"
 import {importWarehouseFile} from "@/import/warehouse-file"
+import {legacyArtifactShareDialogs} from "@/import/legacy-artifact-share-dialogs"
 import {useArtifactStore} from "@/store/pinia/artifact"
+import {accountReady} from "@/store/pinia/account"
 import {followCloudSession, needsLogin} from "@/platform/login-gate.mjs"
 import {profileSync} from "@/cloud/profile-sync"
 
@@ -41,14 +40,6 @@ const routes = [
         }
     },
     {
-        path: "/playground",
-        component: MonaPlaygroundPage,
-        name: "playground",
-        meta: {
-            title: "Playground",
-        }
-    },
-    {
         path: "/team-optimization",
         component: TeamOptimizationPage,
         meta: {
@@ -65,11 +56,23 @@ const routes = [
         }
     },
     {
+        path: "/dsl-management",
+        component: () => import("@page/DslManagementPage.vue"),
+        meta: { title: "DSL管理" },
+    },
+    { path: '/feedback', component: () => import(/* webpackChunkName: "feedback-page" */ '@page/FeedbackPage.vue'), meta: { title: '反馈' } },
+    {
         path: "/help/export-tools",
         component: ExportToolPage,
         meta: {
             title: "导出工具汇总",
         }
+    },
+    {
+        path: "/copyright",
+        name: "copyright",
+        component: () => import("@page/about/CopyrightNoticePage.vue"),
+        meta: { title: "版权与免责声明" },
     },
     {
         path: "/login",
@@ -142,7 +145,7 @@ router.beforeEach((to, from, next) => {
     next();
 })
 
-// 打开软件后的第一次跳转先过登录门：没登录、也没选过离线模式时先到登录页，之后回到原来要去的页面。
+// 第一次跳转先过登录门：没登录、也没选过离线模式时先到登录页，之后进入首页。
 // 分享链接导入（/import）不拦。
 let loginChecked = false
 // 云档案同步跟随登录状态（已登录时启动、退出后停止），打开软件后开始跟随，不阻塞跳转
@@ -155,7 +158,7 @@ router.beforeEach(async to => {
     if (loginChecked || to.name === "login" || to.path === "/import" || (to.name === 'setup' && to.hash === '#export-data')) return true
     loginChecked = true
     if (!(await needsLogin())) return true
-    return { name: "login", query: to.fullPath === "/" ? {} : { redirect: to.fullPath } }
+    return { name: "login" }
 })
 
 router.beforeEach(async (to, from, next) => {
@@ -171,20 +174,21 @@ router.beforeEach(async (to, from, next) => {
                     const contentStr = response.data.content
                     const content = JSON.parse(contentStr)
 
+                    await accountReady
                     if (artifactStore.artifactsCount.value > 0) {
-                        await ElMessageBox.confirm("检测到本地存在圣遗物，是否继续导入", "注意", {
+                        await legacyArtifactShareDialogs.confirm("检测到本地存在圣遗物，是否继续导入", "注意", {
                             confirmButtonText: "是",
                             cancelButtonText: "否",
                             type: "warning"
-                        }).then(() => {
-                            return importWarehouseFile(content, true)
-                        }).catch(() => {})
-                    } else {
-                        await importWarehouseFile(content, true)
+                        })
+                    }
+                    const result = await importWarehouseFile(content, true, undefined, undefined, legacyArtifactShareDialogs)
+                    if (result.warning) {
+                        await legacyArtifactShareDialogs.alert(result.warning)
                     }
                 }
             } catch (e) {
-                console.log(e)
+                if (e !== 'cancel' && e !== 'close') console.error('圣遗物分享链接导入失败', e)
             }
 
             // console.log("123")

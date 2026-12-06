@@ -1,167 +1,165 @@
 <template>
-    <div class="art-page cx-scope">
-        <ArtifactScreenshotDialog v-if="screenshotOpen" @close="screenshotOpen = false" @confirm="saveScreenshot" />
-        <artifact-score-dialog v-if="showScore" v-model="showScore" :item="scoreItem" :initial-character="scoreCharacter" />
-        <!-- new artifact dialog -->
-        <add-artifact-dialog
-            v-model="newDialogVisible"
-            @confirm="handleConfirmAddArtifact"
-        ></add-artifact-dialog>
+    <div class="art-page cx-scope cx-page-frame">
+        <ArtifactPromptDialog ref="artifactPrompt" />
+        <artifact-score-dialog v-model="showScore" :item="scoreItem" :initial-character="scoreCharacter" />
+        <add-artifact-dialog v-model="newDialogVisible" :return-focus="focusAddButton" @confirm="handleConfirmAddArtifact" />
 
-        <el-dialog custom-class="cx-scope"
-            v-model="showOutputShareDialog"
-            title="分享"
-            :width="deviceIsPC ? '500px' : '90%'"
-        >
-            <p>{{ t("artPage.shareDesc") }}</p>
-            <el-input v-model="shareLink"></el-input>
-
+        <UiDialog v-model="showImportDialog" :title="t('misc.import')" :width="deviceIsPC ? '60%' : '90%'" top="15vh"
+            :prevent-outside="importing" @escape-key-down="importing && $event.preventDefault()">
+            <ImportBlock ref="fileUploader" v-model:file="selectedImportFile" accept="application/json" :disabled="importing" />
+            <div class="art-import-options">
+                <UiCheckbox v-model="importDeleteUnseen" :disabled="importing">{{ t('artPage.deleteUnseen') }}</UiCheckbox>
+                <UiCheckbox v-model="importBackupKumiDir" :disabled="importing">{{ t('artPage.backupKumiDir') }}</UiCheckbox>
+            </div>
             <template #footer>
-                <el-button type="primary" @click="handleCopyShareLink">{{ t("misc.copy") }}</el-button>
+                <div class="art-dialog-actions">
+                    <UiButton :disabled="importing" @click="showImportDialog = false">{{ t('misc.cancel') }}</UiButton>
+                    <UiButton variant="primary" :loading="importing" @click="handleImportJson">
+                        {{ importing ? t('artPage.importing') : t('misc.confirm') }}
+                    </UiButton>
+                </div>
             </template>
-        </el-dialog>
+        </UiDialog>
 
-        <el-dialog custom-class="cx-scope" v-model="showImportDialog" :title="t('misc.import')" :width="deviceIsPC ? '60%' : '90%'">
-            <import-block ref="fileUploader" accept="application/json"></import-block>
-            <el-checkbox v-model="importDeleteUnseen" style="margin-top: 12px">{{ t("artPage.deleteUnseen") }}</el-checkbox>
-            <el-checkbox v-model="importBackupKumiDir" style="margin-top: 12px">{{ t("artPage.backupKumiDir") }}</el-checkbox>
-
-            <template #footer>
-                <el-button @click="showImportDialog = false">{{ t("misc.cancel") }}</el-button>
-                <el-button type="primary" @click="handleImportJson">{{ t("misc.confirm") }}</el-button>
-            </template>
-        </el-dialog>
-
-        <el-dialog v-model="detailOpen" :title="detailMode === 'edit' ? t('artPage.edit') : '圣遗物详情'"
-            width="min(640px, 94vw)" custom-class="cx-scope viewport-dialog condition-settings-dialog"
-            modal-class="condition-settings-overlay" append-to-body>
+        <UiDialog v-model="detailOpen" :title="detailMode === 'edit' ? t('artPage.edit') : '圣遗物详情'" width="min(640px, 94vw)">
             <artifact-detail v-if="openedArtifact && detailMode === 'view'" :item="openedArtifact" :score="openedScore" :highlight-tags="highlightTags"
                 :score-label="scoreCharacter" :grade="openedScore === null ? undefined : getMarkClass(openedScore)"
-                @edit="startEditArtifact" @toggle-lock="toggleArtifact(openedArtifact.id)"
-                @delete="deleteOpenedArtifact" @score="showScore = true" />
-            <edit-artifact
-                v-show="detailMode === 'edit'"
-                ref="editArtifactComponent"
-                @confirm="handleConfirmEdit"
-                @cancel="detailMode = 'view'"
-            ></edit-artifact>
-        </el-dialog>
+                @edit="startEditArtifact" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true" />
+            <edit-artifact v-show="detailMode === 'edit'" ref="editArtifactComponent"
+                @confirm="handleConfirmEdit" @cancel="detailMode = 'view'" />
+        </UiDialog>
 
-        <el-dialog :title="t('artPage.recommend')" v-model="showArtifactRecommendation"
-            width="min(760px, 94vw)" custom-class="cx-scope viewport-dialog condition-settings-dialog"
-            modal-class="condition-settings-overlay" append-to-body>
-            <el-empty v-if="recommendationList.length === 0"></el-empty>
-            <div v-else>
-                <artifact-display
-                    v-for="item in recommendationList"
-                    :key="item[0]"
-                    :item="artifactStore.artifacts.value.get(item[0])"
-                    style="width: 100%; margin-bottom: 16px"
-                    :show-back="true"
-                    :back-value="item[1]"
-                ></artifact-display>
-            </div>
-        </el-dialog>
+        <div class="art-bar">
+            <div class="cx-panel">
+                <header class="cx-panel-heading cx-panel-heading--page art-heading">
+                    <h2 class="cx-panel-title">{{ t('misc.artifact') }}</h2>
+                    <span class="art-count">共 {{ artifactStore.artifactsCount }} 件</span>
+                    <PageGuideButton guide-id="detail-artifacts" />
+                </header>
+                <div class="art-controls cx-panel-body">
+                    <div class="art-actions">
+                        <UiButton class="art-btn art-wide" data-tour="artifacts.import" @click="handleImportJsonClicked">{{ t('misc.import') }}</UiButton>
+                        <UiButton class="art-btn" @click="handleOutputJsonClicked">{{ t('artPage.exportJson') }}</UiButton>
+                        <UiDropdownMenu>
+                            <template #trigger><UiButton class="art-btn" data-tour="artifacts.more">更多 <IconEpArrowDown aria-hidden="true" /></UiButton></template>
+                            <UiDropdownMenuItem v-if="narrowArt" @select="handleImportJsonClicked">{{ t('misc.import') }}</UiDropdownMenuItem>
+                            <UiDropdownMenuItem :divided="narrowArt" @select="unlockAllArtifacts">{{ t('artPage.unlockAll') }}</UiDropdownMenuItem>
+                            <UiDropdownMenuItem divided class="art-danger" @select="confirmClearArtifacts">{{ t('misc.clear') }}</UiDropdownMenuItem>
+                        </UiDropdownMenu>
+                        <UiButton ref="addButton" variant="primary" class="art-add" data-tour="artifacts.add" @click="handleClickAddArtifact">＋ 新增圣遗物</UiButton>
+                    </div>
 
-        <header class="art-bar">
-            <div class="art-row">
-                <h2 class="art-title">{{ t("misc.artifact") }}</h2>
-                <span class="art-count">共 {{ artifactStore.artifactsCount }} 件</span>
-                <PageGuideButton guide-id="detail-artifacts" />
-                <span class="art-spacer"></span>
-                <button type="button" class="art-btn art-wide" data-tour="artifacts.import" @click="handleImportJsonClicked">{{ t("misc.import") }}</button>
-                <button type="button" class="art-btn art-wide" data-tour="artifacts.screenshot" @click="screenshotOpen = true">截图导入</button>
-                <el-dropdown class="art-wide" trigger="click" @command="handleOutputCommand">
-                    <button type="button" class="art-btn">{{ t("misc.export") }} <icon-ep-arrow-down aria-hidden="true" /></button>
-                    <template #dropdown><el-dropdown-menu>
-                        <el-dropdown-item command="monaJson">{{ t("artPage.monaJSON") }}</el-dropdown-item>
-                        <el-dropdown-item command="share">{{ isNative ? '保存分享文件' : t("artPage.shareLink") }}</el-dropdown-item>
-                    </el-dropdown-menu></template>
-                </el-dropdown>
-                <el-dropdown trigger="click" @command="handleDropdownCommand">
-                    <button type="button" class="art-btn" data-tour="artifacts.more">更多 <icon-ep-arrow-down aria-hidden="true" /></button>
-                    <template #dropdown><el-dropdown-menu>
-                        <template v-if="narrowArt">
-                            <el-dropdown-item command="screenshot">截图导入</el-dropdown-item>
-                            <el-dropdown-item command="importJson">{{ t("misc.import") }}</el-dropdown-item>
-                            <el-dropdown-item command="exportJson">{{ t("artPage.exportMona") }}</el-dropdown-item>
-                            <el-dropdown-item command="exportShare">{{ isNative ? '保存分享文件' : t("artPage.shareLink") }}</el-dropdown-item>
-                        </template>
-                        <el-dropdown-item command="unlockAll" :divided="narrowArt">{{ t("artPage.unlockAll") }}</el-dropdown-item>
-                        <el-dropdown-item command="recommend">{{ t("misc.recommend") }}</el-dropdown-item>
-                        <el-dropdown-item command="deleteAll" divided class="art-danger">{{ t("misc.clear") }}</el-dropdown-item>
-                    </el-dropdown-menu></template>
-                </el-dropdown>
-                <button type="button" class="art-add" data-tour="artifacts.add" @click="handleClickAddArtifact">＋ 新增圣遗物</button>
-            </div>
+                    <UiHoverPreview as="nav" target="button" data-tour="artifacts.slots" class="art-slots" aria-label="部位">
+                        <UiButton v-for="tab in slotTabs" :key="tab.name" :aria-pressed="activeName === tab.name"
+                            @click="activeName = tab.name">
+                            <img v-if="tab.icon" :src="tab.icon" alt="" />
+                            <b>{{ tab.label }}</b>
+                            <small>{{ tab.count }}</small>
+                        </UiButton>
+                    </UiHoverPreview>
 
-            <nav data-tour="artifacts.slots" class="art-slots" aria-label="部位">
-                <button v-for="tab in slotTabs" :key="tab.name" type="button" :aria-pressed="activeName === tab.name" @click="activeName = tab.name">
-                    <img v-if="tab.icon" :src="tab.icon" alt="" />
-                    <b>{{ tab.label }}</b>
-                    <small>{{ tab.count }}</small>
-                </button>
-            </nav>
-
-            <div class="art-filters">
-                <div class="art-filter">
-                    <select-artifact-set v-model="filterSet" :multiple="true" :multiple-limit="1000"
-                        :placeholder="t('misc.artifactSet')"
-                    ></select-artifact-set>
+                    <div class="art-filters">
+                        <div class="art-filter">
+                            <SelectArtifactSet v-model="filterSet" shadcn multiple :multiple-limit="1000" :placeholder="t('misc.artifactSet')" />
+                        </div>
+                        <div class="art-filter">
+                            <SelectArtifactMainStat v-model="filterMainStat" :position="activeName" shadcn :include-any="false"
+                                multiple :placeholder="t('misc.mainStat')" />
+                        </div>
+                        <div class="art-filter art-score-filter">
+                            <CharacterAvatarPicker v-model="scoreCharacter" :options="scoreCharacterOptions"
+                                title="评分角色" placeholder="选择评分角色" clearable />
+                        </div>
+                        <UiPopover v-model:open="displaySettingsOpen" label="显示设置">
+                            <template #trigger><UiButton class="art-display-trigger">显示设置</UiButton></template>
+                            <div class="art-display-settings">
+                                <UiCheckbox v-model="hideFixedMainStats">花和羽毛不显示主词条</UiCheckbox>
+                                <UiCheckbox v-model="hideMiaoScore">不显示喵喵评分</UiCheckbox>
+                            </div>
+                        </UiPopover>
+                        <UiCheckbox v-model="filterGe16">{{ t('artPage.show16') }}</UiCheckbox>
+                    </div>
                 </div>
-                <div class="art-filter">
-                    <select-artifact-main-stat
-                        v-model="filterMainStat"
-                        :include-any="false"
-                        :multiple="true"
-                        :placeholder="t('misc.mainStat')"
-                    ></select-artifact-main-stat>
-                </div>
-                <div class="art-filter">
-                    <el-select v-model="scoreCharacter" filterable clearable
-                        placeholder="评分角色" aria-label="喵喵评分排序角色">
-                        <el-option v-for="name in scoreCharacterOptions" :key="name" :label="name" :value="name" />
-                    </el-select>
-                </div>
-                <el-checkbox v-model="filterGe16">{{ t("artPage.show16") }}</el-checkbox>
             </div>
-        </header>
-
-        <div v-if="pagedArtifacts.length" class="art-grid" data-tour="artifacts.grid">
-            <artifact-card v-for="{ item, score } in pagedArtifacts" :key="item.id" :item="item" :score="score" :highlight-tags="highlightTags"
-                :score-label="scoreCharacter" :grade="score === null ? undefined : getMarkClass(score)"
-                :selected="item.id === openedArtifactId" @open="openArtifact(item.id)" />
         </div>
-        <el-empty v-else class="art-empty" data-tour="artifacts.grid"></el-empty>
 
-        <div v-if="artifactToBeDisplayed.length > pageSize" class="art-pager">
-            <el-pagination v-model:current-page="page" :page-size="pageSize" :total="artifactToBeDisplayed.length"
-                layout="prev, pager, next" :pager-count="narrowArt ? 5 : 7" />
+        <Transition v-if="pagedArtifacts.length" name="artifact-page" @leave="removePreviousPage">
+            <UiHoverPreview :key="page" target="button.art-card" class="art-grid art-hover-grid" data-tour="artifacts.grid">
+                <artifact-card v-for="{ item, score } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
+                    short-recharge :hide-fixed-main-stat="hideFixedMainStats" :score="hideMiaoScore ? null : score"
+                    :score-label="scoreCharacter" :grade="hideMiaoScore || score === null ? undefined : getMarkClass(score)"
+                    :selected="item.id === openedArtifactId" @open="openArtifact(item.id)" />
+            </UiHoverPreview>
+        </Transition>
+        <div v-else class="art-empty" data-slot="empty" data-tour="artifacts.grid" role="status">
+            <i-ep-box aria-hidden="true" />
+            <p>{{ locale === 'en' ? 'No Data' : '暂无数据' }}</p>
+        </div>
+
+        <div v-if="pageCount > 1" class="art-pager">
+            <PaginationRoot v-model:page="page" :items-per-page="pageSize" :total="artifactToBeDisplayed.length"
+                :sibling-count="narrowArt ? 0 : 1" show-edges>
+                <PaginationList v-slot="{ items }" class="art-pager-list">
+                    <PaginationPrev as-child><UiButton size="small" :aria-label="locale === 'en' ? 'Previous page' : '上一页'"><i-ep-arrow-left aria-hidden="true" /></UiButton></PaginationPrev>
+                    <template v-for="(item, index) in items" :key="item.type === 'page' ? item.value : 'ellipsis-' + index">
+                        <PaginationListItem v-if="item.type === 'page'" :value="item.value" as-child>
+                            <UiButton size="small" :variant="item.value === page ? 'primary' : 'outline'">{{ item.value }}</UiButton>
+                        </PaginationListItem>
+                        <PaginationEllipsis v-else :index="index">…</PaginationEllipsis>
+                    </template>
+                    <PaginationNext as-child><UiButton size="small" :aria-label="locale === 'en' ? 'Next page' : '下一页'"><i-ep-arrow-right aria-hidden="true" /></UiButton></PaginationNext>
+                </PaginationList>
+            </PaginationRoot>
             <span>每页 {{ pageSize }} 件</span>
         </div>
+
+        <ToastProvider :duration="3000">
+            <ToastRoot v-for="notice in notices" :key="notice.id" class="art-notice" :data-tone="notice.tone"
+                :duration="notice.duration" @update:open="!$event && dismissNotice(notice.id)">
+                <ToastTitle v-if="notice.title">{{ notice.title }}</ToastTitle>
+                <ToastDescription>{{ notice.message }}</ToastDescription>
+                <ToastClose as-child><UiButton size="small" class="art-notice-close" :aria-label="locale === 'en' ? 'Close' : '关闭'"><i-ep-close aria-hidden="true" /></UiButton></ToastClose>
+            </ToastRoot>
+            <ToastViewport class="art-notices" />
+        </ToastProvider>
     </div>
 </template>
 
 <script setup lang="ts">
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
 import ArtifactScoreDialog from '@/components/display/ArtifactScoreDialog.vue'
+import CharacterAvatarPicker from '@/components/select/CharacterAvatarPicker.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiHoverPreview from '@/components/ui/UiHoverPreview.vue'
+import UiPopover from '@/components/ui/UiPopover.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
+import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
+import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
+import ArtifactPromptDialog from './ArtifactPromptDialog.vue'
 import { scoreCharacterNames, rankingContext, scoreBuild, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import characters from '@/assets/_gen_character'
+import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { scoreContextHighlights } from '@/utils/character-artifact-highlights'
-import {importWarehouseFile} from '@/import/warehouse-file'
+import { isPickerCharacter } from '@/import/character-summary.mjs'
+import {importWarehouseFile, pendingWarehouseImport} from '@/import/warehouse-file'
+import {exportGoodWarehouse} from '@/import/good'
 import {artifactImportContext} from '@/import/level-zero-match.cjs'
 import {useKumiStore} from '@/store/pinia/kumi'
 import {useMiyousheStore} from '@/store/pinia/miyoushe'
-import {positions} from '@/constants/artifact'
+import {mainStatMap, positions} from '@/constants/artifact'
 import {downloadString} from '@/utils/common'
 import {recordUsage, recordUsageUnlessCancelled} from '@/usage-stats/index.mjs'
 import {deviceIsPC} from "@/utils/device"
-import {createRepo} from "@/api/repo"
-import {type Ref, watch} from "vue"
+import {type Ref, onActivated, onBeforeUnmount, onDeactivated, onMounted, watch} from "vue"
+import {
+    PaginationRoot, PaginationList, PaginationListItem, PaginationPrev, PaginationNext, PaginationEllipsis,
+    ToastProvider, ToastRoot, ToastTitle, ToastDescription, ToastClose, ToastViewport,
+} from 'radix-vue'
 import {useRoute, useRouter} from "vue-router"
 import {useArtifactStore} from "@/store/pinia/artifact"
-import { isNative, saveText } from '@/platform/native.mjs'
+import {useAccountStore} from '@/store/pinia/account'
 import {usePresetStore} from "@/store/pinia/preset"
-import {getArtifactsRecommendation} from "@/utils/artifactRecommendation"
 import IconEpArrowDown from "~icons/ep/arrow-down"
 
 import flowerIcon from '@image/misc/flower.png';
@@ -173,23 +171,35 @@ import headIcon from '@image/misc/head.png';
 import AddArtifactDialog from './AddArtifactDialog';
 import SelectArtifactSet from '@c/select/SelectArtifactSet';
 import SelectArtifactMainStat from '@c/select/SelectArtifactMainStat';
-import ArtifactDisplay from '@c/display/ArtifactDisplay';
 import ArtifactCard from '@/components/display/ArtifactCard.vue';
 import ArtifactDetail from './ArtifactDetail.vue';
-import ArtifactScreenshotDialog from './ArtifactScreenshotDialog.vue'
 import {useScreen} from '@/composables/screen';
 import EditArtifact from './EditArtifact';
 import ImportBlock from '@c/misc/ImportBlock';
-import {type ArtifactPosition, ArtifactSetName, ArtifactStatName, IArtifactContentOnly} from "@/types/artifact"
-// import {ElLoading, ElMessage, ElMessageBox, ElNotification} from "element-plus"
-// import {ElMessage} from "element-plus"
+import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifactContentOnly} from "@/types/artifact"
 
 import {useI18n} from "@/i18n/i18n"
 
-import "element-plus/es/components/message/style/css"
 
 // i18n
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const artifactPrompt = ref<InstanceType<typeof ArtifactPromptDialog> | null>(null)
+
+type Notice = { id: number; message: string; tone: 'success' | 'error' | 'info'; title?: string; duration?: number }
+const notices = ref<Notice[]>([])
+let noticeId = 0
+
+function showNotice(message: string, tone: Notice['tone'], details?: Pick<Notice, 'title' | 'duration'>) {
+    notices.value.push({ id: ++noticeId, message, tone, ...details })
+}
+
+function dismissNotice(id: number) {
+    notices.value = notices.value.filter(notice => notice.id !== id)
+}
+
+function showError(error: unknown) {
+    showNotice(error instanceof Error ? error.message : String(error), 'error')
+}
 
 
 const tabs = [
@@ -203,8 +213,12 @@ Object.freeze(tabs);
 const activeName = ref<ArtifactPosition | 'all'>("flower")
 
 // 每页件数；切换部位或改筛选后回到第 1 页
-const pageSize = 60
+const pageSize = 20
 const page = ref(1)
+
+function removePreviousPage(_element: Element, done: () => void) {
+    done()
+}
 
 const artifactStore = useArtifactStore()
 const presetStore = usePresetStore()
@@ -238,11 +252,28 @@ const filterSet: Ref<ArtifactSetName[]> = ref([])
 const showScore = ref(false)
 const scoreArtifactId = ref(-1)
 const scoreItem = computed(() => artifactStore.artifacts.value.get(scoreArtifactId.value))
-const filterMainStat: Ref<ArtifactStatName[]> = ref([])
+const filterMainStat = ref<ArtifactMainStatName[]>([])
+watch(activeName, position => {
+    if (position === 'all') return
+    const compatible = filterMainStat.value.filter(stat => mainStatMap[position].includes(stat))
+    if (compatible.length !== filterMainStat.value.length) filterMainStat.value = compatible
+})
 const filterGe16 = ref(true)
 const scoreCharacter = ref('')
+const displaySettingsOpen = ref(false)
+const hideFixedMainStats = ref(false)
+const hideMiaoScore = ref(false)
+onDeactivated(() => { displaySettingsOpen.value = false })
 const highlightTags = computed(() => scoreCharacter.value ? scoreContextHighlights(rankingContext(scoreCharacter.value)) : undefined)
-const scoreCharacterOptions = [...scoreCharacterNames].sort((a, b) => a.localeCompare(b, 'zh-CN'))
+const scoreCharacters = Object.values(characters)
+const scoreCharactersByName = new Map(scoreCharacters.map(role => [scoreLocale[role.nameLocale], role]))
+const travelersByElement = new Map(scoreCharacters.filter(role => role.name.startsWith('Aether'))
+    .map(role => [role.element.toLowerCase(), role]))
+const scoreCharacterOptions = [...scoreCharacterNames].sort((a, b) => a.localeCompare(b, 'zh-CN')).flatMap(value => {
+    const { name, options } = rankingContext(value)
+    const role = (name === '旅行者' ? travelersByElement.get(options.elem) : scoreCharactersByName.get(name))!
+    return isPickerCharacter(role.name, value) ? [{ value, label: value, avatar: role.avatar, element: role.element, star: role.star }] : []
+})
 
 const artifactsCurrentSlot = computed(() => {
     if (activeName.value === 'all') return positions.flatMap(p => artifactStore.artifactsByPosition.value[p])
@@ -289,8 +320,34 @@ const artifactToBeDisplayed = computed(() => {
     }))
     return context ? rows.sort((a, b) => b.score! - a.score!) : rows
 })
+const pageCount = computed(() => Math.max(1, Math.ceil(artifactToBeDisplayed.value.length / pageSize)))
 const pagedArtifacts = computed(() => artifactToBeDisplayed.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 watch([activeName, filterSet, filterMainStat, filterGe16, scoreCharacter], () => { page.value = 1 }, { deep: true })
+watch(pageCount, count => {
+    page.value = Math.min(page.value, count)
+})
+
+function handlePageKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    if (event.defaultPrevented || event.repeat || event.isComposing
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const target = event.target
+    if (target instanceof Element && target.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]',
+    )) return
+
+    const nextPage = page.value + (event.key === 'ArrowLeft' ? -1 : 1)
+    if (nextPage < 1 || nextPage > pageCount.value) return
+    event.preventDefault()
+    page.value = nextPage
+}
+
+function bindPageKeyboard() { window.addEventListener('keydown', handlePageKeydown) }
+function unbindPageKeyboard() { window.removeEventListener('keydown', handlePageKeydown) }
+onMounted(bindPageKeyboard)
+onActivated(bindPageKeyboard)
+onDeactivated(unbindPageKeyboard)
+onBeforeUnmount(unbindPageKeyboard)
 
 // 点卡片打开详情，在同一窗口切换编辑。
 const openedArtifactId = ref(-1)
@@ -311,14 +368,13 @@ function startEditArtifact() {
 }
 function deleteOpenedArtifact() {
     const id = openedArtifactId.value
-    ElMessageBox.confirm(t("artPage.confirmDelete"), t("misc.hint"), {
-        confirmButtonText: t("misc.del"),
-        cancelButtonText: t("misc.cancel"),
-        type: "warning"
+    artifactPrompt.value?.confirm(t('artPage.confirmDelete'), t('misc.hint'), {
+        confirmButtonText: t('misc.del'),
+        cancelButtonText: t('misc.cancel'),
     }).then(() => {
         deleteArtifact(id)
         detailOpen.value = false
-    }).catch(() => {})
+    }, () => {})
 }
 watch(detailOpen, open => { if (!open) openedArtifactId.value = -1 })
 
@@ -326,12 +382,10 @@ watch(detailOpen, open => { if (!open) openedArtifactId.value = -1 })
 ///////////////////////////////////////////////////////////////////
 // new artifact
 const newDialogVisible = ref(false)
-const screenshotOpen = ref(false)
-function saveScreenshot(items: IArtifactContentOnly[]) {
-    if (!screenshotOpen.value) return
-    screenshotOpen.value = false
-    for (const item of items) artifactStore.addArtifact(item)
-    activeName.value = items.length === 1 ? items[0].position : 'all'
+const addButton = ref<InstanceType<typeof UiButton> | null>(null)
+
+function focusAddButton() {
+    addButton.value?.$el.focus()
 }
 
 function handleClickAddArtifact() {
@@ -347,46 +401,10 @@ function handleConfirmAddArtifact(a: IArtifactContentOnly) {
 
 
 ///////////////////////////////////////////////////////////////////
-// share
-const showOutputShareDialog = ref(false)
-const shareLink = ref("")
-
-function handleCopyShareLink() {
-    if (window.navigator) {
-        navigator.clipboard.writeText(shareLink.value)
-        ElMessage({
-            message: t("artPage.copied"),
-            type: "success"
-        })
-        showOutputShareDialog.value = false
-    }
-}
-
-function shareArtifact() {
-    if (isNative) { saveText(getArtifactString(), 'application/json', 'mona-artifacts.json').catch(e => ElMessage.error(e.message)); return }
-    ElNotification({
-        title: t("artPage.creating"),
-        message: t("artPage.createDesc"),
-        duration: 2000
-    })
-
-    const str = getArtifactString()
-    createRepo(str).then(response => {
-        // console.log(response)
-        if (response.status === 200) {
-            // console.log("success")
-            const code = response.data.code
-            // shareLink.value = `https://mona-uranai.com/artifacts?code=${code}`
-            shareLink.value = `https://mona-uranai.com/import?type=artifact&code=${code}`
-            showOutputShareDialog.value = true
-        }
-    })
-}
-
-
-///////////////////////////////////////////////////////////////////
 // import/export artifacts
 const showImportDialog = ref(false)
+const importing = ref(false)
+const selectedImportFile = ref<File | null>(null)
 const fileUploader: Ref<InstanceType<typeof ImportBlock> | null> = ref(null)
 const importDeleteUnseen = ref(false)
 const importBackupKumiDir = ref(false)
@@ -397,6 +415,7 @@ function handleImportJsonClicked() {
 
 // 首次使用弹窗用 /artifacts?import=1 直接打开文件导入
 const route = useRoute(), router = useRouter()
+const accounts = useAccountStore()
 watch(() => route.query.import, value => {
     if (value !== undefined && route.path === "/artifacts") {
         handleImportJsonClicked()
@@ -404,74 +423,68 @@ watch(() => route.query.import, value => {
     }
 }, {immediate: true})
 
-async function importJson(text: string, deleteUnseen: boolean, backupKumiDir: boolean) {
-    try {
-        const rawObj = JSON.parse(text)
-        await importWarehouseFile(rawObj, deleteUnseen, backupKumiDir, artifactImportContext(
-            presetStore.presets.value, useKumiStore().kumi.value, useMiyousheStore().data.value))
-        recordUsage('action.artifact-file-import')
-    } catch (e) {
-        if (e === 'close' || e === 'cancel') return
-        console.error('圣遗物文件导入失败', e)
-        ElMessage({
-            message: e instanceof Error ? e.message : String(e),
-            type: "error"
-        })
-    }
+async function importArtifactData(file: unknown, deleteUnseen: boolean, backupKumiDir: boolean) {
+    const result = await importWarehouseFile(file, deleteUnseen, backupKumiDir, artifactImportContext(
+        presetStore.presets.value, useKumiStore().kumi.value, useMiyousheStore().data.value), artifactPrompt.value ?? undefined)
+    if ('warning' in result && result.warning) showNotice(result.warning, 'info')
+    recordUsage('action.artifact-file-import')
 }
 
-function handleImportJson() {
-    const component = fileUploader.value;
-    if (!component) {
-        return;
+function reportImportError(error: unknown) {
+    if (error === 'close' || error === 'cancel') return
+    console.error('圣遗物文件导入失败', error)
+    showError(error)
+}
+
+async function importFromCharacterPage() {
+    const request = pendingWarehouseImport.value
+    if (!request || route.path !== '/artifacts') return
+    pendingWarehouseImport.value = null
+    if (importing.value) {
+        showNotice(t('artPage.importing'), 'info')
+        return
     }
+    importing.value = true
+    try {
+        if (request.accountId !== accounts.currentAccountId.value || request.reloadGeneration !== accounts.reloadGeneration.value) {
+            throw new Error('账号已切换，请重新导入')
+        }
+        await importArtifactData(request.file, false, false)
+    } catch (error) {
+        reportImportError(error)
+    } finally {
+        importing.value = false
+    }
+}
+onMounted(importFromCharacterPage)
+onActivated(importFromCharacterPage)
 
-    const loading = ElLoading.service({
-        lock: true,
-        text: t("artPage.importing")
-    })
+async function handleImportJson() {
+    const component = fileUploader.value
+    if (!component || importing.value) return
 
-    if (fileUploader.value) {
-        fileUploader.value
-            .getReadPromise()
-            .then((text: string) => {
-                return importJson(text, importDeleteUnseen.value, importBackupKumiDir.value)
-            })
-            .catch((e: any) => {
-                ElMessage({
-                    message: e,
-                    type: "error"
-                })
-            })
-            .finally(() => {
-                loading.close()
-                showImportDialog.value = false
-            });
+    importing.value = true
+    try {
+        const file = JSON.parse(await component.getReadPromise())
+        await importArtifactData(file, importDeleteUnseen.value, importBackupKumiDir.value)
+    } catch (error) {
+        reportImportError(error)
+    } finally {
+        importing.value = false
+        showImportDialog.value = false
     }
 }
 
 function getArtifactString(): string {
-    let temp = {
-        version: '1',
-        flower: [],
-        sand: [],
-        feather: [],
-        cup: [],
-        head: []
-    } as any
-
-    for (let position of positions) {
-        temp[position] = artifactStore.artifactsByPosition.value[position]
-    }
-
-    return JSON.stringify(temp)
+    const items = positions.flatMap(position => artifactStore.artifactsByPosition.value[position])
+    return JSON.stringify(exportGoodWarehouse(items))
 }
 
 async function handleOutputJsonClicked() {
     try {
-        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', 'artifacts_mona'), 'action.data-export')
+        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', 'mona-artifacts.good.json'), 'action.data-export')
     } catch (e) {
-        ElMessage.error(e instanceof Error ? e.message : String(e))
+        showError(e)
     }
 }
 
@@ -491,135 +504,43 @@ function handleConfirmEdit(id: number) {
 }
 
 
-///////////////////////////////////////////////////////////////////
-// artifacts recommendation
-const showArtifactRecommendation = ref(false)
-const recommendationList: Ref<[number, number][]> = ref([])
-const recommendationInCalculation = ref(false)
-
-
-function handleClickRecommendation() {
-    if (presetStore.allFlat.value.length === 0) {
-        ElMessage.error({
-            message: t("artPage.msg1")
-        })
-        return
-    }
-
-    recommendationList.value = [];
-    showArtifactRecommendation.value = true;
-
-    getArtifactsRecommendation().then(({ scores, skipped }) => {
-        if (skipped.length) ElMessage.warning(`有 ${skipped.length} 个预设不支持静态推荐评分，已跳过；可在计算器使用实际配装。${skipped.join('；')}`)
-        let temp = scores.slice(0, 50);
-        const maxValue = temp.map((item) => item[1]).reduce((p, c) => Math.max(p, c), 0);
-
-        for (let i = 0; i < temp.length; i++) {
-            temp[i][1] = maxValue > 0 ? temp[i][1] / maxValue : 0;
-        }
-
-        recommendationList.value = temp as [number, number][];
-    }).catch((error: any) => ElMessage.error(error.message || String(error)));
-}
-
-
-// commands
-function handleDropdownCommand(command: string) {
-    switch (command) {
-        case "screenshot":
-            screenshotOpen.value = true
-            break
-        case "add":
-            handleClickAddArtifact()
-            break
-        case "deleteAll":
-            ElMessageBox.confirm(
-                t("artPage.confirmClear"),
-                t("misc.hint"),
-                {
-                    confirmButtonText: t("misc.confirm"),
-                    cancelButtonText: t("misc.cancel"),
-                    type: "warning"
-                }
-            ).then(() => {
-                deleteAllArtifacts()
-            }).catch(() => {})
-            break
-        case "unlockAll":
-            unlockAllArtifacts()
-            break
-        case "recommend":
-            handleClickRecommendation()
-            break
-        case "importJson":
-            handleImportJsonClicked()
-            break
-        case "exportJson":
-            handleOutputJsonClicked()
-            break
-        case "exportShare":
-            shareArtifact()
-            break
-    }
-}
-
-function handleOutputCommand(command: string) {
-    switch (command) {
-        case "monaJson": {
-            handleOutputJsonClicked()
-            break
-        }
-        case "share": {
-            shareArtifact()
-            break
-        }
-    }
+function confirmClearArtifacts() {
+    artifactPrompt.value?.confirm(t('artPage.confirmClear'), t('misc.hint'), {
+        confirmButtonText: t('misc.confirm'),
+        cancelButtonText: t('misc.cancel'),
+    }).then(deleteAllArtifacts, () => {})
 }
 </script>
 
 <style scoped lang="scss">
-// 圣遗物页（夜空风格）：颜色读 src/styles/content-theme.css 的 --cx-* 和外框的 --sh-*
-// 和计算器一样：整页是一块内容区底色的圆角区域
 .art-page {
-    min-height: calc(100vh - 48px);
-    padding: 0 clamp(10px, 1.3vw, 18px) 18px;
-    box-sizing: border-box;
-    border-radius: var(--cx-radius);
-    background: var(--cx-ground);
-    color: var(--cx-letter);
+    padding-top: 0;
 }
 
 .art-bar {
     position: sticky;
     top: 0;
     z-index: 6;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
     margin-bottom: 6px;
     padding: 16px 0 12px;
     background: var(--cx-ground);
 }
 
-.art-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+.art-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
 }
 
-.art-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 700;
+.art-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .art-count {
     color: var(--cx-dim);
-}
-
-.art-spacer {
-    flex: 1;
 }
 
 .art-btn {
@@ -630,7 +551,7 @@ function handleOutputCommand(command: string) {
     padding: 0 16px;
     border: 0;
     border-radius: 10px;
-    background: var(--cx-card);
+    background: var(--cx-step);
     color: var(--cx-letter);
     font: inherit;
     cursor: pointer;
@@ -671,7 +592,7 @@ function handleOutputCommand(command: string) {
         padding: 0 14px;
         border: 0;
         border-radius: 999px;
-        background: var(--cx-card);
+        background: var(--cx-step);
         color: var(--cx-dim);
         font: inherit;
         cursor: pointer;
@@ -723,8 +644,18 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
     width: 200px;
 }
 
-.art-filter :deep(.el-select) {
+.art-score-filter :deep(.character-picker-controls) {
     width: 100%;
+}
+
+.art-score-filter :deep(.character-picker-controls > .ui-button),
+.art-filters :deep(.art-display-trigger) {
+    min-height: 40px;
+}
+
+.art-display-settings {
+    display: grid;
+    gap: 10px;
 }
 
 .art-grid {
@@ -733,10 +664,31 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
     gap: 14px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .artifact-page-enter-active { transition: opacity 160ms ease-out, transform 160ms ease-out; }
+    .artifact-page-enter-from { opacity: 0; transform: translateY(6px); }
+}
+
 // 空状态和上方筛选栏拉开距离
 .art-empty {
+    display: grid;
+    justify-items: center;
     margin-top: 28px;
+    padding: 40px 0;
+    color: var(--cx-dim);
 }
+.art-empty svg { width: 78px; height: 78px; color: var(--cx-step-2); }
+.art-import-options { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.art-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.art-danger { color: var(--cx-up); }
+.art-pager-list { display: flex; align-items: center; gap: 4px; }
+.art-pager-list button { min-width: 32px; }
+.art-notices { position: fixed; z-index: 9999; top: 14px; right: 14px; width: min(360px, calc(100vw - 28px)); display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.art-notice { position: relative; padding: 12px 48px 12px 14px; border: 1px solid var(--cx-step-2); border-radius: 10px; background: var(--cx-card); color: var(--cx-letter); box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.art-notice[data-tone="error"] { border-inline-start: 3px solid var(--cx-up); }
+.art-notice[data-tone="success"] { border-inline-start: 3px solid var(--cx-green, var(--cx-gold)); }
+.art-notice-close { position: absolute; top: 6px; right: 6px; }
+
 
 .art-pager {
     display: flex;
@@ -756,17 +708,43 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 }
 
 @media (max-width: 767px) {
-    .art-bar {
+    .art-bar,
+    .art-bar > .cx-panel,
+    .art-controls {
+        display: contents;
+    }
+
+    .art-heading {
+        margin-top: 12px;
+        border: 1px solid var(--cx-step-2);
+    }
+
+    .art-actions,
+    .art-slots,
+    .art-filters {
+        padding: 6px var(--cx-panel-padding);
+        border-inline: 1px solid var(--cx-step-2);
+        background: var(--cx-card);
+    }
+
+    .art-actions {
+        padding-top: 12px;
+    }
+
+    .art-slots {
+        position: sticky;
         top: 48px;
-        padding: 12px 0 10px;
+        z-index: 6;
+    }
+
+    .art-filters {
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--cx-step-2);
+        border-radius: 0 0 16px 16px;
     }
 
     .art-wide {
-        display: none;
-    }
-
-    // 手机顶栏已显示页面标题
-    .art-title {
         display: none;
     }
 

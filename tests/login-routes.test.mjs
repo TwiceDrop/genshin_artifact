@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import vm from 'node:vm'
+import { compileScript, parse } from '@vue/compiler-sfc'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { CloudGateway } from '../server/cloud.mjs'
 import { publicAccount } from '../server/cookie.mjs'
 import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
@@ -11,6 +14,151 @@ const token = '00000000-0000-4000-8000-000000000001.synthetic-session-secret'
 const user = { id: 'synthetic-user', email: 'synthetic@example.test', username: '合成用户' }
 const session = { sessionToken: token, user, expiresAt: '2099-01-01T00:00:00Z' }
 const sessionRoutes = ['v1/auth/register', 'v1/auth/password/login']
+
+test('the login page opens Home for online and offline entry even with an old redirect URL', async () => {
+    const source = fs.readFileSync(new URL('../src/pages/LoginPage/LoginPage.vue', import.meta.url), 'utf8')
+    const script = compileScript(parse(source).descriptor, { id: 'login-routes' }).content
+        .replace(/^import .*\r?\n/gm, '').replace('export default', 'module.exports =')
+    function openPage({ configUser = null, loginUser = user, sharePath = '' } = {}) {
+        const events = []
+        let mount
+        const module = {}
+        const returnPath = ref(sharePath)
+        vm.runInNewContext(script, {
+            module, computed, ref, watch, process, isNative: false, setInterval: () => 0,
+            IconEpRight: null, StarField: null, AstrolabeDial: null, MonaPortrait: null,
+            UiAlert: null, UiButton: null, UiInput: null, UiPasswordInput: null,
+            OnlineLegalDialog: null, onDeactivated() {},
+            onMounted: fn => { mount = fn }, onBeforeUnmount() {},
+            useRoute: () => ({ name: 'login', query: { redirect: '/team-optimization?share=resume' } }),
+            useRouter: () => ({ replace: destination => events.push(destination.name ?? destination) }),
+            cloudApi: async path => ({ user: path === 'config' ? configUser : loginUser }),
+            contentShareReturnPath: returnPath,
+            chooseOffline: () => events.push('offline'), clearOfflineChoice: () => events.push('online'),
+        })
+        const page = module.exports.setup({}, { expose() {} })
+        return { events, mount, page, returnPath }
+    }
+    const offline = openPage()
+    offline.page.continueOffline()
+    assert.deepEqual(offline.events, ['offline', 'home'])
+
+    const online = openPage()
+    online.page.account.value = 'synthetic'
+    online.page.password.value = 'synthetic-password'
+    await online.page.submit()
+    assert.deepEqual(online.events, ['online', 'home'])
+
+    const legacy = openPage({ loginUser: { ...user, username: '' } })
+    legacy.page.account.value = 'synthetic'
+    legacy.page.password.value = 'synthetic-password'
+    await legacy.page.submit()
+    assert.equal(legacy.page.mode.value, 'naming')
+    legacy.page.leave()
+    assert.deepEqual(legacy.events, ['online', 'home'])
+
+    const activeSession = openPage({ configUser: user })
+    await activeSession.mount()
+    assert.deepEqual(activeSession.events, ['home'])
+
+    const sharePath = '/calculate?mode=synthetic'
+    // Keep the same LoginPage instance across ordinary and share login.
+    online.returnPath.value = sharePath
+    await online.page.submit()
+    online.returnPath.value = ''
+    online.page.continueOffline()
+    assert.deepEqual(online.events, ['online', 'home', 'online', sharePath, 'offline', 'home'])
+
+    const shareOffline = openPage({ sharePath })
+    shareOffline.page.continueOffline()
+    assert.deepEqual(shareOffline.events, ['offline', sharePath])
+})
+
+test('preset and DSL share forms keep their draft until navigation returns to the source page', async () => {
+    const source = fs.readFileSync(new URL('../src/components/share/ContentShareDialog.vue', import.meta.url), 'utf8')
+    const script = compileScript(parse(source).descriptor, { id: 'content-share-login' }).content
+        .replace(/^import .*\r?\n/gm, '').replace('export default', 'module.exports =')
+    for (const kind of ['preset', 'dsl']) {
+        const route = reactive({ name: 'calculate', fullPath: '/calculate?mode=synthetic' })
+        const sourcePath = route.fullPath
+        const draft = ref(null)
+        const returnPath = ref('')
+        const module = {}
+        const events = new EventTarget()
+        const destinations = []
+        let signedIn = false
+        let published
+        function navigate(name, fullPath) { Object.assign(route, { name, fullPath }) }
+        vm.runInNewContext(script, {
+            module, computed, ref, watch, draft, returnPath,
+            CharacterPortrait: null, characterData: {}, locale: {},
+            UiAlert: null, UiButton: null, UiCheckbox: null, UiDialog: null, UiInput: null, UiSegmentedControl: null,
+            useRoute: () => route,
+            useRouter: () => ({ push: destination => { destinations.push(destination); navigate('login', '/login') } }),
+            useAccountStore: () => ({ currentAccountId: ref(1) }),
+            onBeforeUnmount() {}, window: events, clearTimeout, setTimeout,
+            navigator: { clipboard: { writeText: async () => {} } },
+            cloudApi: async (path, method, body) => {
+                if (path === 'config') return { user: signedIn ? user : null, url: 'https://cloud.example.test' }
+                assert.equal(path, 'v1/shares')
+                assert.equal(method, 'POST')
+                published = body
+                return { status: 'active', id: 'synthetic-share' }
+            },
+        })
+        const page = module.exports.setup({}, { expose() {} })
+        draft.value = { kind, content: { title: 'Initial title' }, equipment: [{ slot: 'Flower' }], requestId: 'synthetic', shadcn: true }
+        page.title.value = 'Edited title'
+        page.term.value = '7'
+        page.withGear.value = kind === 'preset'
+        await page.publish()
+        assert.equal(page.visible.value, false)
+
+        signedIn = true
+        events.dispatchEvent(new Event('mona-cloud-context-change'))
+        navigate('calculate', sourcePath)
+        await nextTick()
+        assert.equal(page.visible.value, true)
+        assert.equal(returnPath.value, '')
+        assert.deepEqual(JSON.parse(JSON.stringify(destinations)), [{ name: 'login' }])
+        assert.equal(page.title.value, 'Edited title')
+        assert.equal(page.term.value, '7')
+        assert.equal(page.withGear.value, kind === 'preset')
+        await page.publish()
+        assert.equal(published.content.title, 'Edited title')
+        assert.equal(published.days, 7)
+        if (kind === 'preset') assert.deepEqual(published.content.equipment, draft.value.equipment)
+
+        signedIn = false
+        draft.value = { kind, content: { title: 'Abandoned' }, requestId: 'abandoned' }
+        await page.publish()
+        assert.equal(returnPath.value, sourcePath)
+        navigate('home', '/')
+        await nextTick()
+        assert.equal(returnPath.value, '')
+        assert.equal(draft.value, null)
+    }
+})
+
+test('the team axis share dialog waits for a signed-in session when returning from login', async () => {
+    const source = fs.readFileSync(new URL('../src/pages/TeamOptimizationPage/axis-sharing.mjs', import.meta.url), 'utf8')
+        .replace(/^import .*\r?\n/gm, '').replace(/^export /gm, '')
+    let signedIn = false
+    const useAxisSharing = vm.runInNewContext(source + '\nuseAxisSharing', {
+        computed, ref, onBeforeUnmount() {}, window: new EventTarget(),
+        cloudApi: async () => ({ user: signedIn ? user : null }),
+    })
+    const share = useAxisSharing({ entry: ref(null) })
+    const offline = share.show({ returning: true })
+    assert.equal(share.open.value, false)
+    await offline
+    assert.equal(share.open.value, false)
+
+    signedIn = true
+    await share.show({ returning: true })
+    assert.equal(share.open.value, true)
+    assert.equal(share.verified.value, true)
+})
 
 function memoryStore(initial) {
     let value = initial

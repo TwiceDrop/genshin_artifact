@@ -7,7 +7,7 @@ import {isAutomaticPatchEnabled, patchChannelAvailable} from './patch-update.mjs
 export const activePatch = ref(null)   // 这次运行正在生效的补丁号，没有补丁时是 null
 let snapshot = {unavailable: '还没有读取'}
 
-export async function refreshPatchInfo({fetchImpl = globalThis.fetch, version = process.env.MONA_VERSION, native = isNative} = {}) {
+export async function refreshPatchInfo({fetchImpl = globalThis.fetch, version = process.env.MONA_UPDATE_VERSION, native = isNative} = {}) {
     if (native) { activePatch.value = null; return snapshot = {unavailable: 'Android 暂不支持内容补丁'} }
     try {
         const response = await fetchImpl('/api/patch/info?version=' + encodeURIComponent(version || ''), {headers: {'x-mona-local': '1'}, cache: 'no-store'})

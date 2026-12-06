@@ -47,18 +47,6 @@ const items = [
                 icon: IconFa6BrandsGithub
             }
         ]
-    },
-    {
-        name: "yas",
-        description: "当前维护的 Yet Another Scanner（YAS）圣遗物扫描器",
-        buttons: [
-            {
-                label: "项目地址",
-                primary: true,
-                link: "https://github.com/1803233552/yas",
-                icon: IconFa6BrandsGithub
-            }
-        ]
     }
 ]
 

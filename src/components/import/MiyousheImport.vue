@@ -2,12 +2,14 @@
     <section class="mys-import">
         <p v-if="error && !panelOpen" role="alert" class="mys-error">{{ error }}</p>
         <section class="mys-card mys-characters" aria-label="已保存的角色">
-            <miyoushe-character-picker roster :disabled="busy">
-                <template #actions="{ openManual }">
+            <miyoushe-character-picker roster :disabled="busy" :return-manual-focus="focusAddTrigger">
+                <template #heading-actions>
                     <PageGuideButton guide-id="detail-import" />
+                </template>
+                <template #actions="{ openManual }">
                     <UiDropdownMenu content-class="character-add-menu">
                         <template #trigger>
-                            <UiButton ref="addTrigger" data-tour="uid.import-entry" class="mys-add" aria-label="添加角色">
+                            <UiButton ref="addTrigger" data-tour="uid.import-entry" variant="primary" class="mys-add" aria-label="添加角色">
                                 <i-ep-plus /><span>添加角色</span><i-ep-arrow-down />
                             </UiButton>
                         </template>
@@ -24,7 +26,7 @@
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openScreenshot" :disabled="busy">
                             <span class="add-source-icon"><i-ep-picture /></span>
-                            <span class="add-source-label">识图导入<small>米游社原神战绩分享图</small></span>
+                            <span class="add-source-label">识图导入<small>米游社 / HoYoLAB 原神战绩分享图</small></span>
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openAction('file')" :disabled="busy">
                             <span class="add-source-icon"><i-ep-folder-opened /></span>
@@ -41,7 +43,18 @@
                 </template>
             </miyoushe-character-picker>
         </section>
+        <ArtifactPromptDialog ref="importPrompt" width="min(420px, calc(100vw - 32px))" />
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="restore" />
+        <UiDialog v-if="artifactImport" :model-value="true" title="导入圣遗物" :return-focus="focusAddTrigger"
+            width="min(420px, 94vw)" @update:model-value="!$event && (artifactImport = null)">
+            <p>当前导入的文件为圣遗物，是否导入到圣遗物页面？</p>
+            <template #footer>
+                <div class="warehouse-import-actions">
+                    <UiButton @click="artifactImport = null">取消</UiButton>
+                    <UiButton variant="primary" @click="confirmWarehouseImport">确认</UiButton>
+                </div>
+            </template>
+        </UiDialog>
         <input ref="screenshotInput" type="file" multiple accept="image/*" hidden @change="reviewScreenshots" />
         <RosterScreenshotDialog v-if="screenshotFiles.length" :files="screenshotFiles" :save="saveScreenshot"
             :return-focus="focusAddTrigger" @close="screenshotFiles=[]" />
@@ -89,7 +102,7 @@
                 <p v-if="webLoginPending" class="mys-pending">请在 HoYoLAB 官方窗口完成登录。<UiButton size="small" @click="cancelLogin">取消登录</UiButton></p>
             </section>
             <div v-if="panel === panels.cookie" class="mys-manual">
-                <select v-model="loginPlatform" aria-label="Cookie 平台"><option value="miyoushe">米游社</option><option value="hoyolab">HoYoLAB</option></select>
+                <UiSelect v-model="loginPlatform" label="Cookie 平台" :options="platformOptions" />
                 <input v-model="manualCookie" type="password" autocomplete="off" placeholder="粘贴完整 Cookie（支持 v1 / v2）" aria-label="完整 Cookie" />
                 <UiButton :loading="busy" :disabled="!manualCookie.trim() || webLoginPending" @click="addCookie">验证并保存 Cookie</UiButton>
             </div>
@@ -118,13 +131,17 @@
 </template>
 <script setup>
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, nextTick, onMounted, onDeactivated, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
 import QRCode from 'qrcode'
 import { restoreCharacterFile } from '@/import/restore-character-file.mjs'
+import { pendingWarehouseImport } from '@/import/warehouse-file'
 import { exportAllPresets } from '@/utils/export-presets'
 import CharacterImportResult from './CharacterImportResult.vue'
 import MiyousheVerification from './MiyousheVerification.vue'
@@ -153,22 +170,25 @@ import { undoImportRecord } from '@/import/import-history.mjs'
 import { useKumiStore } from '@/store/pinia/kumi'
 import { useArtifactStore } from '@/store/pinia/artifact'
 import { usePresetStore } from '@/store/pinia/preset'
-const store = useMiyousheStore(), accounts = useAccountStore()
+const store = useMiyousheStore(), accounts = useAccountStore(), route = useRoute(), router = useRouter()
 const error = ref(''), busy = ref(false), loggedIn = ref(false), qrImage = ref(''), qrStatus = ref('等待扫码'), secondsLeft = ref(120)
 const roles = ref([]), selectedUid = ref(''), result = ref(null), progress = ref({ completed: 0, total: 0 }), fileInput = ref(null)
+const artifactImport = shallowRef(null)
 const savedAccounts = ref([]), activeId = ref(''), manualCookie = ref('')
 const loginPlatform = ref('miyoushe'), webLoginPending = ref(false)
 const platformName = platform => platform === 'hoyolab' ? 'HoYoLAB' : '米游社'
+const platformOptions = ['miyoushe', 'hoyolab'].map(value => ({ value, label: platformName(value) }))
 const panels = { cookie: 'Cookie 导入', account: 'Cookie 账号管理', enka: 'UID 导入（Enka 展柜）', records: '导入记录' }
 const panel = ref(''), panelOpen = ref(false), addTrigger = ref(null)
 const bindingCookie = ref(false)
+const importPrompt = ref(null)
 function focusAddTrigger() { addTrigger.value?.$el.focus() }
 const screenshotInput=ref(null), screenshotFiles=ref([])
 let screenshotSession
 function openScreenshot() {
     screenshotSession=uidImportSession(accounts.currentAccountId.value, () => {
         if (disposed) throw new Error('角色页已关闭')
-    })
+    }, importPrompt.value)
     screenshotInput.value.click()
 }
 function reviewScreenshots(event) {
@@ -345,15 +365,17 @@ async function login(platform = 'miyoushe') {
 async function save(snapshot, accountId, source = snapshot.source === 'hoyolab' ? 'HoYoLAB 同步' : '米游社同步', preserveEquipped = false) {
     const run = generation
     if (panel.value === panels.enka || panel.value === panels.account) panelOpen.value = false
-    result.value = await saveGameSnapshot(snapshot, accountId, source, () => {
+    const checkActive = () => {
         if (disposed || run !== generation || accounts.currentAccountId.value !== accountId) throw new Error('同步已取消或莫娜账号已切换，数据未写入')
-    }, preserveEquipped)
+    }
+    const session = uidImportSession(accountId, checkActive, importPrompt.value)
+    result.value = await saveGameSnapshot(snapshot, source, session, preserveEquipped)
 }
 async function bindCookieUid(accountId, run) {
     try {
         const uid = await bindCookieRole(roles.value, accountId, () => {
             if (disposed || run !== generation) throw new Error('登录已取消')
-        }, () => { bindingCookie.value = true })
+        }, () => { bindingCookie.value = true }, importPrompt.value)
         if (uid) selectedUid.value = uid
     } catch (e) { if (!cancelledImport(e)) throw e }
     finally { bindingCookie.value = false }
@@ -419,15 +441,38 @@ async function finishVerification(result) {
 }
 async function restore(event) {
     const file = event.target.files?.[0], accountId = accounts.currentAccountId.value, run = generation
-    if (!file) return
+    event.target.value = ''
+    if (!file || busy.value) return
+    const reloadGeneration = accounts.reloadGeneration.value
     busy.value = true; error.value = ''; result.value = null
     try {
         const imported = await restoreCharacterFile(file, accountId, expected => {
             if (disposed || run !== generation || accounts.currentAccountId.value !== expected) throw new Error('账号已切换，请重新导入')
-        })
-        if (imported) result.value = imported
+        }, importPrompt.value)
+        if (imported?.warehouseFile) {
+            if (route.path === '/uid-data') artifactImport.value = { file: imported.warehouseFile, accountId, reloadGeneration }
+        } else if (imported) result.value = imported
     } catch (e) { error.value = e.message }
-    finally { busy.value = false; event.target.value = '' }
+    finally { busy.value = false }
+}
+async function confirmWarehouseImport() {
+    const request = artifactImport.value
+    artifactImport.value = null
+    if (!request) return
+    try {
+        await nextTick()
+        if (request.accountId !== accounts.currentAccountId.value || request.reloadGeneration !== accounts.reloadGeneration.value) {
+            throw new Error('账号已切换，请重新导入')
+        }
+        pendingWarehouseImport.value = request
+        const failure = await router.push('/artifacts')
+        if (failure) throw failure
+        await nextTick()
+    } catch (e) {
+        error.value = e.message
+    } finally {
+        if (pendingWarehouseImport.value === request) pendingWarehouseImport.value = null
+    }
 }
 function onCloudCookieImported({ detail: { accounts, account, uid } }) {
     generation++
@@ -452,6 +497,7 @@ onMounted(async () => {
     } catch (e) { if (!disposed) error.value = e.message }
     finally { if (!disposed) busy.value = false }
 })
+onDeactivated(() => { artifactImport.value = null })
 onBeforeUnmount(() => {
     window.removeEventListener('mona-cloud-cookie-imported', onCloudCookieImported)
     disposed = true; generation++; stopTimers(); manualCookie.value = ''; verification.value = null
@@ -460,7 +506,7 @@ onBeforeUnmount(() => {
 </script>
 <style scoped>
 .mys-import { display: grid; gap: 14px; color: var(--cx-letter); }
-.mys-add.ui-button { display: grid; grid-template-columns: 14px auto 14px; align-items: center; justify-content: center; gap: 5px; border-radius: 999px; color: var(--cx-gold); border: 1px dashed currentColor; }
+.warehouse-import-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .mys-add svg { width: 14px; height: 14px; }
 .mys-account, .mys-records { display: grid; gap: 12px; }
 .mys-characters { min-width: 0; }
@@ -468,7 +514,7 @@ onBeforeUnmount(() => {
 .mys-section-title h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .mys-section-title > span { color: var(--cx-dim); font-size: 13px; }
 .mys-error { margin: 0 0 10px; padding: 10px; color: var(--cx-up); background: var(--cx-step); border-radius: 7px; }
-.mys-manual input, .mys-manual select, .mys-actions select { min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--cx-step-2); border-radius: 7px; background: var(--cx-step); color: var(--cx-letter); font: inherit; font-size: 14px; }
+.mys-manual input, .mys-actions select { min-width: 0; min-height: 36px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--cx-step-2); border-radius: 7px; background: var(--cx-step); color: var(--cx-letter); font: inherit; font-size: 14px; }
 .mys-account progress { width: 100%; accent-color: var(--cx-gold); }
 
 /* 账号 */
@@ -487,7 +533,7 @@ onBeforeUnmount(() => {
 .mys-actions select { flex: 1 1 200px; }
 .mys-pending { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--cx-dim); font-size: 13px; }
 .mys-manual { display: flex; flex-wrap: wrap; gap: 8px; }
-.mys-manual select { width: 120px; }
+.mys-manual :deep([data-slot="select-trigger"]) { width: 120px; min-height: 36px; }
 .mys-manual input { flex: 1 1 200px; }
 .mys-result { margin: 0; color: var(--cx-down); font-size: 13px; line-height: 1.6; }
 .mys-warnings { margin: 0; padding-left: 18px; color: var(--cx-gold) !important; font-size: 12px; line-height: 1.7; max-height: 150px; overflow: auto; }

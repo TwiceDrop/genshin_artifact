@@ -56,8 +56,12 @@ import SidebarMenuButton from "@/components/ui/sidebar/SidebarMenuButton.vue"
 import {openHub} from "@/onboarding/controller.mjs"
 import IconEpQuestionFilled from "~icons/ep/question-filled"
 import IconEpHouse from "~icons/ep/house"
+import IconEpDocument from "~icons/ep/document"
+import IconEpDocumentChecked from "~icons/ep/document-checked"
 import {useFeatureLinks} from "./useFeatureLinks"
 import IconEpDownload from "~icons/ep/download"
+import IconEpChatLineSquare from "~icons/ep/chat-line-square"
+import {feedbackAvailable} from "@/feedback/index.mjs"
 import IconEpUser from "~icons/ep/user"
 import IconEpSetting from "~icons/ep/setting"
 import IconEpAvatar from "~icons/ep/avatar"
@@ -92,14 +96,19 @@ const groups = computed(() => [
     ] },
     { key: "repo", title: t("nav.repo"), items: [
         features.value.artifacts, features.value.kumi,
+        { path: "/dsl-management", label: t("nav.dslManagement"), icon: IconEpDocument },
     ] },
     { key: "other", title: t("nav.other"), items: [
         { path: "/help/export-tools", label: t("nav.exportTool"), icon: IconEpDownload },
+        ...(feedbackAvailable ? [{ path: "/feedback", label: "反馈", icon: IconEpChatLineSquare }] : []),
+    ] },
+    { key: "about", title: t("nav.about"), items: [
+        { path: "/copyright", label: t("nav.copyrightNotice"), icon: IconEpDocumentChecked },
     ] },
 ])
 
 const accountItems = computed(() => [
-    { path: '/online-account', to: onlineUser.user ? '/online-account' : '/login?redirect=/online-account',
+    { path: '/online-account', to: onlineUser.user ? '/online-account' : '/login',
         label: onlineUser.user ? onlineUser.user.username || onlineUser.user.email : '点击登录',
         icon: IconEpAvatar, avatar: onlineUser.user && avatarUrl(onlineUser.user.avatar) },
     { path: '/account', label: t('nav.account') + ' / ' + currentAccountName.value, icon: IconEpUser },

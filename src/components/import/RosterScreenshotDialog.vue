@@ -73,7 +73,7 @@ import locale from '@/i18n/generated/zh-cn.json'
 import { artifactTags } from '@/constants/artifact'
 import { slotLabels } from '@/import/artifact-screenshot.mjs'
 import { readArtifactScreenshot } from '@/import/local-artifact-ocr'
-import { readRoleHeader } from '@/import/miyoushe-role-share'
+import { readRoleHeader } from '@/import/battle-record-role-share'
 import { compareRolePanel, reviewedRole, rosterChoices, promotionLevels } from '@/import/roster-screenshot'
 
 const props = defineProps({files:{type:Array, required:true}, save:Function, returnFocus:Function})
@@ -105,9 +105,9 @@ async function recognizeFiles(files) {
             const row=rows.value[index]
             row.status='正在识别…'
             try {
-                const result=await readArtifactScreenshot(file,job.signal,sets,locale,artifactTags, async (canvas,worker,signal)=>{
+                const result=await readArtifactScreenshot(file,job.signal,sets,locale,artifactTags, async (canvas,worker,signal,layout)=>{
                     row.aspect=canvas.height/canvas.width
-                    return readRoleHeader(canvas,worker,signal,{characters,weapons,locale,rosterChoices})
+                    return readRoleHeader(canvas,worker,signal,{characters,weapons,locale,rosterChoices},layout)
                 }, candidate => panelCheck(candidate).differences === 0)
                 if(job.signal.aborted) return
                 if (!result.drafts.length && !(result.role.uid && result.role.character)) throw new Error('未识别到原神战绩角色或圣遗物，请核对原图。')
@@ -164,5 +164,5 @@ select,input:not([type=file]):not([type=checkbox]) {width:100%;box-sizing:border
 img,svg {display:block;width:100%} svg {max-height:220px;margin:8px 0}
 dl {display:grid;grid-template-columns:auto 1fr;gap:4px 12px} dd {margin:0;overflow-wrap:anywhere} table {width:100%;border-collapse:collapse;font-size:13px}
 td,th {padding:5px;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--cx-step-2)} th:first-child {text-align:left}
-.different td,[role=alert] {color:var(--el-color-danger)} button+button {margin-left:8px}
+.different td,[role=alert] {color:var(--cx-up)} button+button {margin-left:8px}
 </style>

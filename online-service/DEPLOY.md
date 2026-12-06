@@ -31,6 +31,8 @@ API 的 `TRUST_PROXY=true` 仅用于本包的单层 Caddy 入口；Caddy 用连�
 
 客户端“在线账号”填写 `https://你的域名`，注册或登录后可上传加密后的 Cookie。服务器按「用户 + 平台 + 游戏账号 UID」保存密文，明文只有平台和 UID；忘记解密密码时云端 Cookie 无法找回，只能重新上传。删除云端 Cookie 不清理客户端原库存。
 
+客户端通过 `GET /v1/legal` 一次读取用户协议和隐私政策，并在本机缓存 72 小时。使用现有手法管理口令打开 `/admin/dsl`，在侧栏进入「协议管理」即可编辑和保存两份正文。正文随数据库备份，客户端在缓存到期后再次打开时读取新版本。
+
 ## 配置
 
 | 项目 | 配置位置／意义 |
@@ -53,6 +55,41 @@ API 的 `TRUST_PROXY=true` 仅用于本包的单层 Caddy 入口；Caddy 用连�
 客户端匿名上报每天用过哪些功能，接口是 `POST /v1/usage-stats`，不需要登录。库里只有匿名安装 ID、功能 ID、平台、版本和日期，不保存 IP；限流计数只在 API 进程内存里，重启后清零。按天的明细保留 400 天，由 maintenance 自动删除；累计人数另存，不随明细删除。单人配装和四人轴计算的记录还带角色 ID，只接受部署包里 `server/usage-stats-characters.mjs` 名单中的角色。
 
 打开 `https://你的域名/admin/stats`，输入 `secrets/usage_stats_admin_token` 的内容即可查看。口令只保存在当前浏览器标签页。更换口令：改写该文件后执行 `docker compose up -d api`。从旧版本升级时，先重新运行一次初始化脚本补出这个文件，并按上面的命令设好权限。
+
+## 问题反馈
+
+客户端提交接口是 `POST /v1/feedback`，不需要登录，同一来源 IP 每小时最多 10 次（只在 API 进程内存里计数，重启清零）。后台页面是 `https://你的域名/admin/feedback`，口令和使用统计相同（`secrets/usage_stats_admin_token`），两页顶部可以互相切换。规格见 `docs/specs/feedback/spec.md`。
+
+库里存玩家填写的文字、联系方式、软件版本、平台、补丁号和附件，不存 IP、UID 或账号。Debug 导出包里有玩家的圣遗物数据。反馈标成「已解决」或「忽略」满 90 天后，maintenance 删除附件，文字保留到在后台删除为止。
+
+附件直接存在 PostgreSQL 里，`backups/*.dump` 也会带上，备份体积随附件增长；已经备份出去的附件不受 90 天删除影响，按备份的保留期限处理。单次提交的请求体最大 36 MB；API 接收一个请求最长 120 秒（和客户端超时一致）。
+
+另有两个全局上限（`src/feedback.mjs` 的 `FEEDBACK_CAPACITY`）：超过 64 KB 的提交（带附件的）同时最多接收 2 个、每个 IP 1 个，超出返回 503"提交的人太多，请稍后再试"，纯文字提交不受影响；库里附件总量最多 2 GB，超出后带附件的提交返回 503"附件空间已满，请去掉附件后再提交"，只带文字的仍然收。腾空间的办法是在后台结案（90 天后删附件）或直接删除反馈。服务器磁盘装不下 2 GB 附件加备份时，先改小这个值再部署。
+
+### 首次启用
+
+1. 按"更新与排查"升级服务：备份、解压新部署包、复制 `.env` 和 `secrets/`、构建、迁移（`014_feedback.sql` 新建两张表）、启动。没有新的 secret 和环境变量。
+2. 服务前面如果还有 Nginx 等反代，放行 `/v1/feedback`、`/v1/admin/feedback` 和 `/admin/`，请求体上限至少 36 MB（Nginx 是 `client_max_body_size 36m;`）。仓库自带的 Caddyfile 不用改。
+3. 验证接口（不写入数据）。应返回 400，提示"问题类型不正确"：
+
+```bash
+curl -s -X POST https://api.example.com/v1/feedback -H 'Content-Type: application/json' -d '{}'
+```
+
+4. 浏览器打开 `https://api.example.com/admin/feedback`，输入口令，能看到空列表。
+5. 服务端确认可用后，在 `.env.development.yaml` 里把 `MONA_FEEDBACK_URL` 填成服务根地址，再按 `docs/dev/release-checklist.md` 构建客户端。留空时应用里没有反馈入口。
+
+使用统计新增了 `page.feedback` 和 `action.feedback-submit`，所以服务端要先于客户端部署，否则新客户端的统计上报会被整批拒绝。
+
+### 本机试用
+
+不需要 PostgreSQL 和邮件配置，数据在内存里，退出即清空：
+
+```bash
+cd online-service && npm ci && node scripts/local-preview.mjs
+```
+
+打开 `http://127.0.0.1:18095/admin/feedback`，口令 `local-preview`。要让开发版应用提交到这里，把 `MONA_FEEDBACK_URL` 和 `MONA_USAGE_STATS_URL` 临时填成 `http://127.0.0.1:18095`，不要提交这个改动。
 
 ## 备份与恢复
 
@@ -99,3 +136,13 @@ curl --fail http://127.0.0.1:18080/healthz
 - [文件型 secret 的权限行为](https://docs.docker.com/reference/compose-file/services/#secrets)
 - [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)
 - [Caddy 反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+
+## MONA-DSL 在线分发
+
+在服务部署的 `.env` 中配置独立的随机 `DSL_ADMIN_TOKEN`，重启服务后通过 HTTPS 打开 `/admin/dsl`。直接启动 Node 服务时也可使用 `DSL_ADMIN_TOKEN_FILE`。口令留空时，管理员接口关闭。
+
+在客户端「DSL管理」导出 `.mona-dsl.json`，到管理端选同一角色，添加或替换手法。核对列表和源码后发布该角色的整组手法。删除先进入草稿，发布后生效。管理端用版本号防止覆盖另一位管理员先发布的改动。
+
+玩家在「DSL管理」选择角色并点击「在线更新」，使用客户端已配置的在线服务地址。已下载的在线手法保存在该本地账户，可离线从配装目标中使用。每次同步只替换同一角色、同一服务的在线手法。
+
+在 `/admin/dsl` 解锁后，在侧栏进入「四人轴下发」，上传多人优化导出的 `.mona-axis.json`，填写描述并发布。可替换文件、修改描述或下架。客户端公开目录为 `GET /v1/axis-catalog`，选择后单独读取并导入该轴。目录数据随数据库备份。

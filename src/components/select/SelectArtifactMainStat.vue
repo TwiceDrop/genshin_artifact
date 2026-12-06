@@ -1,25 +1,15 @@
 <template>
-    <el-select
-        :model-value="props.modelValue"
-        @update:modelValue="emits('update:modelValue', $event)"
-        :multiple="props.multiple"
-        :placeholder="props.placeholder"
-    >
-        <el-option
-            v-if="props.includeAny"
-            :label="t('misc.any')"
-            value="any"
-        ></el-option>
-        <el-option
-            v-for="item in tagList"
-            :key="item.name"
-            :label="item.title"
-            :value="item.name"
-        ></el-option>
-    </el-select>
+    <UiMultiSelect v-if="props.multiple" :model-value="props.modelValue as ArtifactMainStatName[]"
+        :options="uiOptions" :label="props.placeholder" @update:model-value="emits('update:modelValue', $event as ArtifactMainStatName[])" />
+    <UiSelect v-else :model-value="(props.modelValue as ArtifactMainStatName | null) ?? undefined"
+        :options="uiOptions" :label="props.placeholder" :placeholder="props.placeholder"
+        @update:model-value="emits('update:modelValue', $event as ArtifactMainStatName | 'any')" />
+
 </template>
 
 <script setup lang="ts">
+import UiMultiSelect from '@/components/ui/UiMultiSelect.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import { computed } from "vue"
 import { artifactTags, mainStatMap } from "@const/artifact"
 import type {ArtifactMainStatName, ArtifactPosition} from "@/types/artifact"
@@ -37,7 +27,8 @@ interface Props {
     modelValue: ModelValue,
     includeAny?: boolean,
     multiple?: boolean,
-    position?: ArtifactPosition | null,
+    shadcn?: boolean,
+    position?: ArtifactPosition | 'all' | null,
     placeholder?: string
 }
 
@@ -49,28 +40,18 @@ const props = withDefaults(defineProps<Props>(), {
     placeholder: "Select"
 })
 
-const tagList = computed(() => {
-    let list = []
-    if (!props.position) {
-        for (let name in artifactTags) {
-            list.push({
-                name,
-                // title: artifactTags[name].chs
-                title: t("stat", name)
-            })
-        }
-    } else {
-        for (let name of mainStatMap[props.position]) {
-            list.push({
-                name,
-                // title: artifactTags[name].chs
-                title: t("stat", name)
-            })
-        }
-    }
-
-    return list
-})
-
 const { t } = useI18n()
+const statNames = Object.keys(artifactTags)
+const allMainStats = new Set<string>(Object.values(mainStatMap).flat())
+const tagList = computed(() => {
+    const { position } = props
+    const names = position === 'all'
+        ? statNames.filter(name => allMainStats.has(name))
+        : position ? mainStatMap[position] : statNames
+    return names.map(name => ({ name, title: t('stat', name) }))
+})
+const uiOptions = computed(() => [
+    ...(props.includeAny ? [{ value: 'any', label: t('misc.any') }] : []),
+    ...tagList.value.map(item => ({ value: item.name, label: item.title })),
+])
 </script>

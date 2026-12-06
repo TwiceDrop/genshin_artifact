@@ -12,5 +12,5 @@ const compileTeamDpsModel=vm.runInNewContext(modelSource+'\ncompileTeamDpsModel'
 const original=workerData.original?await import(workerData.original):null;
 const file=workerData.scorer?'team_dps_score.js':'team_dps.js',source=fs.readFileSync(new URL('../../src/workers/'+file,import.meta.url),'utf8').replace(/^import .*$/mg,'').replace("import('../wasm/team-dps-native-api.mjs')",'Promise.resolve(api)');
 const self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
-vm.runInNewContext(source,{self,api,optimizeTeamDpsParallel:original?.optimizeTeamDpsParallel??optimizeTeamDpsParallel,evaluateTeamDps,createTeamDpsEvaluator,prepareTeamDpsPlan,compileTeamDpsModel,createTeamDpsComputation,createTeamDpsScorePool,performance,Promise,Map,Error,DOMException});
+vm.runInNewContext(source,{self,api,optimizeTeamDpsParallel:original?.optimizeTeamDpsParallel??optimizeTeamDpsParallel,evaluateTeamDps,createTeamDpsEvaluator,prepareTeamDpsPlan,compileTeamDpsModel,createTeamDpsComputation,createTeamDpsScorePool,performance,Promise,Map,Error,DOMException,AbortController});
 parentPort.on('message',data=>self.onmessage({data}));

@@ -11,7 +11,8 @@ import {computed} from "vue"
 import {artifactsData} from "@/assets/artifacts"
 import type {IArtifact} from "@/types/artifact"
 
-const props = withDefaults(defineProps<{ item: IArtifact, size?: number, src?: string }>(), { size: 58 })
+type ArtifactIconItem = Pick<IArtifact, 'setName' | 'position' | 'star' | 'level'>
+const props = withDefaults(defineProps<{ item: ArtifactIconItem, size?: number, src?: string }>(), { size: 58 })
 const image = computed(() => props.src || (artifactsData as any)[props.item.setName]?.[props.item.position]?.url)
 </script>
 

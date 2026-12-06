@@ -1,8 +1,8 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 
-import { singleDraftKey } from '@/store/single-calculation-draft'
+import { showCalculationNotice } from '@/store/calculation-history'
+import { isDraftAccountRetired, singleDraftKey } from '@/store/single-calculation-draft'
 import { canonical } from '@/algorithms/artifact-score/cache.mjs'
 
 export function useSingleCalculationRecovery<T>(options: {
@@ -22,9 +22,11 @@ export function useSingleCalculationRecovery<T>(options: {
         window.clearTimeout(timer)
         if ((!active && !backgroundResult) || !enabled || owner !== options.account() || state.value === lastSaved) return
         try {
+            if (isDraftAccountRetired(owner)) return
             localStorage.setItem(key, JSON.stringify({ path, draft: JSON.parse(state.value) }))
+            if (isDraftAccountRetired(owner)) localStorage.removeItem(key)
             lastSaved = state.value
-        } catch (e) { ElMessage.error('单次计算进度保存失败：' + String(e)) }
+        } catch (e) { showCalculationNotice('error', '单次计算进度保存失败：' + String(e)) }
     }
     watch(state, () => {
         if (!active || !enabled) return
@@ -52,7 +54,7 @@ export function useSingleCalculationRecovery<T>(options: {
                     else pending.value = saved.draft
                     return
                 }
-            } catch (e) { ElMessage.error('单次计算进度读取失败：' + String(e)) }
+            } catch (e) { showCalculationNotice('error', '单次计算进度读取失败：' + String(e)) }
         }
         enabled = true
         if (explicit) void options.openRoute()
@@ -69,7 +71,7 @@ export function useSingleCalculationRecovery<T>(options: {
             // Restoring can normalize a preset or freeze its selected result's equipment.
             lastSaved = storedState
             save()
-        } catch (e) { ElMessage.error('单次计算进度恢复失败：' + String(e)) }
+        } catch (e) { showCalculationNotice('error', '单次计算进度恢复失败：' + String(e)) }
         finally { restoring.value = false }
     }
     function restart() {

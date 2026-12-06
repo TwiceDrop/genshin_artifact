@@ -20,38 +20,16 @@
             </span>
 
             <div class="buttons" v-if="props.buttons">
-                <el-button
-                    v-if="props.lockButton"
-                    :icon="isLocked ? IconEpLock : IconEpUnlock"
-                    circle
-                    size="small"
-                    :type="isLocked ? 'primary' : undefined"
-                    :text="!isLocked"
-                    :aria-pressed="isLocked"
-                    :title="isLocked ? t('misc.unlock') : t('misc.lock')"
-                    class="mybutton"
-                    @click.stop="emits('toggle')"
-                ></el-button>
-                <el-button
-                    v-if="props.deleteButton"
-                    :icon="IconEpDelete"
-                    circle
-                    size="small"
-                    text
-                    :title="t('misc.del')"
-                    class="mybutton"
-                    @click.stop="emits('delete')"
-                ></el-button>
-                <el-button
-                    v-if="props.editButton"
-                    :icon="IconEpEdit"
-                    circle
-                    size="small"
-                    text
-                    :title="t('misc.edit')"
-                    class="mybutton"
-                    @click.stop="emits('edit')"
-                ></el-button>
+
+                    <UiButton v-if="props.lockButton" :variant="isLocked ? 'primary' : 'outline'" size="small"
+                        :aria-pressed="isLocked" :aria-label="isLocked ? t('misc.unlock') : t('misc.lock')"
+                        :title="isLocked ? t('misc.unlock') : t('misc.lock')" class="mybutton artifact-icon-button" @click.stop="emits('toggle')">
+                        <component :is="isLocked ? IconEpLock : IconEpUnlock" aria-hidden="true" />
+                    </UiButton>
+                    <UiButton v-if="props.deleteButton" size="small" variant="danger" :aria-label="t('misc.del')" :title="t('misc.del')"
+                        class="mybutton artifact-icon-button" @click.stop="emits('delete')"><IconEpDelete aria-hidden="true" /></UiButton>
+                    <UiButton v-if="props.editButton" size="small" :aria-label="t('misc.edit')" :title="t('misc.edit')"
+                        class="mybutton artifact-icon-button" @click.stop="emits('edit')"><IconEpEdit aria-hidden="true" /></UiButton>
             </div>
 
             <span class="extra fs-12" v-if="props.extra">{{ props.extra }}</span>
@@ -100,6 +78,7 @@ import IconEpEdit from "~icons/ep/edit"
 import {IArtifact, IArtifactContentOnly} from "@/types/artifact"
 import {displayedTag, displayedTagParts, displayedUpgradeHits, positionToIndex} from "@/utils/artifacts"
 import ArtifactUpgradeCount from './ArtifactUpgradeCount.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import {useI18n} from "@/i18n/i18n"
 import { characterArtifactHighlights, highlightedMainStat } from '@/utils/character-artifact-highlights'
 
@@ -109,6 +88,7 @@ const { t, ta } = useI18n()
 interface Props {
     item: Omit<IArtifact, "id" | "contentHash">,
     selectable?: boolean,
+    shadcn?: boolean,
     twoColumn?: boolean,
     characterName?: string | null,
     shortRecharge?: boolean,
@@ -311,6 +291,8 @@ function defaultItem(): Omit<IArtifact, "id" | "contentHash"> {
                 margin: 0;
                 margin-left: 8px;
             }
+
+            .artifact-icon-button { width: 28px; margin-left: 4px; flex: none; }
         }
     }
 

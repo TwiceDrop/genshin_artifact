@@ -1,7 +1,13 @@
-export const RELEASE_REPOSITORY = 'TwiceDrop/genshin_artifact'
-export const CNB_REPOSITORY = 'twicedrop/genshin_artifact'
-export const RELEASE_API = 'https://api.github.com/repos/' + RELEASE_REPOSITORY + '/releases/latest'
-export const CNB_RELEASES = 'https://cnb.cool/' + CNB_REPOSITORY + '/-/releases'
+const names = ['genshin_artifact', 'KuutarLab', 'kuutar-lab', 'kuutar_lab']
+const repositories = names.map(name => ({
+    github: `/TwiceDrop/${name}/releases`,
+    cnb: `/twicedrop/${name}/-/releases`,
+}))
+const [originalRepository, ...renamedRepositories] = repositories
+export const RELEASE_REPOSITORY = 'TwiceDrop/' + names[0]
+export const CNB_REPOSITORY = 'twicedrop/' + names[0]
+export const RELEASE_API = 'https://api.github.com/repos' + originalRepository.github + '/latest'
+export const CNB_RELEASES = 'https://cnb.cool' + originalRepository.cnb
 export const CNB_RELEASE_API = CNB_RELEASES + '/latest'
 export const UPDATE_SOURCES = [
     {id: 'github', name: 'GitHub', prefix: ''},
@@ -33,29 +39,35 @@ export function sourceUrl(value, sourceId) {
     const source = UPDATE_SOURCES.find(item => item.id === sourceId)
     if (!source) throw new Error('下载线路不存在')
     if (sourceId === 'cnb' && value === RELEASE_API) return CNB_RELEASE_API
-    let url = value
-    const trusted = officialReleaseUrl(value)
-    const location = trusted && new URL(trusted)
-    const cnbPrefix = '/' + CNB_REPOSITORY + '/-/releases/download/'
-    if (location?.hostname === 'cnb.cool' && location.pathname.startsWith(cnbPrefix))
-        url = 'https://github.com/' + RELEASE_REPOSITORY + '/releases/download/' + location.pathname.slice(cnbPrefix.length)
+    const location = releaseLocation(value)
+    const assetPath = location?.url.pathname.slice(location.repository[location.source].length)
+    const attachment = /^\/download\/[^/]+\/[^/]+$/.test(assetPath)
     if (sourceId === 'cnb') {
-        const asset = trusted && new URL(url).pathname.match(/^\/TwiceDrop\/genshin_artifact\/releases\/download\/([^/]+)\/([^/]+)$/)
-        if (!asset) throw new Error('CNB线路只支持本项目发布附件')
-        return CNB_RELEASES + '/download/' + asset[1] + '/' + asset[2]
+        if (!attachment) throw new Error('CNB线路只支持本项目发布附件')
+        return 'https://cnb.cool' + location.repository.cnb + assetPath
     }
+    const url = attachment && location.source === 'cnb' ? 'https://github.com' + location.repository.github + assetPath : value
     return source.prefix + url
 }
-export function officialReleaseUrl(value) {
+function releaseLocation(value) {
     try {
         const url = new URL(String(value || ''))
-        const github = url.hostname === 'github.com' && url.pathname.startsWith('/' + RELEASE_REPOSITORY + '/releases/')
-        const cnb = url.hostname === 'cnb.cool' && (url.pathname === '/' + CNB_REPOSITORY + '/-/releases' || url.pathname.startsWith('/' + CNB_REPOSITORY + '/-/releases/'))
-        return url.protocol === 'https:' && !url.username && !url.password && (github || cnb) ? url.href : null
+        const source = url.hostname === 'github.com' ? 'github' : url.hostname === 'cnb.cool' ? 'cnb' : null
+        if (!source || url.protocol !== 'https:' || url.username || url.password) return null
+        const pathname = url.pathname.toLowerCase()
+        const repository = repositories.find(candidate => {
+            const base = candidate[source].toLowerCase()
+            return pathname.startsWith(base + '/') || (source === 'cnb' && pathname === base)
+        })
+        return repository ? {url, source, repository} : null
     } catch { return null }
 }
+export function officialReleaseUrl(value) {
+    return releaseLocation(value)?.url.href ?? null
+}
+export const legacyWindowsInstaller = /(?:^|_)windows_x64_setup\.exe$/i
 export function findReleaseAsset(release, kind) {
-    const pattern = {tauri: /_tauri_x64\.exe$/i, installer: /_windows_x64_setup\.exe$/i, portable: /_web\.zip$/i, android: /_android\.apk$/i, 'android-test': /_mobiletest_android\.apk$/i}[kind]
+    const pattern = {tauri: /(?:^|_)(?:tauri|windows)_x64\.exe$/i, installer: legacyWindowsInstaller, portable: /_web\.zip$/i, android: /_android\.apk$/i, 'android-test': /_mobiletest_android\.apk$/i}[kind]
     return release.assets.find(item => pattern.test(item.name) && (kind !== 'android' || !/_mobiletest_android\.apk$/i.test(item.name)) && officialReleaseUrl(item.browser_download_url))
 }
 export function releaseAsset(release, kind) {
@@ -68,24 +80,40 @@ export async function fetchReleaseMetadata(fetchImpl, _accelerated = false, curr
     const sources = ['cnb', 'github'].map(id => UPDATE_SOURCES.find(source => source.id === id))
     const errors = []
     let newest
-    for (const source of sources) {
+    async function check(source, repository) {
+        const endpoint = source.id === 'cnb'
+            ? 'https://cnb.cool' + repository.cnb + '/latest'
+            : 'https://api.github.com/repos' + repository.github + '/latest'
         const controller = new AbortController()
         const timer = setTimeout(() => controller.abort(), 12000)
         try {
-            const response = await fetchImpl(sourceUrl(RELEASE_API, source.id), {
+            const response = await fetchImpl(endpoint, {
                 headers: {Accept: source.id === 'cnb' ? 'application/json' : 'application/vnd.github+json'}, signal: controller.signal,
             })
             if (!response.ok) throw new Error('HTTP ' + response.status)
             let release = await response.json()
-            if (source.id === 'cnb') release = {...release, html_url: CNB_RELEASES,
-                assets: (release.assets || []).map(asset => ({...asset, browser_download_url: CNB_RELEASES + '/download/' + encodeURIComponent(release.tag_name) + '/' + encodeURIComponent(asset.name)}))}
+            if (source.id === 'cnb') {
+                const location = response.url && releaseLocation(response.url)
+                if (response.url && location?.source !== 'cnb') throw new Error('发布版本地址无效')
+                const base = 'https://cnb.cool' + (location ? location.repository : repository).cnb
+                release = {...release, html_url: base, assets: (release.assets || []).map(asset => ({...asset,
+                    browser_download_url: base + '/download/' + encodeURIComponent(release.tag_name) + '/' + encodeURIComponent(asset.name)}))}
+            }
             if (!officialReleaseUrl(release.html_url)) throw new Error('发布版本地址无效')
             if (compareVersions(release.tag_name, '0') === null) throw new Error('发布版本号无法识别')
-            if (!newest || compareVersions(release.tag_name, newest.tag_name) > 0) newest = release
-            if (!currentVersion || compareVersions(release.tag_name, currentVersion) > 0) return newest
+            return release
         } catch (error) { errors.push(source.name + '：' + error.message) }
         finally { clearTimeout(timer) }
     }
+    function consider(release) {
+        if (release && (!newest || compareVersions(release.tag_name, newest.tag_name) > 0)) newest = release
+    }
+    for (const source of sources) {
+        consider(await check(source, originalRepository))
+        if (newest && (!currentVersion || compareVersions(newest.tag_name, currentVersion) > 0)) return newest
+    }
+    const releases = await Promise.all(renamedRepositories.flatMap(repository => sources.map(source => check(source, repository))))
+    releases.forEach(consider)
     if (newest) return newest
     throw new Error('版本查询失败：' + errors.join('；'))
 }

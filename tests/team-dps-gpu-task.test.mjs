@@ -63,3 +63,13 @@ test('GPU lifecycle: compilation, batch ordering, elapsed time, cancellation and
  const c=setup();c.gpu.emit({type:'error',message:'GPU compilation failed',stack:'actual compiler stack'});
  await assert.rejects(c.result,e=>e.message==='GPU compilation failed'&&e.stack==='actual compiler stack');assert.ok(c.gpu.terminated&&c.coordinator.terminated);
 });
+
+test('stopping only the search keeps both workers alive for final detail',async()=>{
+ const stop=new AbortController(),task=setup({stopSignal:stop.signal});
+ task.coordinator.emit({type:'ready'});task.gpu.emit({type:'ready'});
+ stop.abort();
+ assert.deepEqual(task.coordinator.sent.at(-1),{type:'stop-search'});
+ assert.ok(!task.coordinator.terminated&&!task.gpu.terminated);
+ task.coordinator.emit({type:'result',data:{results:[1],elapsed_ms:20,search_stop_reason:'stopped'}});
+ assert.equal((await task.result).search_stop_reason,'stopped');
+});

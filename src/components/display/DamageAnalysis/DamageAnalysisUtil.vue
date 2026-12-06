@@ -1,5 +1,5 @@
 <template>
-    <div style="min-width: 100px">
+    <div class="themed-composition" style="min-width: 100px">
         <div class="header" :title="result">{{ title }}</div>
         <div>
             <div
@@ -8,11 +8,11 @@
                 class="item"
             >
                 <div class="item-top">
-                    <el-checkbox v-model="item.checked">{{ sourceName(item.name) }}</el-checkbox>
-<!--                    <span class="name">{{ sourceName(item.name) }}</span>-->
+                    <UiCheckbox v-model="item.checked">{{ sourceName(item.name) }}</UiCheckbox>
                 </div>
                 <div class="item-bottom">
-                    <input type="text" :value="formatValue(item.value)" @change="updateValue(item,$event)" class="input" />
+                    <UiNumberInput :model-value="Number(formatValue(item.value))" step="any"
+                        :aria-label="sourceName(item.name)" @update:model-value="item.value = $event" />
                 </div>
             </div>
         </div>
@@ -22,12 +22,15 @@
 <script>
 import artifacts from '@/assets/_gen_artifact'
 import {useI18n} from '@/i18n/i18n'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiNumberInput from '@/components/ui/UiNumberInput.vue'
 const artifactSources = Object.fromEntries(Object.values(artifacts).flatMap(set =>
     [2, 4].map(count => [set.name2 + count, {index: set.nameLocale, count}])
 ))
 
 export default {
     name: "DamageAnalysisUtil",
+    components: { UiCheckbox, UiNumberInput },
     props: {
         arr: {},
         precision: {type: Number, default: 2},
@@ -44,10 +47,6 @@ export default {
     },
     methods: {
         formatValue(value) { return String(Number(Number.parseFloat(value).toFixed(this.precision ?? 2))) },
-        updateValue(item,event) {
-            item.value = Number.parseFloat(event.target.value)
-            event.target.value = this.formatValue(item.value)
-        }
     },
     computed: {
         result() {
@@ -65,6 +64,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.themed-composition {
+    flex: 0 0 142px;
+    width: 142px;
+    .header { height: auto; min-height: 32px; padding-inline: 4px; text-align: center; }
+    .item { padding: 6px; }
+    .item-top { align-items: flex-start; overflow-wrap: anywhere; }
+    .item-bottom > input { width: 100%; }
+}
 .header {
     display: flex;
     height: 32px;

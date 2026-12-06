@@ -5,11 +5,14 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LocalUpdater } from './updates.mjs'
+import { legacyWindowsInstaller } from './update-sources.mjs'
 import { createAuthPatchChannel } from './auth-patch-channel.mjs'
 import { PatchStore } from './patch-store.mjs'
 import { PatchUpdater } from './patch-updater.mjs'
 import { CloudGateway } from './cloud.mjs'
 import { forwardUsageStats } from './usage-stats-forward.mjs'
+import { forwardFeedback } from './feedback-forward.mjs'
+import { FEEDBACK_LIMITS } from './feedback-rules.mjs'
 import { communityClient } from './hoyolab.mjs'
 import { communityAccount } from './cookie.mjs'
 import { startHoyolabWebLogin } from './hoyolab-web-login.mjs'
@@ -83,12 +86,16 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                     const result = await forwardUsageStats(decodeURIComponent(req.headers['x-mona-usage-stats-url'] || ''), await input(70000))
                     return json(result.data, result.status)
                 }
+                if (url.pathname === '/api/feedback' && req.method === 'POST') {
+                    const result = await forwardFeedback(decodeURIComponent(req.headers['x-mona-feedback-url'] || ''), await input(FEEDBACK_LIMITS.bodyBytes))
+                    return json(result.data, result.status)
+                }
                 if (url.pathname.startsWith('/api/cloud/')) {
                     cloud ||= new CloudGateway({ file: path.join(path.dirname(credentialStore.file), 'cloud-session.dpapi'), credentialStore })
                     const expectedContext = req.headers['x-mona-cloud-url'] || req.headers['x-mona-cloud-user']
                         ? { url: decodeURIComponent(req.headers['x-mona-cloud-url'] || ''), userId: req.headers['x-mona-cloud-user'] } : undefined
                     const result = await cloud.handle(url.pathname.slice('/api/cloud'.length) + url.search, req.method,
-                        ['GET', 'HEAD'].includes(req.method) ? {} : await input(url.pathname.startsWith('/api/cloud/v1/profiles') ? 17 * 1024 * 1024 : url.pathname === '/api/cloud/v1/cookie-vaults' ? 524288 : 20000), expectedContext)
+                        ['GET', 'HEAD'].includes(req.method) ? {} : await input(url.pathname.startsWith('/api/cloud/v1/profiles') ? 17 * 1024 * 1024 : (url.pathname === '/api/cloud/v1/cookie-vaults' || url.pathname.startsWith('/api/cloud/v1/shares')) ? 524288 : 20000), expectedContext)
                     return json(result.data, result.status)
                 }
                 // 内容补丁：本机服务启动后第一次被问到时把待生效的补丁换成当前补丁，之后这次运行里不再变化
@@ -114,11 +121,21 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                 }
                 if (url.pathname === '/api/patch/status' && req.method === 'GET') return json(patchUpdater.status())
                 if (url.pathname.startsWith('/api/update/')) {
-                    if (url.pathname === '/api/update/info' && req.method === 'GET') return json(updater.info())
+                    const legacyInstaller = updater.kind === 'installer'
+                    if (url.pathname === '/api/update/info' && req.method === 'GET') {
+                        const info = updater.info()
+                        return json(legacyInstaller ? {...info, canInstall: false} : info)
+                    }
                     if (url.pathname === '/api/update/status' && req.method === 'GET') return json(updater.status())
                     const body = await input()
                     if (req.method !== 'POST') return json({error: '方法无效'}, 405)
-                    if (url.pathname === '/api/update/latest') return json(await updater.latest(body.accelerated, body.currentVersion))
+                    if (url.pathname === '/api/update/latest') {
+                        const release = await updater.latest(body.accelerated, body.currentVersion)
+                        return json({...release, assets: release.assets.filter(asset => !legacyWindowsInstaller.test(asset.name))})
+                    }
+                    if (legacyInstaller && ['/api/update/probe', '/api/update/download', '/api/update/install'].includes(url.pathname)) {
+                        return json({error: '网页版不支持安装包更新'}, 403)
+                    }
                     if (url.pathname === '/api/update/probe') return json(await updater.probe(body.version, body.source))
                     if (url.pathname === '/api/update/download') return json(await updater.start(body.version, body.source))
                     if (url.pathname === '/api/update/cancel') return json(await updater.cancel())
@@ -237,12 +254,19 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
             if (!file.startsWith(path.resolve(root) + path.sep)) return json({ error: '路径无效' }, 403)
             if (!(await stat(file)).isFile()) throw new Error()
             const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2' }
+            let body
+            if (req.method !== 'HEAD') {
+                body = await readFile(file)
+                if (file === path.resolve(root, 'index.html')) {
+                    body = body.toString('utf8').replace('</head>', '<meta name="mona-local-program" content="true"></head>')
+                }
+            }
             res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
-            res.end(req.method === 'HEAD' ? undefined : await readFile(file))
+            res.end(body)
         } catch { res.writeHead(404); res.end('Not found. Run npm run build:local first.') }
     }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const port = Number(process.env.MONA_PORT || 4183)
-    createLocalServer().listen(port, '127.0.0.1', () => console.log(`莫娜本地版：http://127.0.0.1:${port}/#/calculate`))
+    createLocalServer().listen(port, '127.0.0.1', () => console.log(`莫娜本地版：http://127.0.0.1:${port}/#/`))
 }

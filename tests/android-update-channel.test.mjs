@@ -18,7 +18,7 @@ test('Android update links, probes and downloads follow the installed package ID
     }
     const {checkLatestRelease, getUpdatePlatform, getResumableUpdateStatus, probeUpdateSource, startUpdateDownload, sourceUrl} =
         await import('../src/platform/release-update.mjs')
-    const base = 'https://github.com/TwiceDrop/genshin_artifact/releases'
+    const base = 'https://github.com/TwiceDrop/kuutar_lab/releases'
     const files = ['mobiletest_android.apk', 'android.apk'].map(suffix => ({
         name: 'synthetic_' + suffix, browser_download_url: base + '/download/v2/synthetic_' + suffix, size: 1,
     }))

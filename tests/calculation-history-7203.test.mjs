@@ -49,3 +49,18 @@ test('real calculation and persistence failures stay visible and release the act
  assert.ok(x.messages.some(([type,message])=>type==='error'&&message.includes('磁盘已满')));
  assert.equal(x.state.active,null);
 });
+
+test('deleting an account cancels its background calculation and releases its cached history',async()=>{
+ const x=fixture(),begun=deferred();
+ const job=x.manager.start(meta(2),{snapshot:true},({signal})=>new Promise((resolve,reject)=>{
+  signal.addEventListener('abort',()=>reject(new DOMException('计算已取消','AbortError')));
+  begun.resolve();
+ }));
+ await begun.promise;
+ await x.manager.load(1);
+ await x.manager.removeAccount(2);
+ await assert.rejects(job.promise,{name:'AbortError'});
+ assert.equal(x.state.active,null);
+ assert.equal(x.state.accounts[2],undefined);
+ assert.deepEqual(x.state.accounts[1].entries,[]);
+});

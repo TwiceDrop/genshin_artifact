@@ -2,47 +2,32 @@ export const ONBOARDING_GUIDES = [
     {
         id: 'quick-start',
         kind: 'quick',
-        title: '1 分钟快速上手',
-        summary: '串讲导航、导入数据、单人配装与进阶功能，快速跑通完整流程。',
+        title: '快速了解',
+        summary: '3 步认识导航与使用流程，各模块可按需单独查看详细引导。',
         pageRoutes: [],
         steps: [
             {
                 id: 'nav.sidebar',
-                route: '/intro',
+                route: null,
                 anchor: 'nav.sidebar',
                 mobileAnchor: 'nav.mobile-bottom',
                 title: '认识主要功能区',
-                body: '这里可以快速切换角色（UID）、单次计算、多人优化和圣遗物仓库，所有常用功能都在这里直达。'
+                body: '左侧栏（手机端为底部导航）汇总了角色（UID）、单次计算、多人优化和圣遗物仓库，常用功能都能在这里直达。'
             },
             {
-                id: 'artifacts.import',
-                route: '/artifacts',
-                anchor: 'artifacts.import',
-                mobileAnchor: 'artifacts.more',
-                title: '先准备圣遗物与角色',
-                body: '推荐在「圣遗物」页导入扫描器导出的 JSON（支持莫娜 / GOOD v3）或截图录入，也可以去「角色」页用 UID 导入角色面板。'
-            },
-            {
-                id: 'calc.top-actions',
-                route: '/calculate',
-                anchor: 'calc.top-actions',
-                title: '单人自动配装',
-                body: '在「单次计算」选好角色或预设、设定配装目标，再点击「自动配装」，即可从仓库中算出最优搭配。'
-            },
-            {
-                id: 'team.toolbar',
-                route: '/team-optimization',
-                anchor: 'team.toolbar',
-                title: '整队优化与更多工具',
-                body: '需要四人互不抢圣遗物或算完整循环 DPS 时来「多人优化」；常用 5 件可存成「圣遗物套装」，每次结果也会留在「历史记录」里方便对比。'
+                id: 'workflow',
+                route: null,
+                anchor: null,
+                title: '常见使用流程',
+                body: '一般先在「圣遗物」或「角色」页导入已有数据，再去「单次计算」自动配装；需要四人互不抢装备或算循环总伤时，再进「多人优化」。'
             },
             {
                 id: 'nav.guide',
-                route: '/intro',
+                route: null,
                 anchor: 'nav.guide',
                 mobileAnchor: 'nav.mobile-menu',
-                title: '随时查看详细引导',
-                body: '需要深入了解某个模块时，点侧栏里的「使用引导」，或各页面顶部的「？」按钮，即可查看对应模块的详细步骤。'
+                title: '按模块查看详细引导',
+                body: '每个核心页面顶栏都有「？」按钮，侧栏里也可以随时打开「使用引导」，需要哪一块再单独看哪一块的详细步骤。'
             }
         ]
     },
@@ -50,7 +35,7 @@ export const ONBOARDING_GUIDES = [
         id: 'detail-import',
         kind: 'detail',
         title: '导入圣遗物与角色',
-        summary: '理清 JSON 导入、截图录入、UID 展柜与导出工具该怎么选。',
+        summary: '理清 JSON 导入、米游社识图、UID 展柜与导出工具该怎么选。',
         pageRoutes: ['/artifacts', '/uid-data', '/help/export-tools'],
         steps: [
             {
@@ -69,12 +54,11 @@ export const ONBOARDING_GUIDES = [
                 body: '点「导入」上传 JSON。导入弹窗里，「删除未出现的圣遗物」适合全量同步，「备份现有套装」可保留旧套装组合。'
             },
             {
-                id: 'artifacts.screenshot',
+                id: 'artifacts.add',
                 route: '/artifacts',
-                anchor: 'artifacts.screenshot',
-                mobileAnchor: 'artifacts.add',
-                title: '单件补充：截图或手动新增',
-                body: '只想临时补几件新圣遗物，可以直接用「截图导入」或点「＋ 新增圣遗物」手动录入。'
+                anchor: 'artifacts.add',
+                title: '单件补充：手动新增',
+                body: '只想临时补几件新圣遗物，可以点「＋ 新增圣遗物」手动录入。'
             },
             {
                 id: 'uid.import-entry',
@@ -161,8 +145,8 @@ export const ONBOARDING_GUIDES = [
                 id: 'artifacts.more',
                 route: '/artifacts',
                 anchor: 'artifacts.more',
-                title: '批量操作与推荐',
-                body: '在「更多」菜单里可以一键全部解锁、查看系统推荐的高潜力圣遗物，或清空当前仓库。'
+                title: '批量操作',
+                body: '在「更多」菜单里可以一键全部解锁或清空当前仓库。'
             },
             {
                 id: 'kumi.header',
@@ -267,6 +251,43 @@ export const ONBOARDING_GUIDES = [
                 anchor: 'setup.phone-transfer',
                 title: '手机互传与云端同步',
                 body: '同一局域网下可用「手机互传」快速迁移数据；若已登录在线账号，也可以在「账户管理与同步」开启云端同步。'
+            }
+        ]
+    },
+    {
+        id: 'detail-dsl',
+        kind: 'detail',
+        title: 'DSL 手法管理',
+        summary: '按角色管理默认目标与自定义 MONA-DSL 手法，支持导入、分享与配装联动。',
+        pageRoutes: ['/dsl-management'],
+        steps: [
+            {
+                id: 'dsl.character',
+                route: '/dsl-management',
+                anchor: 'dsl.character',
+                title: '按角色切换手法列表',
+                body: '先在这里选定角色，页面会展示该角色的内置默认目标，以及你保存或导入的自定义 MONA-DSL 手法。'
+            },
+            {
+                id: 'dsl.default',
+                route: '/dsl-management',
+                anchor: 'dsl.default',
+                title: '对照内置默认目标',
+                body: '默认卡片展示了系统内置的配装目标流程与 Rust 源码，方便核对默认算的是哪些技能，也可作为自定义手法的参考。'
+            },
+            {
+                id: 'dsl.actions',
+                route: '/dsl-management',
+                anchor: 'dsl.actions',
+                title: '新建、导入与在线更新',
+                body: '点「新建手法」可用可视化生成器或手写 DSL 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
+            },
+            {
+                id: 'dsl.list',
+                route: '/dsl-management',
+                anchor: 'dsl.list',
+                title: '分享管理与配装联动',
+                body: '保存后的手法会列在这里，支持在线分享、编辑、导出或删除（在线手法为只读）。创建完成后，前往「单次计算 → 配装目标」即可直接选用这些手法参与自动配装。'
             }
         ]
     }

@@ -1,8 +1,6 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
-export function potentialinterface_get_potential(a: number, b: number): number;
-export function __wbg_potentialinterface_free(a: number): void;
 export function optimizesinglewasm_optimize(a: number, b: number): number;
 export function calculatorinterface_get_damage_analysis(a: number, b: number): number;
 export function calculatorinterface_get_transformative_damage(a: number): number;
@@ -19,6 +17,8 @@ export function dslinterface_run(a: number, b: number, c: number, d: number): nu
 export function __wbg_teamoptimizationwasm_free(a: number): void;
 export function __wbg_bonusperstat_free(a: number): void;
 export function __wbg_dslinterface_free(a: number): void;
+export function potentialinterface_get_potential(a: number, b: number): number;
+export function __wbg_potentialinterface_free(a: number): void;
 export function __wbg_transformativedamage_free(a: number): void;
 export function __wbg_get_transformativedamage_swirl_cryo(a: number): number;
 export function __wbg_set_transformativedamage_swirl_cryo(a: number, b: number): void;

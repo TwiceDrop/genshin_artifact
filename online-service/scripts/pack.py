@@ -15,12 +15,33 @@ fixed = [
     "online-service/compose.yaml", "online-service/Caddyfile",
     "online-service/.env.example", "online-service/.gitignore", "online-service/DEPLOY.md",
     "online-service/scripts/init-secrets.mjs", "online-service/scripts/backup.sh", "online-service/scripts/pack.py",
-    "server/usage-stats-features.mjs", "server/usage-stats-characters.mjs",
+    "beta-data/axis-format.mjs", "beta-data/shared-axis.mjs",
+    "server/usage-stats-features.mjs", "server/usage-stats-characters.mjs", "server/feedback-rules.mjs",
+]
+fixed += [
+    "beta-data/buff-rule-registry.mjs",
+    "beta-data/buff-rule-schema.mjs",
+    "beta-data/character-elements.mjs",
+    "beta-data/direct-reaction-scope.mjs",
+    "beta-data/dsl-segment-source.mjs",
+    "beta-data/dsl-segment-target.mjs",
+    "beta-data/dsl-tokens.mjs",
+    "beta-data/effect-rule-engine.mjs",
+    "beta-data/traveler-model.mjs",
+    "beta-data/dsl-skill-names.json",
+    "src/algorithms/dsl-generator.mjs",
+    "src/algorithms/dsl-library.mjs",
+    "src/algorithms/reaction-labels.mjs",
+    "src/assets/_gen_character.js",
+    "src/assets/_gen_weapon.js",
+    "src/assets/_gen_buff.js",
+    "src/import/character-summary.mjs",
+    "src/import/character-talents.mjs",
 ]
 files = [source / name for name in fixed]
 files += sorted((service / "src").rglob("*.mjs"))
 files += sorted((service / "migrations").rglob("*.sql"))
-files += sorted(path for path in (service / "static").iterdir() if path.is_file())
+files += sorted(path for path in (service / "static").rglob("*") if path.is_file())
 for path in files:
     if not path.is_file() or path.is_symlink():
         raise RuntimeError(f"Missing or linked package source: {path}")

@@ -5,18 +5,17 @@ const { readFileSync, existsSync } = require("fs")
 // const webpack = require("webpack")
 const { execSync } = require("child_process")
 const yaml = require("js-yaml")
-const MonacoWebpackPlugin = require("monaco-editor-webpack-plugin")
 const AutoImport = require("unplugin-auto-import/webpack")
 const Components = require("unplugin-vue-components/webpack")
-const { ElementPlusResolver } = require("unplugin-vue-components/resolvers")
 const IconsResolver = require("unplugin-icons/resolver")
 const Icons = require("unplugin-icons/webpack")
 const webpack = require('webpack')
 
-const revision = JSON.parse(readFileSync("./package.json").toString()).displayVersion
+const { displayVersion, updateVersion } = JSON.parse(readFileSync("./package.json").toString())
+const revision = displayVersion
 console.log("revision: ", revision)
 
-const version = JSON.parse(readFileSync("./package.json").toString()).displayVersion || "no version"
+const version = displayVersion || "no version"
 
 function getEnv() {
     const filename = process.env.ENV_FILE
@@ -75,7 +74,7 @@ module.exports = {
             const localPrefixes = ["/api/enka/", "/api/cloud/", "/api/mys/", "/api/update/", "/api/patch/"]
             middlewares.unshift({ name: "mona-local-api", middleware(req, res, next) {
                 const pathname = req.url.split("?", 1)[0]
-                if (pathname !== "/api/calculation/session" && pathname !== "/api/usage-stats"
+                if (pathname !== "/api/calculation/session" && pathname !== "/api/usage-stats" && pathname !== "/api/feedback"
                     && !localPrefixes.some(prefix => pathname.startsWith(prefix))) return next()
                 if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
                     return res.status(403).json({ error: "仅允许本机访问" })
@@ -83,7 +82,7 @@ module.exports = {
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
                     createLocalRequestHandler(devServer.server, {
                         devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
-                            ? {version, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
+                            ? {version: updateVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
                     }))
                 return localHandler.then(handle => handle(req, res)).catch(next)
             } })
@@ -106,7 +105,6 @@ module.exports = {
             AutoImport({
                 imports: ["vue"],
                 resolvers: [
-                    ElementPlusResolver(),
                     IconsResolver({
                         prefix: "Icon"
                     })
@@ -115,7 +113,6 @@ module.exports = {
             }),
             Components({
                 resolvers: [
-                    ElementPlusResolver(),
                     IconsResolver({
                         enabledCollections: ["ep", "fa6-brands", "fa6-solid"]
                     })
@@ -158,15 +155,13 @@ module.exports = {
         },
     },
     chainWebpack: config => {
-        if (process.env.NODE_ENV === 'production' && config.plugins.has('copy')) {
-            config.plugin('copy').tap(([options]) => {
-                options.patterns[0].globOptions.ignore.push('**/artifact-ocr/paddle-tiny/**')
-                return [options]
-            })
-        }
         // Let the browser parse the newer release WASM (the old webpack parser
         // cannot read its data-count section). Keep ordinary Rust builds intact.
         config.module.rule('release-wasm-asset').resourceQuery(/raw-wasm/).type('asset/resource')
+        config.module.rule('target-rust-source')
+            .test(/\.rs$/)
+            .include.add(path.resolve(__dirname, 'mona_core/src/target_functions/target_functions')).end()
+            .type('asset/source')
         // use custom i18n loader
         config.module.rule("i18n-js")
             .test(/\.i18n$/)
@@ -179,13 +174,12 @@ module.exports = {
             definitions[0]["process.env"] = Object.assign(definitions[0]["process.env"], definePluginConverted, {
                 VUE_APP_MONA_CLOUD_URL: JSON.stringify(process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
                 MONA_VERSION: `"${version}"`,
+                MONA_UPDATE_VERSION: JSON.stringify(updateVersion),
                 MONA_BUILD_DATE: `"${buildDate}"`,
                 MONA_REVISION: `"${revision}"`
             })
             return definitions
         })
-
-        config.plugin("monaco").use(new MonacoWebpackPlugin())
     },
     productionSourceMap: false,
 }

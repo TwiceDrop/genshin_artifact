@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "莫娜占卜铺",
+  "productName": "莫娜占卜铺 星幕既落，霜月初升。",
   "version": "../package.json",
   "identifier": "com.mona.artifact.tauri",
   "build": {

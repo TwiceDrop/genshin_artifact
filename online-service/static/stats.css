@@ -39,8 +39,11 @@ h1, h2, p, ol, dl, dd { margin: 0; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--strong); text-decoration: none; }
 .mark { width: 22px; height: 22px; color: var(--hydro); }
 .brand-name { font-size: 16px; font-weight: 600; }
-.crumb { color: var(--muted); }
-.crumb::before { content: "/"; margin: 0 10px 0 2px; color: var(--control); }
+.tabs { display: flex; gap: 4px; margin-right: auto; margin-left: 16px; }
+.tabs a { padding: 4px 10px; border-radius: var(--radius-control); color: var(--muted); text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--strong); }
+.tabs a[aria-current="page"] { background: var(--raised); color: var(--strong); font-weight: 600; }
+.tabs a:focus-visible { outline: 2px solid var(--hydro); outline-offset: 2px; }
 .topbar-end { display: flex; align-items: center; gap: 12px; }
 .stamp { color: var(--muted); font-size: 12px; }
 .page { max-width: 1440px; margin: 0 auto; padding: var(--pad); }
@@ -168,7 +171,7 @@ select:hover, input:hover { border-color: var(--hydro); }
 /* Phone */
 @media (max-width: 640px) {
     :root { --pad: 16px; --gap: 16px; }
-    .stamp { display: none; }
+    .stamp, .brand-name { display: none; }
     .login { grid-template-columns: 1fr; margin: 16px 0; }
     .login-art { min-height: 0; height: 180px; }
     .login-body { padding: 20px; }

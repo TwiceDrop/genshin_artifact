@@ -9,16 +9,23 @@ const PAGES = [
     ['page.artifacts', '圣遗物仓库', '/artifacts'],
     ['page.artifacts-kumi', '圣遗物组', '/artifacts-kumi'],
     ['page.team-optimization', '四人轴', '/team-optimization'],
-    ['page.presets', '角色预设', '/presets'],
     ['page.account', '账号', '/account'],
     ['page.uid-data', 'UID 数据', '/uid-data'],
     ['page.calculation-history', '历史记录', '/calculation-history'],
-    ['page.playground', 'Playground', '/playground'],
+    ['page.dsl-management', 'DSL管理', '/dsl-management'],
     ['page.export-tools-help', '导出工具帮助', '/help/export-tools'],
+    ['page.copyright', '版权与免责声明', '/copyright'],
     ['page.setup', '设置', '/setup'],
     ['page.intro', '介绍页', '/intro'],
     ['page.login', '登录', '/login'],
     ['page.online-account', '账户管理与同步', '/online-account'],
+    ['page.feedback', '反馈', '/feedback'],
+]
+
+// The server still accepts queued uploads from clients that had these pages.
+const LEGACY_PAGES = [
+    ['page.presets', '角色预设'],
+    ['page.playground', 'Playground'],
 ]
 
 const ACTIONS = [
@@ -37,6 +44,7 @@ const ACTIONS = [
     ['action.update-check', '检查更新'],
     ['action.update-install', '安装更新'],
     ['action.debug-export', 'Debug 导出'],
+    ['action.feedback-submit', '提交反馈'],
 ]
 
 // The platforms an upload may name. The desktop build reports windows and the Android build android.
@@ -50,6 +58,7 @@ export const USAGE_UPLOAD_RULES = Object.freeze({ maxRecords: 500, pastDays: 30,
 
 const FEATURES = Object.freeze([
     ...PAGES.map(([id, name, route]) => Object.freeze({id, category: 'page', name, route})),
+    ...LEGACY_PAGES.map(([id, name]) => Object.freeze({id, category: 'page', name})),
     // `characters`: records of this action may also name the characters it ran for (server/usage-stats-characters.mjs).
     ...ACTIONS.map(([id, name, options]) => Object.freeze({id, category: 'action', name, ...options})),
 ])

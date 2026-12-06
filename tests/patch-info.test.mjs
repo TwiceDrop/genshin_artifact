@@ -4,6 +4,8 @@ import {mkdir, mkdtemp, rm} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {activePatch, refreshPatchInfo, patchDebugInfo} from '../src/platform/patch-info.mjs'
+import {loadPatchOverlay} from '../src/platform/patch-overlay.mjs'
+import {createPatchChecker} from '../src/platform/patch-update.mjs'
 import {PatchStore} from '../server/patch-store.mjs'
 import {PatchUpdater} from '../server/patch-updater.mjs'
 import {createLocalServer} from '../server/local.mjs'
@@ -14,6 +16,31 @@ import {testKeyPair, makeSignedPackage} from './helpers/patch-signing.mjs'
 const reply = (body, ok = true, status = 200) => async () => ({ok, status, json: async () => body})
 const base = fileURLToPath(new URL('../.cache/test/patch-info/', import.meta.url))
 await mkdir(base, {recursive: true})
+
+test('all client patch requests use the update version by default', async t => {
+    const versions = {MONA_VERSION: '1.0.0', MONA_UPDATE_VERSION: '8.0.0.0'}
+    const original = Object.fromEntries(Object.keys(versions).map(key => [key, process.env[key]]))
+    t.after(() => {
+        for (const [key, value] of Object.entries(original)) {
+            if (value === undefined) delete process.env[key]
+            else process.env[key] = value
+        }
+    })
+    Object.assign(process.env, versions)
+
+    const requests = []
+    const fetchImpl = async (url, options) => {
+        const request = new URL(url, 'http://127.0.0.1')
+        requests.push([request.pathname, options.body ? JSON.parse(options.body).version : request.searchParams.get('version')])
+        return Response.json({status: 'none', current: {status: 'none'}, pending: null, lastCheck: {status: 'none'}})
+    }
+    await createPatchChecker({fetchImpl, baseUrl: 'https://patches.example.test', publicKey: 'synthetic', storage: {getItem: () => null}, native: false})()
+    await loadPatchOverlay({fetchImpl})
+    await refreshPatchInfo({fetchImpl, native: false})
+    assert.deepEqual(requests, [
+        ['/api/patch/check', '8.0.0.0'], ['/api/patch/overlay', '8.0.0.0'], ['/api/patch/info', '8.0.0.0'],
+    ])
+})
 
 test('refreshPatchInfo exposes the active patch to the settings row and a Debug snapshot', async () => {
     const requests = []
