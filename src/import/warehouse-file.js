@@ -4,7 +4,7 @@ import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { importMonaJson } from '@/utils/artifacts'
 import { convertGoodWarehouse } from './good'
 import { uidImportSession } from './uid-import-session'
-import { mergeUidWarehouse } from './save-game-snapshot.mjs'
+import { mergeUidWarehouse } from './uid-warehouse.mjs'
 import { useAccountStore } from '@/store/pinia/account'
 
 /** @type {import('vue').ShallowRef<{ file: unknown, accountId: number, reloadGeneration: number } | null>} */
@@ -26,10 +26,8 @@ export async function importWarehouseFile(file, removeUnseen, backup, cleanup, d
     const uid = file.metadata?.uid ?? (await dialogs.prompt('导入到原神 UID', '导入 GOOD 圣遗物', {
         inputValue: useMiyousheStore().selectedUid.value || '', inputPattern: /^\d{8,10}$/, inputErrorMessage: '请输入 8 至 10 位原神 UID'
     })).value
-    const result = await session.run(String(uid), 'GOOD 圣遗物', draft => {
-        const added = mergeUidWarehouse(uid, pieces, draft)
-        return { added, reused: pieces.length - added }
-    })
+    const result = await session.run(String(uid), 'GOOD 圣遗物', draft =>
+        mergeUidWarehouse(String(uid), pieces, draft, removeUnseen && failures.length === 0))
     if (!failures.length) return result
     console.warn('GOOD 圣遗物', failures)
     return { ...result, warning: `已导入 ${pieces.length} 件圣遗物，跳过 ${failures.length} 件无法识别的圣遗物。` }

@@ -24,7 +24,7 @@ export function appendImportRecord(data, before, presets, inventory, { source, u
 }
 
 // Compare-and-restore: later user edits are never overwritten by an import undo.
-export function undoImportRecord(id, { data, presets, inventory, addPreset, deletePreset, removeArtifact, updateArtifact, extraArtifactIds = [] }) {
+export function undoImportRecord(id, { data, presets, inventory, addPreset, deletePreset, removeArtifact, restoreArtifact, updateArtifact, extraArtifactIds = [] }) {
     const records = data.importRecords || [], index = records.findIndex(r => r.id === id), record = records[index]
     if (!record || record.status !== 'active') throw new Error('该导入记录已撤销或不存在')
     if (records.slice(0, index).some(r => r.status === 'active' && r.uids.some(uid => record.uids.includes(uid)))) {
@@ -61,7 +61,10 @@ export function undoImportRecord(id, { data, presets, inventory, addPreset, dele
         const value = state.presets[change.key]
         if (value) addPreset(change.key, clone(value.item)); else deletePreset(change.key)
     }
-    for (const [id, artifact] of restorations) updateArtifact(id, { ...artifact, unactivatedTags: artifact.unactivatedTags })
+    for (const [id, artifact] of restorations) {
+        if (inventory.has(id)) updateArtifact(id, { ...artifact, unactivatedTags: artifact.unactivatedTags })
+        else restoreArtifact(artifact)
+    }
     for (const id of deletions) removeArtifact(id)
     return { removed: deletions.length, retained, data: { ...data,
         entries: Object.values(state.entries), snapshots: state.snapshots, uidArtifactIds: state.ownership,

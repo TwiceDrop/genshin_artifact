@@ -182,7 +182,7 @@ router.beforeEach(async (to, from, next) => {
                             type: "warning"
                         })
                     }
-                    const result = await importWarehouseFile(content, true, undefined, undefined, legacyArtifactShareDialogs)
+                    const result = await importWarehouseFile(content, content?.format !== 'GOOD', undefined, undefined, legacyArtifactShareDialogs)
                     if (result.warning) {
                         await legacyArtifactShareDialogs.alert(result.warning)
                     }

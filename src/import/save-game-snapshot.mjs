@@ -5,8 +5,7 @@ import targets from '@/assets/_gen_tf'
 import locale from '@/i18n/generated/zh-cn.json'
 import { createMysConverter } from '@/import/miyoushe.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
-import { artifactFingerprint } from './miyoushe.mjs'
-import { selectUidInventory } from './uid-inventory.mjs'
+import { mergeUidWarehouse } from './uid-warehouse.mjs'
 import { useMona } from '@/wasm/mona'
 
 export function saveGameSnapshot(snapshot, source, session, preserveEquipped = false) {
@@ -29,27 +28,7 @@ export async function savePreparedSnapshot(uid, build, source, session, preserve
         const snapshot = await build(draft)
         session.check()
         const result = useMiyousheStore().importSnapshot(snapshot, converter, source, preserveEquipped, draft)
-        result.added += mergeUidWarehouse(uid, warehouse, draft)
+        result.added += mergeUidWarehouse(uid, warehouse, draft).added
         return result
     })
-}
-
-// GOOD includes unequipped pieces. Count identical pieces separately and reuse the ones just matched on the characters.
-export function mergeUidWarehouse(uid, pieces, { roster, presets, inventory }) {
-    if (!pieces.length) return 0
-    const data = roster.data.value, pool = new Map()
-    for (const piece of selectUidInventory(uid, data, presets.presets.value, inventory.artifacts.value, true)) {
-        const key = artifactFingerprint(piece)
-        if (!pool.has(key)) pool.set(key, [])
-        pool.get(key).push(piece.id)
-    }
-    const groups = data.uidArtifactIds ??= {}, owned = new Set(groups[uid])
-    let added = 0
-    for (const piece of pieces) {
-        let id = pool.get(artifactFingerprint(piece))?.pop()
-        if (id === undefined) { id = inventory.addArtifact(piece); added++ }
-        owned.add(id)
-    }
-    groups[uid] = [...owned]
-    return added
 }

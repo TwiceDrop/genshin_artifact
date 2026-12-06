@@ -246,7 +246,7 @@ function updateCurrentAccount(type: string, value: any) {
     }
     // console.log('update', type, loadingAccountData)
     const key = `mona_account_${type}_${accountStore.currentAccountId.value}`
-    if (['miyoushe', 'presets', 'artifacts'].includes(type)) importRevision++
+    if (['miyoushe', 'presets', 'artifacts', 'kumi'].includes(type)) importRevision++
     if (type === 'miyoushe') backend.setSnapshot(key, captureRosterForStorage(value), 'local', true)
     else if (type === 'presets') backend.setSnapshot(key, JSON.parse(JSON.stringify(toRaw(value))), 'local', true)
     else backend.setItem(key, deepCopy(value))

@@ -6,6 +6,7 @@ import { accountReady, commitUidImport, getImportRevision, useAccountStore } fro
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { createArtifactStore, useArtifactStore, watchContent as artifactContent } from '@/store/pinia/artifact'
 import { createPresetStore, usePresetStore } from '@/store/pinia/preset'
+import { loadKumiOrDefault, useKumiStore } from '@/store/pinia/kumi'
 import { captureImportState, appendImportRecord } from './import-history.mjs'
 import { accountGameUid, importDifferences, applyRoleReview, slotLabels } from './uid-import-review.mjs'
 import weapons from '@/assets/_gen_weapon'
@@ -146,16 +147,18 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
         }
         checkDestination()
         const presets = createPresetStore(), inventory = createArtifactStore()
-        let old
+        let old, groups = []
         if (target.data) {
-            const [savedPresets, savedInventory] = await Promise.all(['presets', 'artifacts'].map(type =>
+            const [savedPresets, savedInventory, savedGroups] = await Promise.all(['presets', 'artifacts', 'kumi'].map(type =>
                 backend.getItem('mona_account_' + type + '_' + target.id)))
             presets.init(savedPresets)
             inventory.init(savedInventory)
+            groups = loadKumiOrDefault(savedGroups)
             old = { data: target.data, presets: copy(presets.presets.value), inventory: new Map(copy([...inventory.artifacts.value])) }
         } else if (target.name === null) {
             presets.presets.value = copy(usePresetStore().presets.value)
             inventory.init(copy(artifactContent()))
+            groups = useKumiStore().kumi.value
             old = { data: current.data.value, presets: usePresetStore().presets.value, inventory: useArtifactStore().artifacts.value }
         } else {
             old = { data: { entries: [], snapshots: {} }, presets: {}, inventory: new Map() }
@@ -168,7 +171,7 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
             if (!group.names.includes(presetName)) group.names.push(presetName)
             return group
         } }
-        const result = await stage({ roster, inventory, presets })
+        const result = await stage({ roster, inventory, presets, groups })
         checkVersion()
         const next = { data: roster.data.value, presets: presets.presets.value, inventory: inventory.artifacts.value }
         if (uid) {

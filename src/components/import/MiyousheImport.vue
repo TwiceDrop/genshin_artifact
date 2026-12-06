@@ -240,7 +240,8 @@ async function undoImport(id) {
         const inventory = useArtifactStore(), presets = usePresetStore(), accountId = accounts.currentAccountId.value
         const undone = undoImportRecord(id, { data: store.data.value, presets: presets.presets.value, inventory: inventory.artifacts.value,
             addPreset: (name, item) => presets.addOrOverwrite(name, item), deletePreset: name => presets.deletePreset(name),
-            removeArtifact: id => inventory.removeArtifact(id), updateArtifact: (id, a) => inventory.updateArtifact(id, a), extraArtifactIds: useKumiStore().kumi.value.flatMap(k => k.artifactIds || []) })
+            removeArtifact: inventory.removeArtifact, restoreArtifact: inventory.restoreArtifact, updateArtifact: inventory.updateArtifact,
+            extraArtifactIds: useKumiStore().kumi.value.flatMap(k => k.artifactIds || []) })
         store.init(undone.data)
         await persistImport(accountId)
         result.value = null

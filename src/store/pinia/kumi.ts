@@ -8,7 +8,7 @@ import { type Ref } from "vue"
 
 const artifactStore = useArtifactStore()
 
-function loadKumiOrDefault(payload: any): KumiItem[] {
+export function loadKumiOrDefault(payload: any): KumiItem[] {
     let kumi = {
         0: {
             id: 0,

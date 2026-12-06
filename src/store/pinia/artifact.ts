@@ -116,6 +116,12 @@ export const createArtifactStore = () => {
         return a.id
     }
 
+    function restoreArtifact(item: IArtifact) {
+        const artifact = deepCopy(item)
+        artifacts.value.set(artifact.id, artifact)
+        incHash(artifact.contentHash, 1)
+    }
+
     function unlockAll() {
         for (let a of artifacts.value.values()) {
             a.omit = false
@@ -204,6 +210,7 @@ export const createArtifactStore = () => {
         init,
         removeArtifact,
         addArtifact,
+        restoreArtifact,
         unlockAll,
         deleteAll,
         toggleArtifact,
