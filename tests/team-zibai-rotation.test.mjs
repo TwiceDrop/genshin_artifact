@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createTeamConstraintBounds} from '../beta-data/team-dps-constraint-bounds.mjs'
 import fs from 'node:fs';
 import {fixture} from '../beta-tools/interface-audit-7108.mjs';
 import {api} from '../beta-tools/runtime-team-dps-graph.mjs';
@@ -122,4 +123,14 @@ test('compiled CPU rescoring changes the source DEF and EM for every candidate',
   assert.ok(scores[1]>scores[0]);assert.equal(scores[0],scores[2]);
  }finally{cpu.dispose?.();}
  }
+});
+
+test('誓金枝触发前也能建立充能约束', () => {
+ const x=input();
+ const linnea=x.single_interfaces.find(profile=>profile.character.name==='Linnea');
+ linnea.weapon={name:'GoldenFrostboundOath',level:90,ascend:false,refine:1,params:{GoldenFrostboundOath:{}}};
+ for(const profile of x.single_interfaces)profile.constraint.recharge_min=1;
+ const pools=x.single_interfaces.map(profile=>profile.artifacts.map(piece=>[piece]));
+ const bounds=createTeamConstraintBounds(api,x,pools);
+ assert.equal(bounds.feasible(pools),true);
 });

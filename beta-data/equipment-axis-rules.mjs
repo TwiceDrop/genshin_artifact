@@ -329,7 +329,8 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
    }
    if(name==='GoldenFrostboundOath'&&r!==j&&rotation.model==='actions'){
     const favor=m.max(active(ownHits[j],h=>h.category==='skill'&&within(h,e,6)),active(lunarHits[j],h=>within(h,e,6)));
-    add('霜结的誓金枝',{BonusGeo:.15+.05*refine,EnhanceMoonCrystallize:.15+.05*refine},and(favor,rotation.reactionAt(e).moonCages));
+    // The initial constraint panel has no earlier hits and no reaction runtime.
+    if(favor!==0)add('霜结的誓金枝',{BonusGeo:.15+.05*refine,EnhanceMoonCrystallize:.15+.05*refine},and(favor,rotation.reactionAt(e).moonCages));
    }
    if(name==='ThrillingTalesOfDragonSlayers'&&ttds[j].some(h=>h.role===r&&within(h,e,10)))add('讨龙英杰谭',{ATKPercentage:thrillingTalesAttack(refine)});
    if(name==='SymphonistOfScents')add('香韵奏者·甘美回奏',{ATKPercentage:symphonistAttack(refine)},sweet(j,r,e));
