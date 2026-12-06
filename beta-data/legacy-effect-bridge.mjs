@@ -18,8 +18,15 @@ export function withLegacyEffectBridge(api,wasm){
   return (...args)=>{
    const inputIndex=name==='DSLInterface'&&method==='run'?1:0;
    const input=args[inputIndex];
-   const invoke=prepared=>{const forwarded=[...args];forwarded[inputIndex]=prepared;return fn(...forwarded);};
-   if(!input?.character||!Array.isArray(input.buffs))return fn(...args);
+   const invoke=prepared=>{
+    const forwarded=[...args],character=prepared?.character;
+    // Jahoda's normal-attack routine alone subtracts one from the supplied talent level.
+    if(character?.name==='Jahoda')prepared={...prepared,character:{...character,skill1:character.skill1+1}};
+    else if(name==='CommonInterface'&&method==='get_artifacts_rank_by_character'&&prepared?.name==='Jahoda')
+     prepared={...prepared,skill1:prepared.skill1+1};
+    forwarded[inputIndex]=prepared;return fn(...forwarded);
+   };
+   if(!input?.character||!Array.isArray(input.buffs))return input===undefined?fn(...args):invoke(input);
    const records=[],buffs=[],seen=new Set();
    let independentDelta=0;
    for(const buff of prepareLunarEquipmentBuffs(input.buffs,input)){

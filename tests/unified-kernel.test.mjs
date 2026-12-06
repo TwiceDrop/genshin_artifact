@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fixture} from '../beta-tools/interface-audit-7108.mjs'
 import {api,original,vody,vesna,read,named,sum} from '../beta-tools/runtime.mjs';
 import {deriveTeamBuffs} from '../beta-data/hybrid-team-optimizer.mjs';
 const clone=structuredClone;
@@ -59,4 +60,23 @@ test('4 真语秘匣部分覆盖与原内核手工等价输入一致，未知重
  const ambiguous=clone(x);ambiguous.weapon.params.ReliquaryOfTruth.lunar_rate=.5;
  assert.throws(()=>damage(ambiguous),/重叠/);
  assert.throws(()=>api.CommonInterface.get_artifacts_rank_by_character(x.character,x.weapon,{name:'CommonNormalAttack',params:'NoConfig'},[]),/实际单人配装/);
+});
+
+test('雅珂达普攻按显示等级读取倍率并保留输入', () => {
+ const x=fixture('Jahoda');
+ for(const [index,ratio] of [[0,.4167],[1,.4507],[9,.8238],[14,1.1145]]){
+  x.character.skill1=index;
+  near(sum(damage(x).atk_ratio),ratio,'normal attack talent');
+  assert.equal(x.character.skill1,index);
+ }
+ x.character.skill1=0;
+ const source='dmg hit = Jahoda.Normal1\nresult = hit.n.e';
+ const dsl=api.DSLInterface.run(source+'\nprint(result)',x,x.artifacts);
+ assert.equal(dsl.is_error,false,dsl.error_msg);
+ near(Number(dsl.output.trim().replace(/^MONA: /,'')),damage(x).normal.expectation,'DSL level 1 normal');
+ const target={name:'MaxATK',params:'NoConfig',use_dsl:true,dsl_source:source};
+ const optimized=api.OptimizeSingleWasm.optimize({...x,target_function:target,filter:null},x.artifacts);
+ near(optimized[0].value,damage(x).normal.expectation,'optimization level 1 normal');
+ const gain=api.BonusPerStat.bonus_per_stat({...x,tf:target,artifacts_config:null});
+ assert.ok(gain.atk_percentage.some(value=>value>0));
 });
