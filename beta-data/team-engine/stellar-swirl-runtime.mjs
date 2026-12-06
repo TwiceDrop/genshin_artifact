@@ -5,10 +5,10 @@ import {elementalApplication} from './ice-electro-reactions.mjs';
 
 // One encounter-wide vortex, with candidate-valued participants and stacks.
 // Aura ownership is per source; a party slot alone never makes a contributor.
-export function createStellarSwirlRuntime({math:m,targets,actorIds,actorElements,enqueue,emitReaction}){
+export function createStellarSwirlRuntime({math:m,targets,actorIds,actorElements,enqueue,emitReaction,enhancedVortex=false}){
  const and=(a,b)=>m.choose(a,b,0),possible=v=>typeof v==='object'||!!v;
  const sources=targets.map(()=>actorIds.map(()=>({amount:0,decay:0,frozen:0}))),births=new Map();
- const s={until:-Infinity,count:0,token:0,owner:0,contributors:actorIds.map(()=>0),radianceUntil:-Infinity,supportUntil:-Infinity,wandering:0,wanderingAfter:-Infinity,anemoShredUntil:-Infinity};let serial=0,clock=0;
+ const s={until:-Infinity,count:0,token:0,owner:0,contributors:actorIds.map(()=>0),radianceUntil:-Infinity,supportUntil:-Infinity,wandering:0,wanderingAfter:-Infinity,anemoShredUntil:-Infinity};let serial=0,clock=0,enhancedReady=-Infinity;
  const snapshot=e=>({time:e.time,rootOrder:e.rootOrder,order:e.order,step:e.step??0});
  function damage(e,owner,contributors,mult,element,enabled,key,delay=0){
   if(!possible(enabled))return;
@@ -48,9 +48,11 @@ export function createStellarSwirlRuntime({math:m,targets,actorIds,actorElements
    s.token=m.choose(create,token,s.token);s.until=m.choose(create,actionTime(e.time+181/60),s.until);s.owner=m.choose(gate,e.role,s.owner);
    const supported=m.lt(e.time,s.supportUntil);s.wandering=m.choose(create,supported,s.wandering);
    s.anemoShredUntil=m.choose(and(create,supported),actionTime(e.time+6),s.anemoShredUntil);
-   // The first contact creates one vortex level even when it hits several foes.
+   const enhanced=enhancedVortex?and(create,m.ge(e.time,enhancedReady)):0;
+   enhancedReady=m.choose(enhanced,actionTime(e.time+1),enhancedReady);
+   // A single contact starts one vortex even when it hits several foes.
    const contact=eventKey(e),birth=m.max(births.get(contact)??0,create);births.set(contact,birth);const increment=m.choose(birth,0,1);
-   s.count=m.choose(create,1,m.choose(gate,m.add(s.count,increment),s.count));
+   s.count=m.choose(create,m.choose(enhanced,2,1),m.choose(gate,m.add(s.count,increment),s.count));
    s.contributors=s.contributors.map((old,r)=>m.choose(gate,m.max(m.choose(create,0,old),members[r]),old));
    s.radianceUntil=m.choose(gate,m.add(actionTime(e.time+8),m.choose(supported,4,0)),s.radianceUntil);
    if(possible(create))enqueue({kind:'timer',time:actionTime(e.time+181/60),rootOrder:e.rootOrder,role:e.role,eventId:eventKey(fact)+'/vortex-expiry',mechanic:'reaction.vortex.expire',token,enabled:create});

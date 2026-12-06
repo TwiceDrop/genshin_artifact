@@ -1,6 +1,7 @@
 import characters from '../src/assets/_gen_character.js';
 import {TEAM_DPS_CHARACTER_CAPABILITIES} from './team-dps-config.mjs';
 import {scalarMath} from './team-dps-numeric-rules.mjs';
+import {signatureRefinement,signatureStellarEvents} from './equipment-stellar-rules.mjs';
 import {createCombatHistory} from './team-engine/combat-history.mjs';
 import {compareEvents as order,eventBefore as before} from './team-engine/event-order.mjs';
 const possible=value=>typeof value==='object'||!!value,boolean=value=>typeof value==='object'?value:!!value;
@@ -12,20 +13,25 @@ export function equipmentHitElement(profile,event){
  return ['skill','burst'].includes(event.category)||character.weapon==='Catalyst'?character.element:'Physical';
 }
 
-// Energy only spends in this fixed-rotation model. A zero balance cannot emit
-// an energy-loss trigger; refund and particle events remain outside this model.
-export function equipmentEnergy(profiles,rotation,{math:m=scalarMath,history=createCombatHistory(m)}={}){
+// The fixed-rotation model tracks explicit spending and refunds. It does not
+// infer energy particles or prevent a scheduled burst when energy is missing.
+export function equipmentEnergy(profiles,rotation,{math:m=scalarMath,history=createCombatHistory(m),reactions=[]}={}){
  const histories=profiles.map((p,r)=>{
   const maximum=TEAM_DPS_CHARACTER_CAPABILITIES[p.character.name].energy;
   const rows=[];let current=maximum,ready=-Infinity;
   const drains=['KitainCrossSpear','KatsuragikiriNagamasa'].includes(p.weapon.name);
-  const sequence=[...rotation.roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='burst').map(h=>({...h,rootOrder:h.rootOrder+.01,spend:maximum})),
+  const refund=(rotation.resources??[]).filter(e=>e.resource==='energy'&&e.role===r).map(e=>({...e,restore:e.amount}));
+  if(p.weapon.name==='Silverdawn'){
+   const v=signatureRefinement(p.weapon),hits=rotation.events.filter(e=>e.role===r),facts=reactions.filter(e=>e.role===r);
+   for(const h of history.spaced(signatureStellarEvents(hits,facts),v[7]))refund.push({...h,step:(h.step??0)+1,restore:v[5]});
+  }
+  const sequence=[...refund,...rotation.roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='burst').map(h=>({...h,rootOrder:h.rootOrder+.01,spend:maximum})),
    ...(drains?rotation.events.filter(h=>h.role===r&&h.category==='skill').map(h=>({...h,order:h.order+.01,spend:3,weapon:true})):[])].sort(order);
   for(const h of sequence){
    const enabled=m.choose(history.gate(h),h.weapon?m.ge(h.time,ready):1,0);
    if(h.weapon)ready=m.choose(enabled,h.time+10,ready);
-   const amount=m.choose(enabled,m.min(current,h.spend),0),changed=m.gt(amount,0);
-   current=m.sub(current,amount);
+   const amount=m.choose(enabled,h.restore===undefined?m.min(current,h.spend):m.min(m.sub(maximum,current),h.restore),0),changed=m.gt(amount,0);
+   current=h.restore===undefined?m.sub(current,amount):m.add(current,amount);
    if(possible(changed))rows.push({...h,enabled:changed,amount,current});
   }
   return {maximum,rows};

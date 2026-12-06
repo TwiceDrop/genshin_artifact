@@ -167,7 +167,7 @@ impl CharacterTrait for Danica {
             let ode = if stacks == 0 {
                 0.0
             } else if cleaner && stacks >= 2 {
-                3.5
+                5.0
             } else {
                 0.8
             };

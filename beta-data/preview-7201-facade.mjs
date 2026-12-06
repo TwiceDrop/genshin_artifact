@@ -50,7 +50,7 @@ export function mityaDefaultSource(coreMode) {
 }
 export function preparePreviewInput(input){
  const name=input.character.name,p={...previewDefaults[name],...input.character.params?.[name]};
- if(name==='Anastasya'){
+ if(name==='Anastasya'&&!input.team_effects?.action_axis){
   // The native effect checks constellation. Derive its branch from protection, including for saved presets.
   p.c2_tap=p.protection===1;
   p.c2_hold=p.protection===2;

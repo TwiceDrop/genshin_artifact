@@ -14,9 +14,11 @@ export function createSkillPreviewProfiles(axis,characters){
  }));
 }
 export function actionCastTimings(rotation,profiles){
- return rotation.roots.filter(a=>a.kind==='cast'||a.kind==='action').flatMap(a=>{
+ const roots=rotation.roots;
+ return roots.flatMap((a,i)=>{
+  if(a.kind!=='cast'&&a.kind!=='action')return [];
   const {character}=profiles[a.role];
-  const frames=characterPackages[character.name].castFrames?.(a,rotation,character);
+  const frames=characterPackages[character.name].castFrames?.(a,rotation,character,roots[i+1]);
   return frames===undefined?[]:[{id:a.id,frames,durationMs:castDurationMs(frames)}];
  });
 }

@@ -114,9 +114,26 @@ export function createPortableNativeQuery({api,capture,libraries,extensionSlots,
   };
   const splitPercent=parts=>describeTeamBuffSources(fixed,{atk:{},hp:{},def:{},...parts},m);
   if(!damage){
-   const result=Object.fromEntries(Object.entries(panelMap).map(([key,slots])=>[key,{compiled:slots.reduce((n,i)=>m.add(n,graph.get(slot(i))),0)}]));
+   const panelSlots=Object.fromEntries(Object.entries(panelMap).map(([key,slots])=>[key,slots.map(slot)]));
+   // Preserve the native panel terms absent from the captured graph. Candidate
+   // artifact contributions still flow through the graph slots below.
+   const panelConstants={};
+   if(binding.nativePanelConstants){
+    const original=compiler.graph(base.snapshot);
+    for(const key of binding.nativePanelConstants){
+     const projected=graphParts(original,panelSlots[key]),raw=base.result[key]??{};
+     panelConstants[key]=Object.fromEntries([...new Set([...Object.keys(raw),...Object.keys(projected)])]
+      .map(label=>[label,(raw[label]??0)-(projected[label]??0)]).filter(([,value])=>value));
+    }
+   }
+   const panelValues=(key,slots)=>{
+    const parts=currentParts(slots);
+    for(const [label,value] of Object.entries(panelConstants[key]??{}))parts[label]=m.add(parts[label]??0,value);
+    return parts;
+   };
+   const result=Object.fromEntries(Object.entries(panelSlots).map(([key,slots])=>[key,{compiled:slots.reduce((n,i)=>m.add(n,graph.get(i)),Object.values(panelConstants[key]??{}).reduce((a,b)=>a+b,0))}]));
    if(sourceDetails){let detail;for(const [field,values]of Object.entries(result))attachTeamSources(values,()=>{
-    detail??=splitPercent(Object.fromEntries(Object.entries(panelMap).map(([key,slots])=>[key,currentParts(slots.map(slot))])));return detail[field];
+    detail??=splitPercent(Object.fromEntries(Object.entries(panelSlots).map(([key,slots])=>[key,panelValues(key,slots)])));return detail[field];
    });}return result;
   }
   const character=binding,projection=projectDamage(character,input,event);
@@ -138,8 +155,9 @@ export function createPortableNativeQuery({api,capture,libraries,extensionSlots,
   if(isStellarConduct(event)||isStellarSwirl(event)||isMoonCrystallize(event)){
    const field=isMoonCrystallize(event)?'direct_mooncrystallize_compose':isStellarSwirl(event)?'direct_stellarswirl_compose':'direct_stellarconduct_compose';
    const em=Object.values(result.em).reduce((n,v)=>m.add(n,v),0),value=m.div(m.mul(6,em),m.add(2000,em));
-   result[field].compiled=m.add(m.sub(result[field].compiled,base.result[field]?.['精通']??0),value);
-   sourceAdjustments.push({field,label:'精通',value,replace:true});
+   const label=Object.hasOwn(base.result[field]??{},'元素精通')?'元素精通':'精通';
+   result[field].compiled=m.add(m.sub(result[field].compiled,base.result[field]?.[label]??0),value);
+   sourceAdjustments.push({field,label,value,replace:true});
   }
   character.adjustNativeDamage?.({input,event,fixed,native:base.result,result,math:m,adjustSource:sourceDetails?(field,label,value,replace=false)=>sourceAdjustments.push({field,label,value,replace}):undefined});
   for(const [field,entries]of Object.entries(prepared.fields))for(const [label,value]of entries){result[field]??={};result[field][label]=m.add(result[field][label]??0,value);sourceAdjustments.push({field,label,value});}

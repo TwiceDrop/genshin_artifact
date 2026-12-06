@@ -54,12 +54,14 @@ export const stellarConductModel={id:'reaction.stellarConduct',evaluate(e,contex
  });
 }};
 
+export const directStellarConductModel={...stellarConductModel,id:'direct.stellarConduct'};
+
 // Both direct stellar families use the existing numerical rule. Their native
 // fields and field multiplier differ; natural swirl uses its own contributor model.
 export const directStellarSwirlModel={id:'direct.stellarSwirl',evaluate(e,context){
  const rename=name=>name.replaceAll('stellarconduct','stellarswirl');
  const adapt=d=>({...d,...Object.fromEntries(STELLAR_DAMAGE_FIELDS.map(name=>[name,d[rename(name)]]))});
- const result=stellarConductModel.evaluate({...e,stellarCoefficient:1},{...context,nativeDamageAt(event,ids){const n=context.nativeDamageAt(event,ids);return {...n,damage:adapt(n.damage),describe:d=>adapt(n.describe(d))};}});
+ const result=stellarConductModel.evaluate(e,{...context,nativeDamageAt(event,ids){const n=context.nativeDamageAt(event,ids);return {...n,damage:adapt(n.damage),describe:d=>adapt(n.describe(d))};}});
  for(const row of Array.isArray(result.row)?result.row:result.row?[result.row]:[]){row.damageKind='stellarSwirl';row.analysis=Object.fromEntries(Object.entries(row.analysis).map(([name,value])=>[rename(name),value]));row.analysis.damage_kind='stellarSwirl';}
  return result;
 }};

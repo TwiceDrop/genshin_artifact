@@ -31,7 +31,12 @@ export function nativeDamageProjection(shape,{extension,slot,stellarConduct,stel
  if(shape.kind==='transformative')return {...panel,[shape.bonus]:(shape.effects??[shape.effect]).map(name=>slots[name]),res_minus:[slots.ResMinusBase,slots['ResMinus'+shape.element]]};
  if(shape.kind==='stellarConduct'){
   if(!stellarConduct)throw Error('当前原生后端未提供星超导字段布局');
-  return {...panel,...stellarConduct,critical:[slot(37)],critical_damage:[slot(52)],res_minus:[slots.ResMinusBase,slots['ResMinus'+shape.element]]};
+  const element=shape.element;
+  return {...panel,...stellarConduct,...(extension?{
+   direct_stellarconduct_extra_fixed:[slots.StellarConductFlat,slots['StellarConductFlat'+element]],
+   critical_stellarconduct:[slots.CriticalBase,slots['Critical'+element],slots.StellarConductCritRate],
+   critical_damage_stellarconduct:[slots.CriticalDamageBase,slots.StellarConductCritDamage,slots['StellarConductCritDamage'+element]],
+  }:{}),critical:[slot(37)],critical_damage:[slot(52)],res_minus:[slots.ResMinusBase,slots['ResMinus'+element]]};
  }
  if(shape.kind==='stellarSwirl')return {...panel,...stellarSwirl,...(extension?{
   critical_stellarswirl:[...stellarSwirl.critical_stellarswirl,slots['Critical'+shape.element]],

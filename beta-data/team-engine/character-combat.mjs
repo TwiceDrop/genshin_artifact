@@ -13,7 +13,7 @@ export function createCharacterCombat(profiles,plan,{math:m,observeHit,refresh,s
  const known=new Map(rotation.events.map(e=>[eventKey(e),e])),plugins=new Map();
  const emitReaction=createReactionEmitter({actorIds:plan.slots,settings,math:m,observeHit,enqueue:e=>enqueue(e),initialFacts:rotation.reactionFacts,
   record:fact=>{current.reactionFacts.push(fact);refresh(current);}});
- const reactions=createElementalRuntime({...moonCrystallizeOptions(profiles,e=>plan.covered('月之领域',e.time,e.rootOrder)),actorIds:plan.slots,actorElements:profiles.map(p=>characterPackages[p.character.name].element),settings,math:m,observeHit,emitReaction,stellarEnabled:profiles.some(p=>characterPackages[p.character.name].enablesStellarConduct),replacesStellarPrism:profiles.some(p=>characterPackages[p.character.name].replacesStellarPrism),stellarSwirlEnabled:profiles.some(p=>characterPackages[p.character.name].element==='Anemo')&&profiles.some(p=>characterPackages[p.character.name].enablesStellarSwirl),enqueue:e=>enqueue(e.kind==='hit'?{...e,runtimeHit:true}:e)});
+ const reactions=createElementalRuntime({...moonCrystallizeOptions(profiles,e=>plan.covered('月之领域',e.time,e.rootOrder)),actorIds:plan.slots,actorElements:profiles.map(p=>characterPackages[p.character.name].element),settings,math:m,observeHit,emitReaction,stellarGlimmerAscension:profiles.some(p=>characterPackages[p.character.name].stellarGlimmerAscension?.(p.character)),stellarEnabled:profiles.some(p=>characterPackages[p.character.name].enablesStellarConduct),replacesStellarPrism:profiles.some(p=>characterPackages[p.character.name].replacesStellarPrism),stellarSwirlEnabled:profiles.some(p=>characterPackages[p.character.name].element==='Anemo')&&profiles.some(p=>characterPackages[p.character.name].enablesStellarSwirl),enqueue:e=>enqueue(e.kind==='hit'?{...e,runtimeHit:true}:e)});
  rotation.reactionAt=e=>reactions.at(e);
  rotation.characterState=(role,event)=>plugins.get(role)?.stateAt?.(event);
  rotation.elementalTargets=profiles.some(p=>characterPackages[p.character.name].usesElementalApplications)||plan.events.some(e=>e.application?.gauge>0);
@@ -29,7 +29,7 @@ export function createCharacterCombat(profiles,plan,{math:m,observeHit,refresh,s
  for(const role of plan.runtimeRoles){
   const profile=profiles[role];let plugin;
   plugin=characterPackages[profile.character.name].createCombat({role,profile,profiles,roots:plan.roots,math:m,settings,reactions,actorIds:plan.slots,emitReaction,activeRole:plan.activeRole,window:plan.window,covered:rotation.covered,windows,hit,observeHit,
-   random,readStat,recordResource:row=>current.resources.push(row),
+   random,readStat,recordResource:row=>{current.resources.push(row);if(row.resource==='energy')refresh(current);},
    enqueue:e=>enqueue(e.kind==='hit'?{...e,runtimeHit:true}:e),
    addWindow(key,a,life,offset=0,values={}){
     if(!providers.has(key)){windows[key]=[];providers.set(key,plugin);}

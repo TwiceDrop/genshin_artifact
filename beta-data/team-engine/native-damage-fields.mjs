@@ -6,7 +6,7 @@ export const STELLAR_DAMAGE_FIELDS=[
  'critical_stellarconduct','critical_damage_stellarconduct','elevate_stellarconduct_compose',
  'elevate_stellar_glimmer_reaction_compose','stellar_glimmer_reaction_damage_multiplier',
 ];
-export const isStellarConduct=event=>event.damageModel==='reaction.stellarConduct';
+export const isStellarConduct=event=>['direct.stellarConduct','reaction.stellarConduct'].includes(event.damageModel);
 export const isStellarSwirl=event=>['reaction.stellarSwirl','direct.stellarSwirl'].includes(event.damageModel);
 export const STELLAR_SWIRL_FIELDS=STELLAR_DAMAGE_FIELDS.map(name=>name.replaceAll('stellarconduct','stellarswirl'));
 export const isMoonCrystallize=e=>e.damageModel==='direct.lunarCrystallize'||e.damageModel==='reaction.lunarCrystallize';

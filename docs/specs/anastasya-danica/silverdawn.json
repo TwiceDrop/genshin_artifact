@@ -1,10 +1,10 @@
 {
   "name": "银昼",
   "id": 15517,
-  "version": "7.2.52",
-  "revision": 49468064,
-  "url": "https://gi.gachabase.net/weapons/15517/silverdawn/beta/7.2.52/49468064?lang=chs",
-  "htmlSHA256": "a9e21e5b67fb7a3916f0d621cdbec80b730ad4f7fe070ff641be05231b58602d",
+  "version": "7.2.54",
+  "revision": 49700932,
+  "url": "https://gi.gachabase.net/weapons/15517/silverdawn/beta/7.2.54/49700932?lang=chs",
+  "htmlSHA256": "d2bc79d21dc2254470356a51cbb1429a71dc3cf797e00aaaf34133b20dc20f5b",
   "attributes": [
     {
       "attribute_id": 4,
@@ -408,7 +408,7 @@
       8,
       10,
       0.1,
-      15
+      18
     ],
     [
       0.52,
@@ -418,7 +418,7 @@
       8,
       10.5,
       0.1,
-      15
+      18
     ],
     [
       0.64,
@@ -428,7 +428,7 @@
       8,
       11,
       0.1,
-      15
+      18
     ],
     [
       0.76,
@@ -438,7 +438,7 @@
       8,
       11.5,
       0.1,
-      15
+      18
     ],
     [
       0.88,
@@ -448,7 +448,7 @@
       8,
       12,
       0.1,
-      15
+      18
     ]
   ]
 }

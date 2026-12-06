@@ -1,10 +1,10 @@
 {
   "name": "达妮卡",
   "id": 10000147,
-  "version": "7.2.52",
-  "revision": 49468064,
-  "url": "https://gi.gachabase.net/characters/10000147/danica/beta/7.2.52/49468064?lang=chs",
-  "htmlSHA256": "523adbe396745d000128482c2a830b66488c0889146b4a62557c34c9f803cfa8",
+  "version": "7.2.54",
+  "revision": 49700932,
+  "url": "https://gi.gachabase.net/characters/10000147/danica/beta/7.2.54/49700932?lang=chs",
+  "htmlSHA256": "2a4a297789c2dae82b39b41e51230772fd166ec5dd3751c7126365597eda2c11",
   "attributes": [
     {
       "attribute_id": 1,
@@ -711,8 +711,8 @@
       "name": "涤尘准锚",
       "columns": [
         "技能伤害|{param1:F1P}",
-        "护持之志伤害|{param2:F1P}",
-        "荡除之志伤害|{param3:F1P}",
+        "护持之志星超导伤害|{param2:F1P}",
+        "荡除之志星超导伤害|{param3:F1P}",
         "准雷定锚协同攻击伤害|{param4:F1P}",
         "护盾吸收量|{param5:F1P}攻击力+{param6:F1}",
         "准雷定锚普通攻击一段雷元素伤害|{param7:F1P}",
@@ -1221,7 +1221,7 @@
         10,
         0.8,
         2,
-        3.5
+        5
       ]
     },
     {

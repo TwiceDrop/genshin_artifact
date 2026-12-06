@@ -36,7 +36,7 @@ const actions=defineActionRecipes([
 export const vodyanitsa={
  castFrames:castFrameTable({skill:59,burst:102,charged:75},[26,34,48,105]),
  id:'Vodyanitsa',element:'Hydro',panelIndex:8,reactionStatIndex:0,usesElementalApplications:true,hpRatioLabel:'遥久之歌·独立倍率',
- nativeBackend:'extension',constellationTalents:{3:'skill2',5:'skill3'},
+ nativeBackend:'extension',nativePanelConstants:['hp'],constellationTalents:{3:'skill2',5:'skill3'},
  nativeDamage:{
   ...Object.fromEntries([0,1,2,3].map(index=>[index,{category:'normal',element:'Hydro'}])),
   4:{category:'charged',element:'Hydro'},

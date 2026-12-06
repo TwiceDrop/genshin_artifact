@@ -145,7 +145,7 @@ function createFixedTeamDpsEvaluator(api,input,execution,{profiles,rotation,effe
   characters.prepare(p,role,e);
   equipment.prepare(p,role,e,build);
   const config=characters.rules[role].skillConfig?.(e,currentRotation)||'NoConfig';
-   const x={...p,artifacts:build,enemy,buffs:[...p.buffs,...characters.baseBuffs,...extra,...equipmentBuffs],skill:{index:e.index,config},team_effects:{on_field:on,recipient_on_field:on}};
+   const x={...p,artifacts:build,enemy,buffs:[...p.buffs,...characters.baseBuffs,...extra,...equipmentBuffs],skill:{index:e.index,config},team_effects:{...p.team_effects,on_field:on,recipient_on_field:on}};
   return execution.query?x:normalizeBonusInput(x);
  }
   function source(role,build,event,extra=[],equipmentBuffs=[],targetEvent,targetIds){
@@ -355,7 +355,8 @@ function createFixedTeamDpsEvaluator(api,input,execution,{profiles,rotation,effe
   function scoreEquipment(e){
    return resolveContacts({...e,element:'Physical'},(ids,_collect,diagnose)=>{
     const r=e.role,at=e.snapshot||e,s=equipmentState(builds,at),extra=attackBuffs(r,at,s.panels),targetEvent={...e,element:'Physical',targetIds:ids,onField:activeRole(e.time,e.rootOrder)===r};
-    if(!e.noCrit)extra.push(...characters.damageBuffs(r,targetEvent,s.panels));
+    const sourceAt=role=>source(role,builds[role],at,attackBuffs(role,at,s.panels),s.buffs[role]);
+    if(!e.noCrit)extra.push(...characters.damageBuffs(r,targetEvent,s.panels,sourceAt));
     if(!e.noCrit)extra.push(...equipment.targetBuffs(builds[r],r,e,ids,builds));
     const p=source(r,builds[r],at,extra,s.buffs[r],targetEvent,ids);
     const ratio=e.cryoRatio===undefined?e.ratio:m.choose(currentRotation.model==='actions'?currentRotation.reactionAt(e).targets[ids[0]].cryoAffected:equipment.element.includes('Cryo'),e.cryoRatio,e.ratio);

@@ -10,7 +10,7 @@
 - 已发布的 7.2.06.04 支持 GOOD v3 导入。详见 [7.2.06.04 更新说明](../release-7.2.06.04-final.md)。
 - 7.2.06.04 发布版的米游社扫码登录入口暂时关闭。当前开发分支已接回扫码按钮和本机登录流程，发行版状态与开发分支分开记录。Enka 公开展柜导入已验证角色、武器和穿戴圣遗物。开发服务已接入本机内容补丁接口。
 - 7.2.07 以 Windows Tauri 桌面版 EXE 和 Android APK 为日常使用入口，同时提供两种 Windows 网页迁移包。新版网页包的「计算器」和「多人优化」会打开迁移通知，可从通知进入设置页导出所有本地账号。
-- TeamDPS 规则 `mona-team-engine/58`，动作轴注册 19 人（见 `beta-data/team-engine/character-packages.mjs`）。兹白、哥伦比娅、莉奈娅、叶洛亚可独立选入自定义队伍。月结晶涵盖角色直伤与月笼谐奏，哥伦比娅的月感电和月绽放尚未接入。可导入的循环样例见 [兹白队伍轴](../../examples/team-dps/zibai-lunar-crystallize.json)，默认 20 秒，兹白一命起 20.5 秒。
+- TeamDPS 规则 `mona-team-engine/58`，动作轴注册 24 个角色条目（见 `beta-data/team-engine/character-packages.mjs`）。兹白、哥伦比娅、莉奈娅、叶洛亚可独立选入自定义队伍。月结晶涵盖角色直伤与月笼谐奏，哥伦比娅的月感电和月绽放尚未接入。可导入的循环样例见 [兹白队伍轴](../../examples/team-dps/zibai-lunar-crystallize.json)，默认 20 秒，兹白一命起 20.5 秒。安娜丝塔夏、达妮卡、迪奥娜与冰旅行者可导入[星超导样例轴](../../examples/team-dps/anastasya-cryo-conduct.json)，空和荧共用冰旅行者的规则。
 - 当前功能：单次伤害、单人配装、四人固定轴 DPS。
 - 使用统计（`docs/specs/usage-stats/`）已接入桌面和 Android。本地发布配置已填写上报地址；2026-11-12 发布准备时服务健康检查返回 200，非法功能请求返回 400 且未写入数据。首次提示选择前不上报，可在设置关闭；本次未做 Android 真机上报验收。部署步骤见 `docs/dev/usage-stats-rollout.md`。
 - 问题反馈（`docs/specs/feedback/`）已写好应用内页面、在线服务接口和后台页面，尚未部署；`MONA_FEEDBACK_URL` 为空，应用里不显示入口。部署步骤见 `online-service/DEPLOY.md`。

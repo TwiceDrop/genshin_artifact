@@ -17,9 +17,13 @@ import {valeriy} from './characters/valeriy.mjs';
 import {sucrose} from './characters/sucrose.mjs';
 import {vesna} from './characters/vesna.mjs';
 import {faruzan} from './characters/faruzan.mjs';
+import {anastasya} from './characters/anastasya.mjs';
+import {danica} from './characters/danica.mjs';
+import {diona} from './characters/diona.mjs';
+import {aetherCryo,lumineCryo} from './characters/cryo-traveler.mjs';
 
 // One registration point. Catalogs are projections of these packages, not
 // independent character lists. The runtime and UI import the same definitions.
 export const characterPackages=Object.fromEntries(
- [skirk,furina,escoffier,vodyanitsa,mona,alyosha,yaeMiko,qiqi,odette,sandrone,mitya,valeriy,sucrose,vesna,faruzan,zibai,columbina,linnea,illuga].map(character=>[character.id,character]),
+ [skirk,furina,escoffier,vodyanitsa,mona,alyosha,yaeMiko,qiqi,odette,sandrone,mitya,valeriy,sucrose,vesna,faruzan,anastasya,danica,diona,aetherCryo,lumineCryo,zibai,columbina,linnea,illuga].map(character=>[character.id,character]),
 );

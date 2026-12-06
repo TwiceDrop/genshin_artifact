@@ -1,3 +1,4 @@
+import {isStellarConduct,isStellarSwirl} from './native-damage-fields.mjs';
 import {createMoonCrystallize} from './moon-crystallize.mjs';
 import {scalarMath} from '../team-dps-numeric-rules.mjs';
 import {actionTime} from './rule-utils.mjs';
@@ -14,7 +15,7 @@ import {createStellarSwirlRuntime} from './stellar-swirl-runtime.mjs';
 // Candidate-owned aura and reaction state. Timers go through the combat queue;
 // numeric gates change state, never the static list of reachable time slots.
 // Frozen is distinct from the ordinary Cryo aura underneath it.
-export function createElementalRuntime({math:m=scalarMath,actorIds,actorElements=[],settings={},stellarEnabled=false,replacesStellarPrism=false,stellarSwirlEnabled=false,lunarCrystallizeEnabled=false,domainDoubleAt,enqueue,emitReaction,observeHit=e=>e.enabled??1}){
+export function createElementalRuntime({math:m=scalarMath,actorIds,actorElements=[],settings={},stellarEnabled=false,replacesStellarPrism=false,stellarSwirlEnabled=false,stellarGlimmerAscension=false,lunarCrystallizeEnabled=false,domainDoubleAt,enqueue,emitReaction,observeHit=e=>e.enabled??1}){
  const and=(a,b)=>m.choose(a,b,0),possible=x=>typeof x==='object'||!!x;
  // Facts from one contact must arrive in the same order as gauge resolution.
  // Fixed offsets also keep scalar/compiled positions equal when a candidate
@@ -29,7 +30,7 @@ export function createElementalRuntime({math:m=scalarMath,actorIds,actorElements
  const lunar=lunarCrystallizeEnabled?createMoonCrystallize({math:m,targets,actorIds,enqueue,emitReaction:publishReaction,domainDoubleAt}):null;
  const electrocharged=createElectrochargedRuntime({math:m,targets,actorIds,enqueue,emitReaction:publishReaction});
  const shatter=createShatterRuntime({math:m,targets,actorIds,enqueue,emitReaction:publishReaction,observeHit});
- const stellarSwirl=stellarSwirlEnabled?createStellarSwirlRuntime({math:m,targets,actorIds,actorElements,enqueue,emitReaction:publishReaction}):null;
+ const stellarSwirl=stellarSwirlEnabled?createStellarSwirlRuntime({math:m,targets,actorIds,actorElements,enqueue,emitReaction:publishReaction,enhancedVortex:stellarGlimmerAscension}):null;
  const swirl=createSwirlRuntime({math:m,targets,actorIds,enqueue,emitReaction:publishReaction,stellar:stellarSwirl});
  const lookup=(table,index)=>table.reduce((value,entry,i)=>m.choose(m.eq(index,i),entry,value),table[0]);
  const targetIds=e=>hitTargets(e,settings);
@@ -37,10 +38,11 @@ export function createElementalRuntime({math:m=scalarMath,actorIds,actorElements
  const initial=snapshot();
  function view(row,time){
   const active=m.lt(time,row.buff.until),count=m.choose(active,row.buff.count,0),fieldActive=m.lt(time,row.field.until);
+  const conductCount=stellarGlimmerAscension?m.choose(m.gt(count,0),m.min(12,m.add(count,1)),0):count;
   return {selenicDescent:m.lt(time,m.add(row.moon?.lastHarmony??-Infinity,4)),lastHarmony:row.moon?.lastHarmony??-Infinity,moonCages:m.lt(time,row.moon?.expires??-Infinity),time,fieldActive,fieldUntil:row.field.until,next:row.field.next,pending:row.field.pending,radiance:active,swirlRadiance:m.choose(active,0,m.lt(time,row.swirlUntil)),count,
    wanderingActive:row.swirl?m.max(m.choose(m.lt(time,row.swirl.vortexUntil),row.swirl.wandering,0),m.lt(time,row.swirl.wanderingAfter)):0,
    wanderingAnemoShred:row.swirl?m.lt(time,row.swirl.anemoShredUntil):0,
-   coefficient:m.choose(active,lookup(STELLAR_CONDUCT_COEFFICIENTS,count),1),elementBonus:m.choose(active,lookup(STELLAR_CONDUCT_ELEMENT_BONUSES,count),0),buffUntil:row.buff.until,
+   coefficient:m.choose(active,lookup(STELLAR_CONDUCT_COEFFICIENTS,conductCount),1),elementBonus:m.choose(active,lookup(STELLAR_CONDUCT_ELEMENT_BONUSES,count),0),buffUntil:row.buff.until,
    targets:row.targets.map(t=>{
     const Frozen=advanceFrozenAura(t.Frozen,elementalFrame(time)-elementalFrame(row.time),m).amount,Cryo=m.max(0,m.sub(t.Cryo.amount,m.mul(time-row.time,t.Cryo.decay)));
     return {Cryo,Electro:m.max(0,m.sub(t.Electro.amount,m.mul(time-row.time,t.Electro.decay))),Hydro:m.max(0,m.sub(t.Hydro.amount,m.mul(time-row.time,t.Hydro.decay))),Frozen,frozen:m.gt(Frozen,0),cryoAffected:m.gt(m.add(Cryo,Frozen),0),
@@ -230,7 +232,8 @@ export function createElementalRuntime({math:m=scalarMath,actorIds,actorElements
     if(possible(due))timer(e.time+4);remember(e);
    }
    const state=view(snapshot(),e.time);before.set(eventKey(e),state);
-   if(e.kind==='hit'&&e.damageModel==='reaction.stellarConduct')e.stellarCoefficient??=state.coefficient;
+   if(e.kind==='hit'&&isStellarConduct(e))e.stellarCoefficient??=state.coefficient;
+   if(e.kind==='hit'&&isStellarSwirl(e)&&stellarGlimmerAscension)e.stellarCoefficient??=1.1;
   },
   after(e){
    if(e.kind!=='hit'&&e.kind!=='application')return;

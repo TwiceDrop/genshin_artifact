@@ -154,13 +154,38 @@ test('安娜丝塔夏二命按当前加护生效，旧预设的两个开关不�
     const ordinary=analyze(x).normal.non_critical;
     assert.ok(ordinary>0);
     x.character.constellation=2;
-    near(analyze(x).normal.non_critical,1.25*ordinary);
+    near(analyze(x).normal.non_critical,1.30*ordinary);
     params.protection=0;
     params.c2_hold=true;
     x.skill.index=0;
     const unprotected=analyze(x).normal.non_critical;
     x.character.constellation=1;
     near(analyze(x).normal.non_critical,unprotected);
+});
+
+test('7.2.54 荣耀枪普攻和裁灭各段读取该等级的星烁倍率', () => {
+    const rows = [
+        [19, .780051, 1.170076],
+        [20, .817367, 1.226051],
+        [21, .992195, 1.488292],
+        [22, 1.134038, 1.701058],
+        [23, 1.383677, 2.075515],
+        [29, 1.2024, 1.8036],
+        [30, 2.004, 3.006],
+        [31, 2.8056, 4.2084],
+    ];
+    const params = {protection:2, radiance:1};
+    const x = unit('Anastasya', 19, params);
+    Object.assign(x.character, {skill2:9, skill3:9, constellation:2});
+    for (const [index, conduct, swirl] of rows) {
+        x.skill.index = index;
+        for (const [radiance, ratio] of [[1, conduct], [2, swirl]]) {
+            params.radiance = radiance;
+            const {stellar_detail: detail} = analyze(x);
+            near(sum(detail.ratio), ratio);
+            near(1 + sum(detail.independent), 1.30);
+        }
+    }
 });
 
 test('苍星圣冕的直接星扩散使用冰抗与冰暴伤，保留精通和独立乘区',()=>{
@@ -194,7 +219,7 @@ test('清扫者祝歌零、一、两层在本体后加定额，再乘暴击、�
     const atk=(337+23)*1.288;
     const main=atk*.79808*(1+atk*.00007)*(1+6*300/2300+.6);
     const resistance = 1 - (.10 - .30 - .15) / 2; // 敌方雷抗、外部减抗、准雷定锚减抗
-    for(const [stacks,ratio] of [[0,0],[1,.8],[2,3.5],[10,3.5]]){
+    for(const [stacks,ratio] of [[0,0],[1,.8],[2,5],[10,5]]){
         p.ode=stacks;
         const a=analyze(x);
         near(sum(a.stellar_detail.flat),atk*ratio);
@@ -206,6 +231,22 @@ test('清扫者祝歌零、一、两层在本体后加定额，再乘暴击、�
     near(sum(analyze(x).stellar_detail.flat),.8*sum(analyze(x).atk));
     x.character.constellation=1;
     near(sum(analyze(x).stellar_detail.flat),0);
+});
+
+test('银昼各精炼的回能间隔为 18 秒，回能条件独立于白冕的遗礼', () => {
+    const x = unit('Anastasya', 13, {protection:1, radiance:2});
+    Object.assign(x.weapon, {name:'Silverdawn', level:90});
+    for (const [refine, amount] of [[1,10], [2,10.5], [3,11], [4,11.5], [5,12]]) {
+        x.weapon.refine = refine;
+        for (const silverdawn of [false, true]) {
+            x.weapon.params = {Silverdawn:{silverdawn}};
+            const energy = analyze(x).weapon_effects.directEnergy;
+            assert.equal(energy.amount, amount);
+            assert.equal(energy.intervalSeconds, 18);
+            assert.equal(energy.target, 'wielder');
+            assert.equal(energy.offField, true);
+        }
+    }
 });
 
 test('银昼和春潮的武器设置供面板、单次、DSL、配装与词条收益共用',()=>{

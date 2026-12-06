@@ -91,6 +91,7 @@ export function expandedWeaponEffects(weapon,{characterName,sourceAttack}={}){
   switch(w.name){
   case 'Silverdawn':
     if(p.silverdawn){fx.attackPercentage=v[0];fx.stellarReactionCriticalDamage=v[1];}
+    fx.directEnergy = {amount:v[5],intervalSeconds:v[7],target:'wielder',trigger:'stellar reaction or stellar damage',offField:true};
     break;
   case 'TorrentsOfSpring': {
     const enhanced=p.standard_active && p.stellar_hit;

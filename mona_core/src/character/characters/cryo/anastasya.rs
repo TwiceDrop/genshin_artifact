@@ -189,7 +189,7 @@ impl CharacterTrait for Anastasya {
         }
         let mut factor =
             if c2_hold && (kind == SkillType::NormalAttack || matches!(index, 27..=31 | 33)) {
-                1.25
+                1.30
             } else {
                 1.0
             };

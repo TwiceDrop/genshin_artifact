@@ -12,7 +12,8 @@ import {symphonistAttack,thrillingTalesAttack,floatingDreamsMastery,evenstarAtta
 import {CONDITIONAL_WEAPON_FIELDS,conditionalWeaponState} from './equipment-conditional-rules.mjs';
 import {equipmentEnergy,equipmentPickups,aimingStacks,fieldWeaponState,daybreakStacks,huskStacks,equipmentWeakpoint,equipmentHitElement} from './equipment-combat-facts.mjs';
 import {createEquipmentHealthRules} from './equipment-health-rules.mjs';
-import {STELLAR_WEAPON_NEUTRAL,stellarEquipmentEffect} from './equipment-stellar-rules.mjs';
+import {STELLAR_WEAPON_NEUTRAL,stellarEquipmentEffect,signatureState} from './equipment-stellar-rules.mjs';
+import {isStellarConduct} from './team-engine/native-damage-fields.mjs';
 import {scalarMath} from './team-dps-numeric-rules.mjs';
 const sum=x=>Object.values(x||{}).reduce((a,b)=>a+b,0);
 export const equipmentEffect=(label,values)=>({name:'ExtensionEffect',config:{ExtensionEffect:{label,values}}});
@@ -74,7 +75,7 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
  const element=profiles.map(p=>characters[p.character.name].element);
  const capabilities=TEAM_DPS_CHARACTER_CAPABILITIES,hasShield=profiles.some(p=>capabilities[p.character.name]?.shield);
  const state=(role,name,e)=>name==='shield'?(rotation.model==='actions'?m.max(active(pickups.crystals,h=>within(h,e,15)),profiles.reduce((n,p,j)=>capabilities[p.character.name]?.shield?m.max(n,m.lt(e.time,rotation.characterState?.(j,e)?.shieldUntil??-Infinity)):n,0)):hasShield):roots.some(s=>s.kind==='state'&&s.state===name&&s.role===role&&within(s,e,s.durationMs/1000));
- const reactions=equipmentReactionFacts(events.map(h=>({...h,element:equipmentHitElement(profiles[h.role],h)})),element,roots,rotation.reactionFacts,{resolvedOnly:rotation.model==='actions'}),energy=equipmentEnergy(profiles,rotation,{math:m,history}),pickups=equipmentPickups(profiles,rotation,reactions,{math:m,history});
+ const reactions=equipmentReactionFacts(events.map(h=>({...h,element:equipmentHitElement(profiles[h.role],h)})),element,roots,rotation.reactionFacts,{resolvedOnly:rotation.model==='actions'}),energy=equipmentEnergy(profiles,rotation,{math:m,history,reactions}),pickups=equipmentPickups(profiles,rotation,reactions,{math:m,history});
  const moonLevel=Math.min(2,profiles.filter(p=>characterPackages[p.character.name]?.moonsign).length),doubleGeo=element.filter(el=>el==='Geo').length>=2;
  const lunarReactions=reactions.filter(h=>h.reaction==='LunarCrystallize');
  const lunarHits=profiles.map((_,r)=>rotation.events.filter(h=>['reaction.lunarCrystallize','direct.lunarCrystallize'].includes(h.damageModel)).flatMap(h=>h.contributors?h.contributors.filter(c=>c.role===r).map(c=>({...h,enabled:m.mul(h.enabled??1,c.enabled)})):h.role===r?[h]:[]));
@@ -217,7 +218,7 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
    if(n==='PrototypeCrescent')w.rate=active(ownHits[r],h=>equipmentWeakpoint(profiles[r],h)&&within(h,e,10));
    if(n==='SharpshootersOath')w.rate=e.role===r&&equipmentWeakpoint(profiles[r],e)?1:0;
    if(['MakhairaAquamarine','ForestRegalia'].includes(n))w.rate=0;
-   if(n==='Cloudforged')w.stack=count(energy.histories[r].rows,e,18,2);
+   if(n==='Cloudforged')w.stack=count(energy.histories[r].rows.filter(h=>h.spend!==undefined),e,18,2);
    if(n==='Hamayumi')w.rate=flag(energy.at(r,e).full);
    if(n==='ThunderingPulse')w.stack=m.add(m.add(active(normal,h=>within(h,e,5)),Number(castActive(r,'skill',e,10))),m.choose(energy.at(r,e).full,0,1));
    if(n==='Verdict'){
@@ -303,11 +304,11 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
   add('昔日宗室之仪4',{ATKPercentage:.2},any('NoblesseOblige',j=>castActive(j,'burst',e,12)));
   add('教官4',{ElementalMastery:120},any('Instructor',j=>active(ownReactions[j],h=>activeRole(h.time,h.rootOrder)===j&&within(h,e,8))));
   const stellarActivity=(j,span,models,names)=>m.max(active(ownReactions[j],h=>names.includes(h.reaction)&&within(h,e,span)),active(rotation.events.filter(h=>models.includes(h.damageModel)).map(h=>({...h,enabled:and(gate(h),h.contributors?h.contributors.find(c=>c.role===j)?.enabled??0:h.role===j?1:0)})),h=>within(h,e,span)));
-  const furnace=j=>stellarActivity(j,12,['reaction.stellarConduct','reaction.stellarSwirl','direct.stellarSwirl'],['StellarConduct','StellarSwirl']);
+  const furnace=j=>stellarActivity(j,12,['direct.stellarConduct','reaction.stellarConduct','reaction.stellarSwirl','direct.stellarSwirl'],['StellarConduct','StellarSwirl']);
   const scarlet=and(has(r,'ScarletProof'),stellarActivity(r,10,['reaction.stellarSwirl','direct.stellarSwirl'],['StellarSwirl']));
   add('血红之证4',{CriticalBase:.16,StellarSwirlBonus:.4},scarlet);
   add('炉火融炼之心4·攻击力',{ATKPercentage:.12},and(has(r,'HeartOfTheFurnace'),furnace(r)));
-  if(e.damageModel==='reaction.stellarConduct')add('炉火融炼之心4·星超导',{EnhanceStellarSuperconduct:.5},any('HeartOfTheFurnace',furnace));
+  if(isStellarConduct(e))add('炉火融炼之心4·星超导',{EnhanceStellarSuperconduct:.5},any('HeartOfTheFurnace',furnace));
   if(['reaction.stellarSwirl','direct.stellarSwirl'].includes(e.damageModel))add('炉火融炼之心4·星扩散',{StellarSwirlBonus:.5},any('HeartOfTheFurnace',furnace));
   const crystals=pickups.crystals.filter(h=>within(h,e,10)),crystalValues={};
   for(const crystal of crystals){const enabled=and(gate(crystal),has(crystal.role,'ArchaicPetra'));for(const element of new Set([...Object.keys(crystalValues),...crystal.elements]))crystalValues[element]=m.choose(enabled,crystal.elements.includes(element)?.35:0,crystalValues[element]||0);}
@@ -327,6 +328,13 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
     const grant=cinderElements(h,element[j],capabilities[profiles[j].character.name]?.nightsoul&&state(j,'nightsoul',{...h,rootOrder:h.rootOrder+.5}));
     if(!grant)continue;for(const el of grant.elements){const a=cinder[el]??[0,0];if(within(h,e,15))a[0]=m.max(a[0],m.choose(and(gate(h),has(j,'ScrollOfTheHeroOfCinderCity')),grant.first,0));if(within(h,e,20))a[1]=m.max(a[1],m.choose(and(gate(h),has(j,'ScrollOfTheHeroOfCinderCity')),grant.second,0));cinder[el]=a;}
    }
+   if(name==='Silverdawn'&&j===r||name==='TorrentsOfSpring'&&(j===r||activeRole(e.time,e.rootOrder)===r&&isStellarConduct(e))){
+    const passive=signatureState(profiles[j].weapon,e,{math:m,history,hits:ownHits[j],reactions:ownReactions[j],
+     casts:roots.filter(h=>h.role===j&&h.kind==='cast'&&['skill','burst'].includes(h.action))});
+    if(name==='Silverdawn')add('银昼·白冕的遗礼',{ATKPercentage:passive.attack,StellarConductCritDamage:passive.critDamage,StellarSwirlCritDamage:passive.critDamage});
+    else add('春潮·侍者的律准',{ATKPercentage:j===r?passive.attack:0,
+     EnhanceStellarSuperconduct:activeRole(e.time,e.rootOrder)===r&&isStellarConduct(e)?passive.conduct:0});
+   }
    if(name==='GoldenFrostboundOath'&&r!==j&&rotation.model==='actions'){
     const favor=m.max(active(ownHits[j],h=>h.category==='skill'&&within(h,e,6)),active(lunarHits[j],h=>within(h,e,6)));
     // The initial constraint panel has no earlier hits and no reaction runtime.
@@ -343,7 +351,7 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
    }
    if(name==='WolfsGravestone')add('狼的末路·如狼般狩猎者',{ATKPercentage:(.3+.1*refine)*manual(j,name).rate});
    if(j===r&&['WavebreakersFin','MouunsMoon','Akuoumaru'].includes(name))add(name,{BonusElementalBurst:(.3+.1*refine)*manual(r,name).rate});
-   if(j===r&&name==='KagurasVerity'&&e.damageModel==='reaction.stellarConduct')add('神乐之真意·星超导',{EnhanceStellarSuperconduct:m.mul(.09+.03*refine,refreshed(roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='skill'),e,24,3))});
+   if(j===r&&name==='KagurasVerity'&&isStellarConduct(e))add('神乐之真意·星超导',{EnhanceStellarSuperconduct:m.mul(.09+.03*refine,refreshed(roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='skill'),e,24,3))});
    if(j===r&&name==='Slingshot'){const value=(.4+.06*refine)*manual(r,name).close_rate-.1;add('弹弓·命中距离覆盖',{BonusNormalAttack:value,BonusChargedAttack:value});}
    if(j===r&&name==='DaybreakChronicles'){
     const levels=daybreakStacks(rotation,r,e,profiles.some(p=>capabilities[p.character.name]?.magus),m),step=.075+.025*refine;

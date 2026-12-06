@@ -23,7 +23,7 @@ for(const [name,input]of [['native','mona_wasm/pkg/mona_effect_bridge.wasm'],['e
   const start=wat.indexOf('  (func $f258 '),body=wat.indexOf('\n    local.get $p1',start);
   wat=wat.slice(0,body)+'\n    local.get $p0\n    local.get $p1\n    call $trace_read'+wat.slice(body);
  }else{
-  const start=wat.indexOf('  (func $f729 '),end=wat.indexOf('\n  (',start+1);
+  const start=wat.indexOf('  (func $f742 '),end=wat.indexOf('\n  (',start+1);
   let body=wat.slice(start,end);const pos=body.indexOf('\n    block ');
   body=body.slice(0,pos)+'\n    local.get $p0\n    local.get $p1\n    call $trace_read'+body.slice(pos);
   body=body.replace(/\n(\s*)return\b/g,'\n$1call $trace_leave\n$1return');wat=wat.slice(0,start)+body+wat.slice(end);
