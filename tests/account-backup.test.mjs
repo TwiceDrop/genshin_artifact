@@ -99,3 +99,40 @@ test('backup import continues past retired IDs and history keys use their owning
     assert.equal(accountOwnerId('mona_account_calculation_history_2_1000'), 2)
     assert.equal(accountOwnerId('mona_cloud_profiles_v1'), undefined)
 })
+
+test('导入旧备份只修复同 UID 内唯一完全匹配的失效装备编号', async () => {
+    const saved = source()
+    const uid = '100000001', other = '100000002'
+    const flower = {position:'flower', setName:'GladiatorsFinale', star:5, level:20,
+        mainTag:{name:'lifeStatic',value:4780}, normalTags:[{name:'critical',value:.0311}]}
+    const feather = {...flower,position:'feather'}
+    const sand = {...flower,position:'sand'}
+    const cup = {...flower,position:'cup'}
+    saved.set('mona_account_artifacts_2',{
+        flower:[{...flower,id:101},{...flower,id:106,normalTags:[{name:'critical',value:.03110001}]}],
+        feather:[{...feather,id:102},{...feather,id:103}],sand:[{...sand,id:104}],cup:[{...cup,id:105}]
+    })
+    const key = uid + ':10000021:Pyro'
+    const gearIds = [1,2,3,105,-1]
+    saved.set('mona_account_miyoushe_2',{
+        uidArtifactIds:{[uid]:[101,102,103,105,106],[other]:[104]},
+        entries:[{uid,key,presetName:'游戏内',artifactIds:gearIds,equippedArtifacts:[flower,feather,sand,cup]}]
+    })
+    saved.set('mona_account_presets_2',{
+        游戏内:{item:{miyousheKey:key,artifactIds:[1,2,-1,105,-1]}},
+        自定义:{item:{artifactIds:gearIds}}
+    })
+    const pack = await capture(saved)
+    const original = structuredClone(pack)
+    const restored = new Map(appendBackup(pack,{allAccounts:[],currentAccountId:undefined},[]))
+    assert.deepEqual(restored.get('mona_account_miyoushe_2').entries[0].artifactIds,[101,2,3,105,-1])
+    assert.deepEqual(restored.get('mona_account_presets_2').游戏内.item.artifactIds,[101,2,-1,105,-1])
+    assert.deepEqual(restored.get('mona_account_presets_2').自定义.item.artifactIds,gearIds)
+    assert.deepEqual(pack,original)
+
+    const conflicted = structuredClone(pack)
+    const roster = conflicted.accounts[1].data.miyoushe
+    roster.entries.push({uid,key:uid+':10000022:Pyro',artifactIds:[9],equippedArtifacts:[flower]})
+    const rerun = new Map(appendBackup(conflicted,{allAccounts:[],currentAccountId:undefined},[]))
+    assert.deepEqual(rerun.get('mona_account_miyoushe_2').entries.map(row => row.artifactIds[0]),[1,9])
+})
