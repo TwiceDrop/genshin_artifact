@@ -18,6 +18,7 @@ import {withInterfaceContracts} from './interface-contracts.mjs';
 import {withDamagePanelRangeOptimization} from './damage-panel-range-optimizer.mjs';
 import {applyDataOverlay} from './data-overlay.mjs';
 import {withDslSegmentTargets} from './dsl-segment-facade.mjs';
+import {withSeasonalArtifacts} from './seasonal-artifacts.mjs';
 import weapons from '../src/assets/_gen_weapon.js';
 
 export function originalApiFromBindings(bindings) {
@@ -36,8 +37,8 @@ export function composeKernelApi({rawOriginal, core, extension, SegmentExpressio
     const validateCandidates = createVesnaCandidateValidator(data.support);
     const stellar = createStellarSupportFacade(createLimitedWeaponFacade(createBeta2(base, extension, data.support, validateCandidates), original, data.weapons, data.signatureWeapons), original);
     const strengthened = createStrengthenedFacade(stellar.facade, stellar.transformStellarTarget);
-    const api = withInterfaceContracts(withDirectReactionScope(withLunarDamageContexts(withLumineTraveler(withHybridTeamOptimization(
-        createExpandedWeaponsFacade(createPreview7201Facade(strengthened, extension), original, extension))))));
+    const api = withInterfaceContracts(withSeasonalArtifacts(withDirectReactionScope(withLunarDamageContexts(withLumineTraveler(withHybridTeamOptimization(
+        createExpandedWeaponsFacade(createPreview7201Facade(strengthened, extension), original, extension)))))));
     const panelApi = withDamagePanelRangeOptimization(api, validateCandidates);
     return {api: SegmentExpression ? withDslSegmentTargets(panelApi, SegmentExpression, validateDslSyntax, {
         characters: data.characters, weapons, skillNames: data.skillNames,

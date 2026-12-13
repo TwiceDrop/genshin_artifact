@@ -67,7 +67,7 @@ export function danicaRuntime({role,profile,profiles,math:m=scalarMath,reactions
   normalSkip=m.choose(gate,m.min(3,m.add(normalSkip,1)),normalSkip);
   if(teamTalentUnlocked(c,4))cleaning=m.choose(gate,m.min(3,m.add(cleaning,1)),cleaning);
   if(special){refillOdes(gate);orderUntil=-Infinity;}
-  if(c.constellation>=4)shieldUntil=m.choose(gate,anchorUntil,shieldUntil);
+  shieldUntil=m.choose(gate,c.constellation>=4?anchorUntil:-Infinity,shieldUntil);
   emit(e,special?23:11,gate,0,'clean',{danicaForm:2,label:special?'清扫御令·荡除之志':'荡除之志'});
   schedule(e,.001,'danica.finish',{enabled:and(gate,m.ge(cleans,5))});
  }

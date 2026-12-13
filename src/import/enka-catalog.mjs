@@ -458,9 +458,11 @@ const artifactSets = [
     ["15046", "2639070347", "影中沉凝的幻灭"],
     ["15047", "1095391539", "血红之证"],
     ["15048", "1048849443", "炉火融炼之心"],
+    ["15049", null, "肇史之遗"],
+    ["15050", null, "遥天奉翠华引"],
 ]
 const setsById = new Map(artifactSets.map(([id, , name]) => [id, name]))
-const setsByLegacyHash = new Map(artifactSets.map(([, hash, name]) => [hash, name]))
+const setsByLegacyHash = new Map(artifactSets.filter(([, hash]) => hash !== null).map(([, hash, name]) => [hash, name]))
 
 export function enkaArtifactSetName(setId, nameHash) {
     return setId == null ? setsByLegacyHash.get(String(nameHash)) : setsById.get(String(setId))

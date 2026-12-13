@@ -1,4 +1,5 @@
 {
+  "Anastasya": ["atk", "critical", "critical_damage"],
   "Mitya": ["elemental_mastery", "critical", "critical_damage"],
   "Valeriy": ["atk", "critical", "recharge"],
   "Vodyanitsa": ["hp"],

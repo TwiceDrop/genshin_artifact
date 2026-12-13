@@ -116,7 +116,7 @@
                 <p v-if="!importRecords.length" class="mys-empty">暂无导入记录</p>
                 <div v-else class="mys-import-history">
                     <div v-for="record in importRecords" :key="record.id" class="mys-import-record">
-                        <div><strong>{{ record.source }}</strong><small>UID {{ record.uids.join('、') }} · {{ new Date(record.time).toLocaleString() }}</small>
+                        <div><strong>{{ record.source }}</strong><small><template v-if="record.uids.length">UID {{ record.uids.join('、') }} · </template>{{ new Date(record.time).toLocaleString() }}</small>
                             <small>{{ record.characters }} 名角色新增／更新 · 新增 {{ record.added }} 件圣遗物</small>
                             <small v-if="record.status === 'undone'">已撤销 · {{ new Date(record.undoneAt).toLocaleString() }}{{ record.retained ? ` · 保留 ${record.retained} 项后续修改／引用` : '' }}</small>
                         </div>
@@ -141,7 +141,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
 import QRCode from 'qrcode'
 import { restoreCharacterFile } from '@/import/restore-character-file.mjs'
-import { pendingWarehouseImport } from '@/import/warehouse-file'
+import { pendingWarehouseImport, undoWarehouseImport } from '@/import/warehouse-file'
 import { exportAllPresets } from '@/utils/export-presets'
 import CharacterImportResult from './CharacterImportResult.vue'
 import MiyousheVerification from './MiyousheVerification.vue'
@@ -157,19 +157,12 @@ import weapons from '@/assets/_gen_weapon'
 import { saveGameSnapshot, savePreparedSnapshot } from '@/import/save-game-snapshot.mjs'
 import { uidImportSession, bindCookieRole, cancelledImport } from '@/import/uid-import-session'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
-import { watchContent as artifactsContent } from '@/store/pinia/artifact'
-import { watchContent as presetsContent } from '@/store/pinia/preset'
 import { useAccountStore } from '@/store/pinia/account'
-import backend from '@/store/backend'
 import { isNative, MonaLocal } from '@/platform/native.mjs'
 import { fetchEnkaShowcase } from '@/platform/enka.mjs'
 import { enkaSnapshot } from '@/import/enka-showcase.mjs'
 import locale from '@/i18n/generated/zh-cn.json'
 import { mysApi } from '@/platform/mys-api.mjs'
-import { undoImportRecord } from '@/import/import-history.mjs'
-import { useKumiStore } from '@/store/pinia/kumi'
-import { useArtifactStore } from '@/store/pinia/artifact'
-import { usePresetStore } from '@/store/pinia/preset'
 const store = useMiyousheStore(), accounts = useAccountStore(), route = useRoute(), router = useRouter()
 const error = ref(''), busy = ref(false), loggedIn = ref(false), qrImage = ref(''), qrStatus = ref('等待扫码'), secondsLeft = ref(120)
 const roles = ref([]), selectedUid = ref(''), result = ref(null), progress = ref({ completed: 0, total: 0 }), fileInput = ref(null)
@@ -228,22 +221,10 @@ const verificationNeeded = ref(false), verification = ref(null), submittingVerif
 let verificationContext = null
 const importRecords = computed(() => store.data.value.importRecords || [])
 const undoResult = ref('')
-async function persistImport(accountId) {
-    const saved = JSON.parse(JSON.stringify({ miyoushe: store.data.value, artifacts: artifactsContent(), presets: presetsContent() }))
-    await new Promise(resolve => setTimeout(resolve, 0))
-    for (const [type, content] of Object.entries(saved)) await backend.setItem(`mona_account_${type}_${accountId}`, content)
-    await backend.allReady()
-}
 async function undoImport(id) {
     busy.value = true; error.value = ''; undoResult.value = ''
     try {
-        const inventory = useArtifactStore(), presets = usePresetStore(), accountId = accounts.currentAccountId.value
-        const undone = undoImportRecord(id, { data: store.data.value, presets: presets.presets.value, inventory: inventory.artifacts.value,
-            addPreset: (name, item) => presets.addOrOverwrite(name, item), deletePreset: name => presets.deletePreset(name),
-            removeArtifact: inventory.removeArtifact, restoreArtifact: inventory.restoreArtifact, updateArtifact: inventory.updateArtifact,
-            extraArtifactIds: useKumiStore().kumi.value.flatMap(k => k.artifactIds || []) })
-        store.init(undone.data)
-        await persistImport(accountId)
+        const undone = await undoWarehouseImport(id)
         result.value = null
         undoResult.value = `已撤销导入，移除 ${undone.removed} 件新增圣遗物。${undone.retained ? `保留 ${undone.retained} 项后续修改或引用。` : ''}`
     } catch (e) { error.value = e.message }

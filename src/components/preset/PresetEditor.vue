@@ -41,7 +41,7 @@
                     <div v-if="!settingsPreset" class="preset-artifacts">
                         <div v-for="(position, i) in positions" :key="position">
                             <strong>{{ t('misc', position) }}</strong>
-                            <artifact-display v-if="a.artifactItems[i]" :item="a.artifactItems[i]" shadcn selectable :buttons="true"
+                            <artifact-display v-if="a.artifactItems[i]" :item="a.artifactItems[i]" :character-name="c.characterName" shadcn selectable :buttons="true"
                                 :delete-button="true" :lock-button="false" @delete="a.removeArtifact(i)" @click="selectSlot = i" />
                             <UiButton @click="selectSlot = i">{{ t('calcPage.selectArt') }}</UiButton>
                         </div>
@@ -100,7 +100,8 @@
         <UiDialog :model-value="selectSlot !== null" :title="t('calcPage.selectArt')" :width="mobile ? mobileWidth : 'min(1000px, 96vw)'"
             :max-width="dialogMaxWidth" :max-height="mobile ? viewportHeight : undefined"
             :top="mobileTop ?? '15vh'" @update:model-value="value => { if (!value) selectSlot = null }">
-            <select-artifact v-if="selectSlot !== null" shadcn :position="positions[selectSlot]" @select="handleSelectArtifact" />
+            <select-artifact v-if="selectSlot !== null" shadcn :position="positions[selectSlot]"
+                :highlight-tags="characterArtifactHighlights(c.characterName)" @select="handleSelectArtifact" />
         </UiDialog>
         <UiDialog v-model="showBuffs" :title="t('calcPage.selectBuff')" :width="mobile ? mobileWidth : 'min(800px, 96vw)'"
             :max-width="dialogMaxWidth" :max-height="viewportHeight" :top="mobileTop">
@@ -130,6 +131,7 @@ import {use5Artifacts} from '@/composables/artifact'
 import {useTargetFunction} from '@/composables/targetFunction'
 import {useComputeConstraint} from '@/composables/constraint'
 import {newDefaultArtifactConfigForWasm} from '@/utils/artifacts'
+import {characterArtifactHighlights} from '@/utils/character-artifact-highlights'
 import {newPanelSearchOptions} from '../../../beta-data/panel-search.mjs'
 import {applyPresetIdentity, restorePresetConfiguration} from '@/utils/preset-view'
 import {snapshotPreset} from '@/utils/preset-workflow.mjs'

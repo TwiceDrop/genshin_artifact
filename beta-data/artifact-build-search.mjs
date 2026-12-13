@@ -1,6 +1,15 @@
 export const ARTIFACT_SLOTS = ['Flower', 'Feather', 'Sand', 'Goblet', 'Head'];
 const RESULT_SLOTS = ARTIFACT_SLOTS.map(slot => slot.toLowerCase());
 
+const MAIN_STAT_FILTERS = {Sand: 'sand_main_stat', Goblet: 'goblet_main_stat', Head: 'head_main_stat'};
+
+export function artifactSlotPools(artifacts, filter) {
+    return ARTIFACT_SLOTS.map(slot => {
+        const mainStats = filter?.[MAIN_STAT_FILTERS[slot]];
+        return artifacts.filter(artifact => artifact.slot === slot && (!mainStats?.length || mainStats.includes(artifact.main_stat[0])));
+    });
+}
+
 export function buildArtifactIds(build) {
     return Object.fromEntries(RESULT_SLOTS.map((slot, index) => [slot, build[index].id]));
 }

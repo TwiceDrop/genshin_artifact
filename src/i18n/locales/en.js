@@ -1,5 +1,5 @@
 export default {
-    webName: "MonaUranai",
+    webName: "霜月工坊",
     intro: {
         checkForUpdates: "Check for updates",
         automaticUpdateCheck: "Check for updates on startup",

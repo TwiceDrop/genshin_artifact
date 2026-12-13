@@ -1,49 +1,32 @@
 /* 星空页面（欢迎页、登录页）的配色，挂在 .wl-palette 上；星空 StarField 和星盘 AstrolabeDial 读这些变量。
    变量名避开 script/postcss-mona-colors.cjs 识别的角色词（background、text、line、edge、accent 等），否则深色模式下会被它再映射一次。 */
 .wl-palette {
-    --wl-ground: #eef0f6;
-    --wl-glow: #ffffff;
-    --wl-letter: #111633;
-    --wl-dim: #586180;
-    --wl-gold: #9c7428;
-    --wl-gold-stroke: rgba(156, 116, 40, .55);
-    --wl-gold-faint: rgba(156, 116, 40, .24);
-    --wl-star: #6f7ca6;
-    --wl-sheen-1: #1c2266;
-    --wl-sheen-2: #5a3a9e;
-    --wl-sheen-3: #a8782a;
-    --wl-chip: rgba(17, 22, 51, .06);
-    --wl-chip-hover: #111633;
-    --wl-chip-hover-on: #f4efe4;
-    --wl-card: rgba(255, 255, 255, .72);
-    --wl-card-hover: rgba(255, 253, 248, .94);
-    --wl-card-ring: rgba(106, 95, 135, .23);
+    --wl-ground: var(--cx-ground);
+    --wl-glow: color-mix(in srgb, var(--cx-card) 84%, transparent);
+    --wl-letter: var(--cx-letter);
+    --wl-dim: var(--cx-dim);
+    --wl-gold: var(--cx-gold);
+    --wl-gold-stroke: color-mix(in srgb, var(--cx-gold) 55%, transparent);
+    --wl-gold-faint: color-mix(in srgb, var(--cx-brand) 30%, transparent);
+    --wl-star: var(--cx-teal);
+    --wl-sheen-1: var(--cx-gold);
+    --wl-sheen-2: var(--cx-brand);
+    --wl-sheen-3: var(--cx-teal);
+    --wl-chip: color-mix(in srgb, var(--cx-card) 82%, transparent);
+    --wl-chip-hover: var(--cx-gold);
+    --wl-chip-hover-on: var(--cx-gold-on);
+    --wl-card: color-mix(in srgb, var(--cx-card) 86%, transparent);
+    --wl-card-hover: var(--cx-card);
+    --wl-card-ring: var(--cx-step-2);
     --wl-card-ring-hover: var(--wl-gold);
-    --wl-card-glow: rgba(156, 116, 40, .12);
-    --wl-badge: rgba(156, 116, 40, .08);
-    --wl-badge-hover: rgba(156, 116, 40, .17);
+    --wl-card-glow: color-mix(in srgb, var(--cx-brand) 15%, transparent);
+    --wl-badge: color-mix(in srgb, var(--cx-teal) 13%, var(--cx-card));
+    --wl-badge-hover: color-mix(in srgb, var(--cx-teal) 22%, var(--cx-card));
 }
 
 html[data-color-mode="dark"] .wl-palette {
-    --wl-ground: #080c1a;
-    --wl-glow: #1a2350;
-    --wl-letter: #f4efe4;
-    --wl-dim: #8e97b4;
-    --wl-gold: #e2c078;
-    --wl-gold-stroke: rgba(226, 192, 120, .5);
-    --wl-gold-faint: rgba(226, 192, 120, .2);
-    --wl-star: #e8e6ff;
-    --wl-sheen-1: #fbeecb;
-    --wl-sheen-2: #e6bd6a;
-    --wl-sheen-3: #b996ee;
-    --wl-chip: rgba(244, 239, 228, .07);
-    --wl-chip-hover: #e2c078;
-    --wl-chip-hover-on: #151005;
-    --wl-card: rgba(27, 34, 63, .82);
-    --wl-card-hover: rgba(44, 48, 76, .94);
-    --wl-card-ring: rgba(226, 192, 120, .24);
-    --wl-card-ring-hover: var(--wl-gold);
-    --wl-card-glow: rgba(226, 192, 120, .09);
-    --wl-badge: rgba(226, 192, 120, .09);
-    --wl-badge-hover: rgba(226, 192, 120, .20);
+    --wl-glow: color-mix(in srgb, var(--cx-picked) 84%, transparent);
+    --wl-star: var(--cx-letter);
+    --wl-sheen-1: var(--cx-letter);
+    --wl-sheen-2: var(--cx-gold);
 }

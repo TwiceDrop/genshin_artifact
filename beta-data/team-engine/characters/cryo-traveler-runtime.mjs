@@ -4,9 +4,9 @@ import {afterEvent,compareEventPosition,eventKey} from '../event-order.mjs';
 import {isStellarConduct as conduct,isStellarSwirl as swirl} from '../native-damage-fields.mjs';
 import {triggersReaction} from '../reaction-events.mjs';
 import {scalarMath} from '../../team-dps-numeric-rules.mjs';
-const javelin=[42/60,42/60+.47,42/60+.54,42/60+.623,42/60+.698];
+export const javelin=[42/60,42/60+.47,42/60+.54,42/60+.623,42/60+.698];
 
-export function cryoTravelerRuntime({role,profile,profiles,math:m=scalarMath,reactions,activeRole,enqueue,hit,observeHit=e=>e.enabled??1,resources=[],recordResource=row=>resources.push(row)}){
+export function cryoTravelerRuntime({role,profile,profiles,math:m=scalarMath,reactions,activeRole,enqueue,hit,observeHit=e=>e.enabled??1,resources=[],recordResource=row=>resources.push(row),complete=(a,t)=>{a.completionTime=t;}}){
  const c=profile.character,history=[],until=profiles.map(()=>-Infinity),upgraded=profiles.map(()=>0);
  const life=c.constellation>=4?15:12,and=(a,b)=>m.choose(a,b,0),possible=a=>typeof a==='object'||!!a;
  let frost=0,freeze=0,freezeReady=-Infinity,chargeReady=-Infinity,starId,starUntil=-Infinity,coordReady=-Infinity,c6Until=-Infinity,c6Stacks=0;
@@ -58,13 +58,14 @@ export function cryoTravelerRuntime({role,profile,profiles,math:m=scalarMath,rea
    }else if(e.mechanic==='cryoTraveler.crystal'&&e.castId===starId){
     crystal(e,and(gate,m.choose(reactions.view().radiance,0,1)),0,'impact');
    }else if(e.kind==='cast'&&e.action==='burst'){
-    enqueue({kind:'timer',mechanic:'cryoTraveler.javelin',role,time:actionTime(e.time+.6),rootOrder:e.rootOrder+10,id:e.id+'/release',eventId:e.id+'/release',completionRoot:e.id,enabled:gate});
+    enqueue({kind:'timer',mechanic:'cryoTraveler.javelin',cast:e,role,time:actionTime(e.time+.6),rootOrder:e.rootOrder+10,id:e.id+'/release',eventId:e.id+'/release',completionRoot:e.id,enabled:gate});
    }else if(e.mechanic==='cryoTraveler.javelin'){
-    const count=frost;
+    const count=frost,full=m.eq(count,8);
+    complete(e.cast,m.choose(full,actionTime(e.cast.time+javelin[4]),actionTime(e.cast.time+javelin[2])));
     frostglow(e,0,gate,'burst');
     if(c.constellation>=6){c6Until=actionTime(e.time+15);c6Stacks=count;}
     for(const [mode,live] of radiance())for(const [part,delay] of javelin.entries()){
-     emit(e,12+mode,'burst','Cryo',and(and(gate,live),part<3?1:m.eq(count,8)),delay-.6,'javelin/'+mode+'/'+part,{
+     emit(e,12+mode,'burst','Cryo',and(and(gate,live),part<3?1:full),delay-.6,'javelin/'+mode+'/'+part,{
       travelerGlow:count,travelerRadiance:mode,part,damageModel:mode===1?'direct.stellarConduct':mode===2?'direct.stellarSwirl':undefined,
       application:mode===0?application(1,'cryoTraveler.burst',3,2.5):null,label:'聚冰成锋',
      });

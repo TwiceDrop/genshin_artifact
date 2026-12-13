@@ -134,7 +134,10 @@ export function createPortableNativeQuery({api,capture,libraries,extensionSlots,
    const result=Object.fromEntries(Object.entries(panelSlots).map(([key,slots])=>[key,{compiled:slots.reduce((n,i)=>m.add(n,graph.get(i)),Object.values(panelConstants[key]??{}).reduce((a,b)=>a+b,0))}]));
    if(sourceDetails){let detail;for(const [field,values]of Object.entries(result))attachTeamSources(values,()=>{
     detail??=splitPercent(Object.fromEntries(Object.entries(panelSlots).map(([key,slots])=>[key,panelValues(key,slots)])));return detail[field];
-   });}return result;
+   });}
+   // Remove only the conversion slot, retaining any native attack constants.
+   result.atk_convertible={compiled:m.sub(result.atk.compiled,graph.get(slot(6)))};
+   return result;
   }
   const character=binding,projection=projectDamage(character,input,event);
   const originalGraph=compiler.graph(base.snapshot),result={};

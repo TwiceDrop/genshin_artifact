@@ -11,10 +11,13 @@ import {ONBOARDING_GUIDES, getDetailGuides, getGuideById, getGuideForRoute, getQ
 
 test('一套快速引导和七套详细引导均可查询，页面入口匹配当前模块', () => {
     assert.equal(getQuickGuide().id, 'quick-start')
-    assert.deepEqual(getDetailGuides().map(guide => guide.steps.length), [4, 6, 4, 4, 3, 3, 4])
+    assert.deepEqual(getDetailGuides().map(guide => guide.steps.length), [4, 6, 6, 4, 3, 3, 4])
     assert.equal(new Set(ONBOARDING_GUIDES.map(guide => guide.id)).size, 8)
     for (const guide of ONBOARDING_GUIDES) assert.equal(getGuideById(guide.id), guide)
     assert.equal(getGuideForRoute('/artifacts').id, 'detail-artifacts')
+    const warehouse = getGuideForRoute('/artifacts')
+    assert.deepEqual(warehouse.steps.slice(1,3).map(s => s.anchor), ['artifacts.advanced','artifacts.advanced'])
+    assert.match(warehouse.steps[2].body,/只显示16级以上/)
     assert.equal(getGuideForRoute('/uid-data').id, 'detail-import')
     assert.equal(getGuideForRoute('/dsl-management').id, 'detail-dsl')
     assert.equal(getGuideForRoute('/intro'), undefined)

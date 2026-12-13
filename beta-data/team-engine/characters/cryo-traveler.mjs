@@ -1,4 +1,4 @@
-import {cryoTravelerRuntime} from './cryo-traveler-runtime.mjs';
+import {cryoTravelerRuntime,javelin} from './cryo-traveler-runtime.mjs';
 import {basicAttackRecipes,basicNativeDamage,defineActionRecipes} from '../action-recipes.mjs';
 import {effect,numericSum} from '../rule-utils.mjs';
 import {castFrameTable} from '../cast-frame-table.mjs';
@@ -7,7 +7,7 @@ import {isStellarConduct as conduct,isStellarSwirl as swirl} from '../native-dam
 const basic=basicAttackRecipes({normals:[[0,13],[1,0],[2,0],[3,0],[4,0]],charged:[5,21],plunge:[7,8,9]});
 const commands=defineActionRecipes([...basic.filter(a=>a.id!=='charged'),{id:'charged',label:'重击／冰凝',endOffsetMs:44/60*1000,events:[]},
  {id:'skill',label:'冰雾剑',endOffsetMs:32/60*1000,events:[]},
- {id:'burst',label:'聚冰成锋',endOffsetMs:73/60*1000,events:[]},
+ {id:'burst',label:'聚冰成锋',endOffsetMs:javelin[4]*1000,events:[]},
 ]);
 const frames=castFrameTable({skill:32,burst:73,charged:44},[]);
 
@@ -31,6 +31,7 @@ function cryoTraveler(id){
    return frames(a,rotation,c);
   },
   ...commands,createTimeline:cryoTravelerRuntime,createCombat:cryoTravelerRuntime,
+  combatCompletion:a=>a.kind==='cast'&&a.action==='burst'?a.time+javelin[2]:undefined,
   modeled:['AetherCryoTalent1','AetherCryoC2','AetherCryoC6','LumineCryoTalent1','LumineCryoC2','LumineCryoC6'],
   normalize:p=>{p.character.params={[id]:{...settings}};},
   skillConfig:e=>({[id]:{e_infusion:e.travelerInfusion??false}}),

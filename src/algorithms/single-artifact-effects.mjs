@@ -99,6 +99,7 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
         config_heavens_gift: {rate: Number(magic), is_completed_witch_homework: magic,
             is_secret_arts: magic, on_field_element: magic ? fieldElements.indexOf(element) : 0},
         config_disenchantment_in_deep_shadow: {rate: Number(superconduct)},
+        ...(character === 'Anastasya' && {config_epochal_advent: {rate: 1}}),
         config_scarlet_proof: {rate: Number(element === 'Anemo' && sourceElements.has('Cryo'))},
         config_heart_of_the_furnace: {rate: 1},
     }

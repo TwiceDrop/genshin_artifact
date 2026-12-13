@@ -1,5 +1,5 @@
 export default {
-    webName: "莫娜占卜铺",
+    webName: "霜月工坊",
     intro: {
         checkForUpdates: "检查更新",
         automaticUpdateCheck: "启动时自动检查更新",

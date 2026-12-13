@@ -5238,7 +5238,7 @@ export default {
     "config": [
       {
         "name": "protection",
-        "title": 3811,
+        "title": 3921,
         "type": "option",
         "options": [
           "未施放战技",
@@ -5259,7 +5259,7 @@ export default {
     "config": [
       {
         "name": "protection",
-        "title": 3811,
+        "title": 3921,
         "type": "option",
         "options": [
           "未施放战技",

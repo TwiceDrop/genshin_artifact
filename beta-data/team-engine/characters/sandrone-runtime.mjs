@@ -34,7 +34,7 @@ export function createSandroneRuntime({role,profile,roots,math:m=scalarMath,reac
   if(values.damageModel==='reaction.stellarConduct'&&!values.stellarVariant){const swirl=reactions.view().swirlRadiance??0;hit(cause,delay,{...values,stellarVariant:true,enabled:and(values.enabled??1,not(swirl))},key);hit(cause,delay,{...values,stellarVariant:true,index:{5:18,11:19,14:20,15:21,17:22}[values.index],damageModel:'direct.stellarSwirl',enabled:and(values.enabled??1,swirl),label:values.label.replace('星超导','星扩散')},key+'/swirl');return;}
   const action=cause.actionRoot??cause,time=actionTime(cause.time+delay);
   enqueue({kind:'hit',role,time,rootOrder:action.rootOrder+20,order:cause.order,step:delay?0:(cause.step??0)+1,part:0,parts:1,element:'Cryo',application:null,completionRoot:action.id??cause.completionRoot,...values,eventId:eventKey(cause)+'/'+key,parentEventId:eventKey(cause)});
-  if(held?.action.id===action.id)held.end=m.max(held.end,m.choose(values.enabled??1,time,action.time));
+  if(held&&held.action.id===action.id)held.end=m.max(held.end,m.choose(values.enabled??1,time,action.time));
  }
  function stop(gate){
   if(held)complete(held.action,held.end);

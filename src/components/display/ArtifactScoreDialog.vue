@@ -83,7 +83,7 @@ const portraits = Object.fromEntries(Object.values(characters).map(c => [locale[
 
 <style scoped>
 .score-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.stat-table td.recommended { color: var(--cx-gold); }
+.stat-table td.recommended { color: var(--cx-stat-gold); }
 .dynamic-detail{margin-bottom:20px}.dynamic-detail dl{display:grid;grid-template-columns:180px 1fr;gap:8px;font-size:13px}.dynamic-detail dd{margin:0}.dynamic-detail dt{color:var(--cx-dim)}
 
 .score-dialog{color:var(--cx-letter);max-height:calc(88vh - 160px);padding-right:8px}.score-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}

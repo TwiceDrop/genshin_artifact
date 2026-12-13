@@ -120,6 +120,33 @@ export function daybreakStacks(rotation,r,e,magus,m=scalarMath){
 
 // Field switches define the fixed command schedule; only actual Geo contacts
 // advance the on-field stack clock. Candidate gates stay in the numeric program.
+export function epochalAdventStars(rotation,roots,role,event,math,gate){
+ let front=rotation.activeRole(0,-Infinity),entry=0,previous=0,stars=0;
+ function advance(time){
+  if(front===role){
+   const ticks=Math.floor((time-entry+1e-9)/3)-Math.floor((previous-entry+1e-9)/3);
+   if(ticks>0)stars=math.max(0,math.sub(stars,ticks));
+  }
+  previous=time;
+ }
+ for(const root of roots){
+  if(!before(root,event))break;
+  if(root.kind==='switch'){
+   advance(root.time);
+   if(root.role!==front){front=root.role;entry=root.time;}
+   continue;
+  }
+  if(root.role!==role)continue;
+  const cast=root.kind==='cast'&&(root.action==='skill'||root.action==='burst');
+  const normal=root.kind==='action'&&root.actionId?.startsWith('normal.');
+  if(!cast&&!normal)continue;
+  advance(root.time);
+  stars=math.min(2,math.add(stars,gate(root)));
+ }
+ advance(event.time);
+ return stars;
+}
+
 export function huskStacks(profiles,rotation,r,e,m=scalarMath){
  const {gate}=createCombatHistory(m);let stacks=0,lastGain=0,lastHit=-Infinity,backTick=3,front=rotation.activeRole(0,-1)===r;
  const hits=rotation.events.filter(h=>h.role===r&&h.onField&&equipmentHitElement(profiles[r],h)==='Geo');

@@ -1,7 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {api, named} from '../beta-tools/runtime.mjs';
-import {fixture, weapon} from '../beta-tools/interface-audit-7108.mjs';
+import {fixture, weapon, weapons} from '../beta-tools/interface-audit-7108.mjs';
+import {readFileSync} from 'node:fs';
+import {weaponEffectText} from '../src/algorithms/weapon-effect-summary.mjs';
+
+test('灰河渡手五档精炼的中文说明与运行内核的充能增益一致', () => {
+    const locale = JSON.parse(readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url), 'utf8'));
+    const name = 'FleuveCendreFerryman';
+    const input = fixture('Kaeya');
+    input.weapon = weapon(name);
+    const recharge = rate => {
+        input.weapon.params[name].rate = rate;
+        return Object.values(api.CommonInterface.get_attribute(input).recharge).reduce((a,b) => a+b, 0);
+    };
+    const descriptions = [];
+    for (const [i, bonus] of [16,20,24,28,32].entries()) {
+        input.weapon.refine = i + 1;
+        near(recharge(1) - recharge(0), bonus / 100);
+        descriptions.push(weaponEffectText(locale[weapons[name].effect], i+1).split('元素充能效率提升')[1]);
+    }
+    assert.deepEqual(descriptions, ['16%。','20%。','24%。','28%。','32%。']);
+});
 
 function details(character, name, index, buffs = []) {
     const input = fixture(character);

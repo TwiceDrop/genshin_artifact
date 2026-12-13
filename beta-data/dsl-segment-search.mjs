@@ -1,9 +1,8 @@
-import {ARTIFACT_SLOTS, buildArtifactIds, compareArtifactBuildIds, createArtifactBuildTraversal, createTopResults} from './artifact-build-search.mjs';
+import {artifactSlotPools, buildArtifactIds, compareArtifactBuildIds, createArtifactBuildTraversal, createTopResults} from './artifact-build-search.mjs';
 import {beginOptimizationProgress, reportOptimizationEnumeration} from './optimizer-progress.mjs';
 import {PANEL_STATS, readPanel} from './panel-search.mjs';
 import {createDamagePanelPruner, hasContradictoryDamageBounds} from './damage-panel-bounds.mjs';
 
-const MAIN_STAT_FILTERS = {Sand: 'sand_main_stat', Goblet: 'goblet_main_stat', Head: 'head_main_stat'};
 const ATTRIBUTE_MINIMUMS = {
     hp_min: 'hp', atk_min: 'atk', def_min: 'def', recharge_min: 'recharge',
     crit_min: 'critical', crit_dmg_min: 'critical_damage',
@@ -27,10 +26,7 @@ function satisfiesMinimums(panel, minimums) {
 
 export function searchSegmentBuilds(api, input, artifacts, evaluate, onProgress) {
     const {constraint, filter, target_function, ...base} = input;
-    const pools = ARTIFACT_SLOTS.map(slot => {
-        const mainStats = filter?.[MAIN_STAT_FILTERS[slot]];
-        return artifacts.filter(artifact => artifact.slot === slot && (!mainStats?.length || mainStats.includes(artifact.main_stat[0])));
-    });
+    const pools = artifactSlotPools(artifacts, filter);
     const minimums = Object.entries(ATTRIBUTE_MINIMUMS)
         .filter(([field]) => constraint?.[field] != null)
         .map(([field, attribute]) => [attribute, constraint[field]]);

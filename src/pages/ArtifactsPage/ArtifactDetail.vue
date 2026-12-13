@@ -25,9 +25,11 @@
             <p v-if="effect4"><b>4 件套</b>：<span v-html="effect4"></span></p>
         </div>
 
+        <slot />
+
         <div class="art-detail-actions">
             <UiButton @click="emit('edit')">编辑</UiButton>
-            <UiButton class="art-detail-lock-action" variant="primary" @click="emit('toggle-lock')">
+            <UiButton class="art-detail-lock-action" :variant="item.omit ? 'primary' : 'outline'" @click="emit('toggle-lock')">
                 <IconEpLock v-if="!item.omit" aria-hidden="true" />
                 <IconEpUnlock v-else aria-hidden="true" />
                 {{ item.omit ? '解锁' : '锁定' }}
@@ -66,7 +68,7 @@ const effect4 = computed(() => set.value.effect4 ? ta(set.value.effect4) : "")
 .art-detail {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     color: var(--cx-letter);
 }
 

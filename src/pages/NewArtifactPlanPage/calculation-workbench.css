@@ -4,12 +4,12 @@
     --canvas: var(--cx-ground); --surface: var(--cx-card); --surface-inset: var(--cx-step);
     --ink: var(--cx-letter); --ink-secondary: var(--cx-dim); --quiet: var(--cx-dim);
     --rule: var(--cx-step-2); --hairline: var(--cx-step-2); --field-edge: var(--cx-dim);
-    --accent: var(--cx-gold); --action: var(--cx-gold); --accent-hover: var(--cx-gold); --tint: var(--cx-step);
+    --accent: var(--cx-gold); --action: var(--cx-gold); --accent-hover: var(--cx-gold); --tint: var(--cx-picked);
     --profile: var(--cx-step); --on-action: var(--cx-gold-on); --portrait-bg: var(--cx-step-2);
     --focus: var(--cx-gold);
     --sans: system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --radius-control: 6px; --radius-sheet: 10px;
-    --primary: 41 62% 33%; --primary-foreground: 0 0% 100%;
+    --primary: 257 25% 45%; --primary-foreground: 240 43% 99%;
 }
 .calc-content {
     box-sizing: border-box; max-width: 2150px; margin-inline: auto; border-radius: 0;

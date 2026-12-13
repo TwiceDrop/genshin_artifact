@@ -19,7 +19,7 @@
     <section class="dps-card member">
      <header class="card-heading"><h3><i-ep-edit/>{{ labels[editingRole] }} · 装备配置</h3><UiButton ref="memberSettingsTrigger" :disabled="busy" @click="openMemberSettings(editingRole)">配装设置</UiButton></header>
      <fieldset class="team-fieldset member-form" :disabled="busy">
-      <div class="team-form-item"><span class="team-field-label">角色预设</span><TeamSearchChoice v-model="names[editingRole]" label="角色预设" placeholder="选择角色预设" :disabled="busy"
+      <div class="team-form-item"><span class="team-field-label">角色预设</span><TeamSearchChoice :model-value="names[editingRole]" @update:model-value="selectMemberPreset(editingRole,$event as string)" label="角色预设" placeholder="选择角色预设" :disabled="busy"
        :options="rolePresets(roles[editingRole]).map(p=>({value:p.name,label:presetStore.displayName(p.name)}))"/></div>
       <div class="member-character-cards">
        <CharacterConstellation :entry="editingCharacterEntry" :context-key="editingRole" direct-selection :disabled="busy"
@@ -75,6 +75,7 @@
   <div class="actions">
    <UiButton variant="primary" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
    <UiButton :disabled="busy||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
+   <UiButton v-if="canRestoreEquipment" :disabled="busy" @click="restoreEquipment">恢复原装备</UiButton>
    <UiCheckbox v-model="debug">Debug</UiCheckbox><UiButton v-if="debug&&lastInput" @click="exportDebug">导出Debug</UiButton>
   </div>
   </section>
@@ -379,6 +380,21 @@ function restoreTask(uid:string){
 const rolePresets=(role:string)=>presetStore.allFlat.value.filter(p=>p.item.character.name===role&&teamDpsWeaponAvailable(p.item.weapon.name))
 function clearResults(){if(busy.value)backgroundCalculation();detailController?.abort();detailBusy.value=false;output.value=null;resultContext.value=null;showResults.value=false;showHitAnalysis.value=false;activeHit.value=null;error.value=''}
 function loadPreset(r:number){clearResults();const item=JSON.parse(JSON.stringify(presetStore.presets.value[names.value[r]].item));item.constraint={minRecharge:1,minCritical:0,minCriticalDamage:0,minElementalMastery:0,...item.constraint,setNames:(item.constraint?.setNames||[]).filter(availableArtifactSet)};item.filter={sandMainStats:[],gobletMainStats:[],headMainStats:[],...item.filter};item.artifactConfig=upgradeArtifactConfig(item.artifactConfig||{});item.artifactEffectMode='custom';members.value[r]=item}
+function sameEquipment(a?:number[],b?:number[]){
+ return a===b||!!(a&&b&&a.length===b.length&&a.every((id,i)=>id===b[i]))
+}
+function selectMemberPreset(r:number,name:string){
+ if(names.value[r]!==name){
+  names.value[r]=name;
+  return;
+ }
+ // Reselecting the same preset does not trigger the name watcher. Keep manual edits.
+ const member=members.value[r],ids=presetStore.presets.value[name].item.artifactIds;
+ if(sameEquipment(member.artifactIds,ids))return;
+ clearResults();
+ member.artifactIds=ids?.slice();
+ delete member.originalEquipment;
+}
 function changeWeapon(r:number,name:string){
  const weapon = members.value[r].weapon
  if (weapon.name === name) return
@@ -426,9 +442,24 @@ async function openHitAnalysis(hit:any,probability?:number){
  if(showHitAnalysis.value&&activeHit.value===detail)showHitBranch();
 }
 function showHitBranch(){const h=activeHit.value.hit;hitAnalysisComponent.value!.setValue(teamDamageAnalysis(h.branches?h.branches[hitBranch.value].analysis:h.analysis,h))}
+const canRestoreEquipment=computed(()=>members.value.some(member=>member.originalEquipment))
+function restoreEquipment(){
+ clearResults();
+ for(const member of members.value){
+  if(!member.originalEquipment)continue;
+  member.artifactIds=member.originalEquipment.artifactIds;
+  delete member.originalEquipment;
+ }
+}
 function applyResultBuilds(row:any){
  const ids=row.artifacts.map(buildIds);
- for(let r=0;r<4;r++)members.value[r].artifactIds=[...ids[r]];
+ for(const [r,member] of members.value.entries()){
+  if(sameEquipment(member.artifactIds,ids[r]))continue;
+  // The snapshot belongs to this member of this task, across candidate changes and recalculations.
+  member.originalEquipment ??= {artifactIds:member.artifactIds};
+  member.artifactIds=[...ids[r]];
+  if(sameEquipment(member.originalEquipment.artifactIds,ids[r]))delete member.originalEquipment;
+ }
  return ids;
 }
 async function selectResult(index:number){
@@ -533,6 +564,7 @@ if(props.historyDetail){
 .actions > .check-label{margin-left:auto}
 @media(max-width:550px){.team-constraint-fields{grid-template-columns:1fr}.actions > .check-label{margin-left:0}}
 .optimization-fields { align-items: start; }
+.optimization-intensity { grid-column: span 3; max-width: 740px; }
 .search-progress-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px 16px; flex-wrap:wrap; margin-bottom:10px; color:var(--cx-dim); font-size:13px; }
 .search-progress-heading p { display:flex; align-items:baseline; gap:7px; margin:0; color:var(--cx-letter); font-weight:600; }
 .search-progress-heading p span { flex:0 0 6px; width:6px; height:6px; align-self:center; border-radius:50%; background:var(--cx-gold); }
@@ -546,5 +578,7 @@ if(props.historyDetail){
 .search-progress-details { display:flex; flex-wrap:wrap; gap:4px 14px; color:var(--cx-dim); font-size:13px; font-variant-numeric:tabular-nums; }
 .search-progress-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; width:100%; gap:8px; }
 .search-progress-actions > :first-child { margin-right:auto; }
-@media(max-width:550px) { .optimization-intensity { grid-column:1 / -1; } }
+@media(min-width:960px) { .optimization-fields { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+@media(max-width:959px) { .optimization-intensity { grid-column:1 / -1; } }
+@media(max-width:639px) { .optimization-fields { grid-template-columns:minmax(0,1fr); } }
 </style>

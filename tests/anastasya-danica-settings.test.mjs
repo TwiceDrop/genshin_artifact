@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import characters from '../src/assets/_gen_character.js';
+import buffs from '../src/assets/_gen_buff.js';
+import targets from '../src/assets/_gen_tf.js';
 import {api,sum} from '../beta-tools/runtime.mjs';
 import {input,gear} from '../beta-tools/preview-7201-fixtures.mjs';
 import {calculateSingleHit} from '../beta-data/single-hit-damage.mjs';
@@ -208,6 +211,20 @@ test('达妮卡的侍者形态决定定锚、普通攻击和应是扫除之日�
         assert.equal(analyze(x).normal.non_critical > 0, form === 0);
         x.skill.index = 14;
         assert.equal(analyze(x).normal.non_critical > 0, form === 2);
+    }
+});
+
+test('新角色的双语设置沿用旧目标说明索引，祝歌帮助与两层倍率一致',()=>{
+    assert.equal(targets.MityaDefault.description,3811);
+    assert.equal(targets.ValeriyDefault.description,3812);
+    const title=(entry,name)=>entry.config.find(c=>c.name===name).title;
+    const ode=characters.Danica.config.find(c=>c.name==='ode');
+    for(const [locale,protection,radiance] of [['zh-cn','加护','辉映'],['en','Protection','Radiance']]){
+        const strings=JSON.parse(readFileSync(new URL('../src/i18n/generated/'+locale+'.json',import.meta.url)));
+        for(const entry of [characters.Anastasya,buffs.AnastasyaC2,buffs.AnastasyaC6])
+            assert.equal(strings[title(entry,'protection')],protection);
+        assert.equal(strings[title(characters.Anastasya,'radiance')],radiance);
+        assert.match(strings[ode.help],/80%[\s\S]*500%/);
     }
 });
 

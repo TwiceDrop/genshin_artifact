@@ -102,8 +102,13 @@ function createFixedTeamDpsEvaluator(api,input,execution,{profiles,rotation,effe
  const refresh=next=>{currentRotation=next;equipment=createEquipmentAxisRules(profiles,next,settings,execution);};
  const readPanel=(x,r,e)=>{
   if(execution.query)return execution.query(x,r,e,false);
-  const panel=api.CommonInterface.get_attribute(prepareNativeDamageEffects(x,characterRules[x.character.name]).input),converted=sum(teamDpsBuffComposition(x,['ElementalMasteryExtra']).ElementalMasteryExtra);
-  return {...panel,base_atk:{value:(panel.atk['角色基础攻击']??0)+(panel.atk['武器基础攻击']??0)},elemental_mastery_convertible:{value:sum(panel.elemental_mastery)-converted}};
+  const panel=api.CommonInterface.get_attribute(prepareNativeDamageEffects(x,characterRules[x.character.name]).input);
+  const converted=teamDpsBuffComposition(x,['ElementalMasteryExtra','ATKFromSecondaryConversion']);
+  return {...panel,
+   base_atk:{value:(panel.atk['角色基础攻击']??0)+(panel.atk['武器基础攻击']??0)},
+   atk_convertible:{value:sum(panel.atk)-sum(converted.ATKFromSecondaryConversion)},
+   elemental_mastery_convertible:{value:sum(panel.elemental_mastery)-sum(converted.ElementalMasteryExtra)},
+  };
  };
  const readDamage=(x,r,e)=>{
   if(execution.query)return execution.query(x,r,e,true);
@@ -145,7 +150,7 @@ function createFixedTeamDpsEvaluator(api,input,execution,{profiles,rotation,effe
   characters.prepare(p,role,e);
   equipment.prepare(p,role,e,build);
   const config=characters.rules[role].skillConfig?.(e,currentRotation)||'NoConfig';
-   const x={...p,artifacts:build,enemy,buffs:[...p.buffs,...characters.baseBuffs,...extra,...equipmentBuffs],skill:{index:e.index,config},team_effects:{...p.team_effects,on_field:on,recipient_on_field:on}};
+   const x={...p,artifacts:build,enemy,buffs:[...p.buffs,...characters.baseBuffs,...extra,...equipmentBuffs],skill:{index:e.index,config},team_effects:{...p.team_effects,on_field:on,recipient_on_field:on,artifact_axis:currentRotation.model==='actions'}};
   return execution.query?x:normalizeBonusInput(x);
  }
   function source(role,build,event,extra=[],equipmentBuffs=[],targetEvent,targetIds){

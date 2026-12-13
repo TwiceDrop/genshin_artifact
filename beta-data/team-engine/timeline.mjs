@@ -45,7 +45,9 @@ export function compileActionAxis(c,profiles,settings={},execution={}){
  // horizon. Damage remains clipped; resource diagnostics are trimmed below.
  const enqueue=event=>{const e=inheritCompletion(event,cause);if(e.time<=simulationHorizon||e.kind==='timer'&&e.finalizePlan){if(e.followup&&e.completionRoot!==undefined&&(e.enabled??1))followupEnds.set(e.completionRoot,Math.max(followupEnds.get(e.completionRoot)??-Infinity,e.time));if(scheduler){if(e.kind==='hit')e.order??=hitOrder++;scheduler.enqueue(e);}else pending.push(e);}};
  const emitReaction=createReactionEmitter({actorIds:slots,settings,enqueue,record:fact=>reactionFacts.push(fact)});
- const reactions=execution.runtime?undefined:createElementalRuntime({...moonCrystallizeOptions(profiles,e=>covered('月之领域',e.time,e.rootOrder)),actorIds:slots,actorElements:profiles.map(p=>characterRules[p.character.name].element),settings,enqueue,emitReaction,stellarGlimmerAscension:profiles.some(p=>characterRules[p.character.name].stellarGlimmerAscension?.(p.character)),stellarEnabled:profiles.some(p=>characterRules[p.character.name].enablesStellarConduct),replacesStellarPrism:profiles.some(p=>characterRules[p.character.name].replacesStellarPrism),stellarSwirlEnabled:profiles.some(p=>characterRules[p.character.name].element==='Anemo')&&profiles.some(p=>characterRules[p.character.name].enablesStellarSwirl)});
+ const elementalState=createElementalRuntime({...moonCrystallizeOptions(profiles,e=>covered('月之领域',e.time,e.rootOrder)),actorIds:slots,actorElements:profiles.map(p=>characterRules[p.character.name].element),settings,enqueue,emitReaction,stellarGlimmerAscension:profiles.some(p=>characterRules[p.character.name].stellarGlimmerAscension?.(p.character)),stellarEnabled:profiles.some(p=>characterRules[p.character.name].enablesStellarConduct),replacesStellarPrism:profiles.some(p=>characterRules[p.character.name].replacesStellarPrism),stellarSwirlEnabled:profiles.some(p=>characterRules[p.character.name].element==='Anemo')&&profiles.some(p=>characterRules[p.character.name].enablesStellarSwirl)});
+ // Candidate plans expose the initial reaction state without replaying the axis.
+ const reactions=execution.runtime?undefined:elementalState;
  function hit(a,template,offset=0,suffix='',phase=20){
   const time=actionTime(a.time+offset);if(!inside(time))return;
   for(let part=0;part<(template.hits??template.parts??1);part++){
@@ -120,7 +122,7 @@ export function compileActionAxis(c,profiles,settings={},execution={}){
  for(let i=resources.length-1;i>=0;i--)if(resources[i].time>duration)resources.splice(i,1);
  resources.sort(compareEvents);
  events.sort(compareEvents);
- const rotation={model:'actions',events,applications,heals,hpDrains,roots,switches,resources,reactionFacts,slots,duration,simulationHorizon,followupDelay,endHit:c.endHit,activeRole,entered,lastCast,castE:castTimes('skill'),castQ:castTimes('burst'),covered,window,windows,fanfareWindows:windows.fanfare||[],...(reactions?{reactionAt:e=>reactions.at(e)}:{})};
+ const rotation={model:'actions',events,applications,heals,hpDrains,roots,switches,resources,reactionFacts,slots,duration,simulationHorizon,followupDelay,endHit:c.endHit,activeRole,entered,lastCast,castE:castTimes('skill'),castQ:castTimes('burst'),covered,window,windows,fanfareWindows:windows.fanfare||[],reactionAt:e=>elementalState.at(e)};
  rotation.characterState=(role,event)=>plugins[role]?.stateAt?.(event);
  if(execution.runtime){
   const dynamic=roots.flatMap(a=>{const end=runtimeRoles.includes(a.role)?characterRules[profiles[a.role].character.name].combatCompletion?.(a):undefined;return end===undefined?[]:[{action:a,end}];});

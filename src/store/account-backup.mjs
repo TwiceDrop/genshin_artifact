@@ -155,10 +155,21 @@ function restoreRosterArtifactLinks(data) {
         }
     }
     const restored = new Map()
+    const rosterLoadouts = roster.rosterLoadouts && { ...roster.rosterLoadouts }
     for (const { row, index, oldId, replacement } of proposals) {
         if (claims.get(replacement) !== 1) continue
         if (!restored.has(row)) restored.set(row, { ...row, artifactIds: [...row.artifactIds] })
         restored.get(row).artifactIds[index] = replacement
+        const state = rosterLoadouts?.[row.key]
+        if (state) {
+            const replaceSlot = ids => ids.map((id, slot) => slot === index && id === oldId ? replacement : id)
+            rosterLoadouts[row.key] = {
+                ...state,
+                ...(state.original && { original: replaceSlot(state.original) }),
+                ...(state.draft && { draft: replaceSlot(state.draft) }),
+                configs: state.configs.map(config => ({ ...config, ids: replaceSlot(config.ids) }))
+            }
+        }
         const preset = linkedPreset(row)
         if (preset?.item.artifactIds?.[index] === oldId) {
             const artifactIds = [...preset.item.artifactIds]
@@ -168,7 +179,8 @@ function restoreRosterArtifactLinks(data) {
     }
     if (!restored.size) return data
     return { ...data, ...(presets && { presets }),
-        miyoushe: { ...roster, entries: roster.entries.map(row => restored.get(row) ?? row) } }
+        miyoushe: { ...roster, ...(rosterLoadouts && { rosterLoadouts }),
+            entries: roster.entries.map(row => restored.get(row) ?? row) } }
 }
 
 export function appendBackup(pack, registry, keys) {

@@ -269,11 +269,11 @@ const subs = computed(() => props.item.normalTags.map((tag, index) => {
     }
 
     &.crit b {
-        color: var(--cx-gold);
+        color: var(--cx-stat-gold);
     }
 }
 
-.art-card .role-highlight > :is(span, b) { color: var(--cx-gold); }
+.art-card .role-highlight > :is(span, b) { color: var(--cx-stat-gold); }
 .art-main.fixed-main-stat > :is(span, b) { color: var(--cx-letter); }
 
 .art-score {
@@ -303,7 +303,7 @@ const subs = computed(() => props.item.normalTags.map((tag, index) => {
 .score-breakdown header { padding-bottom: 6px; border-bottom: 1px solid var(--cx-step-2); font-size: 14px; }
 .score-breakdown dl { display: grid; gap: 5px; margin: 8px 0 0; font-size: 13px; }
 .score-breakdown small { color: var(--cx-dim); }
-.score-breakdown .role-highlight, .score-breakdown .crit dd { color: var(--cx-gold); }
+.score-breakdown .role-highlight, .score-breakdown .crit dd { color: var(--cx-stat-gold); }
 .score-breakdown .fixed-main-stat { color: var(--cx-letter); }
 .score-breakdown dd { flex: none; margin: 0; font-variant-numeric: tabular-nums; }
 @container artifact-card (max-width: 239px) {

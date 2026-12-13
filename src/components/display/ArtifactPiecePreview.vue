@@ -30,5 +30,5 @@ const hits = computed(() => displayedUpgradeHits(props.item))
 <style scoped>
 .artifact-piece-preview { display: grid; align-content: start; gap: 3px; padding: 10px; border-radius: 8px; background: var(--cx-step); color: var(--cx-letter); font-size: 13px; }
 .artifact-piece-preview > small { color: var(--cx-dim); }
-.recommended { color: var(--cx-gold); }
+.recommended { color: var(--cx-stat-gold); }
 </style>

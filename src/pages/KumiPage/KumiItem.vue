@@ -105,7 +105,7 @@ function mainValue(artifact: IArtifact) {
     padding: 12px 14px;
 }
 
-.kumi-slot-stat.recommended { color: var(--cx-gold); }
+.kumi-slot-stat.recommended { color: var(--cx-stat-gold); }
 .kumi-head {
     align-items: flex-start;
     flex-wrap: nowrap;

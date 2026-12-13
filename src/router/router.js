@@ -102,6 +102,12 @@ const routes = [
         }
     },
     {
+        path: "/appraisal",
+        component: () => import(/* webpackChunkName: "appraisal-page" */ "@page/ArtifactsPage/AppraisalPage.vue"),
+        name: "appraisal",
+        meta: { title: "鉴宝台", keepAlive: true },
+    },
+    {
         path: "/artifacts",
         component: ArtifactsPage,
         name: "artifact",
@@ -182,7 +188,7 @@ router.beforeEach(async (to, from, next) => {
                             type: "warning"
                         })
                     }
-                    const result = await importWarehouseFile(content, content?.format !== 'GOOD', undefined, undefined, legacyArtifactShareDialogs)
+                    const result = await importWarehouseFile(content, content?.format !== 'GOOD', undefined, legacyArtifactShareDialogs)
                     if (result.warning) {
                         await legacyArtifactShareDialogs.alert(result.warning)
                     }

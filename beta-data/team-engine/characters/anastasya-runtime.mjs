@@ -51,13 +51,14 @@ export function anastasyaRuntime({role,profile,profiles,math:m=scalarMath,reacti
  function release(e){
   if(!gloryCast||judgments>=3||e.time<sealEnd)return false;
   const part=judgments++,delay=judgmentOffsets[part];
-  timer(e,delay,'anastasya.judgment',{judgment:part,completionRoot:e.id,c6Judgment:encore&&e.time<c6Until});encore=false;
+  timer(e,delay,'anastasya.judgment',{judgment:part,completionRoot:e.id});
   if(part===2){gloryCast=false;gloryUntil=actionTime(e.time+delay+pausedGlory);}
   complete(e,actionTime(e.time+delay));return true;
  }
  return {
   stateAt:e=>history.findLast(row=>compareEventPosition(row.at,e)<=0),
   onEvent(e){
+   if(gloryCast&&e.time>=sealEnd)encore=false;
    if(triggersReaction(e)&&['StellarConduct','StellarSwirl'].includes(e.reaction))reactionShortens(e);
    if(e.kind==='switch'){
     if(e.from===role&&e.role!==role){
@@ -76,7 +77,6 @@ export function anastasyaRuntime({role,profile,profiles,math:m=scalarMath,reacti
    if(e.mechanic==='anastasya.judgment'){
     if(e.judgment===0)for(let i=0;i<5;i++)emit(e,28,gate,0,'ice/'+i,{anastasyaProtection:2,part:i,label:'裁灭一段·冰伤',application:i===0||i===3?application():null});
     star(e,29+e.judgment,gate,0,'stellar',{anastasyaProtection:2,label:'苍星圣敕·裁灭'+numbers[e.judgment]+'段'});
-    if(e.c6Judgment)star(e,33,gate,0,'c6',{anastasyaProtection:2,label:'六命·裁灭'});
     return;
    }
    if(e.mechanic==='anastasya.lance'){

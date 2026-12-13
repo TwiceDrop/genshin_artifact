@@ -1,5 +1,6 @@
 import {R, E, P, I, V, at, sub, mul, min, eq, not, and, choose} from './rule-dsl.mjs';
 import {stellarSwirlMultiplier} from './stellar-swirl-multiplier.mjs';
+import {guardBurstRatioByLevel} from './danica-talent-values.mjs';
 import {mercyBurstBonusByLevel} from './anastasya-talent-values.mjs';
 import {previewDefaults} from './preview-7201-config.mjs';
 
@@ -12,7 +13,7 @@ const mercy = eq(P('protection'), 1);
 const cryo = eq(I('recipient_element'), 'Cryo');
 const qIndex = sub(P('q_level'), 1);
 const mercyBonus = at(mercyBurstBonusByLevel, qIndex);
-const guardRatio = at([.055,.06,.065,.07,.075,.08,.085,.09,.095,.1,.106,.112,.118,.124,.13], qIndex);
+const guardRatio = at(guardBurstRatioByLevel, qIndex);
 const front = and(P('recipient_on_field'), not(eq(I('team_effects.recipient_on_field'), false)),
     not(eq(I('team_effects.on_field'), false)), not(eq(I('recipient_on_field'), false)));
 

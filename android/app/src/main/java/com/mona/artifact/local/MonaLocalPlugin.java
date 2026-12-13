@@ -217,7 +217,7 @@ public class MonaLocalPlugin extends Plugin {
             long previous = updateId();
             if (previous != -1) downloads().remove(previous);
             android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(Uri.parse(call.getString("url")));
-            request.setTitle("莫娜占卜铺更新");
+            request.setTitle("霜月工坊更新");
             request.setMimeType("application/vnd.android.package-archive");
             request.setDestinationInExternalFilesDir(getContext(), android.os.Environment.DIRECTORY_DOWNLOADS, "mona-update.apk");
             request.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
@@ -310,7 +310,7 @@ public class MonaLocalPlugin extends Plugin {
     @ActivityCallback void updatePermissionSelected(PluginCall call, ActivityResult result) {
         if (call == null) return;
         try {
-            if (!getContext().getPackageManager().canRequestPackageInstalls()) throw new IOException("未允许莫娜安装应用");
+            if (!getContext().getPackageManager().canRequestPackageInstalls()) throw new IOException("未允许霜月工坊安装应用");
             openUpdateInstaller(call);
         } catch (Exception e) {call.reject("安装授权失败：" + e.getMessage(), "UPDATE_PERMISSION", e);}
     }

@@ -1,6 +1,7 @@
 import {castFrameTable} from '../cast-frame-table.mjs';
 import {effect,numericSum,actionTime} from '../rule-utils.mjs';
 import {createOdetteRuntime} from './odette-runtime.mjs';
+import {isStellarConduct,isStellarSwirl} from '../native-damage-fields.mjs';
 const dream=Array.from({length:15},(_,i)=>.14+.04*i);
 export const odette={
  castFrames:castFrameTable({skill:(a,rotation)=>a.time<rotation.characterState(a.role,a).recastUntil?76:42,burst:126,charged:83},[25,23,69,85,70]),
@@ -38,11 +39,12 @@ export const odette={
    attackBuffs(r,e){return c.constellation>=2?[effect('奥黛塔·华彩',{ATKPercentage:m.mul(.07,count(r,state(e)))})]:[];},
    damageBuffs(r,e,panels,source){
     const s=state(e),out=[],n=count(r,s),radiance=rotation().reactionAt?.(e).radiance??0;
-    if(['reaction.stellarConduct','reaction.stellarSwirl','direct.stellarSwirl'].includes(e.damageModel)){
+    const swirlDamage=isStellarSwirl(e);
+    if(isStellarConduct(e)||swirlDamage){
      out.push(effect('奥黛塔·华彩',{EnhanceStellarSuperconduct:m.mul(.15,n),StellarConductElevation:c.constellation>=6?m.choose(m.gt(n,0),r===role?.45:.25,0):0}));
      out.push(effect('奥黛塔·雪鹄之梦',{EnhanceStellarSuperconduct:m.choose(s?.dream??0,r===role?dream[c.skill3]:c.constellation>=4?dream[c.skill3]*.5:0,0)}));
      out.push(effect('奥黛塔·银晓之舞',{StellarConductBaseBonus:m.min(.14,m.mul(sum(source(role).atk),.00007))}));
-     if(e.damageModel!=='reaction.stellarConduct')for(const buff of out){const values=buff.config.ExtensionEffect.values;for(const [from,to]of [['EnhanceStellarSuperconduct','StellarSwirlBonus'],['StellarConductElevation','StellarSwirlElevation'],['StellarConductBaseBonus','StellarSwirlBaseBonus']])if(from in values){values[to]=values[from];delete values[from];}}
+     if(swirlDamage)for(const buff of out){const values=buff.config.ExtensionEffect.values;for(const [from,to]of [['EnhanceStellarSuperconduct','StellarSwirlBonus'],['StellarConductElevation','StellarSwirlElevation'],['StellarConductBaseBonus','StellarSwirlBaseBonus']])if(from in values){values[to]=values[from];delete values[from];}}
     }
     if(c.constellation>=2){const active=m.choose(s?.live??0,radiance,0),swirl=m.choose(s?.live??0,rotation().reactionAt?.(e).swirlRadiance??0,0);out.push(effect('奥黛塔·二命倒影',{ResMinusCryo:m.mul(.2,m.max(active,swirl)),ResMinusElectro:m.mul(.2,active),ResMinusAnemo:m.mul(.2,swirl)}));}
     return out;

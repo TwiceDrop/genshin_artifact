@@ -711,7 +711,6 @@ import {newPanelSearchOptions,readPanel} from '../../../beta-data/panel-search.m
 import PanelSearchConfig from './PanelSearchConfig.vue'
 import PanelRangeFields from './PanelRangeFields.vue'
 import PanelResultsDialog from './PanelResultsDialog.vue'
-import {createComputeResult} from "@/api/misc"
 import {useMediaQuery} from "@vueuse/core"
 import SelectArtifact from "@/components/select/SelectArtifact.vue"
 import SelectArtifactSet from "@c/select/SelectArtifactSet"
@@ -2292,31 +2291,6 @@ function handleOptimizeArtifact() {
             return
         }
         showCalculatedEquipment()
-
-        // report best result to server, only report player whose 20 artifacts count is above 100
-        if (!panelMode && !debug && artifactStore.artifacts20Count.value >= 100 && process.env.NODE_ENV === 'production') {
-            let result_artifacts_wasm_format: any[] = []
-            let first_result = results[0]
-            result_artifacts_wasm_format.push(first_result.flower)
-            result_artifacts_wasm_format.push(first_result.feather)
-            result_artifacts_wasm_format.push(first_result.sand)
-            result_artifacts_wasm_format.push(first_result.goblet)
-            result_artifacts_wasm_format.push(first_result.head)
-            result_artifacts_wasm_format = result_artifacts_wasm_format
-                .filter(v => v !== null && v !== undefined)
-                .map(id => artifactStore.artifacts.value.get(id))
-                .filter(a => !!a)
-                .map(a => convertArtifact(a))
-
-            // the return value can be omitted, because there's nothing valuable
-            createComputeResult(
-                characterInterface.value,
-                weaponInterface.value,
-                effectiveBuffs.value,
-                targetFunctionInterface.value,
-                result_artifacts_wasm_format
-            )
-        }
     }).catch(e => {
         if (e.name==='AbortError') { optimizationCancelled.value=true; debug?.cancel(); triggerRef(optimizationDebugRecord); return }
         showOptimizationProgress.value=false

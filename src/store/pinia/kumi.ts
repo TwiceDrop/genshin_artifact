@@ -45,7 +45,7 @@ export function loadKumiOrDefault(payload: any): KumiItem[] {
     return result
 }
 
-function store() {
+export function createKumiStore() {
     const kumi = ref(loadKumiOrDefault(null))
     const kumiById: Ref<Map<number, KumiItem>> = ref(new Map())
 
@@ -207,6 +207,23 @@ function store() {
         }
     }
 
+    // Titles are editable and may also belong to a manually created favorite.
+    function syncImportSets(source: string, equipped: Map<string, { title: string, ids: (number | null)[] }>,
+        { partial, backup }: { partial: boolean, backup: boolean }) {
+        const existing = new Map(kumisByDirId.value[1].map(item => [item.importKey, item] as const))
+        if (backup) backupImportDir()
+        for (const [wearer, { title, ids: incoming }] of equipped) {
+            const key = source + ':' + wearer
+            const item = existing.get(key)
+            const ids = partial && item ? item.artifactIds!.map((old, i) => incoming[i] ?? old) : incoming
+            if (item && !backup) item.artifactIds = ids as KumiItem['artifactIds']
+            else if (ids.some(id => id !== null)) {
+                const id = addKumi(1, title, ids)!
+                kumiById.value.get(id)!.importKey = key
+            }
+        }
+    }
+
     function createKumi(dirId: number, name: string, sourceCharacter?: KumiItem["sourceCharacter"]): number | null {
         let dir = kumiById.value.get(dirId)
         if (dir) {
@@ -297,6 +314,7 @@ function store() {
         clearDir,
         rename,
         backupImportDir,
+        syncImportSets,
 
         createKumi,
         deleteKumi,
@@ -307,7 +325,7 @@ function store() {
     }
 }
 
-const s = store()
+const s = createKumiStore()
 
 export function watchContent() {
     return s.kumi.value
@@ -319,6 +337,6 @@ export function watchContent() {
 //     deep: true
 // })
 
-export function useKumiStore(): ReturnType<typeof store> {
+export function useKumiStore(): ReturnType<typeof createKumiStore> {
     return s
 }

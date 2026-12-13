@@ -1,27 +1,28 @@
-/* Colour layer only: all dimensions, layouts and interactions stay in their owners. */
+html[data-color-mode],
+html[data-color-mode] body {background:var(--cx-ground);color:var(--cx-letter)}
+html[data-color-mode="light"] {color-scheme:light}
+:where(html[data-color-mode]) a {color:var(--cx-teal)}
+html[data-color-mode] ::selection {background:var(--cx-picked);color:var(--cx-letter)}
 html[data-color-mode="dark"] {
   color-scheme: dark;
-  --mona-canvas:#121922; --mona-surface:#1b2430; --mona-inset:#202c3a;
-  --mona-text:#e4ebf5; --mona-muted:#afbed0; --mona-quiet:#94a6bc;
-  --mona-border:#344457; --mona-line:#2b394a; --mona-accent:var(--cx-gold);
-  --mona-action:var(--cx-gold); --mona-tint:var(--cx-step);
-  --background:215 27% 15%; --foreground:215 46% 92%; --primary:41 65% 68%; --primary-foreground:0 0% 100%;
-  --secondary:215 28% 20%; --secondary-foreground:215 46% 92%; --accent:212 35% 23%; --input:213 25% 32%;
+  --mona-canvas:var(--cx-ground); --mona-surface:var(--cx-card); --mona-inset:var(--cx-step);
+  --mona-text:var(--cx-letter); --mona-muted:var(--cx-dim); --mona-quiet:var(--cx-dim);
+  --mona-border:var(--cx-step-2); --mona-line:var(--cx-step-2); --mona-accent:var(--cx-gold);
+  --mona-action:var(--cx-gold); --mona-tint:var(--cx-picked);
+  --background:244 19% 17%; --foreground:233 33% 95%; --primary:253 41% 72%; --primary-foreground:245 21% 12%;
+  --secondary:252 20% 24%; --secondary-foreground:233 33% 95%; --accent:202 33% 67%; --input:243 15% 27%;
   --destructive:354 44% 42%; --destructive-foreground:0 0% 100%;
-  background:var(--mona-canvas); color:var(--mona-text);
 }
-html[data-color-mode="dark"] body {background:var(--mona-canvas);color:var(--mona-text)}
 html[data-color-mode="dark"] [data-theme="mist"] {
   --canvas:var(--cx-ground); --surface:var(--cx-card); --surface-inset:var(--cx-step);
   --ink:var(--cx-letter); --ink-secondary:var(--cx-dim); --quiet:var(--cx-dim);
   --rule:var(--cx-step-2); --hairline:var(--cx-step-2); --field-edge:var(--cx-dim);
   --accent:var(--cx-gold); --action:var(--cx-gold); --accent-hover:var(--cx-gold); --tint:var(--mona-tint);
   --profile:var(--cx-step); --on-action:var(--cx-gold-on); --portrait-bg:var(--cx-step-2); --focus:var(--cx-gold);
-  --primary:41 65% 68%; --primary-foreground:0 0% 100%;
+  --primary:253 41% 72%; --primary-foreground:245 21% 12%;
 }
 html[data-color-mode="dark"] .config-root {background:var(--mona-inset)!important}
 html[data-color-mode="dark"] .header-row .big-title {background:var(--cx-step-2)!important;color:var(--cx-letter)}
-html[data-color-mode="dark"] ::selection {background:var(--cx-gold);color:var(--cx-gold-on)}
 html[data-color-mode="dark"] .constellation-line button[aria-pressed=true],
 html[data-color-mode="dark"] .target-trigger:hover,
 html[data-color-mode="dark"] .target-trigger[aria-expanded=true] {color:var(--cx-gold)}

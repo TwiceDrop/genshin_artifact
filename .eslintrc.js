@@ -1,6 +1,7 @@
 /* eslint-disable */
 
 module.exports = {
+    "root": true,
     // "env": [
     //   'plugin:vue/vue3-essential',
     //   'eslint:recommended',

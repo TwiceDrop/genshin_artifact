@@ -2442,5 +2442,76 @@ export default {
       }
     ],
     "config2": []
+  },
+  "epochalAdvent": {
+    "eng": "epochalAdvent",
+    "name2": "EpochalAdvent",
+    "nameLocale": 3925,
+    "minStar": 4,
+    "maxStar": 5,
+    "effect2": 3926,
+    "effect4": 3927,
+    "flower": {
+      "text": 3928,
+      "url": "/release-assets/UI_RelicIcon_15049_4.png"
+    },
+    "feather": {
+      "text": 3929,
+      "url": "/release-assets/UI_RelicIcon_15049_2.png"
+    },
+    "sand": {
+      "text": 3930,
+      "url": "/release-assets/UI_RelicIcon_15049_5.png"
+    },
+    "cup": {
+      "text": 3931,
+      "url": "/release-assets/UI_RelicIcon_15049_1.png"
+    },
+    "head": {
+      "text": 3932,
+      "url": "/release-assets/UI_RelicIcon_15049_3.png"
+    },
+    "config4": [
+      {
+        "default": 0,
+        "max": 1,
+        "min": 0,
+        "name": "rate",
+        "title": 1471,
+        "type": "float"
+      }
+    ],
+    "config2": []
+  },
+  "empyreanSojourn": {
+    "eng": "empyreanSojourn",
+    "name2": "EmpyreanSojourn",
+    "nameLocale": 3933,
+    "minStar": 4,
+    "maxStar": 5,
+    "effect2": 3934,
+    "effect4": 3935,
+    "flower": {
+      "text": 3936,
+      "url": "/release-assets/UI_RelicIcon_15050_4.png"
+    },
+    "feather": {
+      "text": 3937,
+      "url": "/release-assets/UI_RelicIcon_15050_2.png"
+    },
+    "sand": {
+      "text": 3938,
+      "url": "/release-assets/UI_RelicIcon_15050_5.png"
+    },
+    "cup": {
+      "text": 3939,
+      "url": "/release-assets/UI_RelicIcon_15050_1.png"
+    },
+    "head": {
+      "text": 3940,
+      "url": "/release-assets/UI_RelicIcon_15050_3.png"
+    },
+    "config4": [],
+    "config2": []
   }
 }

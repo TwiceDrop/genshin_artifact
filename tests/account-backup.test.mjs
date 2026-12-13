@@ -116,6 +116,10 @@ test('导入旧备份只修复同 UID 内唯一完全匹配的失效装备编号
     const gearIds = [1,2,3,105,-1]
     saved.set('mona_account_miyoushe_2',{
         uidArtifactIds:{[uid]:[101,102,103,105,106],[other]:[104]},
+        rosterLoadouts:{
+            [key]:{active:'搭配',original:gearIds,draft:[1,1,3,105,-1],configs:[{name:'搭配',ids:[1,2,3,-1,-1]}]},
+            [other]:{original:gearIds,configs:[]}
+        },
         entries:[{uid,key,presetName:'游戏内',artifactIds:gearIds,equippedArtifacts:[flower,feather,sand,cup]}]
     })
     saved.set('mona_account_presets_2',{
@@ -128,6 +132,11 @@ test('导入旧备份只修复同 UID 内唯一完全匹配的失效装备编号
     assert.deepEqual(restored.get('mona_account_miyoushe_2').entries[0].artifactIds,[101,2,3,105,-1])
     assert.deepEqual(restored.get('mona_account_presets_2').游戏内.item.artifactIds,[101,2,-1,105,-1])
     assert.deepEqual(restored.get('mona_account_presets_2').自定义.item.artifactIds,gearIds)
+    const loadouts = restored.get('mona_account_miyoushe_2').rosterLoadouts
+    assert.deepEqual(loadouts[key].original,[101,2,3,105,-1])
+    assert.deepEqual(loadouts[key].draft,[101,1,3,105,-1])
+    assert.deepEqual(loadouts[key].configs[0].ids,[101,2,3,-1,-1])
+    assert.deepEqual(loadouts[other].original,gearIds)
     assert.deepEqual(pack,original)
 
     const conflicted = structuredClone(pack)

@@ -213,8 +213,7 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style lang="scss" scoped>
-// 登录页（夜空风格）：星空和星盘沿用欢迎页，颜色读 src/styles/welcome-palette.css 的 --wl-*；
-// 卡片内控件挂 cx-scope，主按钮为金色。
+// 登录页星空和星盘沿用欢迎页的 --wl-*，卡片内控件使用 cx-scope 的霜月配色。
 .login {
     position: relative;
     isolation: isolate;
@@ -252,9 +251,9 @@ onBeforeUnmount(() => clearInterval(timer))
     width: min(400px, 100%);
     padding: 28px 26px 26px;
     box-sizing: border-box;
-    border: 1px solid var(--wl-gold-faint);
+    border: 1px solid var(--wl-card-ring);
     border-radius: 22px;
-    background: color-mix(in srgb, var(--wl-ground) 80%, transparent);
+    background: var(--wl-card);
     backdrop-filter: blur(10px);
 }
 
@@ -368,7 +367,7 @@ onBeforeUnmount(() => clearInterval(timer))
     cursor: pointer;
 
     &.active {
-        background: var(--wl-ground);
+        background: var(--cx-picked);
         color: var(--wl-gold);
         font-weight: 700;
     }

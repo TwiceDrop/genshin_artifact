@@ -1,5 +1,6 @@
 import {danicaRuntime,category} from './danica-runtime.mjs';
 import {effect,numericSum} from '../rule-utils.mjs';
+import {guardBurstRatioByLevel} from '../../danica-talent-values.mjs';
 import {teamTalentUnlocked} from '../character-levels.mjs';
 import {adjustAttackStellarBlessing} from '../native-bindings.mjs';
 import {isStellarConduct as isConduct} from '../native-damage-fields.mjs';
@@ -7,7 +8,6 @@ import {isStellarConduct as isConduct} from '../native-damage-fields.mjs';
 const normals=['一','二','三','四'];
 const nativeForm=(e,s)=>e.danicaForm??(typeof s?.form==='number'&&typeof s.anchorUntil==='number'&&e.time<s.anchorUntil?s.form:0);
 const settings={form:0,radiance:false,ode:0,burst_active:false,cleaning_stacks:0,order:false};
-const guardRatio=[.055,.06,.065,.07,.075,.08,.085,.09,.095,.1,.106,.112,.118,.124,.13];
 
 const cleanBurstBonus=[0.3904,0.41968,0.44896,0.488,0.51728,0.54656,0.5856,0.62464,0.66368,0.70272,0.74176,0.7808,0.8296,0.8784,0.9272];
 
@@ -59,11 +59,11 @@ export const danica={
    },
    damageBuffs(r,e,_panels,source){
     const s=state(e),front=rotation().activeRole(e.time,e.rootOrder)===r,polar=rotation().reactionAt(e).radiance??0,live=anchor(e,s);
-    const native=r===role&&!e.reactionDamage&&e.index!==undefined,atk=sum(source(role).atk),v={};
+    const native=r===role&&!e.reactionDamage&&e.index!==undefined,owner=source(role),atk=sum(owner.atk),v={};
     const form=native?nativeForm(e,s):0;
     const nativeAnchor=form===1||form===2;
-    const delta=m.sub(live,nativeAnchor?1:0),activeBurst=m.lt(e.time,s?.burstUntil??-Infinity);
-    if(s)v.ATKFromSecondaryConversion=m.choose(m.choose(activeBurst,m.eq(s.burstForm,1),0),m.mul(m.min(4000,atk),guardRatio[c.skill3]*(c.constellation>=1?2:1)),0);
+    const delta=m.sub(live,nativeAnchor?1:0),activeBurst=m.choose(live,m.lt(e.time,s?.burstUntil??-Infinity),0);
+    if(s)v.ATKFromSecondaryConversion=m.choose(m.choose(activeBurst,m.eq(s.burstForm,1),0),m.mul(m.min(4000,sum(owner.atk_convertible)),guardBurstRatioByLevel[c.skill3]*(c.constellation>=1?2:1)),0);
     if(teamTalentUnlocked(c,1)){
      const nativeRadiance=e.danicaRadiance??polar,nativeRadiant=typeof nativeRadiance==='object'||!!nativeRadiance;
      const active=m.choose(live,m.choose(polar,.3,.15),0);

@@ -217,6 +217,7 @@ onMounted(() => {
     window.addEventListener(MANUAL_UPDATE_EVENT, manualCheck)
     refreshPatchInfo()
     patchChecks = startPatchChecks({check: createPatchChecker({onResult: () => refreshPatchInfo()})})
+    if (process.env.NODE_ENV === 'development') return
     if (isAutomaticUpdateEnabled()) checkForUpdates()
     automaticTimer = setInterval(() => {if (isAutomaticUpdateEnabled()) checkForUpdates()}, 60 * 60 * 1000)
 })

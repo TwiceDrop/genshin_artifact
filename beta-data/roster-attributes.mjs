@@ -491,6 +491,8 @@ export default {
   "HeavensGift": [{"pieces":2,"label":"天之美赐2","stats":{"FIGHT_PROP_CHARGE_EFFICIENCY":0.2}}],
   "DisenchantmentInDeepShadow": [{"pieces":2,"label":"影中沉凝的幻灭2","stats":{"FIGHT_PROP_ATTACK_PERCENT":0.18}}],
   "ScarletProof": [{"pieces":2,"label":"血红之证2","stats":{"FIGHT_PROP_ATTACK_PERCENT":0.18}}],
-  "HeartOfTheFurnace": [{"pieces":2,"label":"炉火融炼之心2","stats":{"FIGHT_PROP_ATTACK_PERCENT":0.18}}]
+  "HeartOfTheFurnace": [{"pieces":2,"label":"炉火融炼之心2","stats":{"FIGHT_PROP_ATTACK_PERCENT":0.18}}],
+  "EpochalAdvent": [{"pieces":2,"label":"肇史之遗2","stats":{"FIGHT_PROP_ATTACK_PERCENT":0.18}}],
+  "EmpyreanSojourn": [{"pieces":2,"label":"遥天奉翠华引2","stats":{"FIGHT_PROP_CHARGE_EFFICIENCY":0.2}}]
 }
 }

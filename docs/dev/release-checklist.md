@@ -16,7 +16,7 @@
 - [ ] `android/app/build.gradle` 的 `versionName` 与 `displayVersion` 对齐，`versionCode` 大于上次发布值。`7.2.07` 使用 `70211`，上一版为 `70210`。
 - [ ] `tauri-exe/Cargo.toml` 与 `tauri-exe/Cargo.lock` 里本包的 `version`（应用标识、包名和端口固定不变，见 ADR 0002）
 - [ ] `online-service/compose.yaml` 镜像标签、`online-service/scripts/pack.py` 的 `root_name`
-- [ ] TeamDPS 规则版本有变化时：`beta-data/team-engine/action-config.mjs` 的 `TEAM_ACTION_RULES_VERSION`，以及引用它的测试
+- [ ] TeamDPS 规则版本有变化时：`beta-data/team-engine/rules-version.mjs` 的 `TEAM_ACTION_RULES_VERSION`，以及引用它的示例和测试
 
 这些会自动跟随 `package.json`，不用手改，但要核对产物：
 

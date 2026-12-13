@@ -163,7 +163,7 @@ fn main() {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(
                 format!("http://127.0.0.1:{PORT}/#/").parse()?))
                 .initialization_script("window.__MONA_TAURI__ = true;")
-                .title(format!("莫娜占卜铺 {} · Tauri 2 星幕既落，霜月初升。", env!("MONA_DISPLAY_VERSION")))
+                .title(format!("霜月工坊 {} · Tauri 2", env!("MONA_DISPLAY_VERSION")))
                 .inner_size(1440.0, 960.0)
                 .min_inner_size(960.0, 640.0)
                 .data_directory(data.join("webview"))
@@ -201,7 +201,7 @@ fn main() {
             }
         }),
         Err(error) => {
-            rfd::MessageDialog::new().set_title("莫娜占卜铺启动失败")
+            rfd::MessageDialog::new().set_title("霜月工坊启动失败")
                 .set_description(error.to_string()).set_level(rfd::MessageLevel::Error).show();
         }
     }

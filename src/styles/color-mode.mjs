@@ -20,11 +20,11 @@ export function setColorMode(mode){
  history.replaceState(history.state,'',url);
 }
 
-const axis={axisLine:{lineStyle:{color:'#52667d'}},axisTick:{lineStyle:{color:'#52667d'}},axisLabel:{color:'#afbed0'},splitLine:{lineStyle:{color:'#2b394a'}}};
+const axis={axisLine:{lineStyle:{color:'#696b80'}},axisTick:{lineStyle:{color:'#696b80'}},axisLabel:{color:'#b9bed4'},splitLine:{lineStyle:{color:'#3c3b50'}}};
 export const chartTheme=computed(()=>darkMode.value?{
- backgroundColor:'transparent',textStyle:{color:'#afbed0'},title:{textStyle:{color:'#e4ebf5'},subtextStyle:{color:'#afbed0'}},
- legend:{textStyle:{color:'#c5d1e0'}},tooltip:{backgroundColor:'#222e3d',borderColor:'#42546b',textStyle:{color:'#e4ebf5'}},
+ backgroundColor:'transparent',textStyle:{color:'#b9bed4'},title:{textStyle:{color:'#eff0f7'},subtextStyle:{color:'#b9bed4'}},
+ legend:{textStyle:{color:'#b9bed4'}},tooltip:{backgroundColor:'#242333',borderColor:'#3c3b50',textStyle:{color:'#eff0f7'}},
  categoryAxis:axis,valueAxis:axis,logAxis:axis,timeAxis:axis,
- color:['#87b7ed','#83c7a3','#dbb674','#ee8c91','#bb9be7','#81c7d0'],
- pie:{label:{color:'#c5d1e0'},labelLine:{lineStyle:{color:'#6e829c'}}},
+ color:['#91b3c7','#83c7a3','#dbb674','#ee8c91','#a89bd5','#81c7d0'],
+ pie:{label:{color:'#b9bed4'},labelLine:{lineStyle:{color:'#696b80'}}},
 }:undefined);

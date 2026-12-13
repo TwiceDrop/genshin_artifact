@@ -1,9 +1,8 @@
 <template>
     <footer class="footer">
-        <span>©{{ year }} 莫娜占卜铺</span>
+        <span>©{{ year }} {{ webTitle }}</span>
         <span>#{{ revision }} {{ date }}</span>
         <a target="_blank" rel="noopener" href="https://github.com/TwiceDrop/genshin_artifact">Github</a>
-        <strong>星幕既落，霜月初升。</strong>
     </footer>
 </template>
 
@@ -12,6 +11,7 @@ export default {
     name: "Footer",
     data() {
         return {
+            webTitle: process.env.MONA_TITLE,
             revision: process.env.MONA_REVISION,
             date: process.env.MONA_BUILD_DATE,
             year: (new Date()).getFullYear(),

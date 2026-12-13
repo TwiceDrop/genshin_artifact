@@ -3810,8 +3810,8 @@
   "Base bonus",
   "Stellar reaction base bonus",
   "Base bonus (%)",
-  "Protection",
-  "Radiance",
+  "Steady uses the core's beacon-consumption hit. Overload uses the special Charged Attack's Stellar Superconduct hit. Without a core, the target is a normal Charged Attack.",
+  "Maximizes expected damage from a single Mortar special Charged Attack.",
   "Honors on this hit",
   "Burst active",
   "C2 skill effect",
@@ -3916,12 +3916,11 @@
   "When Danica has accumulated the maximum amount of resolve, switching her in from off-field triggers Guard and enters the Guard form. Using her special skill on-field enters the Sweeper form.",
   "While within a Polestar Field, Danica enters Stellar Superconduct Radiance.",
   "The anchor follows the active character. While Danica is off-field, Electro or Cryo hits by the active character trigger a coordinated attack, up to once every 1.5s. On-field, her Normal Attacks deal Electro DMG. The anchor reduces nearby opponents’ Electro RES by 15%. During Radiance it reduces Electro RES by a further 15% and Cryo RES by 30%.",
-  "Summoning the anchor grants each nearby party member 10 stacks. A Stellar Superconduct hit consumes one of the owner’s stacks to add 80% of Danica’s ATK. In Sweeper form, Danica can consume two stacks to add 350% of her ATK. Refreshing the anchor’s duration or using the special skill with a held Normal Attack resets these stacks.",
+  "Summoning the anchor grants each nearby party member 10 stacks. A Stellar Superconduct hit consumes one of the owner’s stacks to add 80% of Danica’s ATK. In Sweeper form, Danica can consume two stacks to add 500% of her ATK. Refreshing the anchor’s duration or using the special skill with a held Normal Attack resets these stacks.",
   "During Stellar Superconduct Radiance, the first and fifth Burst hits also deal Stellar Superconduct DMG. For 20s after using the Burst, Guard form increases party ATK. Sweeper form fills Danica’s resolve and strengthens her special skill. Leaving the form ends its bonus.",
   "After using the Sweeper special skill, ATK SPD increases by 20% and each Normal Attack stage that hits with the anchor grants 25 additional resolve. These effects stack up to 3 times. The Guard special skill increases ATK by 20%. Each effect lasts until its corresponding form ends.",
   "Once per battle, Danica can immediately use the Guard special skill. For the next 6s she can hold Normal Attack to use the Sweeper special skill at 150% of its original damage and enter Sweeper form. Leaving the field ends the order.",
-  "Steady uses the core's beacon-consumption hit. Overload uses the special Charged Attack's Stellar Superconduct hit. Without a core, the target is a normal Charged Attack.",
-  "Maximizes expected damage from a single Mortar special Charged Attack.",
+  "Protection",
+  "Radiance",
   "Uses Return with no protection or with Mercy, and the third Judgment hit with Glory. Both deal Stellar Superconduct damage, or Stellar Swirl damage during Stellar Swirl Radiance.",
-  "Guard uses the Guard special skill and Sweeper uses the Clean special skill. With no form, Radiance selects the extra Stellar Superconduct hit of the first Burst strike. Without Radiance, the target is the opening Electro hit of the Elemental Skill."
-]
+  "Guard uses the Guard special skill and Sweeper uses the Clean special skill. With no form, Radiance selects the extra Stellar Superconduct hit of the first Burst strike. Without Radiance, the target is the opening Electro hit of the Elemental Skill.","Epochal Advent","ATK increases by 18%.","Using an Elemental Skill or Burst or performing a Normal Attack grants one Starspark, up to two. While any Starspark remains, Cryo DMG gains 20% CRIT Rate, plus another 20% for Cryo Stellar Glimmer DMG. One Starspark is lost every three seconds on field.","Blossom of Grace","Pinion of Ordained Duty","Sundial of the Everfaithful","Chalice of Steadfastness","Crown of Righteousness","Empyrean Sojourn","Energy Recharge increases by 20%.","The wearer's Elemental Skill and Elemental Burst DMG increase by 25%.","Blossom of the Ephemeral Dawn","Plume of the Crystal Rill","Sundial of the Lingering Hours","Goblet of Vernal Splendor","Circlet of the Sunlit Firmament"]

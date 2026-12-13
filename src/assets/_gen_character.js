@@ -14273,7 +14273,7 @@ export default {
     "config": [
       {
         "name": "protection",
-        "title": 3811,
+        "title": 3921,
         "help": 3880,
         "type": "option",
         "options": [
@@ -14285,7 +14285,7 @@ export default {
       },
       {
         "name": "radiance",
-        "title": 3812,
+        "title": 3922,
         "help": 3881,
         "type": "option",
         "options": [

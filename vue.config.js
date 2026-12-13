@@ -11,7 +11,8 @@ const IconsResolver = require("unplugin-icons/resolver")
 const Icons = require("unplugin-icons/webpack")
 const webpack = require('webpack')
 
-const { displayVersion, updateVersion } = JSON.parse(readFileSync("./package.json").toString())
+const { displayVersion, updateVersion, devPatchBaseVersion } = JSON.parse(readFileSync("./package.json").toString())
+const patchBaseVersion = process.env.NODE_ENV === "development" && devPatchBaseVersion ? devPatchBaseVersion : updateVersion
 const revision = displayVersion
 console.log("revision: ", revision)
 
@@ -82,7 +83,7 @@ module.exports = {
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
                     createLocalRequestHandler(devServer.server, {
                         devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
-                            ? {version: updateVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
+                            ? {version: patchBaseVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
                     }))
                 return localHandler.then(handle => handle(req, res)).catch(next)
             } })
@@ -175,6 +176,7 @@ module.exports = {
                 VUE_APP_MONA_CLOUD_URL: JSON.stringify(process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
                 MONA_VERSION: `"${version}"`,
                 MONA_UPDATE_VERSION: JSON.stringify(updateVersion),
+                MONA_PATCH_BASE_VERSION: JSON.stringify(patchBaseVersion),
                 MONA_BUILD_DATE: `"${buildDate}"`,
                 MONA_REVISION: `"${revision}"`
             })

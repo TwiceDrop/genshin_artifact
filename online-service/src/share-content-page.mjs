@@ -27,7 +27,7 @@ export function renderContent(kind, c, role, portrait, escape) {
             </div></div>
             <div class="source-body"><pre id="dsl-source" tabindex="0" aria-label="MONA-DSL"><code>${code}</code></pre></div>
         </section>
-        <p class="dsl-help">复制后，在莫娜占卜铺「配装计算 → 目标函数」中选择「MONA-DSL」粘贴。</p>
+        <p class="dsl-help">复制后，在霜月工坊「配装计算 → 目标函数」中选择「MONA-DSL」粘贴。</p>
     </main>`
 }
 

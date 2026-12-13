@@ -3,6 +3,7 @@ import {effect,actionTime} from '../rule-utils.mjs';
 import {elementalApplication as application} from '../ice-electro-reactions.mjs';
 import {createAlyoshaRuntime} from './alyosha-runtime.mjs';
 import {defineActionRecipes} from '../action-recipes.mjs';
+import {isStellarConduct} from '../native-damage-fields.mjs';
 
 const precision=[.1166,.1272,.1378,.1484,.159,.1696,.1802,.1908,.2014,.212,.2247,.2374,.2502,.2629,.2756];
 // These physical attacks have the same native and event shape. Keep their
@@ -67,7 +68,7 @@ export const alyosha={
    const count=s.stacks;
    return typeof count==='object'||count?[effect('阿罗夏·猎者之准',{ATKPercentage:m.mul(precision[c.skill2],count),ElementalMastery:c.constellation>=6?m.choose(m.eq(count,2),100,0):0})]:[];
   },damageBuffs(r,e){
-   const rot=rotation();if(e.damageModel!=='reaction.stellarConduct'||rot.activeRole(e.time,e.rootOrder)!==r)return [];
+   const rot=rotation();if(!isStellarConduct(e)||rot.activeRole(e.time,e.rootOrder)!==r)return [];
    const count=rot.characterState(role,e).stacks,radiance=rot.reactionAt(e).radiance;
    return [effect('阿罗夏·猎者之准·星伤',{EnhanceStellarSuperconduct:m.choose(radiance,m.mul(.2,count),0)})];
   },healingBase:(h,p,native)=>native(h.healing==='alyosha.c4'?14:13)};

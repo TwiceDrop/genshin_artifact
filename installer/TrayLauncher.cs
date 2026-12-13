@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 internal static class TrayLauncher
 {
-    internal const string ProductName = "莫娜占卜铺 " + LauncherBuild.DisplayVersion;
+    internal const string ProductName = "霜月工坊 " + LauncherBuild.DisplayVersion;
     internal const string PageUrl = "http://127.0.0.1:4184/#/";
     internal const string MutexName = "Local\\MonaArtifactLauncher4184";
     internal const string OpenEventName = "Local\\MonaArtifactLauncher4184.Open";
@@ -119,7 +119,7 @@ internal sealed class TrayApp : ApplicationContext
         logWindow = new LogWindow(icon);
         menu = new ContextMenuStrip();
         menu.Items.Add("打开界面", null, (s, e) => OpenInterface());
-        menu.Items.Add("关闭莫娜占卜铺", null, (s, e) => ExitThread());
+        menu.Items.Add("关闭霜月工坊", null, (s, e) => ExitThread());
         tray = new NotifyIcon
         {
             Text = TrayLauncher.ProductName,

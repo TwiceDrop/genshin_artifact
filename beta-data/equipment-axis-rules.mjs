@@ -10,10 +10,11 @@ import {MANUAL_WEAPON_OPTIONS,defaultWeaponOptions,widsithTriggers} from './team
 import {hymnAttackBonus} from './weapon-effects.mjs';
 import {symphonistAttack,thrillingTalesAttack,floatingDreamsMastery,evenstarAttack,xiphosRecharge,keyMastery,peakPatrolBonus} from './equipment-effect-values.mjs';
 import {CONDITIONAL_WEAPON_FIELDS,conditionalWeaponState} from './equipment-conditional-rules.mjs';
-import {equipmentEnergy,equipmentPickups,aimingStacks,fieldWeaponState,daybreakStacks,huskStacks,equipmentWeakpoint,equipmentHitElement} from './equipment-combat-facts.mjs';
+import {equipmentEnergy,equipmentPickups,aimingStacks,fieldWeaponState,daybreakStacks,huskStacks,equipmentWeakpoint,equipmentHitElement,epochalAdventStars} from './equipment-combat-facts.mjs';
 import {createEquipmentHealthRules} from './equipment-health-rules.mjs';
 import {STELLAR_WEAPON_NEUTRAL,stellarEquipmentEffect,signatureState} from './equipment-stellar-rules.mjs';
-import {isStellarConduct} from './team-engine/native-damage-fields.mjs';
+import {isStellarConduct,isStellarSwirl} from './team-engine/native-damage-fields.mjs';
+import {EPOCHAL_ADVENT,SEASONAL_ARTIFACT_BONUSES} from './seasonal-artifacts.mjs';
 import {scalarMath} from './team-dps-numeric-rules.mjs';
 const sum=x=>Object.values(x||{}).reduce((a,b)=>a+b,0);
 export const equipmentEffect=(label,values)=>({name:'ExtensionEffect',config:{ExtensionEffect:{label,values}}});
@@ -56,7 +57,7 @@ export const AUTO_WEAPON_FIELDS={
 };
 export const AUTO_ARTIFACT_SETS=['TenacityOfTheMillelith','NoblesseOblige','ScrollOfTheHeroOfCinderCity','Instructor','SongOfDaysPast','ArchaicPetra','ViridescentVenerer','DeepwoodMemories','GoldenTroupe','BlizzardStrayer','FinaleOfTheDeepGalleries','MarechausseeHunter','DesertPavilionChronicle','RealmMirrorNight','SpinMoonSerenade','ObsidianCodex','HeavensGift','HeartOfTheFurnace','ScarletProof','VourukashasGlow','HeartOfDepth','MartialArtist','GildedDreams','HuskOfOpulentDreams','PaleFlame','VermillionHereafter','NymphsDream','CrimsonWitch','NighttimeWhispersInTheEchoingWoods','FragmentOfHarmonicWhimsy','LongNightsOath','RetracingBolide'];
 export const AUTO_EQUIPMENT_BUFFS=new Set(['ThrillingTalesOfDragonSlayers','SymphonistOfScents','VodyanitsaSignature','FreedomSworn','XiphosMoonlight','WanderingEvenstar','AThousandFloatingDreams','KeyOfKhajNisut','PeakPatrolSong','AthameArtis','StarcallersWatch','AngelosHeptades','CranesEchoingCall','HakushinRing','SapwoodBlade','Moonpiercer','TenacityOfTheMillelith4','NoblesseOblige4','ScrollOfTheHeroOfCinderCity4','Instructor4','SongOfDaysPast4','ArchaicPetra4','ViridescentVenerer4','DeepwoodMemories4','HeavensGift4','HeartOfTheFurnace4','SpinMoonSerenade','RealmMirrorNight','NightweaversLookingGlass','FracturedHalo']);
-AUTO_ARTIFACT_SETS.push('CrimsonWitchOfFlames','ShimenawasReminiscence','UnfinishedReverie','EchoesOfAnOffering','FlowerOfParadiseLost','Lavawalker','Thundersoother','AubadeOfMorningstarAndMoon','ADayCarvedFromRisingWinds','DisenchantmentInDeepShadow');
+AUTO_ARTIFACT_SETS.push('CrimsonWitchOfFlames','ShimenawasReminiscence','UnfinishedReverie','EchoesOfAnOffering','FlowerOfParadiseLost','Lavawalker','Thundersoother','AubadeOfMorningstarAndMoon','ADayCarvedFromRisingWinds','DisenchantmentInDeepShadow',EPOCHAL_ADVENT);
 AUTO_EQUIPMENT_BUFFS.add('MakhairaAquamarine');
 AUTO_EQUIPMENT_BUFFS.add('WolfsGravestone');AUTO_EQUIPMENT_BUFFS.add('SongOfBrokenPines');
 AUTO_ARTIFACT_SETS.push('Berserker');
@@ -274,6 +275,7 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
   put('NymphsDream',()=>{const rows=hit(r,e,['normal','charged','plunge','skill','burst'],8),categories=new Set(rows.map(h=>h.category)),stacks=[...categories].reduce((value,cat)=>m.add(value,active(rows,h=>h.category===cat)),0);return {w1:flag(m.eq(stacks,1)),w2:flag(m.eq(stacks,2)),w3:flag(m.ge(stacks,3)),rate:1};});
   put('CrimsonWitchOfFlames',()=>({level:refreshed(roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='skill'),e,10,3)}));
   for(const name of ['Lavawalker','Thundersoother','DisenchantmentInDeepShadow'])put(name,()=>({rate:0}));
+  if(rotation.model==='actions')put(EPOCHAL_ADVENT,()=>({rate:0}));
   put('FlowerOfParadiseLost',()=>({stack:0}));put('AubadeOfMorningstarAndMoon',()=>({rate:moonLevel&&(!on||e.time-entered(e.time,e.rootOrder)<3)?1:0,is_ascendant_gleam:moonLevel===2}));
   put('ADayCarvedFromRisingWinds',()=>({rate:active(hit(r,e,['normal','charged','skill','burst'],6)),is_completed_witch_homework:false}));
   put('HuskOfOpulentDreams',()=>({level:huskStacks(profiles,rotation,r,e,m)}));put('NighttimeWhispersInTheEchoingWoods',()=>({rate1:castActive(r,'skill',e,10)?1:0,rate2:0}));
@@ -285,6 +287,8 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
  function baseBuffs(builds,r,e){
   const sets=setCounts(builds),out=[],count=(j,n)=>execution.setCount?execution.setCount(j,n):(sets[j][n]||0),has=(j,n)=>m.ge(count(j,n),4);
   const add=(name,v,enabled=1)=>{if(typeof enabled!=='object'&&!enabled)return;out.push(equipmentEffect(name,Object.fromEntries(Object.entries(v).map(([k,value])=>[k,m.choose(enabled,value,0)]))));};
+  if(rotation.model==='actions')for(const {set,pieces,label,values} of SEASONAL_ARTIFACT_BONUSES)
+   add(label,values,m.ge(count(r,set),pieces));
   const any=(name,qualifies)=>profiles.reduce((n,_,j)=>m.max(n,m.choose(qualifies(j),has(j,name),0)),0);
   const stellarWeapon=stellarEquipmentEffect(profiles[r].weapon,e,{math:m,history,rotation,reactions:ownReactions[r],teamReactions:reactions,hits:ownHits[r],casts:roots.filter(h=>h.role===r&&h.kind==='cast'&&h.action==='skill'),elements:element});
   if(stellarWeapon)add(stellarWeapon.label,stellarWeapon.values);
@@ -414,6 +418,16 @@ export function createEquipmentAxisRules(profiles,rotation,{frozen=true,weapon_c
  function targetBuffs(build,r,e,ids,builds){
   if(rotation.model!=='actions'||!ids.length)return [];
   const target=rotation.reactionAt(e).targets[ids[0]],out=[];
+  if(equipmentHitElement(profiles[r],e)==='Cryo'){
+   const pieces=execution.setCount?execution.setCount(r,EPOCHAL_ADVENT):build.filter(a=>a.set_name===EPOCHAL_ADVENT).length;
+   const hasSet=m.ge(pieces,4);
+   if(possible(hasSet)){
+    const active=and(hasSet,m.gt(epochalAdventStars(rotation,roots,r,e,m,gate),0));
+    const [attribute,amount]=isStellarConduct(e)?['StellarConductCritRate',.4]:
+     isStellarSwirl(e)?['StellarSwirlCritRate',.4]:['CriticalBase',.2];
+    if(possible(active))out.push(equipmentEffect('肇史之遗4·不灭明光',{[attribute]:m.choose(active,amount,0)}));
+   }
+  }
   if(doubleGeo&&e.element==='Geo'){
    const live=active(events.filter(h=>h.onField&&within(h,e,15)&&(!h.targetIds||h.targetIds.includes(ids[0]))).map(h=>({...h,enabled:and(gate(h),state(h.role,'shield',h))})));
    out.push(equipmentEffect('双岩共鸣',{ResMinusGeo:m.mul(.2,live)}));

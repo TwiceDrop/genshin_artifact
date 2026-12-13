@@ -57,7 +57,7 @@ test('the current lineup selector commits a whole number after a decimal edit',(
 test('repair 4: real page state, UID refresh, result snapshots, cancellation and late responses',async()=>{
  const source=sourceText('../src/pages/TeamOptimizationPage/TeamDpsPage.vue');
  let script=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'');
- script+='\nglobalThis.ui={names,members,editingRole,editingMember,editingCharacterEntry,changeTalentLevels,changeWeapon,weaponPickerOpen,panelProfile,searchAlgorithm,initialHp,selectedHealth,healthBranch,weaponConfigs,availableWeapons,availableSets,artifactSetChoices,availableArtifactSet,rolePresets,weaponConditions,widsithMode,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,hitBranch,showHitBranch,output,selectedIndex,selected,selectedItems,sortedResults,sortMetric,selectResult,run,minLevel,busy,error,resultContext,resultHasFurina,showMemberSettings,settingsRole,settingsTab,openMemberSettings,showHitAnalysis,activeHit,hitAnalysisComponent,openHitAnalysis,number,progress,progressPercent,saveTask,restoreTask,clearResults,searchIntensity,stopCalculation,abort:cancelCalculation};';
+ script+='\nglobalThis.ui={names,members,editingRole,editingMember,editingCharacterEntry,changeTalentLevels,changeWeapon,weaponPickerOpen,panelProfile,searchAlgorithm,initialHp,selectedHealth,healthBranch,weaponConfigs,availableWeapons,availableSets,artifactSetChoices,availableArtifactSet,rolePresets,weaponConditions,widsithMode,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,hitBranch,showHitBranch,output,selectedIndex,selected,selectedItems,sortedResults,sortMetric,selectResult,run,canRestoreEquipment,restoreEquipment,selectMemberPreset,minLevel,busy,error,resultContext,resultHasFurina,showMemberSettings,settingsRole,settingsTab,openMemberSettings,showHitAnalysis,activeHit,hitAnalysisComponent,openHitAnalysis,number,progress,progressPercent,saveTask,restoreTask,clearResults,searchIntensity,stopCalculation,abort:cancelCalculation};';
  const profiles=TEAM_DPS_ROLES.map(fixture),builds=profiles.map((p,r)=>p.artifacts.map(a=>({...a,id:a.id+100*r}))),records={};
  for(const group of ['first','second'])for(let r=0;r<4;r++){
   const item={...structuredClone(profiles[r]),artifactIds:builds[r].map(a=>a.id),artifactConfig:{},constraint:{setNames:[],minRecharge:1,minCritical:0,minCriticalDamage:0,minElementalMastery:0},filter:{sandMainStats:[],gobletMainStats:[],headMainStats:[]}};
@@ -217,6 +217,39 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   }
   await nextTick();assert.equal(savedTasks.length,writesBeforeRestore);
   const display=u.selectedItems.value[0][0],oldLevel=display.level;artifactStore.artifacts.value.get(display.id).level=0;assert.equal(u.selectedItems.value[0][0].level,oldLevel);
+  // Older saved tasks can reselect the sole preset to recover just that member's equipment.
+  const oldMembers=previousMembers.map(({originalEquipment,...member})=>member);
+  taskRecords.second={...currentTask,fields:{...currentTask.fields,members:oldMembers,selectedIndex:2}};
+  u.clearResults();u.restoreTask('second');
+  assert.equal(u.canRestoreEquipment.value,false);
+  u.selectMemberPreset(0,'second0');
+  assert.deepEqual(Array.from(u.members.value[0].artifactIds),records.second0.item.artifactIds);
+  assert.equal(u.members.value[0].weapon.name,'CoolSteel');
+  assert.equal(u.members.value[1].artifactIds[0],other[1].flower);
+  assert.equal(u.output.value,null);
+
+  // Restoring after a new evaluation and a task reload still uses the pre-optimization equipment.
+  taskRecords.second=currentTask;u.clearResults();u.restoreTask('second');
+  assert.equal(u.canRestoreEquipment.value,false);
+  const swap=u.selectResult(1),swapReq=await takeRequest();
+  swapReq.resolve({results:[{...makeResult('swap').results[1],hits:[]}]});await swap;
+  const evaluate=u.run('evaluate'),evaluateReq=await takeRequest();
+  assert.equal(evaluateReq.input.team_dps.initial_ids[0][0],other[0].flower);
+  evaluateReq.resolve({results:[{...makeResult('swap').results[0],artifacts:other}]});await evaluate;
+  assert.match(source,/@click="restoreEquipment">恢复原装备/,"选中并计算第二套后，缺少恢复原装备入口");
+  await nextTick();
+  taskRecords.second=savedTasks.at(-1).state;
+  u.clearResults();u.restoreTask('second');
+  assert.equal(u.canRestoreEquipment.value,true);
+  u.restoreEquipment();
+  assert.equal(u.canRestoreEquipment.value,false);assert.equal(u.output.value,null);
+  assert.equal(u.members.value[0].weapon.name,'CoolSteel');
+  assert.equal(u.members.value[0].character.level,1);
+  const restored=u.run('evaluate'),restoredReq=await takeRequest();
+  assert.deepEqual(JSON.parse(JSON.stringify(restoredReq.input.team_dps.initial_ids)),builds.map(b=>b.map(a=>a.id)));
+  u.abort();await restored;
+  assert.equal(JSON.stringify(presetStore.presets.value),saved);
+  taskRecords.second=currentTask;u.restoreTask('second');
   const pendingDetail=u.selectResult(1),accountReq=await takeRequest();accountStore.currentAccountId.value=2;await nextTick();await pendingDetail;
   assert.ok(accountReq.options.signal.aborted);assert.equal(u.output.value,null);
   // Account store loads asynchronously after the account id changes.

@@ -1,5 +1,5 @@
 <template>
-    <UiDialog :model-value="welcomeVisible || controller.hubOpen" :title="welcomeVisible ? '欢迎使用莫娜占卜铺' : '使用引导'"
+    <UiDialog :model-value="welcomeVisible || controller.hubOpen" :title="welcomeVisible ? `欢迎使用${webTitle}` : '使用引导'"
               width="var(--app-dialog-width, min(680px, 94vw))" top="var(--app-dialog-top)"
               content-class="app-dialog onboarding-hub" focus-container :hide-close="welcomeVisible" :prevent-outside="welcomeVisible"
               @escape-key-down="welcomeVisible && $event.preventDefault()" @update:model-value="!$event && closeHub()">
@@ -48,6 +48,7 @@ import {closeHub, controller, dismissWelcome, resetProgress, startGuide} from '.
 import {loadOnboardingState, readFirstUseDone, shouldShowWelcome} from './state.mjs'
 import {ONBOARDING_GUIDES} from './guides.mjs'
 
+const webTitle = process.env.MONA_TITLE
 const route = useRoute(), router = useRouter()
 const loggedIn = ref(false), importsOpen = ref(false)
 const eligiblePage = computed(() => route.matched.length > 0 && route.name !== 'login' && route.path !== '/import'

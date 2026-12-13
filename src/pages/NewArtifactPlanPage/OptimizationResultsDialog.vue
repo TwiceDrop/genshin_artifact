@@ -21,7 +21,7 @@
       </tr>
       <tr v-if="row.error"><td colspan="5" class="error">{{row.error}}</td></tr>
       <tr v-if="detailIndex===row.originalIndex&&detail"><td colspan="5">
-       <div class="result-artifacts"><template v-for="(a,i) in row.items" :key="i"><artifact-display v-if="a" shadcn :item="a"/><span v-else>未装备</span></template></div>
+       <div class="result-artifacts"><template v-for="(a,i) in row.items" :key="i"><artifact-display v-if="a" shadcn :item="a" :character-name="input.character.name"/><span v-else>未装备</span></template></div>
        <p v-if="detail.error" class="error">{{detail.error}}</p><template v-else><damage-panel :analysis-from-wasm="detail.analysis" /><div class="result-stats"><span v-for="s in detail.attributes" :key="s.key">{{s.label}} <b>{{s.percent?percent(s.value):s.value.toFixed(1)}}</b></span></div></template>
       </td></tr>
      </template></tbody>

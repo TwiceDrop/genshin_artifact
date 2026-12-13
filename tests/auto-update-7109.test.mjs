@@ -257,6 +257,31 @@ test('4. real update component compiles and runs source selection, download prog
     const assets = [desktopName, 'genshin_artifact_V7.2.07_android.apk'].map(name => ({name,
         browser_download_url: repository + 'download/v7.2.07/' + name}))
     const manifest = {tag_name: 'v7.2.07', html_url: repository + 'tag/v7.2.07', assets}
+    const {displayVersion, updateVersion} = JSON.parse(await readFile('package.json', 'utf8'))
+    let onDevMount, devManualCheck, developmentChecks = 0, developmentPatchChecks = 0
+    const devNotices = []
+    const devBindings = {...bindings, process: {env: {NODE_ENV: 'development',
+        MONA_VERSION: displayVersion, MONA_UPDATE_VERSION: updateVersion}},
+        onMounted: mount => {onDevMount = mount},
+        startPatchChecks: () => {developmentPatchChecks++},
+        setInterval: () => {throw Error('development should not schedule release checks')},
+        window: {addEventListener(event, listener) {assert.equal(event, 'test'); devManualCheck = listener}},
+        createReleaseCheckCoordinator: version => async () => {
+            assert.equal(version, '7.3.00')
+            developmentChecks++
+            return describeRelease(manifest, version)
+        },
+        showCalculationNotice: (type, message) => devNotices.push([type, message]),
+    }
+    const dev = new Function(...Object.keys(devBindings), body + '\nreturn {updateVisible};')(...Object.values(devBindings))
+    onDevMount()
+    assert.equal(developmentChecks, 0)
+    assert.equal(developmentPatchChecks, 1)
+    await devManualCheck()
+    assert.equal(developmentChecks, 1)
+    assert.equal(dev.updateVisible.value, false)
+    assert.deepEqual(devNotices, [['success', '当前已是最新版本（7.3.00）']])
+
     const nextRelease = describeRelease(manifest, '7.2.06.04')
     for (const [kind, canInstall, release, shouldPrompt] of [
         ['tauri', false, nextRelease, true],

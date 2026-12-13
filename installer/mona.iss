@@ -13,15 +13,15 @@
 #define LauncherName "启动" + DisplayVersion + ".exe"
 [Setup]
 AppId={{B9F05725-3D59-446B-B772-6AAC68F9E611}
-AppName=莫娜占卜铺
+AppName=霜月工坊
 AppVersion={#DisplayVersion}
-AppVerName=莫娜占卜铺 V{#DisplayVersion}
+AppVerName=霜月工坊 V{#DisplayVersion}
 VersionInfoVersion={#NumericVersion}
 AppPublisher=TwiceDrop, SuperWoNiu
 AppPublisherURL=https://github.com/TwiceDrop/genshin_artifact
 AppSupportURL=https://github.com/TwiceDrop/genshin_artifact/issues
 DefaultDirName={localappdata}\Programs\MonaArtifact
-DefaultGroupName=莫娜占卜铺
+DefaultGroupName=霜月工坊
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -50,7 +50,7 @@ Type: files; Name: "{app}\启动*.bat"
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\莫娜占卜铺"; Filename: "{app}\{#LauncherName}"
-Name: "{autodesktop}\莫娜占卜铺"; Filename: "{app}\{#LauncherName}"; Tasks: desktopicon
+Name: "{group}\霜月工坊"; Filename: "{app}\{#LauncherName}"
+Name: "{autodesktop}\霜月工坊"; Filename: "{app}\{#LauncherName}"; Tasks: desktopicon
 [Run]
-Filename: "{app}\{#LauncherName}"; Description: "启动莫娜占卜铺"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#LauncherName}"; Description: "启动霜月工坊"; Flags: nowait postinstall skipifsilent

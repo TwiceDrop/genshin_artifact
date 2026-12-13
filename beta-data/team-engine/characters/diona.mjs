@@ -5,10 +5,13 @@ import {effect} from '../rule-utils.mjs';
 import {isStellarConduct,isStellarSwirl,isSuperconduct} from '../native-damage-fields.mjs';
 import {castFrameTable} from '../cast-frame-table.mjs';
 
-const claws=(count,first)=>Array.from({length:count},(_,i)=>({
- kind:'hit',key:'claw/'+i,index:10,category:'skill',element:'Cryo',part:i,delay:(first+i)/60,
- application:application(1,'diona.paws',3,2.5),
-}));
+function claws(count,first){
+ const events=Array.from({length:count},(_,i)=>({
+  kind:'hit',key:'claw/'+i,index:10,category:'skill',element:'Cryo',part:i,delay:(first+i)/60,
+  application:application(1,'diona.paws',3,2.5),
+ }));
+ return {events,endOffsetMs:events.at(-1).delay*1000};
+}
 const basic=basicAttackRecipes({normals:[[0,0],[1,0],[2,0],[3,0],[4,0]],aimed:[5,0],charged:[6,0,'Cryo'],plunge:[7,8,9]});
 const fogEvents=[{kind:'hit',key:'bottle',index:12,category:'burst',element:'Cryo',delay:bottle,application:application(1,'diona.burst',3,2.5)},
  ...Array.from({length:6},(_,i)=>{
@@ -17,8 +20,8 @@ const fogEvents=[{kind:'hit',key:'bottle',index:12,category:'burst',element:'Cry
    {kind:'heal',key:'heal/'+i,delay,recipients:'active',healing:'diona.fog'}];
  }).flat()];
 const commands=defineActionRecipes([...basic,
- {id:'skill',label:'猫爪冻冻·点按',endOffsetMs:450,events:claws(2,41)},
- {id:'skill.hold',label:'猫爪冻冻·长按',endOffsetMs:750,events:claws(5,41)},
+ {id:'skill',label:'猫爪冻冻·点按',...claws(2,41)},
+ {id:'skill.hold',label:'猫爪冻冻·长按',...claws(5,41)},
  {id:'burst',label:'最烈特调',endOffsetMs:58/60*1000,events:fogEvents},
 ]);
 const frames=castFrameTable({skill:27,'skill.hold':45,burst:41},[]);

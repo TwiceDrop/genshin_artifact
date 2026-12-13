@@ -148,4 +148,24 @@ const description = computed(() => {
         }
     }
 }
+
+html[data-color-mode="dark"] .buff-root.buff-root-migrated .top {
+    padding-inline: 10px 6px;
+    border-radius: 6px;
+
+    &:not(.lock) {
+        background: var(--cx-picked);
+        box-shadow: inset 3px 0 var(--cx-gold);
+
+        .buff-title { color: var(--cx-letter); }
+    }
+
+    .button[aria-pressed="true"] {
+        background: var(--cx-gold);
+        border-color: var(--cx-gold);
+        color: var(--cx-gold-on);
+
+        &:hover { filter: brightness(1.08); }
+    }
+}
 </style>
