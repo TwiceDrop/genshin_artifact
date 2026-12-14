@@ -65,8 +65,7 @@
 <script setup lang="ts">
 import SideBar from "./SideBar.vue"
 import SidebarSheet from "@/components/ui/sidebar/SidebarSheet.vue"
-import {onMounted, provide, watch} from "vue"
-import {useMatchCatalog} from "@/pages/ArtifactsPage/artifact-matching"
+import {onMounted, watch} from "vue"
 import {loadOnlineUser} from "@/cloud/online-user.mjs"
 import { default as MonaFooter } from "./Footer.vue"
 import IconEpMenu from "~icons/ep/menu"
@@ -75,8 +74,6 @@ import {useI18n} from "@/i18n/i18n"
 import {useScreen} from "@/composables/screen"
 import { isNative } from '@/platform/native.mjs'
 
-// Both cached inventory pages must observe the same profile and competition settings.
-provide('artifactMatch', useMatchCatalog())
 const { geSmall } = useScreen()
 onMounted(() => { loadOnlineUser().catch(() => {}) })
 

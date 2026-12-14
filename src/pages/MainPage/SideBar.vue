@@ -56,7 +56,6 @@ import SidebarMenuButton from "@/components/ui/sidebar/SidebarMenuButton.vue"
 import {openHub} from "@/onboarding/controller.mjs"
 import IconEpQuestionFilled from "~icons/ep/question-filled"
 import IconEpHouse from "~icons/ep/house"
-import IconEpMagicStick from "~icons/ep/magic-stick"
 import IconEpDocument from "~icons/ep/document"
 import IconEpDocumentChecked from "~icons/ep/document-checked"
 import {useFeatureLinks} from "./useFeatureLinks"
@@ -96,9 +95,7 @@ const groups = computed(() => [
         features.value.calculate, features.value.team, features.value.history,
     ] },
     { key: "repo", title: t("nav.repo"), items: [
-        features.value.artifacts,
-        { path: "/appraisal", label: "鉴宝台", icon: IconEpMagicStick },
-        features.value.kumi,
+        features.value.artifacts, features.value.kumi,
         { path: "/dsl-management", label: t("nav.dslManagement"), icon: IconEpDocument },
     ] },
     { key: "other", title: t("nav.other"), items: [

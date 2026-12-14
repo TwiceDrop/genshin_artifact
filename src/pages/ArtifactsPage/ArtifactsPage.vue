@@ -24,13 +24,10 @@
         <add-artifact-dialog v-if="detailMode === 'edit' && openedArtifact" :key="openedArtifact.id"
             :model-value="detailOpen" :initial="openedArtifact" @update:model-value="detailMode = 'view'"
             @confirm="handleConfirmEdit" />
-        <UiDialog v-else v-model="detailOpen" title="圣遗物详情" width="min(840px, 96vw)">
+        <UiDialog v-else v-model="detailOpen" title="圣遗物详情" width="min(640px, 94vw)">
             <artifact-detail v-if="openedArtifact && detailMode === 'view'" :item="openedArtifact" :score="openedScore" :highlight-tags="highlightTags"
                 :score-label="scoreCharacter" :grade="openedScore === null ? undefined : getMarkClass(openedScore)"
-                @edit="detailMode = 'edit'" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true">
-                <ArtifactPotential v-if="openedArtifact.star === 5" :item="openedArtifact"
-                    :initial-character="scoreCharacter" :characters="scoreCharacterOptions" />
-            </artifact-detail>
+                @edit="detailMode = 'edit'" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true" />
         </UiDialog>
 
         <div class="art-bar">
@@ -71,23 +68,17 @@
                                 multiple :placeholder="t('misc.mainStat')" />
                         </div>
                         <div class="art-filter art-score-filter">
-                            <CharacterAvatarPicker v-model="warehouseCharacter" :options="toolbarCharacterOptions"
+                            <CharacterAvatarPicker v-model="scoreCharacter" :options="scoreCharacterOptions"
                                 title="评分角色" placeholder="选择评分角色" clearable />
                         </div>
-                        <UiCheckbox v-model="filterGe16" class="art-level">{{ t('artPage.show16') }}</UiCheckbox>
-                        <ArtifactAdvancedFilters v-model:character="warehouseCharacter" :items="filteredArtifacts" :only-high-level="filterGe16"
-                            @match="applyMatchFilter" @competition="applyCompetitionFilter" />
-                        <UiButton v-if="mobileFilters" class="art-display-trigger" @click="displaySettingsOpen = true">显示设置</UiButton>
-                        <component :is="mobileFilters ? UiDialog : UiPopover"
-                            v-bind="mobileFilters ? { modelValue:displaySettingsOpen, title:'显示设置', contentClass:'art-filter-sheet' }
-                                : { open:displaySettingsOpen, label:'显示设置' }"
-                            @update:open="displaySettingsOpen = $event" @update:model-value="displaySettingsOpen = $event">
+                        <UiPopover v-model:open="displaySettingsOpen" label="显示设置">
                             <template #trigger><UiButton class="art-display-trigger">显示设置</UiButton></template>
                             <div class="art-display-settings">
                                 <UiCheckbox v-model="hideFixedMainStats">花和羽毛不显示主词条</UiCheckbox>
                                 <UiCheckbox v-model="hideMiaoScore">不显示喵喵评分</UiCheckbox>
                             </div>
-                        </component>
+                        </UiPopover>
+                        <UiCheckbox v-model="filterGe16">{{ t('artPage.show16') }}</UiCheckbox>
                     </div>
                 </div>
             </div>
@@ -148,8 +139,10 @@ import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
 import ArtifactPromptDialog from './ArtifactPromptDialog.vue'
 import { scoreCharacterNames, rankingContext, scoreBuild, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
-import { scoreCharacterOptions } from './score-character-options'
+import characters from '@/assets/_gen_character'
+import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { scoreContextHighlights } from '@/utils/character-artifact-highlights'
+import { isPickerCharacter } from '@/import/character-summary.mjs'
 import {importWarehouseFile, pendingWarehouseImport} from '@/import/warehouse-file'
 import {exportGoodWarehouse} from '@/import/good'
 import {mainStatMap, positions} from '@/constants/artifact'
@@ -177,10 +170,6 @@ import SelectArtifactSet from '@c/select/SelectArtifactSet';
 import SelectArtifactMainStat from '@c/select/SelectArtifactMainStat';
 import ArtifactCard from '@/components/display/ArtifactCard.vue';
 import ArtifactDetail from './ArtifactDetail.vue';
-import ArtifactPotential from './ArtifactPotential.vue'
-import ArtifactAdvancedFilters from './ArtifactAdvancedFilters.vue'
-import { matchRoleOptions } from './artifact-matching'
-import { shallowRef } from 'vue'
 import {useScreen} from '@/composables/screen';
 import ImportBlock from '@c/misc/ImportBlock';
 import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifactContentOnly} from "@/types/artifact"
@@ -265,19 +254,20 @@ watch(activeName, position => {
     if (compatible.length !== filterMainStat.value.length) filterMainStat.value = compatible
 })
 const filterGe16 = ref(true)
-const warehouseCharacter = ref('')
-const scoreCharacter = computed(() => scoreCharacterNames.includes(warehouseCharacter.value) ? warehouseCharacter.value : '')
+const scoreCharacter = ref('')
 const displaySettingsOpen = ref(false)
 const hideFixedMainStats = ref(false)
 const hideMiaoScore = ref(false)
 onDeactivated(() => { displaySettingsOpen.value = false })
 const highlightTags = computed(() => scoreCharacter.value ? scoreContextHighlights(rankingContext(scoreCharacter.value)) : undefined)
-// Matching also supports user-created builds without a Miao score. Keep the selected
-// role visible and clearable without passing an unsupported name to the scorer.
-const toolbarCharacterOptions = computed(() => {
-    const name = warehouseCharacter.value
-    if (!name || scoreCharacterOptions.some(role => role.value === name)) return scoreCharacterOptions
-    return scoreCharacterOptions.concat(matchRoleOptions.filter(role => role.value === name))
+const scoreCharacters = Object.values(characters)
+const scoreCharactersByName = new Map(scoreCharacters.map(role => [scoreLocale[role.nameLocale], role]))
+const travelersByElement = new Map(scoreCharacters.filter(role => role.name.startsWith('Aether'))
+    .map(role => [role.element.toLowerCase(), role]))
+const scoreCharacterOptions = [...scoreCharacterNames].sort((a, b) => a.localeCompare(b, 'zh-CN')).flatMap(value => {
+    const { name, options } = rankingContext(value)
+    const role = (name === '旅行者' ? travelersByElement.get(options.elem) : scoreCharactersByName.get(name))!
+    return isPickerCharacter(role.name, value) ? [{ value, label: value, avatar: role.avatar, element: role.element, star: role.star }] : []
 })
 
 const artifactsCurrentSlot = computed(() => {
@@ -292,7 +282,6 @@ const slotTabs = computed(() => [
 ])
 const { width: screenWidth } = useScreen()
 const narrowArt = computed(() => screenWidth.value <= 820)
-const mobileFilters = computed(() => screenWidth.value < 768)
 
 const filteredArtifacts = computed(() => {
     let results = [];
@@ -318,26 +307,12 @@ const filteredArtifacts = computed(() => {
     return results;
 })
 
-type CompetitionOrder = { order: Map<number, number>, sorted: boolean }
-const competitionOrder = shallowRef<CompetitionOrder | null>(null)
-function applyCompetitionFilter(value: CompetitionOrder | null) {
-    competitionOrder.value = value
-    page.value = 1
-}
-const matchedIds = shallowRef<Set<number> | null>(null)
-function applyMatchFilter(ids: Set<number> | null) {
-    matchedIds.value = ids
-    page.value = 1
-}
 const artifactToBeDisplayed = computed(() => {
     const context = scoreCharacter.value ? rankingContext(scoreCharacter.value) : null
-    const competition = competitionOrder.value
-    const rows = filteredArtifacts.value.filter(item => (!matchedIds.value || matchedIds.value.has(item.id))
-        && (!competition || competition.order.has(item.id))).map(item => ({
+    const rows = filteredArtifacts.value.map(item => ({
         item,
         score: context ? scoreBuild([item], context).artifacts[0].score : null
     }))
-    if (competition?.sorted) return rows.sort((a,b) => competition.order.get(a.item.id)! - competition.order.get(b.item.id)!)
     return context ? rows.sort((a, b) => b.score! - a.score!) : rows
 })
 const pageCount = computed(() => Math.max(1, Math.ceil(artifactToBeDisplayed.value.length / pageSize)))
@@ -654,14 +629,8 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 }
 
 .art-filter {
-    flex: 1 1 150px;
-    min-width: 0;
-    max-width: 240px;
+    width: 200px;
 }
-
-.art-level { margin-inline: 4px auto; }
-
-.art-filter :deep(.multi-select) { min-height: 40px; }
 
 .art-score-filter :deep(.character-picker-controls) {
     width: 100%;
@@ -748,17 +717,7 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 
     .art-actions {
         padding-top: 12px;
-        gap: 6px;
     }
-
-    .art-btn, .art-add {
-        padding-inline: 9px;
-        font-size: 14px;
-        gap: 4px;
-    }
-
-    .art-add { margin-left: auto; }
-    .art-slots button { min-height: 40px; padding-inline: 10px; gap: 5px; font-size: 14px; }
 
     .art-slots {
         position: sticky;
@@ -778,23 +737,7 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
     }
 
     .art-filter {
-        flex: 1 1 calc(50% - 5px);
-        max-width: none;
-    }
-
-    .art-score-filter { flex-basis: 100%; }
-    .art-level { margin: 0 auto 0 0; min-height: 40px; }
-    .art-display-trigger { padding-inline: 7px; }
-    .art-display-settings :deep(label) { min-height: 40px; }
-
-    @media (max-width: 389px) {
-        .art-filters { column-gap: 6px; }
-        .art-filters :deep(.art-advanced-trigger svg) { display: none; }
-    }
-
-    @media (max-width: 359px) {
-        .art-level { flex-basis: 100%; }
-        .art-filters :deep(.art-advanced-trigger), .art-display-trigger { flex: 1; }
+        width: calc(50% - 5px);
     }
 
     .art-grid {

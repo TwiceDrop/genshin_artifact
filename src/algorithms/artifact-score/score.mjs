@@ -19,12 +19,12 @@ export const VESNA_SCORE_TEMPLATES = Object.freeze({
 const isVesna = name => name === '薇斯纳'
 const supported = name => isVesna(name) || Object.hasOwn(data.usefulAttr, name)
 const scoreOptions = context => {
-    if (!isVesna(context.name) || context.options?.fixedWeights) return context.options || {}
+    if (!isVesna(context.name)) return context.options || {}
     const mode = context.options?.scoreMode === 'stellar' ? 'stellar' : 'normal'
     return { ...context.options, elem: 'anemo', fixedWeights: VESNA_SCORE_TEMPLATES[mode],
         fixedTitle: mode === 'stellar' ? '薇斯纳-直接星扩散·固定词条评分' : '薇斯纳-普通风伤·固定词条评分' }
 }
-export const scoreEvaluator = (context, artifacts) => createScoreEvaluator(context.name, artifacts, scoreOptions(context))
+const scoreEvaluator = (context, artifacts) => createScoreEvaluator(context.name, artifacts, scoreOptions(context))
 const travelerElements = { 风: 'anemo', 岩: 'geo', 雷: 'electro', 草: 'dendro', 水: 'hydro', 火: 'pyro', 冰: 'cryo' }
 export const scoreCharacterNames = Object.keys(data.usefulAttr)
     .filter(name => name !== '薇斯纳')

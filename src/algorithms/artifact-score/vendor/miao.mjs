@@ -71,7 +71,7 @@ function resolveWeights(name, artifacts, options) {
 
 export function createScoreEvaluator(name, artifacts = [], options = {}) {
     const { title, attrWeight } = resolveWeights(name, artifacts, options)
-    const base = baseAttrMap[name] || options.baseAttr || { hp: 14000, atk: 230, def: 700 }
+    const base = baseAttrMap[name] || { hp: 14000, atk: 230, def: 700 }
     const effective = {}
     for (const [key, meta] of Object.entries(attrMap)) {
         const weight = attrWeight[meta.base || key] || 0
@@ -86,10 +86,8 @@ export function createScoreEvaluator(name, artifacts = [], options = {}) {
         const subs = best(subOptions, main).slice(0, 4)
         return { mainWeight, limit: 2 * mainWeight + subs.reduce((sum, key, i) => sum + effective[key].normalized * (i === 0 ? 6 : 1), 0) }
     })
-    // Full-level outcomes share slot and main stat. Prepare the identical
-    // normalization once for the entire distribution.
-    function prepare(a) {
-        if (!a?.mainKey || !limits[a.pos]?.limit) return { main: 0, coefficient: () => 0, finish: () => 0 }
+    return { title, weights: attrWeight, score(a) {
+        if (!a?.mainKey || !limits[a.pos]?.limit) return 0
         const { mainWeight, limit } = limits[a.pos]
         let value = 0, factor = 1, key = a.mainKey
         if (a.pos >= 2) {
@@ -101,14 +99,8 @@ export function createScoreEvaluator(name, artifacts = [], options = {}) {
             }
             value += (effective[key]?.coefficient || 0) * (a.mainValue || 0) / 4
         }
-        return { main: value, coefficient: sub => effective[sub]?.coefficient || 0,
-            finish: total => total * (1 + factor) / 2 / limit * 66 }
-    }
-    return { title, weights: attrWeight, prepare, score(a) {
-        const slot = prepare(a)
-        let value = slot.main
-        for (const [sub, amount] of Object.entries(a?.subs || {})) value += slot.coefficient(sub) * amount
-        return slot.finish(value)
+        for (const [sub, amount] of Object.entries(a.subs || {})) value += (effective[sub]?.coefficient || 0) * amount
+        return value * (1 + factor) / 2 / limit * 66
     } }
 }
 export function calcArtifactScore(name, artifacts = [], options = {}) {

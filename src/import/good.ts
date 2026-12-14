@@ -12,6 +12,14 @@ const stats = goodArtifactStats as Record<string, ArtifactStatName>
 const slotKeys = Object.fromEntries(Object.entries(slots).map(([key, position]) => [position, key]))
 const statKeys = Object.fromEntries(Object.entries(stats).map(([key, name]) => [name, key]))
 
+const mainStatTable: Record<number, Record<string, number[]>> = mainStats
+
+export function artifactMainValue(name: ArtifactStatName, star: number, level: number) {
+    const key = statKeys[name]
+    const value = mainStatTable[star]?.[key]?.[level]
+    return value === undefined || key.endsWith('_') ? value : Math.round(value)
+}
+
 // Standard GOOD keys for sets whose Mona/WASM names differ.
 const sets: Record<string, string> = {
     NightOfTheSkysUnveiling: 'RealmMirrorNight',
@@ -31,7 +39,7 @@ function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18
     const position = slots[a.slotKey], name = stats[a.mainStatKey]
     if (!Object.prototype.hasOwnProperty.call(mainStatMap, position) || !mainStatMap[position].some(stat => stat === name))
         throw new GoodArtifactError(`${label}：部位或主词条无法识别 ${a.slotKey} / ${a.mainStatKey}`)
-    const value = (mainStats as any)[a.rarity]?.[a.mainStatKey]?.[a.level]
+    const value = artifactMainValue(name, a.rarity, a.level)
     if (!Number.isInteger(a.rarity) || !Number.isInteger(a.level) || value === undefined)
         throw new GoodArtifactError(`${label}：不支持的星级或等级 ${a.rarity} / ${a.level}`)
     const convertSubstat = (s: any) => {
@@ -53,7 +61,7 @@ function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18
     else if (locations[equip]) equip = locations[equip]
     return {
         setName, position, star: a.rarity, level: a.level,
-        mainTag: { name, value: a.mainStatKey.endsWith('_') ? value : Math.round(value) },
+        mainTag: { name, value },
         normalTags, unactivatedTags, equip
     }
 }

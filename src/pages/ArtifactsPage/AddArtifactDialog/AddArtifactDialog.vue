@@ -33,7 +33,7 @@
             </div>
             <div class="add-main-stat">
                 <h3 class="item-title">{{ t('misc.mainStat') }}</h3>
-                <SelectArtifactMainTag :model-value="mainTag" :position="position" @update:model-value="handleMainTagChange" />
+                <SelectArtifactMainTag v-model="mainTag" :position="position" />
             </div>
             <div ref="substatSection" class="add-sub-stats">
                 <div class="sub-stat-heading">
@@ -72,7 +72,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { artifactMainValue } from '@/import/good'
 import ArtifactIcon from '@/components/display/ArtifactIcon.vue'
 import { useScreen } from '@/composables/screen'
 import UiAlert from '@/components/ui/UiAlert.vue'
@@ -145,10 +146,21 @@ function enteredValue({ name, value }: IArtifactTag) {
     return String(artifactTags[name].percentage ? value * 100 : value)
 }
 
-const main = initial?.mainTag
-const mainTag: Ref<IArtifactTagString> = ref(main
-    ? { name: main.name, value: String(convertDisplayTagValue(main.name, main.value)) }
-    : { name: "lifeStatic", value: "4780" })
+const star = ref(initial?.star ?? 5)
+const level = ref(initial?.level ?? 20)
+// Keep the exact imported or table value while the displayed text is untouched.
+let main: IArtifactTag = initial?.mainTag ?? {
+    name: 'lifeStatic', value: artifactMainValue('lifeStatic', star.value, level.value)
+}
+const mainTag: Ref<IArtifactTagString> = ref({
+    name: main.name, value: String(convertDisplayTagValue(main.name, main.value))
+})
+watch([star, level, () => mainTag.value.name], ([quality, currentLevel, name]) => {
+    main = { name, value: artifactMainValue(name, quality, currentLevel) }
+    mainTag.value.value = String(convertDisplayTagValue(name, main.value))
+})
+
+
 const normalTags = ref<(SubstatDraft | null)[]>(Array.from({ length: 4 }, (_, index) => {
     const tag = initial?.normalTags[index]
     if (!tag) return null
@@ -160,8 +172,6 @@ const normalTags = ref<(SubstatDraft | null)[]>(Array.from({ length: 4 }, (_, in
     }
 }))
 
-const star = ref(initial?.star ?? 5)
-const level = ref(initial?.level ?? 20)
 const validationRequested = ref(false)
 const substatSection = ref<HTMLElement | null>(null)
 const parsedSubstats = computed(() => normalTags.value.map(row => row && readSubstatDraft(row)))
@@ -204,18 +214,6 @@ function handleStarChange(e: number) {
     }
 }
 
-function handleMainTagChange(e: IArtifactTagString) {
-    if (e.name !== mainTag.value.name) {
-        // let maxValue = secondaryTags[e.name].max[5];
-        const maxValue = artifactTags[e.name].max[5]
-
-        mainTag.value.value = convertDisplayTagValue(e.name, maxValue);
-        mainTag.value.name = e.name;
-    } else {
-        mainTag.value = e;
-    }
-}
-
 function handleSetNameChange(e: ArtifactSetName) {
     setName.value = e;
     handleStarChange(artifactData.value.maxStar);
@@ -233,8 +231,7 @@ function getArtifact(): IArtifactContentOnly {
 }
 
 function getArtifactMainTag(): IArtifactTag {
-    if (main && mainTag.value.name === main.name &&
-        mainTag.value.value === String(convertDisplayTagValue(main.name, main.value))) return { ...main }
+    if (mainTag.value.value === String(convertDisplayTagValue(main.name, main.value))) return { ...main }
 
     let temp: IArtifactTag = {
         name: mainTag.value.name,

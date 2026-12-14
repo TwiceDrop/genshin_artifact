@@ -1,14 +1,3 @@
-const levelHint = '找强化潜力时，关掉「只显示16级以上」就能看到低等级圣遗物。'
-
-export const artifactFilterHelp = {
-    match:'想给角色找装备，打开适配筛选，选角色和用途。拿不准流派就选全部流派。',
-    competition:'想看看仓库里哪件更好，打开竞争筛选。' + levelHint,
-    level:levelHint,
-    results:'点开圣遗物看适配角色和仓库竞争力。两个筛选同时开启时，只显示都符合的装备。没找到时，先重置筛选。',
-    rank:'进入前 N 名是和已有满级装备比较。成品少时，进前 N 名也可能很容易。',
-    replacement:'有空闲替代只表示评分不低，不代表可以放心分解。',
-}
-
 export const ONBOARDING_GUIDES = [
     {
         id: 'quick-start',
@@ -146,25 +135,11 @@ export const ONBOARDING_GUIDES = [
                 body: '用顶部的部位栏和筛选条件，快速找出指定套装、主词条或双暴副词条的圣遗物。'
             },
             {
-                id: 'artifacts.match',
-                route: '/artifacts',
-                anchor: 'artifacts.advanced',
-                title: '适配筛选',
-                body: artifactFilterHelp.match
-            },
-            {
-                id: 'artifacts.competition',
-                route: '/artifacts',
-                anchor: 'artifacts.advanced',
-                title: '竞争筛选',
-                body: artifactFilterHelp.competition + artifactFilterHelp.rank + artifactFilterHelp.replacement
-            },
-            {
                 id: 'artifacts.grid',
                 route: '/artifacts',
                 anchor: 'artifacts.grid',
                 title: '查看详情、锁定与评分',
-                body: artifactFilterHelp.results + '点击任意圣遗物可查看角色适配评分、编辑词条或加锁；加锁后可在配装设置里按需排除或保留。'
+                body: '点击任意圣遗物可查看角色适配评分、编辑词条或加锁；加锁后可在配装设置里按需排除或保留。'
             },
             {
                 id: 'artifacts.more',

@@ -1,16 +1,15 @@
 <template>
-    <div class="character-filters" :class="{ 'with-filter': $slots.searchFilter }">
+    <div class="character-filters">
         <CharacterElementFilter :model-value="element" @update:model-value="setElement" />
         <UiInput :model-value="search" @update:model-value="search = $event.trim()" class="character-search"
             type="search" placeholder="搜索角色" aria-label="搜索角色" />
-        <slot name="searchFilter" />
     </div>
     <CharacterResultsTransition>
         <div v-if="visibleOptions.length" :key="element" class="character-options">
             <UiButton v-for="option in visibleOptions" :key="option.value" class="character-choice"
-                :disabled="added?.has(option.value)" :aria-pressed="typeof selected === 'string' ? option.value === selected : selected?.has(option.value)"
+                :disabled="added?.has(option.value)" :aria-pressed="selected === undefined ? undefined : option.value === selected"
                 @click="emit('select', option.value)">
-                <span class="character-thumb" aria-hidden="true" :data-rarity="option.star">
+                <span class="character-thumb" :data-rarity="option.star">
                     <img :src="option.avatar" alt="" loading="lazy" />
                 </span>
                 <span>{{ option.label }}</span>
@@ -38,7 +37,7 @@ export interface CharacterOption {
 
 const props = defineProps<{
     options: CharacterOption[]
-    selected?: string | ReadonlySet<string>
+    selected?: string
     added?: ReadonlySet<string>
     animateHeightChange: (update: () => void) => Promise<void>
 }>()
@@ -61,8 +60,6 @@ function setElement(value: string) {
 
 <style scoped>
 .character-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.character-filters.with-filter { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.character-filters.with-filter .character-element-tabs { grid-column: 1 / -1; }
 .character-search { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--cx-step-2); border-radius: 9px; background: var(--cx-step); color: var(--cx-letter); font: inherit; }
 .character-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 12px; }
 .character-choice { display: grid; align-content: start; justify-content: stretch; justify-items: center; gap: 4px; min-width: 0; padding: 6px 3px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--cx-letter); font: inherit; font-size: 12px; overflow-wrap: anywhere; }

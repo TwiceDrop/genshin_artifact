@@ -102,12 +102,6 @@ const routes = [
         }
     },
     {
-        path: "/appraisal",
-        component: () => import(/* webpackChunkName: "appraisal-page" */ "@page/ArtifactsPage/AppraisalPage.vue"),
-        name: "appraisal",
-        meta: { title: "鉴宝台", keepAlive: true },
-    },
-    {
         path: "/artifacts",
         component: ArtifactsPage,
         name: "artifact",
