@@ -9,7 +9,7 @@
             <UiButton v-for="option in visibleOptions" :key="option.value" class="character-choice"
                 :disabled="added?.has(option.value)" :aria-pressed="selected === undefined ? undefined : option.value === selected"
                 @click="emit('select', option.value)">
-                <span class="character-thumb" :data-rarity="option.star">
+                <span class="character-thumb" aria-hidden="true" :data-rarity="option.star">
                     <img :src="option.avatar" alt="" loading="lazy" />
                 </span>
                 <span>{{ option.label }}</span>
