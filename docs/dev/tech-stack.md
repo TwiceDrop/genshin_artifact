@@ -10,6 +10,7 @@
 | 前端构建 | Vue CLI 5（webpack 5）、Babel、Sass | `package.json`、`vue.config.js` |
 | 界面 | shadcn-vue 风格的 `Ui*` 封装、Radix Vue、Iconify、unplugin 自动导入、ECharts 5、Monaco Editor | `package.json`、`src/components/ui/` |
 | 浏览器存储 | localforage（IndexedDB）与 localStorage | `package.json` |
+| 隔离构建的原生计算 | Rust stable，Windows 通过 Tauri IPC，Android 通过 Capacitor JNI | `kuutar_core/Cargo.lock`、`kuutar_android/Cargo.lock`、`kuutar_gpu/Cargo.lock`、`android/app/native.gradle` |
 | 原始发布内核、效果桥接内核 | 上游 v5.33.58 的 WASM；桥接内核用 Python 加 WABT 改写 WAT 生成 | `THIRD_PARTY_NOTICES.md`、`mona_wasm/pkg/release.json` |
 | 扩展内核 | Rust nightly-2024-10-10、wasm-bindgen 0.2.92、pest、askama | `rust-toolchain.toml`、`mona_wasm/Cargo.lock`、`beta-tools/compiler-source.json` |
 | 适配层与四人轴 | 纯 ES 模块（`.mjs`），浏览器与 Node 共用；四人轴另有 WebGPU（WGSL）路径 | 无外部依赖 |

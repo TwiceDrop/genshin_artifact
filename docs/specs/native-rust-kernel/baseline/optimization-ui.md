@@ -38,4 +38,23 @@ node --test tests/native-optimize.test.mjs tests/native-client.test.mjs tests/pr
 - 凯亚 `KaeyaDefault` 融化比例 0.5，角斗士与乐团双二件。原有批量入口两种算法各重复 12 次，均观察到返回 1 套或 2 套。原有入口逐套独立计算得 1845.2632705785281 和 1729.6492110078443。Rust 两种算法均返回两套，得分在容差内一致。此处按逐套结果核对。
 - 普通 DSL 常数 0、−1 在原有批量入口可得到空结果。Rust 按[搜索约定](search.md)保留合格的零分与负分。前端保留其顺序，不计算相对比例。
 - 另用 Webpack 单独打包两个入口并在 Node 加载。关闭原生开关时观察到两个不同的 Worker 地址。开启后禁用 WebAssembly 和资源请求，模拟宿主转交 Rust 仍得到安柏的伤害 409.8233、337.7088 和面板精通 0、187。该定向打包仍产出旧 Worker 与 WASM 资源，原生搜索执行时未加载它们。
-- 未启动完整 Vue 页面、Tauri WebView 或 Android 应用。实际设备的进度和取消、搜索前的面板基线、应用搭配和结果比较由任务 10 的整页联调继续核对。
+- 以上为单人入口的定向验证。任务 10 另用完整页面测试如下，真实双端宿主的覆盖见[Windows 与 Android](windows.md)。
+
+## 整页与切换复测
+
+在 Windows x64、Node 24、本机 Chrome 与 Playwright 环境运行[整页脚本](../../../../beta-tools/native-transport/application.mjs)。需能通过 Node 的模块搜索路径加载 Playwright。测试使用全新的临时上下文与合成数据，拦截登录、会话和站外访问。模拟桌面 IPC 将原始请求逐项交给本机 Rust CLI，测试不连接真实玩家存储。
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-root'
+cargo +stable build --locked --manifest-path kuutar_core/Cargo.toml
+$env:VUE_APP_KUUTAR_NATIVE = '1'
+npm run build:local -- --dest .cache/test/kuutar-final/dist
+$env:VUE_APP_KUUTAR_NATIVE = '0'
+npm run build:local -- --dest .cache/test/legacy-page/dist
+node beta-tools/native-transport/application.mjs .cache/test/native-root/debug/kuutar_core.exe .cache/test/kuutar-final/dist .cache/test/legacy-page/dist
+```
+
+- 导入 6 件 GOOD 圣遗物，打开两套候选，第一套详情攻击力 1878.3。切换第二套后复核动态评分、单次明细 920.5557、词条收益曲线和最优收益曲线。面板搜索取到两套，基线攻击力 1491.0，应用第一套后切回伤害配装。
+- 用 `prop x = Amber.atk` 和 `result = x` 计分，排名为 1878.27、1491.02。保存具名预设，导出五件装备，打开生成器并核对手法文件导入和导出源码。下载对比读取页面生成的 Blob，未检查操作系统的文件保存对话框。
+- 同一浏览器上下文依次打开原生版、旧入口、原生版。后两次都从预设直链冷启动，核对名称、手法源码、目标值 859 和五件装备导出内容。此前首次挂载可能早于 IndexedDB 账号加载，路由已在进入单人和四人计算前等待已有的账号就绪状态。
+- 本轮单人原生路径覆盖 13 种调用，禁用 WebAssembly 后观察到 0 次 WASM 请求和 0 个 Worker。旧入口有 3 次 WASM 请求。两次重新载入均能恢复预设。此处覆盖同一浏览器存储内的切换，未跨主机或浏览器搬迁存档。

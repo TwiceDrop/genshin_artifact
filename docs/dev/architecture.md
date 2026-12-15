@@ -4,7 +4,13 @@
 
 项目由哪几块组成、一次计算怎么流过它们、每种发行形态装了什么。目录位置见根目录 `AGENTS.md` 的目录地图，术语见 `GLOSSARY.md`，各部分的技术选型见 `docs/dev/tech-stack.md`。
 
-## 分层
+## 隔离构建的原生入口
+
+设置 `VUE_APP_KUUTAR_NATIVE=1` 后，单人计算和带 `selections` 的四人新轴由 [src/native](../../src/native) 提交一份请求。Windows 实验性 Tauri 通过 IPC 调用 [kuutar_core](../../kuutar_core)，Android 通过 Capacitor 与 [kuutar_android](../../kuutar_android) 的 JNI 接口调用同一内核。进度、取消和结果按请求编号关联。默认使用 CPU，Windows 的部分联合计算还可以显式选用 [kuutar_gpu](../../kuutar_gpu)。
+
+没有 `selections` 的旧轴保留原回放入口。另存为新轴后，编轴者逐段选择普通反应。原生调用失败时保留错误，旧轴与新轴的分流只取决于明确的格式和构建选择。原始发布内核和正式发行入口保持不变。见[原生接口与验证范围](../specs/native-rust-kernel/native.md)和[桌面封装决策](../adr/0002-tauri-shell-stays-experimental.md)。
+
+## 正式入口分层
 
 ```mermaid
 flowchart TD

@@ -11,6 +11,20 @@ npm ci --legacy-peer-deps
 - 需要 Node.js 20 或更高版本和 Git。
 - 原始发布内核、浏览器入口和生成的元数据都已提交，新克隆的仓库不需要再提取。
 
+## 原生 Rust 隔离构建
+
+在仓库根目录用 stable 工具链运行，原扩展内核的 nightly 配置保持不变。
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-root'
+cargo +stable build --locked --manifest-path kuutar_core/Cargo.toml
+cargo +stable test --locked --manifest-path kuutar_core/Cargo.toml --test potential
+node beta-tools/native-potential-marks.mjs .cache/test/native-root/debug/kuutar_core.exe
+```
+
+- 独立 CLI 不需要前端。原生页面构建使用 `VUE_APP_KUUTAR_NATIVE=1`，须由支持对应命令的宿主加载。普通网页构建清除该环境变量。见[整页验证及切换](../specs/native-rust-kernel/baseline/optimization-ui.md)和[四人轴用例](../specs/native-rust-kernel/baseline/team-page.md)。
+- Windows 联调使用 MSVC、WebView2 和实验性 Tauri。Android 联调使用 JBR 21、SDK 36、NDK 28.2.13676358 和 Rust 目标 `x86_64-linux-android`、`aarch64-linux-android`。隔离脚本的构建、只读模拟器及复现步骤见[双端实测](../specs/native-rust-kernel/baseline/windows.md)。
+
 ## 重新提取原始发布内核
 
 只在需要从上游发布包恢复原始文件时运行 `npm run setup:release`。它需要 7-Zip（默认路径 `C:/Program Files/7-Zip/7z.exe`，可以用 `SEVEN_ZIP` 指定），会下载上游 v5.33.58 发布包，按 `THIRD_PARTY_NOTICES.md` 记录的 SHA-256 校验后，改写 `public/release-assets/`、`mona_wasm/pkg/`、`src/assets/_gen_*.js` 和 `src/i18n/generated/`。

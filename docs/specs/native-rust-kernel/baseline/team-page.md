@@ -16,10 +16,10 @@
 
 ```powershell
 $env:VUE_APP_KUUTAR_NATIVE = '1'
-npm run build:local -- --dest .cache/test/kuutar-page/dist
+npm run build:local -- --dest .cache/test/kuutar-final/dist
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-root'
 cargo +stable build --locked --manifest-path kuutar_core/Cargo.toml --bin kuutar_core
-node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-page/dist .cache/test/native-root/debug/kuutar_core.exe
+node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-final/dist .cache/test/native-root/debug/kuutar_core.exe
 ```
 
 ## 五条已通过的操作
@@ -34,6 +34,8 @@ node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-page/dist .cach
 | `events-short` | 从同一旧事件轴保留所有切人、施放和一次荒性泡沫命中，用原版 CPU 搜索，再另存并计算 | 11 行转换成 10 个动作，原条目不变。旧轴只含一次显式命中，新轴按动作重新产生召唤物等派生事件。两次输入装备也不同，不比较两侧总伤 |
 | `table` | 窄屏新建四人轴，添加哥伦比娅战技，设为 1.5 秒并选择蒸发。复制后把副本改成 2.1 秒，删除原动作并计算 | 计算请求中只剩 `action-2`，时刻 2100 毫秒，唯一反应为该动作的蒸发。页面显示总伤 259.60，没有 Worker 或 WASM 请求 |
 
+另用[预览会话测试](../../../../tests/team-preview-session.test.mjs)核对旧轴预览在途时切至新轴再切回，旧回调失效，新请求仍能发出。[逐段测试](../../../../tests/native-axis.test.mjs)将六命芙宁娜的战技移到两个普攻之后，两段失去水附魔。可以逐一撤销失效的蒸发，仍有无效选择时整轴计分继续报错，全部撤销后可以计算。
+
 搜索使用界面上的 5 秒预算。实际评估数量和候选总伤随机器负载变化，核对以本次返回与重算一致为准。
 
 ## 完整旧事件轴搜索的未通过项
@@ -41,10 +43,10 @@ node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-page/dist .cach
 以下复现与上述五项分开。使用同一份 56 行旧事件轴，直接在原入口以 CPU 即时强度搜索一套配装，随后打开管理页。该场景在两种构建中都出现过页面无响应。用开启原生模式的构建运行 `events-full` 时，等待“恢复原装备”超过 90 秒。关闭原生模式的对照构建运行 `events-control` 时，相同操作等待超过 30 秒。也观察到过已显示结果，点击管理页后无响应。
 
 ```powershell
-node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-page/dist .cache/test/native-root/debug/kuutar_core.exe events-full
+node beta-tools/native-team-baseline/page.mjs .cache/test/kuutar-final/dist .cache/test/native-root/debug/kuutar_core.exe events-full
 $env:VUE_APP_KUUTAR_NATIVE = '0'
 npm run build:local -- --dest .cache/test/legacy-page/dist
 node beta-tools/native-team-baseline/page.mjs .cache/test/legacy-page/dist .cache/test/native-root/debug/kuutar_core.exe events-control
 ```
 
-两次均加载了相同的旧 Worker 和 WASM。开启原生模式时只有角色列表请求 `roster`，关闭时没有原生调用。另一次临时观测中旧 Worker 返回一套、207 条事件，浏览器完成了首批本地写入，之后仍可出现超时。上述证据排除了此次搜索由原生 Rust 执行的可能。两份构建来自同一工作树，不能据此判定早期发布版也有该问题。尚未定位最终原因。
+两次均加载了相同的旧 Worker 和 WASM。开启原生模式时只有角色列表请求 `roster`，关闭时没有原生调用。另一次临时观测中旧 Worker 返回一套、207 条事件，浏览器完成了首批本地写入，之后仍可出现超时。上述证据排除了此次搜索由原生 Rust 执行的可能。另从 `089749f` 独立导出 7.3.00 的源代码，沿用本机前端依赖构建，在同一离线脚本下执行 `events-control`。该构建也在等待“恢复原装备”时超过 30 秒，接着读取页面正文也超过 2 秒。记录到 0 次原生调用、旧 Worker 及同一对 WASM 资源。故 7.3.00 源码已能复现该现象。未定位该旧入口卡住的具体原因，也未测试原安装包。
