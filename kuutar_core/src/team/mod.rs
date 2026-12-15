@@ -748,7 +748,7 @@ impl<'a> Plan<'a> {
                         #[cfg(feature = "numeric")]
                         if let Some(path) = output.as_deref_mut() {
                             let terms = bound.factors(&p).map_err(|err| err.at(&e.id))?;
-                            path.hit(s.role, status.target, terms);
+                            path.hit(e.at, s.role, status.target, terms);
                             continue;
                         }
                         let (damage, analysis) = if view {
@@ -846,7 +846,7 @@ impl<'a> Plan<'a> {
                         .factors(self.team, &self.compiled, &pulse, target, &source);
                 #[cfg(feature = "numeric")]
                 if let Some(path) = output.as_deref_mut() {
-                    path.hit(role, target, crate::numeric::Factors::Ordinary(factors));
+                    path.hit(at, role, target, crate::numeric::Factors::Ordinary(factors));
                     continue;
                 }
                 let damage = factors.damage(false, pulse.name)?;

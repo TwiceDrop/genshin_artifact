@@ -108,7 +108,8 @@ impl Gpu {
                             ));
                         }
                         for (k, hit) in path.hits.iter().enumerate() {
-                            if hits[k]["role"] != hit.role
+                            if hits[k]["at"] != json!(hit.at)
+                                || hits[k]["role"] != hit.role
                                 || hits[k]["target"] != hit.target
                                 || hits[k]["damage"] != json!(hit.damage)
                             {

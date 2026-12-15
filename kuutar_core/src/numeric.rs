@@ -7,6 +7,7 @@ use crate::{
     search::filters::InventoryItem,
     special::Modifiers,
     team::Team,
+    timeline::Position,
     Result,
 };
 use serde::Deserialize;
@@ -57,6 +58,7 @@ pub struct Term {
 /// row of 'members' terms in stable actor order. A direct hit has shots == 0.
 #[derive(Debug)]
 pub struct Event {
+    pub at: Position,
     pub target: usize,
     pub offset: usize,
     pub members: usize,
@@ -72,8 +74,9 @@ pub struct Path {
 }
 
 impl Path {
-    pub(crate) fn hit(&mut self, role: usize, target: usize, factors: Factors) {
+    pub(crate) fn hit(&mut self, at: Position, role: usize, target: usize, factors: Factors) {
         self.events.push(Event {
+            at,
             target,
             offset: self.terms.len(),
             members: 1,

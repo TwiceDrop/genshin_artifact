@@ -178,7 +178,7 @@ impl Impact {
             if let Some(out)=path.as_deref_mut(){
                 use crate::numeric::{Event,Factors,Term};
                 if members.is_empty(){continue;}
-                out.events.push(Event{target,offset:out.terms.len(),members:members.len(),shots:shots.len()});
+                out.events.push(Event{at,target,offset:out.terms.len(),members:members.len(),shots:shots.len()});
                 for shot in shots{
                     for (&(role,member),&resistance) in members.iter().zip(&resistances) {
                         let (base,stats)=operands(shot,role,member);

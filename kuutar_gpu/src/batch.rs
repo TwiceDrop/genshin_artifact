@@ -5,6 +5,7 @@ use super::{
 use kuutar_core::{
     numeric::{Candidate, Factors, JointScorer, Summary, Term},
     special::Damage,
+    timeline::Position,
     Result, SearchControl, SearchProgress,
 };
 use serde::Serialize;
@@ -32,6 +33,7 @@ pub struct Gpu {
 
 #[derive(Debug, Serialize)]
 pub struct Hit {
+    pub at: Position,
     pub role: usize,
     pub target: usize,
     pub damage: Damage,
@@ -169,7 +171,7 @@ struct Inputs {
     events: Vec<[u32; 4]>,
     terms: Vec<PackedTerm>,
     hits: u32,
-    targets: Vec<usize>,
+    display: Vec<(Position, usize)>,
 }
 
 fn index(n: usize) -> Result<u32> {
@@ -196,8 +198,8 @@ impl Inputs {
                     .checked_add(index(e.members)?)
                     .ok_or_else(|| error("hits", "index overflow"))?;
                 if detail {
-                    self.targets
-                        .extend(std::iter::repeat_n(e.target, e.members));
+                    self.display
+                        .extend(std::iter::repeat_n((e.at, e.target), e.members));
                 }
             }
             self.paths
@@ -237,9 +239,11 @@ impl Inputs {
                 {
                     return Err(error("hits", format!("non-finite result at hit {}", a + i)));
                 }
+                let (at, target) = self.display[a + i];
                 row.push(Hit {
+                    at,
                     role,
-                    target: self.targets[a + i],
+                    target,
                     damage: Damage {
                         non_critical,
                         critical,
@@ -247,6 +251,10 @@ impl Inputs {
                     },
                 });
             }
+            // Like the CPU scorer, accumulate equipment pulses after actor
+            // events. Only reorder the display, preserving equal-time ties
+            // (including participants of a single ranked reaction).
+            row.sort_by_key(|hit| hit.at);
             output.push(Path {
                 weight,
                 duration,
@@ -436,7 +444,25 @@ mod tests {
     use kuutar_core::{
         numeric::{Breakdown, Event, Path as Resolved},
         special::Modifiers,
+        timeline::Time,
     };
+
+    fn position(ms: u64, step: u32) -> Position {
+        Position {
+            time: Time::ms(ms),
+            root: 0,
+            order: 0,
+            step,
+        }
+    }
+
+    fn test_gpu() -> Gpu {
+        let index = std::env::var("KUUTAR_GPU_ADAPTER")
+            .unwrap()
+            .parse()
+            .unwrap();
+        Gpu::open(index).unwrap()
+    }
 
     fn sample() -> Candidate {
         let ordinary = Factors::Ordinary(Breakdown {
@@ -499,12 +525,14 @@ mod tests {
             duration: 10.,
             events: vec![
                 Event {
+                    at: position(100, 0),
                     target: 0,
                     offset: 0,
                     members: 1,
                     shots: 0,
                 },
                 Event {
+                    at: position(100, 1),
                     target: 1,
                     offset: 1,
                     members: 1,
@@ -528,6 +556,7 @@ mod tests {
             weight: 0.75,
             duration: 20.,
             events: vec![Event {
+                at: position(200, 0),
                 target: 0,
                 offset: 0,
                 members: 2,
@@ -553,6 +582,28 @@ mod tests {
     }
 
     #[test]
+    fn display_interleaves_delayed_hits_without_reordering_equal_positions() {
+        // The last two contributions were collected after the main timeline.
+        // They belong earlier in the display. Never sort ties by actor ID.
+        let at = position(8500, 0);
+        let data = Inputs {
+            paths: vec![[pair(0, 5), 1., 10.]],
+            display: vec![
+                (position(7000, 0), 0),
+                (position(8500, 1), 1),
+                (position(9100, 0), 2),
+                (at, 3),
+                (at, 4),
+            ],
+            ..Default::default()
+        };
+        let packed = [0, 1, 1, 3, 2].map(|role| [10., 20., 15., pair(role, 0)]);
+        let paths = data.details([0, 1], &packed).unwrap();
+        let order: Vec<_> = paths[0].hits.iter().map(|h| (h.role, h.target)).collect();
+        assert_eq!(order, [(0, 0), (3, 3), (2, 4), (1, 1), (1, 2)]);
+    }
+
+    #[test]
     fn buffer_indices_cover_both_weighted_paths_without_splitting_a_ranked_event() {
         let mut data = Inputs::default();
         data.push(sample(), true).unwrap();
@@ -560,7 +611,8 @@ mod tests {
         assert_eq!(data.candidates, [[0, 2], [2, 2]]);
         assert_eq!(data.events[5], [6, 2, 1, 6]);
         assert_eq!(unpack(data.paths[3][0]), (6, 2));
-        assert_eq!(data.targets, [0, 1, 0, 0, 0, 1, 0, 0]);
+        let targets: Vec<_> = data.display.iter().map(|&(_, target)| target).collect();
+        assert_eq!(targets, [0, 1, 0, 0, 0, 1, 0, 0]);
         assert_eq!(data.hits, 8);
         assert_eq!(unpack(data.terms[3][13]), (2, 1));
     }
@@ -568,8 +620,7 @@ mod tests {
     #[test]
     #[ignore = "requires a hardware D3D11 adapter selected by KUUTAR_GPU_ADAPTER"]
     fn hardware_resolves_full_factors_independent_crit_rolls_and_weighted_duration() {
-        let index = std::env::var("KUUTAR_GPU_ADAPTER").unwrap().parse().unwrap();
-        let mut gpu = Gpu::open(index).unwrap();
+        let mut gpu = test_gpu();
         let mut batch = Batch::new(gpu.adapter().clone(), 65);
         let mut data = Inputs::default();
         for _ in 0..65 {
@@ -600,8 +651,7 @@ mod tests {
     #[test]
     #[ignore = "requires a hardware D3D11 adapter selected by KUUTAR_GPU_ADAPTER"]
     fn cancellation_preserves_dispatched_candidates_and_allows_a_new_score() {
-        let index = std::env::var("KUUTAR_GPU_ADAPTER").unwrap().parse().unwrap();
-        let mut gpu = Gpu::open(index).unwrap();
+        let mut gpu = test_gpu();
         let input: serde_json::Value = serde_json::from_str(include_str!(
             "../../docs/specs/native-rust-kernel/baseline/team-lunar-input.json"
         ))

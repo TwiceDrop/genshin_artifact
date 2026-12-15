@@ -58,7 +58,7 @@ export function execute(executable, request) {
     return JSON.parse(execFileSync(executable, [], {input:JSON.stringify(request), encoding:'utf8', maxBuffer:128 * 1024 * 1024}));
 }
 
-function setRows(team, name) {
+export function setRows(team, name) {
     const out = [{label:'Empty', gear:team.profiles.map(p=>p.artifacts)}];
     let next = 1000;
     for (const [role,...names] of groups[name]) {

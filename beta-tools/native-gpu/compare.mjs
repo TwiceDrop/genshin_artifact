@@ -18,15 +18,34 @@ export function nativeGpu(exe, adapter, {team,inventory,candidates}, detail=fals
 }
 
 export function experiment(name, count) {
-    const axis = {refund:'stellar-beacon', healing:'freeze-song', advance:'lunar', near:'lunar'}[name] ?? name
+    const axis = {refund:'stellar-beacon', healing:'freeze-song', cap:'freeze-song', advance:'lunar', near:'lunar'}[name] ?? name
     const request = syntheticBatch(axis,count)
     const {team,inventory,candidates} = request
     if (name === 'advance') team.rotation.axis.timeline.find(e=>e.id==='normal-2-4').timeMs=16300
-    if (name === 'healing' || name === 'refund') {
-        const [role,co,actions] = name === 'healing' ? [2,4,14] : [0,6,10]
+    if (name === 'healing' || name === 'cap' || name === 'refund') {
+        const [role,co,actions] = name === 'refund' ? [0,6,10] : [2,4,14]
         team.rotation.axis.timeline.length=actions
         team.profiles[role].character.constellation=co
         team.rotation.characters[role].constellation=co
+    }
+    if (name === 'cap') {
+        // Escoffier C4 has 24.2% before artifacts. At exactly 100% the three
+        // heals must all succeed, whereas 99.6% has eight possible histories.
+        const original=candidates[0]
+        candidates.length=0
+        for(const goblet of [.124,.128,.132]) {
+            const current=structuredClone(original)
+            const items=structuredClone(team.profiles[2].artifacts)
+            for(const [i,item] of items.entries()){
+                item.id=3000+inventory.length
+                if(i===4)item.main_stat=['CriticalRate',.311]
+                else item.sub_stats.push(['CriticalRate',[.082,.109,.128,goblet][i]])
+                inventory.push(item)
+                current[2][i]=item.id
+            }
+            candidates.push(current)
+        }
+        candidates.push(candidates[0])
     }
     if (name === 'near') {
         // Reduce the DEF difference until the relevant totals are separated
@@ -51,7 +70,7 @@ export function experiment(name, count) {
 }
 
 function reference(name) {
-    if (['near','healing','refund'].includes(name)) return
+    if (['near','healing','cap','refund'].includes(name)) return
     const axis=name==='advance'?'lunar':name
     const data=JSON.parse(readFileSync(new URL('team-'+axis+'-scores.json',directory),'utf8'))
     return data[name==='advance'?16300:name==='lunar'?16400:0]
@@ -61,14 +80,12 @@ function order(rows) {
     return rows.map((r,i)=>({value:r.damage,i})).sort((a,b)=>b.value-a.value||a.i-b.i).map(x=>x.i)
 }
 
-function audit(cpu,gpu,adapter,name,count,checkOld) {
-    const body=experiment(name,count)
+export function auditBatch(cpu,gpu,adapter,name,body,{prior,sampleCount=4,inspect}={}) {
     const actual=nativeGpu(gpu,adapter,body)
     const expected=run(cpu,[],body)
-    const sample={...body,verify:true,detail:true,candidates:body.candidates.slice(0,4)}
+    const sample={...body,verify:true,detail:true,candidates:body.candidates.slice(0,sampleCount)}
     const a=nativeGpu(gpu,adapter,sample,true)
     const b=run(cpu,[],sample)
-    const prior=checkOld?reference(name):null
     let maxAbs=0,maxRel=0,replayed=0,priorHits=0,legacyError=0
     const check=(v,w,where)=>{
         const abs=Math.abs(v-w),rel=abs/Math.max(1,Math.abs(w))
@@ -98,6 +115,7 @@ function audit(cpu,gpu,adapter,name,count,checkOld) {
             assert.equal(path.hits.length,report.hits.length)
             for(const [k,hit] of path.hits.entries()){
                 const other=report.hits[k]
+                assert.deepEqual(hit.at,other.at,[name, i, j, k, other.action, other.part].join(' '))
                 assert.equal(hit.role,other.role)
                 assert.equal(hit.target,other.target)
                 for(const field of fields)check(hit.damage[field],other.damage[field],
@@ -118,6 +136,18 @@ function audit(cpu,gpu,adapter,name,count,checkOld) {
     }
     const cpuOrder=order(expected.rows),gpuOrder=order(actual.rows)
     const changed=cpuOrder.filter((n,i)=>n!==gpuOrder[i])
+    if(name==='cap') {
+        assert.deepEqual(expected.rows.map(row=>row.branches),[8,1,1,8])
+        for(const rows of [expected.rows,actual.rows]){
+            assert.deepEqual(rows[0],rows[3])
+            assert.equal(rows[1].damage,rows[2].damage)
+            assert.ok(rows[1].damage>rows[0].damage)
+        }
+        assert.deepEqual(b.rows[0].paths[0].report.rolls.map(r=>r.probability),[.996,.996,.996])
+        assert.equal(b.rows[1].paths[0].report.rolls.length,0)
+        assert.equal(b.rows[2].paths[0].report.rolls.length,0)
+    }
+    inspect?.(expected.rows, actual.rows, b.rows)
     const perSecond=us=>Math.round(actual.rows.length*1e6/us)
     const stats=actual.stats
     const summary={name,count:actual.rows.length,paths:stats.paths,replayed,priorHits,legacyError,maxAbs,maxRel,
@@ -143,6 +173,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     console.log(JSON.stringify(adapters))
     for(const name of names.length?names:['lunar','advance','freeze-song','stellar-beacon','healing','refund','near']){
         const count=Number(process.env.KUUTAR_GPU_ROWS??128)
-        console.log(JSON.stringify(audit(cpu,gpu,Number(id),name,count,!options.includes('--native-only'))))
+        const prior=options.includes('--native-only') ? null : reference(name)
+        console.log(JSON.stringify(auditBatch(cpu,gpu,Number(id),name,experiment(name,count),{prior})))
     }
 }
