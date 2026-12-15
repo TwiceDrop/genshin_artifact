@@ -58,6 +58,7 @@ fn state(c: &Character) -> Result<State> {
 
 pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
     let s = state(c)?;
+    p.add("Vesna.A1", VesnaDiscipline, f64::from(s.stacks));
     if c.talent2() && s.radiance {
         let mult = if c.constellation >= 4 { 3. } else { 1. };
         p.add("Vesna.A4", ATKPercentage, 0.06 * f64::from(s.allies) * mult);

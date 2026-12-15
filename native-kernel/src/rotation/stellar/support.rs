@@ -189,13 +189,6 @@ impl Support {
     pub fn prepare(&mut self, p: &Plan<'_>, active: usize, h: &mut Attack) {
         let s = &mut h.data;
         let name = &*p.rotation.characters[s.role].name;
-        if name == "Qiqi" {
-            s.params = json!({"Qiqi":{"stellar_conduct_state":false}});
-        }
-        if name == "Alyosha" {
-            s.params =
-                json!({"Alyosha":{"hunter_precision_stacks":0,"stellar_conduct_state":false}});
-        }
         if self.qiqi_uses > 0
             && name != "Qiqi"
             && active == s.role

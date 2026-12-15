@@ -126,6 +126,16 @@ impl Target {
         self.frozen.amount > 0.0 || self.cryo.amount > 0.0
     }
 
+    pub fn blizzard_crit(&self) -> f64 {
+        if self.frozen.amount > 0. {
+            0.4
+        } else if self.cryo_affected() {
+            0.2
+        } else {
+            0.
+        }
+    }
+
     /// Consumes the old element only. Remaining trigger gauge never becomes a
     /// second aura on the same contact. Ordinary reactions are explicit choices.
     pub fn apply(&mut self, contact: &Contact, can_freeze: bool, stellar_conduct: bool) -> Outcome {

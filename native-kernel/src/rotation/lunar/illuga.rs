@@ -25,7 +25,7 @@ impl Illuga {
     pub fn before(&mut self, p: &mut Plan<'_>, active: usize, h: &mut Attack) {
         let s = &mut h.data;
         if s.role == self.role {
-            s.params = super::neutral("Illuga",&p.encounter.actors);
+            s.params = super::neutral("Illuga", &p.encounter.actors);
         }
         if s.element != Element::Geo || s.role != active || s.at.time >= self.until {
             return;

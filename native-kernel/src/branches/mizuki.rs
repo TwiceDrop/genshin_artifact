@@ -22,7 +22,7 @@ pub(super) fn conversion(c: &Character) -> Result<Conversion> {
     let cfg = config(c)?;
     Ok(Conversion::Mizuki {
         enhanced: cfg.flag("enhanced_state")?,
-        c1: c.constellation>=1 && cfg.flag("c1_reaction_active")?,
+        c1: c.constellation >= 1 && cfg.flag("c1_reaction_active")?,
         c6: c.constellation >= 6,
         e_bonus: 0.00018 + 0.00003 * c.skill2 as f64,
     })
@@ -38,12 +38,18 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
         );
     }
     if c.constellation >= 2 && cfg.flag("enhanced_state")? {
-        for stat in [ResMinusAnemo,ResMinusHydro,ResMinusCryo,ResMinusPyro,ResMinusElectro]{
-            p.add("YumemizukiMizuki.C2",stat,0.2);
+        for stat in [
+            ResMinusAnemo,
+            ResMinusHydro,
+            ResMinusCryo,
+            ResMinusPyro,
+            ResMinusElectro,
+        ] {
+            p.add("YumemizukiMizuki.C2", stat, 0.2);
         }
     }
     if c.constellation >= 6 {
-        p.add("YumemizukiMizuki.C6",SwirlExpectedBonus,0.3);
+        p.add("YumemizukiMizuki.C6", SwirlExpectedBonus, 0.3);
         p.add("YumemizukiMizuki.C6", StellarSwirlCritRate, 0.1);
         p.add("YumemizukiMizuki.C6", StellarSwirlCritDamage, 0.2);
     }
@@ -65,12 +71,12 @@ pub(super) fn convert(p: &mut Panel, enhanced: bool, c1: bool, c6: bool, e_bonus
         }
     }
     // E reads total EM. The two conversions above use convertible EM only.
-    let total=source+p[ElementalMasteryExtra];
-    let stellar=total*e_bonus;
-    p.add("YumemizukiMizuki.E",StellarSwirlBonus,stellar);
-    p.add("YumemizukiMizuki.E",EnhanceSwirl,10.*stellar);
+    let total = source + p[ElementalMasteryExtra];
+    let stellar = total * e_bonus;
+    p.add("YumemizukiMizuki.E", StellarSwirlBonus, stellar);
+    p.add("YumemizukiMizuki.E", EnhanceSwirl, 10. * stellar);
     if c1 {
-        p.add("YumemizukiMizuki.C1",SwirlExtraDmg,11.*total);
+        p.add("YumemizukiMizuki.C1", SwirlExtraDmg, 11. * total);
     }
 }
 

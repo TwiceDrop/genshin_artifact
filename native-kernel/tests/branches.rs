@@ -640,6 +640,28 @@ fn valeriy_shield_scaling_and_directive_use_separate_resources() {
 }
 
 #[test]
+fn vesna_uses_final_attack_for_stellar_base_and_scales_manual_coverage() {
+    let mut input = naked(
+        "Vesna",
+        "DullBlade",
+        0,
+        json!({"stance":true,"radiance":true,"disciplinary_stacks":0,"anemo_cryo_count":1,"other_count":1}),
+    );
+    input["buffs"] = json!([
+        {"name":"MakhairaAquamarine","config":{"MakhairaAquamarine":{"refine":5,"em":900}}},
+        {"name":"ThrillingTalesOfDragonSlayers","config":{"ThrillingTalesOfDragonSlayers":{"refine":3,"ratio":0.5}}},
+        {"name":"VodyanitsaC6","config":{"VodyanitsaC6":{"constellation":6}}}
+    ]);
+    let h = attack(&input, 13, "direct_stellarswirl", json!("NoConfig"));
+    let atk = 539. * (1. + 0.06 + 0.18) + 900. * 0.48 * 0.3;
+    near(&h["panel"]["atk"], atk);
+    near(&h["panel"]["bonus_cryo"], 0.6);
+    near(&h["panel"]["bonus_hydro"], 0.6);
+    near(&h["detail"]["base_bonus"], atk * 0.00007);
+    near(&h["detail"]["elevation"], 0.25);
+}
+
+#[test]
 fn vesna_spirit_discipline_and_body_remain_distinct_in_both_modes() {
     let mut input = naked(
         "Vesna",

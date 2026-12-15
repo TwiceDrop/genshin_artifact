@@ -12,7 +12,7 @@ use crate::{
 };
 
 // Per stack of Cold Glow, read from the ordinary / typed burst bonus fields.
-const GLOW: [f64; 15] = [
+pub(super) const GLOW: [f64; 15] = [
     0.0276, 0.0296, 0.0317, 0.0345, 0.0365, 0.0386, 0.0413, 0.0441, 0.0469, 0.0496, 0.0524, 0.0551,
     0.0586, 0.062, 0.0655,
 ];
@@ -75,7 +75,7 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
     p.add(
         "CryoTraveler.cold_glow_stacks",
         BonusElementalBurst,
-        GLOW[c.skill3] * f64::from(n),
+        super::traveler_glow(c.skill3) * f64::from(n),
     );
     Ok(())
 }
@@ -127,7 +127,7 @@ pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prep
         }
         14 => {
             strike = Strike::from_atk(input, Swirl, Element::Cryo, tables::JAVELIN_SWIRL[t]);
-            strike.skill_bonus = GLOW[t] * n;
+            strike.skill_bonus = super::traveler_glow(t) * n;
             "StellarSwirlBurst"
         }
         15 | 16 => {

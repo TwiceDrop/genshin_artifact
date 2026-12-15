@@ -23,6 +23,7 @@ enum Request {
         input: Input,
         skill: Skill,
         branch: Option<String>,
+        infusion: Option<crate::timeline::Element>,
     },
     Dsl {
         input: Input,
@@ -30,6 +31,7 @@ enum Request {
     },
     Search(Box<SearchRequest>),
     JointBatch(Box<crate::joint::batch::BatchRequest>),
+    Joint(Box<crate::joint::JointRequest>),
     Gain {
         input: Input,
         source: Option<String>,
@@ -56,6 +58,9 @@ enum Request {
     Team {
         team: Box<crate::team::Team>,
     },
+    TeamExpectation {
+        team: Box<crate::team::Team>,
+    },
 }
 
 pub fn execute_json(body: &str) -> Result<Value> {
@@ -74,6 +79,16 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
     let axis_error = |reason: String| Failure::new("timeline", "axis", reason);
     match &request {
         Request::Team { team } => Ok(json!(crate::team::evaluate(team, &[])?)),
+        Request::TeamExpectation { team } => {
+            match crate::joint::batch::reference(team, true, || {
+                control.cancelled.load(std::sync::atomic::Ordering::Relaxed)
+            })? {
+                Some((summary, paths)) => {
+                    Ok(json!({"summary":summary,"paths":paths,"cancelled":false}))
+                }
+                None => Ok(json!({"cancelled":true})),
+            }
+        }
         Request::Transformative { input } => crate::transformative::evaluate(input),
         Request::Replay { axis } => Ok(json!(axis.replay().map_err(axis_error)?)),
         Request::ReactionOptions { axis, action, part } => {
@@ -87,6 +102,7 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
             .map_err(|reason| Failure::new("rotation", "axis", reason))?)),
         Request::Search(request) => request.search(control),
         Request::JointBatch(request) => request.run(control),
+        Request::Joint(request) => request.run(control),
         Request::Gain {
             input,
             source,
@@ -103,9 +119,15 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
             let gear = pieces(&input.artifacts)?;
             let panel =
                 Loadout::prepare(input, true)?.equip(&gear.iter().collect::<Vec<_>>(), None)?;
-            if let Request::Hit { skill, branch, .. } = &request {
+            if let Request::Hit {
+                skill,
+                branch,
+                infusion,
+                ..
+            } = &request
+            {
                 let branch = branch.as_deref().unwrap_or("normal");
-                return Bound::bind(input, skill, branch)?.describe(
+                return Bound::bind_with_infusion(input, skill, branch, *infusion)?.describe(
                     &panel,
                     branch,
                     &input.character.name,

@@ -22,6 +22,7 @@ fn rotation(ms: u64) -> Rotation {
         skill2: [9, 9, 9, 12][i],
         skill3: [9, 9, 9, 12][i],
         params: json!({}),
+        resonated_elements: vec![],
     });
     Rotation {
         axis,

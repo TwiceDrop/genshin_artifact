@@ -5,7 +5,7 @@ pub(crate) mod freeze;
 mod glimmer;
 pub(crate) mod lunar;
 mod runtime;
-mod stellar;
+pub(crate) mod stellar;
 mod wind;
 
 pub use crate::input::Character;
@@ -33,6 +33,7 @@ pub struct Segment {
     pub index: usize,
     pub config: Value,
     pub element: Element,
+    pub options: Vec<crate::timeline::ManualReaction>,
     pub category: String,
     pub model: Option<String>,
     pub snapshot: Option<Position>,
@@ -125,10 +126,20 @@ pub struct Compiled {
     pub hp_drains: Vec<HpDrain>,
     pub energy: Vec<EnergyGrant>,
     pub rolls: Vec<Roll>,
+    /// Changes on the shared clock, including timers between actual hits.
+    #[serde(skip)]
+    pub(crate) special_changes: Vec<(Position, crate::special::SpecialState)>,
+    #[serde(skip)]
+    pub(crate) tearsong: std::collections::HashMap<String, [usize; 4]>,
     pub end: Time,
 }
 
 impl Compiled {
+    pub fn special_at(&self, at: Position) -> Option<crate::special::SpecialState> {
+        let index = self.special_changes.partition_point(|(t, _)| *t <= at);
+        index.checked_sub(1).map(|n| self.special_changes[n].1)
+    }
+
     pub fn active_at(&self, at: Position) -> usize {
         self.replay
             .events
@@ -156,10 +167,12 @@ impl Compiled {
 }
 
 impl Rotation {
-    pub(crate) fn team_skill2(&self, role:usize, elements:&[Element;4])->usize {
-        let hydro_cryo=elements.iter().all(|e|matches!(e,Element::Cryo|Element::Hydro));
-        let bonus=hydro_cryo&&self.characters.iter().any(|c|c.name=="Skirk");
-        (self.characters[role].skill2+usize::from(bonus)).min(14)
+    pub(crate) fn team_skill2(&self, role: usize, elements: &[Element; 4]) -> usize {
+        let hydro_cryo = elements
+            .iter()
+            .all(|e| matches!(e, Element::Cryo | Element::Hydro));
+        let bonus = hydro_cryo && self.characters.iter().any(|c| c.name == "Skirk");
+        (self.characters[role].skill2 + usize::from(bonus)).min(14)
     }
 
     pub fn compile(&self) -> Result<Compiled, String> {

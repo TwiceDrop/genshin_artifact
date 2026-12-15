@@ -29,6 +29,7 @@ pub(super) struct Row(
 fn reaction(branch: &str) -> Option<Branch> {
     match branch {
         "normal" => Some(Branch::Normal),
+        "vaporize" => Some(Branch::Vaporize),
         "melt" => Some(Branch::Melt),
         "aggravate" => Some(Branch::Aggravate),
         "spread" => Some(Branch::Spread),
@@ -65,7 +66,12 @@ pub(super) fn definition(c: &Character, index: usize) -> Result<SkillDef> {
     })
 }
 
-pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
+pub(super) fn prepare(
+    input: &Input,
+    skill: &Skill,
+    branch: &str,
+    infusion: Option<Element>,
+) -> Result<Prepared> {
     let c = &input.character;
     let reaction = reaction(branch).ok_or_else(|| Failure::unsupported("skill.branch", branch))?;
     let mut def = definition(c, skill.index)?;
@@ -114,6 +120,7 @@ pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prep
         },
         _ => (),
     }
+    def.infuse(infusion);
     let hit = Hit::prepare(input, def, reaction)?;
     Ok(Prepared {
         name: def.name,

@@ -1,11 +1,10 @@
+mod expressions;
 use super::{
     lexer::{lex, position, Token},
     *,
 };
-use crate::{
-    branches, characters,
-    input::{Buff, Skill},
-};
+use crate::{branches, characters, input::Buff, timeline::Element};
+use expressions::Term;
 use std::collections::HashMap;
 
 pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
@@ -26,10 +25,31 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
             target: None,
         },
     };
-    while !p.peek().is_empty() {
-        p.statement()?;
+    // Segment declarations are independent of expression order. Resolve
+    // their aliases before binding hits, retaining original token positions.
+    let mut spans = HashMap::new();
+    for keyword in ["buff", "state"] {
+        for start in 0..p.tokens.len().saturating_sub(2) {
+            if p.tokens[start].text == keyword && p.tokens[start + 2].text == "=" {
+                p.cursor = start;
+                p.statement()?;
+                spans.insert(start, p.cursor);
+            }
+        }
     }
-    p.plan.target = p.variables.get("result").copied();
+    p.cursor = 0;
+    while !p.peek().is_empty() {
+        if let Some(end) = spans.get(&p.cursor) {
+            p.cursor = *end;
+        } else {
+            p.statement()?;
+        }
+    }
+    p.plan.target = match p.variables.get("result") {
+        Some(Term::Number(id)) => Some(*id),
+        Some(v) => return Err(p.error(format!("result requires a number, got {}", v.kind()))),
+        None => None,
+    };
     if p.plan.target.is_none() && p.plan.printed.is_empty() {
         return Err(p.error("expected result or print(...)"));
     }
@@ -43,8 +63,8 @@ struct Parser<'s> {
     buffs: HashMap<&'s str, Buff>,
     states: HashMap<&'s str, usize>,
     inputs: Vec<Input>,
-    defs: HashMap<&'s str, (usize, &'s str, Value)>,
-    variables: HashMap<&'s str, Id>,
+    defs: HashMap<&'s str, (usize, &'s str, Value, Option<Element>)>,
+    variables: HashMap<&'s str, Term<'s>>,
     plan: Plan,
 }
 
@@ -117,29 +137,49 @@ impl<'s> Parser<'s> {
             }
             return Ok(Value::Array(values));
         }
-        let negative = self.take("-");
-        let word = self.peek();
-        let value = if word.starts_with(|c: char| c.is_ascii_digit()) {
-            let mut number = word
-                .parse::<f64>()
-                .map_err(|_| self.error("invalid number"))?;
-            if negative {
-                number = -number;
+        if self.take("null") {
+            return Ok(Value::Null);
+        }
+        if self.peek().starts_with('"') {
+            let v = serde_json::from_str(self.peek()).map_err(|e| self.error(e.to_string()))?;
+            self.cursor += 1;
+            return Ok(v);
+        }
+        let term = self.expression(1)?;
+        let value = match term {
+            Term::Number(id) => {
+                let n = self.constant(id)?;
+                if n.fract() == 0. && n.abs() <= 9_007_199_254_740_991. {
+                    json!(n as i64)
+                } else {
+                    json!(n)
+                }
             }
-            finite("dsl", &self.here(), number)?;
-            if number.fract() == 0. && number.abs() <= 9_007_199_254_740_991. {
-                json!(number as i64)
-            } else {
-                json!(number)
-            }
-        } else if !negative && (word.starts_with('"') || matches!(word, "true" | "false" | "null"))
-        {
-            serde_json::from_str(word).map_err(|e| self.error(e.to_string()))?
-        } else {
-            return Err(self.error("expected constant value"));
+            Term::Boolean(id) => json!(self.constant(id)? != 0.),
+            _ => return Err(self.error("expected constant skill parameter")),
         };
-        self.cursor += 1;
         Ok(value)
+    }
+
+    fn constant(&self, id: Id) -> Result<f64> {
+        let node = &self.plan.nodes[id];
+        let value = match node.op {
+            Op::Constant(n) => n,
+            Op::Unary(_, a) => {
+                let v = self.constant(a)?;
+                node.op.eval(|_| v, |_| unreachable!(), &[])?
+            }
+            Op::Binary(op, a, b) => op.eval(self.constant(a)?, self.constant(b)?),
+            Op::Select(c, a, b) => self.constant(if self.constant(c)? != 0. { a } else { b })?,
+            _ => {
+                return Err(Failure::new(
+                    "dsl",
+                    &node.position,
+                    "expected constant skill parameter",
+                ))
+            }
+        };
+        finite("dsl", &node.position, value)
     }
 
     fn statement(&mut self) -> Result<()> {
@@ -147,7 +187,10 @@ impl<'s> Parser<'s> {
         let kind = self.id()?;
         if kind == "print" && self.take("(") {
             let args = self.arguments()?;
-            self.plan.printed.extend(args);
+            for arg in args {
+                let value = self.output(arg, &pos)?;
+                self.plan.printed.push(value);
+            }
             return Ok(());
         }
         let declaration = matches!(kind, "buff" | "state" | "dmg" | "prop");
@@ -176,21 +219,42 @@ impl<'s> Parser<'s> {
                     return Err(self.error(format!("duplicate BUFF {name}")));
                 }
             }
-            "state" => self.state(name)?,
+            "state" => self.state(name).map_err(|e| {
+                if e.stage == "dsl" {
+                    e
+                } else {
+                    Failure::new("dsl", &pos, e.to_string())
+                }
+            })?,
             "prop" | "dmg" => {
                 let role = self.id()?;
-                if role != self.inputs[0].character.name {
+                let owner = &self.inputs[0].character.name;
+                let model = owner
+                    .strip_prefix("Lumine")
+                    .is_some_and(|e| role.strip_prefix("Aether") == Some(e));
+                if role != owner && !model {
                     return Err(Failure::new("dsl", pos, format!("wrong owner {role}")));
                 }
                 self.expect(".")?;
                 let key = self.id()?;
                 let mut config = json!("NoConfig");
+                let mut infusion = None;
                 if kind == "dmg" && self.take("(") && !self.take(")") {
-                    let fields = self.literal()?;
-                    if !fields.is_object() {
-                        return Err(self.error("expected skill options"));
+                    let mut fields = self.literal()?;
+                    let args = fields
+                        .as_object_mut()
+                        .ok_or_else(|| self.error("expected skill options"))?;
+                    if let Some(element) = args.remove("fumo") {
+                        if element != "None" {
+                            infusion =
+                                Some(serde_json::from_value(element).map_err(|e| {
+                                    Failure::new("dsl", &pos, format!("fumo: {e}"))
+                                })?);
+                        }
                     }
-                    config = json!({(role):fields});
+                    if !args.is_empty() {
+                        config = json!({(self.inputs[0].character.name.clone()):fields});
+                    }
                     self.expect(")")?;
                 }
                 let state = if self.take("@") {
@@ -204,7 +268,7 @@ impl<'s> Parser<'s> {
                 };
                 if kind == "dmg" {
                     if key == "transformative" {
-                        if config != "NoConfig" {
+                        if config != "NoConfig" || infusion.is_some() {
                             return Err(Failure::new(
                                 "dsl",
                                 pos,
@@ -215,7 +279,7 @@ impl<'s> Parser<'s> {
                         characters::index(role, key)
                             .map_err(|e| Failure::new("dsl", &pos, e.reason))?;
                     }
-                    self.defs.insert(name, (state, key, config));
+                    self.defs.insert(name, (state, key, config, infusion));
                 } else {
                     use Stat::*;
                     let stat = match key {
@@ -228,12 +292,18 @@ impl<'s> Parser<'s> {
                         "crit0" => CriticalRate,
                         "cd0" => CriticalDamage,
                         "heal" => HealingBonus,
+                        "stellar_swirl_bonus" => StellarSwirlBonus,
+                        "stellar_swirl_flat" => StellarSwirlFlat,
+                        "stellar_swirl_base_bonus" => StellarSwirlBaseBonus,
+                        "stellar_swirl_crit_damage" => StellarSwirlCritDamage,
+                        "stellar_swirl_elevation" => StellarSwirlElevation,
+                        "vesna_discipline" => VesnaDiscipline,
                         _ => {
                             return Err(Failure::new("dsl", pos, format!("unknown property {key}")))
                         }
                     };
                     let id = self.push(Op::Property(state, stat), pos);
-                    self.variables.insert(name, id);
+                    self.variables.insert(name, Term::Number(id));
                 }
             }
             _ => {
@@ -279,11 +349,18 @@ impl<'s> Parser<'s> {
                 let updates = edits
                     .as_object()
                     .ok_or_else(|| self.error("expected state options"))?;
-                let target = params
-                    .get_mut(owner.as_str())
-                    .and_then(Value::as_object_mut)
-                    .ok_or_else(|| self.error(format!("no options on {owner}")))?;
-                target.extend(updates.clone());
+                if !updates.is_empty() {
+                    let target = params
+                        .get_mut(owner.as_str())
+                        .and_then(Value::as_object_mut)
+                        .ok_or_else(|| {
+                            self.error(format!(
+                                "no options on {owner}: {:?}",
+                                updates.keys().collect::<Vec<_>>()
+                            ))
+                        })?;
+                    target.extend(updates.clone());
+                }
             }
             if !self.take(",") {
                 self.expect("}")?;
@@ -307,125 +384,5 @@ impl<'s> Parser<'s> {
             return Err(self.error(format!("duplicate state {name}")));
         }
         Ok(())
-    }
-
-    fn arguments(&mut self) -> Result<Vec<Id>> {
-        let mut args = Vec::new();
-        while !self.take(")") {
-            args.push(self.expression(1)?);
-            if !self.take(",") {
-                self.expect(")")?;
-                break;
-            }
-        }
-        Ok(args)
-    }
-
-    fn expression(&mut self, min: u8) -> Result<Id> {
-        let mut left = self.primary()?;
-        while let Some((op, priority)) = Binary::infix(self.peek()) {
-            if priority < min {
-                break;
-            }
-            let pos = self.here();
-            self.cursor += 1;
-            let right = self.expression(priority + u8::from(!matches!(op, Binary::Pow)))?;
-            left = self.push(Op::Binary(op, left, right), pos);
-        }
-        Ok(left)
-    }
-
-    fn primary(&mut self) -> Result<Id> {
-        let pos = self.here();
-        let word = self.peek();
-        let op = if self.take("(") {
-            let result = self.expression(1)?;
-            self.expect(")")?;
-            return Ok(result);
-        } else if self.take("-") {
-            Op::Unary(Unary::Neg, self.expression(7)?)
-        } else if word.starts_with(|c: char| c.is_ascii_digit()) {
-            self.cursor += 1;
-            Op::Constant(
-                word.parse::<f64>()
-                    .map_err(|_| Failure::new("dsl", &pos, "invalid number"))?,
-            )
-        } else {
-            let name = self.id()?;
-            if self.take("(") {
-                let args = self.arguments()?;
-                match (name, args.as_slice()) {
-                    ("select", [c, a, b]) => Op::Select(*c, *a, *b),
-                    ("min", [a, b]) => Op::Binary(Binary::Min, *a, *b),
-                    ("max", [a, b]) => Op::Binary(Binary::Max, *a, *b),
-                    ("abs", [a]) => Op::Unary(Unary::Abs, *a),
-                    ("floor", [a]) => Op::Unary(Unary::Floor, *a),
-                    ("ceil", [a]) => Op::Unary(Unary::Ceil, *a),
-                    ("sqrt", [a]) => Op::Unary(Unary::Sqrt, *a),
-                    ("round", [a]) => Op::Unary(Unary::Round, *a),
-                    _ => {
-                        return Err(Failure::new(
-                            "dsl",
-                            pos,
-                            format!("unknown function or arity {name}/{}", args.len()),
-                        ))
-                    }
-                }
-            } else if let Some((state, token, config)) = self.defs.get(name).cloned() {
-                self.expect(".")?;
-                if token == "transformative" {
-                    let field = self.id()?;
-                    let rule =
-                        crate::transformative::Transform::prepare(&self.inputs[state], field)
-                            .map_err(|e| Failure::new("dsl", &pos, e.to_string()))?;
-                    return Ok(self.push(Op::Transform(state, rule), pos));
-                }
-                let branch = match self.id()? {
-                    "n" => "normal",
-                    "m" => "melt",
-                    "v" => "vaporize",
-                    key => key,
-                };
-                self.expect(".")?;
-                let part = match self.id()? {
-                    "expect" | "expectation" | "e" => Component::Expectation,
-                    "critical" | "crit" | "c" => Component::Critical,
-                    "non_critical" | "non_crit" | "n" => Component::Plain,
-                    key => {
-                        return Err(Failure::new("dsl", pos, format!("unknown component {key}")))
-                    }
-                };
-                let input = &self.inputs[state];
-                let role = &input.character.name;
-                let index = if branches::supports(role) {
-                    branches::index(role, token, branch).ok_or_else(|| {
-                        Failure::new("dsl", &pos, format!("unsupported {role}.{token}.{branch}"))
-                    })?
-                } else {
-                    characters::index(role, token)?
-                };
-                let hit = Bound::bind(input, &Skill { index, config }, branch)
-                    .map_err(|e| Failure::new("dsl", &pos, e.to_string()))?;
-                let id = if let Some(i) = self
-                    .plan
-                    .hits
-                    .iter()
-                    .position(|(s, h)| *s == state && h == &hit)
-                {
-                    i
-                } else {
-                    self.plan.hits.push((state, hit));
-                    self.plan.hits.len() - 1
-                };
-                Op::Hit(id, part)
-            } else if let Some(id) = self.variables.get(name) {
-                return Ok(*id);
-            } else if matches!(name, "true" | "false") {
-                Op::Constant(f64::from(name == "true"))
-            } else {
-                return Err(Failure::new("dsl", pos, format!("unknown name {name}")));
-            }
-        };
-        Ok(self.push(op, pos))
     }
 }

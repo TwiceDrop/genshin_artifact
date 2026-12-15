@@ -27,6 +27,22 @@ fn mavuika(c: &Character) -> Result<Config<'_>> {
 
 pub fn passives(c: &Character, p: &mut Panel) -> Result<()> {
     let name = c.name.as_str();
+    // The seven choices are independent of which Traveler element is active.
+    if name.starts_with("Aether") || name.starts_with("Lumine") {
+        for (element, stat, amount) in [
+            (Element::Anemo, CriticalRate, 0.1),
+            (Element::Geo, DEFPercentage, 0.2),
+            (Element::Electro, Recharge, 0.2),
+            (Element::Dendro, ElementalMastery, 60.),
+            (Element::Hydro, HPPercentage, 0.2),
+            (Element::Pyro, ATKPercentage, 0.2),
+            (Element::Cryo, CriticalDamage, 0.2),
+        ] {
+            if c.resonated_elements.contains(&element) {
+                p.add("Traveler.resonance", stat, amount);
+            }
+        }
+    }
     if crate::branches::supports(name) {
         return crate::branches::passives(c, p);
     }
@@ -100,6 +116,19 @@ pub struct SkillDef {
     pub em: f64,
     pub fixed: f64,
     pub shield: bool,
+}
+
+impl SkillDef {
+    pub fn infuse(&mut self, infusion: Option<Element>) {
+        if matches!(
+            self.category,
+            BonusNormalAttack | BonusChargedAttack | BonusPlungingAttack
+        ) {
+            if let Some(element) = infusion {
+                self.element = element;
+            }
+        }
+    }
 }
 
 pub use crate::skills::{conversion, index, Conversion};

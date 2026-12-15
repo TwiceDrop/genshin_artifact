@@ -71,7 +71,7 @@ pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled,
             chevreuse: None,
             resources: Some(resources),
         };
-        return Ok(Compiled {
+        let mut compiled = Compiled {
             initial_active: encounter.initial_active,
             replay: manual.apply_selections(trace)?,
             segments: plan.segments,
@@ -81,8 +81,15 @@ pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled,
             hp_drains: plan.hp_drains,
             energy: plan.energy,
             rolls: plan.rolls,
+            special_changes: plan.special_changes,
+            tearsong: Default::default(),
             end,
-        });
+        };
+        freeze::tearsong::resolve(rotation, &mut compiled);
+        for s in &mut compiled.segments {
+            s.options = crate::timeline::options(s.element);
+        }
+        return Ok(compiled);
     }
 }
 
@@ -131,6 +138,7 @@ impl Attack {
                 index,
                 config: json!({}),
                 element,
+                options: Vec::new(),
                 category: category.into(),
                 model: None,
                 snapshot: None,
@@ -211,6 +219,7 @@ pub(super) struct Plan<'a> {
     pub energy: Vec<super::EnergyGrant>,
     pub refunds: &'a [bool],
     pub rolls: Vec<super::Roll>,
+    special_changes: Vec<(Position, crate::special::SpecialState)>,
     pub followup_end: Time,
 }
 
@@ -237,6 +246,7 @@ impl<'a> Plan<'a> {
             energy: Vec::new(),
             refunds,
             rolls: Vec::new(),
+            special_changes: Vec::new(),
             followup_end: Time::default(),
         };
         let mut previous = encounter.initial_active;
@@ -422,11 +432,21 @@ impl<'a> Plan<'a> {
         loop {
             let pending = self.queue.keys().next().map(|k| k.0);
             let first = engine.events.len();
+            let resolved;
             if let Some(at) = engine.next().filter(|&p| pending.is_none_or(|q| p <= q)) {
+                resolved = at;
                 stellar.advance(self, at, engine.active);
                 engine.step(at)?;
             } else if let Some(((at, _), task)) = self.queue.pop_first() {
+                resolved = Position {
+                    step: at.step + 1,
+                    ..at
+                };
                 engine.advance(at);
+                let state = engine.special.state();
+                if self.special_changes.last().is_none_or(|(_, s)| *s != state) {
+                    self.special_changes.push((at, state));
+                }
                 stellar.advance(self, at, engine.active);
                 lunar.prepare(self, &mut engine, at);
                 match task {
@@ -517,6 +537,10 @@ impl<'a> Plan<'a> {
             } else {
                 break;
             }
+            let state = engine.special.state();
+            if self.special_changes.last().is_none_or(|(_, s)| *s != state) {
+                self.special_changes.push((resolved, state));
+            }
             for event in &engine.events[first..] {
                 lunar.on_event(self, event);
                 freeze.event(self, &engine, event);
@@ -527,6 +551,7 @@ impl<'a> Plan<'a> {
         self.hp_drains.sort_by_key(|d| d.at);
         self.heals.sort_by_key(|h| h.at);
         self.energy.sort_by_key(|e| e.at);
+        self.special_changes.sort_by_key(|(at, _)| *at);
         engine.run()
     }
 }

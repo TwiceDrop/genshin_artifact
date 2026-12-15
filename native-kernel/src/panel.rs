@@ -163,6 +163,7 @@ pub enum Stat {
     StellarSwirlElevation,
     StellarSwirlBaseBonus,
     StellarSwirlIndependentBaseMultiplier,
+    VesnaDiscipline,
     StellarConductBaseMultiplier,
     StellarConductBaseBonus,
     EnhanceStellarSuperconduct,

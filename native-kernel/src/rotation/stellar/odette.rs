@@ -121,6 +121,16 @@ impl Odette {
         match tick {
             Tick::Summon(refresh) => {
                 if !refresh || t >= self.until {
+                    p.resources.push(Resource {
+                        role: r.role,
+                        at: after(at),
+                        action: r.id().to_owned(),
+                        resource: "odette.splendor".into(),
+                        reason: "华彩重置".into(),
+                        before: f64::from(self.other),
+                        after: 0.,
+                        enabled: true,
+                    });
                     self.own = if c.talent1() { max } else { 0 };
                     self.other = 0;
                     self.next = false;
@@ -197,7 +207,6 @@ impl Odette {
         let s = &mut h.data;
         let Some(role) = p.role("Odette") else { return };
         if s.role == role {
-            s.params = json!({"Odette":{"radiance_mode":0,"marvelous_splendor_stacks":0,"snow_swan_dream":false,"solo_dance_double":false}});
             if s.index == 21 {
                 p.window(role, "odette.dream", s.at, Time::ms(20000));
             }

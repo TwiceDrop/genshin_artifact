@@ -405,12 +405,8 @@ impl<'a> Engine<'a> {
                     pyro_electro_res_minus: 0.0,
                     omen_bonus: self.mona.bonus(target, self.now),
                     resonance_crit: if self.double_cryo && cryo { 0.15 } else { 0.0 },
-                    blizzard_crit: if self.encounter.blizzard_strayer[event.role] && cryo {
-                        if aura.frozen.amount > 0.0 {
-                            0.4
-                        } else {
-                            0.2
-                        }
+                    blizzard_crit: if self.encounter.blizzard_strayer[event.role] {
+                        aura.blizzard_crit()
                     } else {
                         0.0
                     },

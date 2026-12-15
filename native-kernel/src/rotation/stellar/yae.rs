@@ -179,7 +179,6 @@ impl Yae {
         }
     }
     pub fn prepare(&self, h: &mut Attack) {
-        h.data.params = json!({"YaeMiko":{"stellar_conduct_state":false,"sakura_level":0}});
         h.data.config = json!({"YaeMiko":{"c4_q_buff":false}});
     }
     pub fn after(&mut self, p: &mut Plan<'_>, h: &Attack) {

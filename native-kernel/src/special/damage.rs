@@ -121,8 +121,19 @@ impl Impact {
         &self,
         targets: &[usize],
         at: Position,
+        panel: impl FnMut(usize, usize, Position) -> Contributor<'a>,
+        live_resistance: impl FnMut(usize, usize, Element, Position) -> f64,
+    ) -> Vec<Contribution> {
+        self.contributions_with(targets,at,panel,live_resistance,#[cfg(feature="numeric")] None)
+    }
+
+    pub(crate) fn contributions_with<'a>(
+        &self,
+        targets: &[usize],
+        at: Position,
         mut panel: impl FnMut(usize, usize, Position) -> Contributor<'a>,
         mut live_resistance: impl FnMut(usize, usize, Element, Position) -> f64,
+        #[cfg(feature="numeric")] mut path: Option<&mut crate::numeric::Path>,
     ) -> Vec<Contribution> {
         let element = self.element();
         let mut output = Vec::with_capacity(targets.len() * self.contributors.len());
@@ -153,21 +164,38 @@ impl Impact {
                 .iter()
                 .map(|&(role, _)| live_resistance(role, target, element, at))
                 .collect();
+            let operands=|shot:&Shot,role:usize,member:Contributor<'_>|{
+                let mut stats = member.modifiers;
+                if self.kind != ImpactKind::Harmony {
+                    // The dedicated direct stellar multiplier does not apply
+                    // to the reaction's wind hit or the vortex explosion.
+                    stats.multiplier = 1.0;
+                }
+                stats.flat += shot.defense_ratio[role] * defense;
+                (level_base(member.level),stats)
+            };
+            #[cfg(feature="numeric")]
+            if let Some(out)=path.as_deref_mut(){
+                use crate::numeric::{Event,Factors,Term};
+                if members.is_empty(){continue;}
+                out.events.push(Event{target,offset:out.terms.len(),members:members.len(),shots:shots.len()});
+                for shot in shots{
+                    for (&(role,member),&resistance) in members.iter().zip(&resistances) {
+                        let (base,stats)=operands(shot,role,member);
+                        let factors=Factors::Special{base,stats,coefficient:self.coefficient,addend:0.,resistance};
+                        out.terms.push(Term{role,weight:shot.weight,factors});
+                    }
+                }
+                continue;
+            }
             let mut totals = vec![Damage::ZERO; members.len()];
             let mut rolls = Vec::with_capacity(members.len());
             for shot in shots {
                 rolls.clear();
                 for (&(role, member), &res) in members.iter().zip(&resistances) {
-                    let mut stats = member.modifiers;
-                    if self.kind != ImpactKind::Harmony {
-                        // The dedicated direct stellar multiplier does not apply
-                        // to the reaction's wind hit or the vortex explosion.
-                        stats.multiplier = 1.0;
-                    }
-                    stats.flat += shot.defense_ratio[role] * defense;
-                    let base = level_base(member.level) * self.coefficient;
+                    let (level,stats)=operands(shot,role,member);
                     rolls.push((
-                        damage(base, stats, res),
+                        damage(level*self.coefficient, stats, res),
                         stats.critical_rate.clamp(0.0, 1.0),
                     ));
                 }

@@ -19,6 +19,7 @@ pub struct Field {
     #[serde(rename = "type")]
     kind: String,
     value: Value,
+    implicit: Option<Value>,
     min: Option<f64>,
     max: Option<f64>,
 }
@@ -137,15 +138,19 @@ impl<'a> Fields<'a> {
         };
         Ok(Self { fields, config })
     }
-    // If DSL omits a skill option use precisely the declared editor value.
+    // A bare declaration selects NoConfig. Partially specified editor
+    // configurations use the declared editor values for omitted fields.
     fn get(&self, key: &str) -> &Value {
         self.config.and_then(|v| v.get(key)).unwrap_or_else(|| {
-            &self
+            let field = self
                 .fields
                 .iter()
                 .find(|f| f.name == key)
-                .expect("skill field in catalog")
-                .value
+                .expect("skill field in catalog");
+            match (&self.config, &field.implicit) {
+                (None, Some(v)) => v,
+                _ => &field.value,
+            }
         })
     }
     pub fn n(&self, key: &str) -> f64 {

@@ -23,6 +23,7 @@ function corrected(name) {
 }
 function options(x,phase){
   const who=x.character.name
+  if (phase==='implicit')x.skill.config='NoConfig'
   if (phase==='base') x.artifacts=[]
   if (phase==='gear'){
     Object.assign(x.character,{skill1:5,skill2:6,skill3:7})
@@ -70,6 +71,11 @@ function record(role,phase,request,old,correction){
     const values=['expectation','critical','non_critical']
     const matches=ratio=>values.every(k=>near(dmg[k]*ratio,actual[k]))&&result.element===old.element
     if(matches(1)){if(correction)corrected(correction);else count.matches++;return}
+    if(role==='Diona'&&request.skill.index===10&&request.input.character.constellation>=2){
+      // The 7.3.00 single path grants C2 twice. Retain the skill bonus
+      // and remove the extra multiplier. The shield is a distinct branch.
+      if(matches(1/1.15)){corrected('Diona.paws');return}
+    }
     if(role==='Albedo'&&request.input.character.level!==90){
       // Legacy ATK scaling uses level 90 even at levels 20 and 50.
       const level=request.input.character.level
@@ -77,12 +83,19 @@ function record(role,phase,request,old,correction){
       const def=(a,b)=>(a+100)/(a+b+200)
       if(matches(def(level,enemy)/def(90,enemy))){corrected('Albedo.level');return}
     }
-    if(role==='Aino' && request.branch==='vaporize' && [8,9,10].includes(request.skill.index)){
+    if(request.infusion&&request.branch.startsWith('direct_')&&old.element===request.infusion){
+      const uninfused=api.CalculatorInterface.get_damage_analysis({...request.input,skill:request.skill},null)
+      if(uninfused.element===result.element&&values.every(k=>near(dmg[k],actual[k])&&near(uninfused[request.branch][k],actual[k]))){
+        corrected('direct.element');return
+      }
+    }
+    if(role==='Aino' && ['vaporize','melt'].includes(request.branch)){
       // This legacy preview omits convertible EM, though the DSL uses it.
       // Check all three components against the independent amplification rule.
       const em=sum(old.em)
-      const amp=2*(1+25*em/(9*(1400+em)))
-      if(values.every(k=>near(old.normal[k]*amp,actual[k])) && result.element==='Hydro'){corrected('Aino.mastery');return}
+      const strong=request.branch==='vaporize'?old.element==='Hydro':old.element==='Pyro'
+      const amp=(strong?2:1.5)*(1+25*em/(9*(1400+em)))
+      if(values.every(k=>near(old.normal[k]*amp,actual[k])) && result.element===old.element){corrected('Aino.mastery');return}
     }
     const keep=['atk_ratio','hp_ratio','def_ratio','em_ratio','extra_damage','bonus','critical','critical_damage','def_minus','def_penetration','res_minus','healing_bonus','independent_multiplier','shield_strength','atk','hp','def','em']
     mode.hit[label]={
@@ -131,10 +144,16 @@ for (const role of roles){
       const legacy=structuredClone(reference)
       if(role==='Jahoda'){legacy.character.skill2++;legacy.character.skill3++}
       try {
-        const old=api.CalculatorInterface.get_damage_analysis({...legacy,skill},null)
+        const infusion=phase==='infused'?'Pyro':null
+        const sample={...legacy,skill}
+        if(role==='Vodyanitsa'&&phase==='implicit'&&skill.index===11){
+          // The legacy bridge sends an incomplete config on this one path.
+          sample.skill={...skill,config:fixture(role).skill.config}
+        }
+        const old=api.CalculatorInterface.get_damage_analysis(sample,infusion)
         for(const branch of visibleDamageReactionKeys(old)){
           if(!old[branch]||!Number.isFinite(old[branch].expectation))continue
-          submit({operation:'hit',input,skill,branch},old)
+          submit({operation:'hit',input,skill,branch,infusion},old)
         }
       } catch(e){mode.errors[index]=String(e.message??e)}
     }

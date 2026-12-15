@@ -315,7 +315,4 @@ impl Mitya {
             self.consume(p, i, e.at, overflow);
         }
     }
-    pub fn prepare(h: &mut Attack) {
-        h.data.params = json!({"Mitya":{"core_mode":2,"beacons":1,"crit_stacks":0,"on_field":false,"polestar":false,"field_hits":0}});
-    }
 }

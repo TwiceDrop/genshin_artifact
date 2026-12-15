@@ -80,7 +80,7 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
 pub(super) fn conversion(c: &Character) -> Result<Conversion> {
     let s = form(c)?;
     let guard = if s.mode == 1 && s.burst {
-        Q[5][c.skill3] * if c.constellation >= 1 { 2. } else { 1. }
+        super::danica_guard(c.skill3) * if c.constellation >= 1 { 2. } else { 1. }
     } else {
         0.
     };
@@ -176,7 +176,8 @@ pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prep
     let mut strike = Strike::from_atk(input, Conduct, Element::Electro, ratio);
     if matches!(skill.index, 11 | 23) {
         if s.burst {
-            strike.skill_bonus = Q[7][c.skill3] * if c.constellation >= 1 { 2.2 } else { 1. };
+            strike.skill_bonus =
+                super::danica_clean(c.skill3) * if c.constellation >= 1 { 2.2 } else { 1. };
         }
         if skill.index == 23 {
             strike.independent = Independent::Fixed(1.5);

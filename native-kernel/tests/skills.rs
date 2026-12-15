@@ -40,6 +40,31 @@ fn mona_recharge_is_candidate_dependent_and_used_by_all_five_entrances() {
 }
 
 #[test]
+fn diona_second_constellation_adds_one_skill_bonus_and_one_shield_factor() {
+    let mut input = sample(
+        "Diona",
+        "HuntersBow",
+        json!({"Diona":{"hp_below_50":false}}),
+    );
+    for co in [1, 2] {
+        input["character"]["constellation"] = json!(co);
+        let paws = |index, hold| {
+            run(
+                json!({"operation":"hit","input":input,"skill":{"index":index,"config":{"Diona":{"hold":hold}}}}),
+            )
+        };
+        let bonus = if co == 2 { 0.15 } else { 0. };
+        let damage = 397. * 0.7546 * (1. + 0.24 + bonus) * 0.45;
+        for hold in [0, 1] {
+            close(&paws(10, hold)["normal"]["non_critical"], damage);
+            let shield =
+                (9570. * 0.1296 + 1524.) * (1. + bonus) * if hold == 1 { 1.75 } else { 1. };
+            close(&paws(11, hold)["normal"]["expectation"], shield);
+        }
+    }
+}
+
+#[test]
 fn held_paws_and_healing_are_separate_from_ordinary_hit_modifiers() {
     let mut input = sample(
         "Diona",
@@ -146,4 +171,53 @@ fn hydro_hp_threshold_has_no_unsigned_underflow() {
             bonus,
         );
     }
+}
+
+#[test]
+fn traveler_resonance_stacks_distinct_elements_and_resolves_model_alias() {
+    let mut x = sample("LumineAnemo", "DullBlade", json!("NoConfig"));
+    let before = run(json!({"operation":"panel","input":x}));
+    x["character"]["resonated_elements"] =
+        json!(["Pyro", "Hydro", "Cryo", "Anemo", "Geo", "Electro", "Dendro", "Pyro"]);
+    let after = run(json!({"operation":"panel","input":x}));
+    for (key, delta) in [
+        ("atk", 79.4),
+        ("hp", 2175.),
+        ("def", 136.6),
+        ("critical", 0.1),
+        ("critical_damage", 0.2),
+        ("recharge", 0.2),
+        ("elemental_mastery", 60.),
+    ] {
+        close(&after[key], before[key].as_f64().unwrap() + delta);
+    }
+    let source = "dmg a=AetherAnemo.Normal1\ndmg b=LumineAnemo.Normal1\nresult=a.n.e-b.n.e";
+    close(
+        &run(json!({"operation":"dsl","input":x,"source":source}))["result"],
+        0.,
+    );
+}
+
+#[test]
+fn infusion_precedes_reaction_and_resistance_and_is_local_to_the_hit() {
+    let mut input = sample("Kaeya", "DullBlade", json!("NoConfig"));
+    input["enemy"] = json!({"pyro_res":0.25,"physical_res":0.15,"cryo_res":0.1});
+    let skill = json!({"index":0,"config":"NoConfig"});
+    let infused = run(
+        json!({"operation":"hit","input":input,"skill":skill,"infusion":"Pyro","branch":"melt"}),
+    );
+    let plain = run(json!({"operation":"hit","input":input,"skill":skill}));
+    let skill_hit = run(
+        json!({"operation":"hit","input":input,"skill":{"index":10,"config":"NoConfig"},"infusion":"Pyro"}),
+    );
+    assert_eq!(infused["element"], "Pyro");
+    assert_eq!(plain["element"], "Physical");
+    assert_eq!(skill_hit["element"], "Cryo");
+    let normal = plain["normal"]["expectation"].as_f64().unwrap();
+    close(&infused["melt"]["expectation"], normal * 0.75 / 0.85 * 2.);
+    let source="state naked={buffs:[]}\ndmg a=Kaeya.Normal1({fumo:\"Pyro\"}) @naked\ndmg b=Kaeya.Normal1\nresult=a.m.e+b.n.e";
+    close(
+        &run(json!({"operation":"dsl","input":input,"source":source}))["result"],
+        normal * (1. + 0.75 / 0.85 * 2.),
+    );
 }

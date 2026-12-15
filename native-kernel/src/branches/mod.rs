@@ -30,6 +30,19 @@ mod yae;
 
 pub(crate) use mitya::polestar as mitya_polestar;
 
+pub(crate) fn anastasya_mercy(level: usize) -> f64 {
+    tables::ANASTASYA_S3[1][level]
+}
+pub(crate) fn danica_guard(level: usize) -> f64 {
+    tables::DANICA_S3[5][level]
+}
+pub(crate) fn danica_clean(level: usize) -> f64 {
+    tables::DANICA_S3[7][level]
+}
+pub(crate) fn traveler_glow(level: usize) -> f64 {
+    traveler::GLOW[level]
+}
+
 pub(crate) fn mitya_stellar_ratio(kind: &str, c: &Character) -> f64 {
     match kind {
         "gradient" => tables::GRADIENT[c.skill1],
@@ -95,8 +108,16 @@ impl Conversion {
                 c6,
                 e_bonus,
             } => mizuki::convert(p, *enhanced, *c1, *c6, *e_bonus),
-            Self::Lauma { base, skill, seed_prayer } => {
-                p.add("Lauma.Burst",BloomFamilyFlat,p[ReactionMastery]*seed_prayer);
+            Self::Lauma {
+                base,
+                skill,
+                seed_prayer,
+            } => {
+                p.add(
+                    "Lauma.Burst",
+                    BloomFamilyFlat,
+                    p[ReactionMastery] * seed_prayer,
+                );
                 if *base {
                     p.add(
                         "Lauma.talent1_active",
@@ -129,7 +150,7 @@ impl Conversion {
             Self::Vesna => p.add(
                 "Vesna.stellar",
                 StellarSwirlBaseBonus,
-                ((p[ATK] - p[ATKFromSecondaryConversion]) * 0.00007).min(0.14),
+                (p[ATK] * 0.00007).min(0.14),
             ),
             Self::Anastasya => {
                 let bonus = (p[ATK] * 0.00007).min(0.14);
@@ -199,9 +220,9 @@ pub(crate) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
             if c.constellation >= 4 && cfg.flag("c4_active")? {
                 p.add("Ifa.c4_active", ElementalMastery, 100.);
             }
-            let rescue=cfg.number("rescue_essentials")?*0.015;
-            p.add("Ifa.rescue_essentials",EnhanceSwirl,rescue);
-            p.add("Ifa.rescue_essentials",EnhanceElectroCharged,rescue);
+            let rescue = cfg.number("rescue_essentials")? * 0.015;
+            p.add("Ifa.rescue_essentials", EnhanceSwirl, rescue);
+            p.add("Ifa.rescue_essentials", EnhanceElectroCharged, rescue);
         }
         "YumemizukiMizuki" => mizuki::passives(c, p)?,
         "Lauma" => lauma::passives(c, p)?,
@@ -219,6 +240,22 @@ pub(crate) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
         role => return Err(Failure::unsupported("character.rules", role)),
     }
     Ok(())
+}
+
+// The legacy DSL also exposes these two characters' active direct hits
+// through .normal. This alias is specific to saved scripts.
+pub(crate) fn dsl_branch<'a>(c: &Character, token: &str, branch: &'a str) -> &'a str {
+    match (c.name.as_str(), branch) {
+        ("Mitya", "normal") if index("Mitya", token, "direct_stellarconduct").is_some() => {
+            "direct_stellarconduct"
+        }
+        ("Vesna", "normal")
+            if c.params["Vesna"]["radiance"] == true && vesna::index(token).is_some() =>
+        {
+            "direct_stellarswirl"
+        }
+        _ => branch,
+    }
 }
 
 pub(crate) fn index(role: &str, token: &str, branch: &str) -> Option<usize> {
@@ -288,7 +325,12 @@ enum Formula {
     Stellar(stellar::Strike),
 }
 
-pub(crate) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
+pub(crate) fn prepare(
+    input: &Input,
+    skill: &Skill,
+    branch: &str,
+    infusion: Option<Element>,
+) -> Result<Prepared> {
     let c = &input.character;
     match (c.name.as_str(), branch) {
         ("Ifa", "normal") if skill.index == 8 => healing::prepare(c, skill),
@@ -316,51 +358,83 @@ pub(crate) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prep
             anastasya::prepare(input, skill, branch)
         }
         ("Danica", "direct_stellarconduct") => danica::prepare(input, skill, branch),
-        _ => ordinary::prepare(input, skill, branch),
+        _ => ordinary::prepare(input, skill, branch, infusion),
     }
 }
 
 impl Prepared {
+    #[cfg(feature = "numeric")]
+    pub(crate) fn factors(&self, p: &Panel) -> Result<crate::numeric::Factors> {
+        use crate::numeric::Factors;
+        match self.formula {
+            Formula::Ordinary {
+                hit,
+                mut adjustment,
+                fixed_atk_ratio,
+            } if !hit.def.shield => {
+                adjustment.flat += fixed_atk_ratio * p[ATK];
+                Ok(Factors::Ordinary(hit.factors(p, adjustment)?))
+            }
+            Formula::Stellar(strike) => {
+                let (kind, stats, resistance) = strike.terms(p);
+                Ok(Factors::Special {
+                    base: p[strike.stat] * strike.ratio,
+                    coefficient: kind.coefficient(),
+                    addend: p[ATK] * strike.base_atk_ratio,
+                    stats,
+                    resistance,
+                })
+            }
+            _ => Err(Failure::unsupported("numeric.hit", self.name)),
+        }
+    }
+
     /// Rebind this copy to one resolved contact. Split only talent scaling.
     /// Per-hit additions remain intact, including reaction and support flats.
     pub(crate) fn for_team(
         &mut self,
-        input:&Input,
-        element:Element,
-        branch:&str,
-        ratio:Option<f64>,
-        share:f64,
-        coefficient:f64
-    )->Result<()> {
+        input: &Input,
+        element: Element,
+        branch: &str,
+        ratio: Option<f64>,
+        share: f64,
+        coefficient: f64,
+    ) -> Result<()> {
         match &mut self.formula {
-            Formula::Ordinary {hit,..} => {
-                let mut def=hit.def;
-                def.element=element;
-                def.atk=ratio.unwrap_or(def.atk)*share;
-                def.em*=share;
-                def.fixed*=share;
-                *hit=crate::hit::Hit::prepare(input,def,crate::hit::Branch::parse(branch)?)?;
+            Formula::Ordinary { hit, .. } => {
+                let mut def = hit.def;
+                def.element = element;
+                def.atk = ratio.unwrap_or(def.atk) * share;
+                def.em *= share;
+                def.fixed *= share;
+                *hit = crate::hit::Hit::prepare(input, def, crate::hit::Branch::parse(branch)?)?;
             }
             Formula::Stellar(strike) => {
-                if branch!=strike.reaction.branch() {
-                    return Err(Failure::unsupported("skill.branch",format!("{}.{branch}",self.name)));
+                if branch != strike.reaction.branch() {
+                    return Err(Failure::unsupported(
+                        "skill.branch",
+                        format!("{}.{branch}", self.name),
+                    ));
                 }
                 match strike.reaction {
                     stellar::Reaction::Conduct => {
-                        if !matches!(element,Element::Cryo|Element::Electro) {
-                            return Err(Failure::unsupported("skill.element",format!("{}.{element:?}",self.name)));
+                        if !matches!(element, Element::Cryo | Element::Electro) {
+                            return Err(Failure::unsupported(
+                                "skill.element",
+                                format!("{}.{element:?}", self.name),
+                            ));
                         }
-                        strike.conduct_coefficient=Some(coefficient);
+                        strike.conduct_coefficient = Some(coefficient);
                     }
-                    stellar::Reaction::Swirl=>strike.swirl_coefficient=coefficient,
+                    stellar::Reaction::Swirl => strike.swirl_coefficient = coefficient,
                 }
-                strike.element=element;
-                strike.target_res=input.resistance(element);
-                strike.ratio=ratio.unwrap_or(strike.ratio)*share;
+                strike.element = element;
+                strike.target_res = input.resistance(element);
+                strike.ratio = ratio.unwrap_or(strike.ratio) * share;
             }
-            _=>return Err(Failure::unsupported("team.skill",self.name)),
+            _ => return Err(Failure::unsupported("team.skill", self.name)),
         }
-        self.element=element;
+        self.element = element;
         Ok(())
     }
 

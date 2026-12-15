@@ -13,6 +13,8 @@ pub(super) struct Vesna {
     transpose_from: Time,
     transpose_until: Time,
     stacks: [Time; 6],
+    stance_window: Option<usize>,
+    stack_windows: Vec<usize>,
 }
 
 impl Vesna {
@@ -30,11 +32,31 @@ impl Vesna {
             enabled: true,
         });
     }
-    fn stack(&mut self, p: &Plan<'_>, i: usize) {
+    fn stack(&mut self, p: &mut Plan<'_>, i: usize) {
         let r = &p.roots[i];
         if p.rotation.characters[r.role].talent1() {
             self.stacks.rotate_right(1);
             self.stacks[0] = r.at.time + Time::ms(20000);
+            if self.stack_windows.len() == 6 {
+                let k = self.stack_windows.remove(0);
+                if p.windows[k].covers(r.at) {
+                    p.windows[k].close_after(r.at);
+                }
+            }
+            self.stack_windows.push(p.window(
+                r.role,
+                "vesna.discipline",
+                after(r.at),
+                Time::ms(20000),
+            ));
+        }
+    }
+    fn clear_stacks(&mut self, p: &mut Plan<'_>, at: Position) {
+        self.stacks = [Time::default(); 6];
+        for k in self.stack_windows.drain(..) {
+            if p.windows[k].covers(at) {
+                p.windows[k].close_after(at);
+            }
         }
     }
     pub fn exit(&mut self, p: &mut Plan<'_>, i: usize, at: Position, expire: bool, switched: bool) {
@@ -42,8 +64,15 @@ impl Vesna {
             return;
         }
         if switched {
-            self.stacks = [Time::default(); 6];
+            self.clear_stacks(p, at);
             self.transpose_until = Time::default();
+        }
+        if let Some(k) = self
+            .stance_window
+            .take()
+            .filter(|&k| p.windows[k].covers(at))
+        {
+            p.windows[k].close_after(at);
         }
         self.until = Time::default();
         self.change(p, i, at, 0, "exit");
@@ -119,11 +148,14 @@ impl Vesna {
             self.token = i;
             self.stage = 1;
             self.highest = 0;
-            self.stacks = [if c.constellation >= 2 && c.talent1() {
-                t + Time::ms(20000)
-            } else {
-                Time::default()
-            }; 6];
+            self.stance_window =
+                Some(p.window(r.role, "vesna.stance", after(r.at), Time::ms(15000)));
+            self.clear_stacks(p, r.at);
+            if c.constellation >= 2 && c.talent1() {
+                for _ in 0..6 {
+                    self.stack(p, i);
+                }
+            }
             let at = Position {
                 time: self.until,
                 root: r.at.root + 20,
@@ -211,6 +243,9 @@ impl Vesna {
                     step: if delay == Time::default() { 2 } else { 1 },
                     ..h.data.at
                 };
+                if index == 2 {
+                    h.data.talent_share = 0.5;
+                }
                 p.hit(h);
             }
             let count = match index {

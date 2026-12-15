@@ -11,6 +11,8 @@ mod error;
 mod hit;
 mod input;
 mod joint;
+#[cfg(feature="numeric")]
+pub mod numeric;
 mod panel;
 mod search;
 mod skills;

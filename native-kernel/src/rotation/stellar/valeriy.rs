@@ -173,11 +173,7 @@ impl Valeriy {
                 "normal" | "charged" | "plunge" | "skill" | "burst"
             )
     }
-    pub fn before(&mut self, p: &Plan<'_>, engine: &Engine<'_>, h: &mut Attack) {
-        if p.rotation.characters[h.data.role].name == "Valeriy" {
-            h.data.params = json!({"Valeriy":{"radiance":false,"directive":false,"momentum":0,"shield_overflow":0,
-                "c2_active":false,"c6_active":false,"on_field":false}});
-        }
+    pub fn before(&mut self, engine: &Engine<'_>, h: &mut Attack) {
         if !Self::eligible(engine.active, h) || h.data.at.time >= self.directive {
             return;
         }

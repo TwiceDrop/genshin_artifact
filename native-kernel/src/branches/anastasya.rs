@@ -56,7 +56,11 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
     }
     if state.mode != 2 && state.burst {
         for key in [EnhanceStellarSuperconduct, StellarSwirlBonus] {
-            p.add("Anastasya.MercyBurst", key, Q[1][c.skill3]);
+            p.add(
+                "Anastasya.MercyBurst",
+                key,
+                super::anastasya_mercy(c.skill3),
+            );
         }
     }
     if c.constellation >= 2 {

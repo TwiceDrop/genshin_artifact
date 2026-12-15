@@ -360,10 +360,8 @@ impl Sandrone {
             _ => {}
         }
     }
-    pub fn prepare(&self, p: &Plan<'_>, h: &mut Attack) {
+    pub fn prepare(&self, h: &mut Attack) {
         let s = &mut h.data;
-        let c = &p.rotation.characters[s.role];
-        s.params = json!({"Sandrone":{"stellar_base_active":false,"em_conversion_active":c.talent2(),"c1_team_stellar":false,"c6_elevate_active":false}});
         s.config = json!({"Sandrone":{"stellarconduct_hits":0,"c2_ray_stacks":s.state["sandroneRayStacks"].as_u64().unwrap_or(0),
             "prism_overcharge":s.state["sandroneOvercharge"]==true,"burst_tactics_stacks":s.state["sandroneTactics"].as_u64().unwrap_or(0)}});
         s.state["heat"] = json!(self.heat);

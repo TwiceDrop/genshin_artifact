@@ -226,7 +226,12 @@ pub struct Prepared {
     direct_flat: f64,
 }
 
-pub fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
+pub fn prepare(
+    input: &Input,
+    skill: &Skill,
+    branch: &str,
+    infusion: Option<Element>,
+) -> Result<Prepared> {
     let c = &input.character;
     let data = book(&c.name)?;
     let row = data.row(skill.index)?;
@@ -323,6 +328,10 @@ pub fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
     ordinary::skill(&state, &opt, row, &mut h)?;
     charged::skill(&state, &opt, row, &mut h)?;
     h.hit.def.element = h.element;
+    if h.kind == "damage" && c.name != "Illuga" {
+        h.hit.def.infuse(infusion);
+        h.element = h.hit.def.element;
+    }
     let reaction = if direct.is_some() {
         Branch::Normal
     } else {
@@ -333,10 +342,9 @@ pub fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
 }
 
 impl Prepared {
-    fn compute(&self, p: &Panel, detail: bool) -> Result<(Damage, Value)> {
+    fn terms(&self, p: &Panel) -> (Adjustment, f64) {
         let mut adj = self.adj;
         adj.scaling += self.hp * p[HP] + self.def * p[DEF];
-        let healing = p[HealingBonus];
         for term in &self.shifts {
             match term {
                 Shift::Flat(v) => adj.flat += v.value(p),
@@ -351,18 +359,58 @@ impl Prepared {
         }
         let def = self.hit.def;
         let scale = def.atk * p[ATK] + def.em * p[ReactionMastery] + adj.scaling;
+        (adj, scale)
+    }
+
+    fn direct_terms(
+        &self,
+        p: &Panel,
+        kind: DirectKind,
+        adj: Adjustment,
+    ) -> (DirectKind, Modifiers, f64) {
+        let (kind, mods) = self.special_modifiers(kind, p, adj);
+        let res =
+            self.hit.target_res - p[ResMinusBase] - p[elements(self.element).1] - adj.res_minus;
+        (kind, mods, res)
+    }
+
+    #[cfg(feature = "numeric")]
+    pub(crate) fn factors(&self, p: &Panel) -> Result<crate::numeric::Factors> {
+        use crate::numeric::Factors;
+        let (adj, base) = self.terms(p);
+        if let Some(kind) = self.direct {
+            let (kind, stats, resistance) = self.direct_terms(p, kind, adj);
+            Ok(Factors::Special {
+                base,
+                coefficient: kind.coefficient(),
+                addend: 0.,
+                stats,
+                resistance,
+            })
+        } else if matches!(self.kind, "heal" | "shield") {
+            Err(Failure::unsupported("numeric.hit", self.name))
+        } else {
+            Ok(Factors::Ordinary(self.hit.factors(p, adj)?))
+        }
+    }
+
+    fn compute(&self, p: &Panel, detail: bool) -> Result<(Damage, Value)> {
+        let (adj, scale) = self.terms(p);
+        let def = self.hit.def;
         let mut trace = Value::Null;
         let damage = if let Some(kind) = self.direct {
-            let (kind, mods) = self.special_modifiers(kind, p, adj);
-            let res =
-                self.hit.target_res - p[ResMinusBase] - p[elements(self.element).1] - adj.res_minus;
+            let (kind, mods, res) = self.direct_terms(p, kind, adj);
             if detail {
                 trace = json!({"scaling":scale,"modifiers":mods,"target_resistance":res});
             }
             direct_damage(kind, scale, mods, res)
         } else if self.kind == "heal" || self.kind == "shield" {
             let shield = self.kind == "shield";
-            let bonus = if shield { p[ShieldStrength] } else { healing };
+            let bonus = if shield {
+                p[ShieldStrength]
+            } else {
+                p[HealingBonus]
+            };
             let amount = (scale + def.fixed + adj.flat) * (1. + bonus) * self.amount;
             if detail {
                 trace = json!({"scaling":scale,"fixed":def.fixed+adj.flat,"bonus":bonus,"multiplier":self.amount});

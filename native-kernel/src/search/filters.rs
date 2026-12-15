@@ -33,10 +33,10 @@ pub(crate) struct Filter {
 
 impl Filter {
     pub fn accepts(&self, entry: &InventoryItem, current: &str) -> bool {
-        self.accepts_for(entry,&[current])
+        self.accepts_for(entry, &[current])
     }
 
-    pub fn accepts_for(&self,entry:&InventoryItem,current:&[&str])->bool{
+    pub fn accepts_for(&self, entry: &InventoryItem, current: &[&str]) -> bool {
         let a = &entry.artifact;
         let main = match a.slot {
             Slot::Sand => &self.sand_main_stat,
@@ -184,13 +184,24 @@ pub(crate) struct Constraints {
     def_min: Option<f64>,
     recharge_min: Option<f64>,
     crit_min: Option<f64>,
-    #[serde(alias="crit_damage_min")]
+    #[serde(alias = "crit_damage_min")]
     crit_dmg_min: Option<f64>,
     em_min: Option<f64>,
     panel_max: Option<BTreeMap<Metric, Option<f64>>>,
 }
 
 impl Constraints {
+    pub(crate) fn has_panel_limits(&self) -> bool {
+        self.hp_min.is_some()
+            || self.atk_min.is_some()
+            || self.def_min.is_some()
+            || self.crit_min.is_some()
+            || self.crit_dmg_min.is_some()
+            || self.em_min.is_some()
+            || self.recharge_min.is_some()
+            || self.panel_max.is_some()
+    }
+
     /// A search with only the usual zero floors and 100% ER gains little
     /// from constructing interval panels. This controls work allocation
     /// only. Every visited build still has to pass the exact bounds.
@@ -205,16 +216,21 @@ impl Constraints {
     /// Only the damage-search minimum uses convertible mastery. The panel
     /// slider and its upper limit both refer to total reaction mastery.
     pub fn intersects(&self, low: &Panel, high: &Panel) -> bool {
-        self.thresholds(low,high,high[Stat::CriticalRate].clamp(0.,1.),high[Stat::ElementalMastery])
+        self.thresholds(
+            low,
+            high,
+            high[Stat::CriticalRate].clamp(0., 1.),
+            high[Stat::ElementalMastery],
+        )
     }
 
     /// The team screen reads the actual pre-command panel, including
     /// reaction-only mastery and the uncapped displayed critical rate.
-    pub(crate) fn accepts_team_panel(&self,p:&Panel)->bool{
-        self.thresholds(p,p,p[Stat::CriticalRate],p[Stat::ReactionMastery])
+    pub(crate) fn accepts_team_panel(&self, p: &Panel) -> bool {
+        self.thresholds(p, p, p[Stat::CriticalRate], p[Stat::ReactionMastery])
     }
 
-    fn thresholds(&self,low:&Panel,high:&Panel,critical:f64,mastery:f64)->bool{
+    fn thresholds(&self, low: &Panel, high: &Panel, critical: f64, mastery: f64) -> bool {
         use Stat::*;
         self.hp_min.is_none_or(|n| high[HP] >= n)
             && self.atk_min.is_none_or(|n| high[ATK] >= n)

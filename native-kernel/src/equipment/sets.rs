@@ -20,6 +20,7 @@ pub(super) type SetSpec = (&'static str, &'static str, &'static Fields);
 /// The public entry point populates the metadata defaults only for an explicit
 /// object (including {}). A missing config has separate combat defaults.
 pub(super) struct Sets {
+    pub(super) team: bool,
     explicit: bool,
     melee: bool,
     element: Element,
@@ -30,6 +31,7 @@ pub(super) struct Sets {
 impl Sets {
     pub(super) fn prepare(value: Option<&Value>, melee: bool, element: Element) -> Result<Self> {
         let mut out = Self {
+            team: false,
             explicit: value.is_some(),
             melee,
             element,
@@ -197,6 +199,9 @@ impl Sets {
         match name {
             "ArchaicPetra" => add(chosen().0, 0.35 * rate()),
             "Berserker" => add(CriticalRate, 0.24 * rate()),
+            // A team reads the target's pre-hit Cryo and Frozen status.
+            // The two-piece Cryo bonus above always remains active.
+            "BlizzardStrayer" if self.team => (),
             "BlizzardStrayer" => add(CriticalAttacking, n("critical_bonus")),
             "BloodstainedChivalry" => add(BonusChargedAttack, 0.5 * rate()),
             "BraveHeart" => add(BonusBase, 0.3 * rate()),

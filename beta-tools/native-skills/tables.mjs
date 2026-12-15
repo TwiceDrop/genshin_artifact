@@ -22,6 +22,17 @@ const inputs = {
 const options = {Mavuika:{after_q:false},Furina:{hp_above50_count:0},HuTao:{after_e:false},Skirk:{cunning_stacks:50},
   Yoimiya:{after_e:false}, Wanderer:{e_enabled:false}, Wriothesley:{under_chilling_penalty:false},
   Neuvillette:{talent1_stack:0},RaidenShogun:{resolve_stack:0}}
+// Explicit NoConfig and opening the editor with its suggested options are
+// distinct inputs. These values are verified with the legacy bare declaration.
+const implicit = {
+  Alhaitham:{under_e:false},Aloy:{coil_count:0},AratakiItto:{after_q:false},Candace:{crown:false},
+  Cyno:{under_judication:false},Diluc:{pyro:false},Faruzan:{talent2_ratio:0},
+  Freminet:{talent2_rate:0},Furina:{hp_above50_count:0},HuTao:{after_e:false},
+  KamisatoAyaka:{after_dash:false},KamisatoAyato:{e_stack:0,in_q:false},Keqing:{after_e:false},
+  Nahida:{q_bonus:false},Neuvillette:{talent1_stack:0},Noelle:{after_q:false},
+  RaidenShogun:{under_e:false,resolve_stack:0},SangonomiyaKokomi:{after_q:false},
+  Wanderer:{e_enabled:false},Xiao:{after_q:false},Yanfei:{after_q:false},Yoimiya:{after_e:false},
+}
 const tags = ['BonusNormalAttack','BonusChargedAttack','BonusPlungingAttack','BonusElementalSkill','BonusElementalBurst']
 const markers = {name:'ExtensionEffect',config:{ExtensionEffect:{label:'native_trait',values:Object.fromEntries(tags.map((k,i)=>[k,2**i/100]))}}}
 const types = ['BonusOther',...tags]
@@ -115,7 +126,10 @@ for (const role of Object.keys(chars).sort()) {
       console.warn(role,index,name,String(e.message??e).slice(0,90))
     }
   }
-  catalog[role]={element:chars[role].element,params:fields(chars[role].config),options:fields(chars[role].configSkill),rows}
+  const settings=fields(chars[role].configSkill)
+  const bare=role.startsWith('Manekina')?{e_infusion:false}:implicit[role]
+  for(const field of settings)if(Object.hasOwn(bare??{},field.name))field.implicit=bare[field.name]
+  catalog[role]={element:chars[role].element,params:fields(chars[role].config),options:settings,rows}
 }
 const lines=Object.keys(catalog).sort().map(k=>JSON.stringify(k)+':'+JSON.stringify(catalog[k]))
 writeFileSync(out,'{\n'+lines.join(',\n')+'\n}\n')

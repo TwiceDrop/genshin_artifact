@@ -83,7 +83,7 @@ impl Strike {
         })
     }
 
-    pub fn compute(self, p: &Panel, detail: Option<&mut Value>) -> Damage {
+    pub(super) fn terms(self, p: &Panel) -> (DirectKind, Modifiers, f64) {
         let (cr, cd) = p.attack_crit(self.element);
         let cd = cd + self.extra_cd;
         let multiplier = match self.independent {
@@ -121,7 +121,9 @@ impl Strike {
                 };
                 (
                     DirectKind::StellarConduct {
-                        coefficient: self.conduct_coefficient.unwrap_or(1. + p[StellarConductBaseMultiplier]),
+                        coefficient: self
+                            .conduct_coefficient
+                            .unwrap_or(1. + p[StellarConductBaseMultiplier]),
                     },
                     Modifiers {
                         mastery: p[ReactionMastery],
@@ -137,6 +139,11 @@ impl Strike {
             }
         };
         let res = self.target_res - p[ResMinusBase] - p[elements(self.element).1];
+        (kind, stats, res)
+    }
+
+    pub fn compute(self, p: &Panel, detail: Option<&mut Value>) -> Damage {
+        let (kind, stats, res) = self.terms(p);
         direct(
             kind,
             p[self.stat],

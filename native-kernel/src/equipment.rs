@@ -24,6 +24,14 @@ pub struct Loadout {
 }
 
 impl Loadout {
+    /// Actions can resolve target-dependent effects at the actual hit.
+    /// Keep the equipment inputs intact for the single-character views.
+    pub(crate) fn prepare_team(input: &Input) -> Result<Self> {
+        let mut loadout = Self::prepare(input, false)?;
+        loadout.sets.team = true;
+        Ok(loadout)
+    }
+
     /// Fixed sets and nonnegative base stats make the seven displayed
     /// search attributes monotone in every artifact roll. For conversions
     /// we only use the exact panel and never assume this property.

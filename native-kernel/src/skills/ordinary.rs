@@ -226,9 +226,6 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, row: &Row, h: &mut Prepared
             }
         }
         "Diona" => {
-            if h.index == 10 && co >= 2 {
-                h.hit.def.atk *= 1.15;
-            }
             if h.index == 11 {
                 h.amount = if opt.n("hold") == 1. { 1.75 } else { 1. };
                 if co >= 2 {

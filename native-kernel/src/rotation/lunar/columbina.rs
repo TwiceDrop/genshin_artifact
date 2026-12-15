@@ -105,7 +105,7 @@ impl Columbina {
         if h.data.role != self.role {
             return true;
         }
-        h.data.params = super::neutral("Columbina",&p.encounter.actors);
+        h.data.params = super::neutral("Columbina", &p.encounter.actors);
         if let Tag::Gravity { cycle, c4 } = h.tag {
             if cycle && !self.contacted {
                 return false;
@@ -117,7 +117,15 @@ impl Columbina {
     }
     fn grant(&mut self, p: &mut Plan<'_>, at: Position) -> bool {
         if self.constellation >= 1 {
-            p.window(self.role, "引力干涉·护盾", Position{step:at.step+1,..at}, Time::ms(8000));
+            p.window(
+                self.role,
+                "引力干涉·护盾",
+                Position {
+                    step: at.step + 1,
+                    ..at
+                },
+                Time::ms(8000),
+            );
         }
         let c4 = self.constellation >= 4 && at.time >= self.c4;
         if c4 {

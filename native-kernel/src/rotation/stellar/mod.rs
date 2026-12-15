@@ -8,6 +8,29 @@ mod yae;
 use super::runtime::{app, grouped, Attack, Plan, Task};
 use crate::special::{ImpactKind, SpecialKind};
 use crate::timeline::{Engine, Event, EventKind, ManualReaction, Position, Time};
+use serde_json::{json, Value};
+
+pub(crate) fn neutral(c: &crate::input::Character) -> Value {
+    match &*c.name {
+        "Mitya" => {
+            json!({"Mitya":{"core_mode":2,"beacons":1,"crit_stacks":0,"on_field":false,"polestar":false,"field_hits":0}})
+        }
+        "Valeriy" => {
+            json!({"Valeriy":{"radiance":false,"directive":false,"momentum":0,"shield_overflow":0,
+                "c2_active":false,"c6_active":false,"on_field":false}})
+        }
+        "Sandrone" => {
+            json!({"Sandrone":{"stellar_base_active":false,"em_conversion_active":c.talent2(),"c1_team_stellar":false,"c6_elevate_active":false}})
+        }
+        "Odette" => {
+            json!({"Odette":{"radiance_mode":0,"marvelous_splendor_stacks":0,"snow_swan_dream":false,"solo_dance_double":false}})
+        }
+        "Qiqi" => json!({"Qiqi":{"stellar_conduct_state":false}}),
+        "Alyosha" => json!({"Alyosha":{"hunter_precision_stacks":0,"stellar_conduct_state":false}}),
+        "YaeMiko" => json!({"YaeMiko":{"stellar_conduct_state":false,"sakura_level":0}}),
+        _ => unreachable!("stellar role"),
+    }
+}
 
 const CONDUCT: &str = "reaction.stellarConduct";
 const SWIRL: &str = "direct.stellarSwirl";
@@ -87,12 +110,18 @@ impl State {
     }
     pub fn before(&mut self, p: &mut Plan<'_>, engine: &Engine<'_>, h: &mut Attack) {
         self.odette.before(p, h);
-        self.valeriy.before(p, engine, h);
+        self.valeriy.before(engine, h);
         self.support.prepare(p, engine.active, h);
-        match &*p.rotation.characters[h.data.role].name {
+        let c = &p.rotation.characters[h.data.role];
+        if matches!(
+            c.name.as_str(),
+            "YaeMiko" | "Mitya" | "Sandrone" | "Alyosha" | "Qiqi" | "Valeriy" | "Odette"
+        ) {
+            h.data.params = neutral(c);
+        }
+        match &*c.name {
             "YaeMiko" => self.yae.prepare(h),
-            "Mitya" => mitya::Mitya::prepare(h),
-            "Sandrone" => self.power.prepare(p, h),
+            "Sandrone" => self.power.prepare(h),
             _ => {}
         }
     }

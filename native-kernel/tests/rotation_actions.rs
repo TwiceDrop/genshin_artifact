@@ -27,6 +27,7 @@ fn scenario(names: [&str; 4], constellation: u8, actions: &[(usize, &str, u64)])
             skill2: 9,
             skill3: 9,
             params: json!({}),
+            resonated_elements: vec![],
         }),
         axis,
         freezable: vec![true],

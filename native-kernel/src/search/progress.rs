@@ -18,6 +18,10 @@ pub struct SearchControl<'a> {
 #[derive(Debug, Copy, Clone, Default, Serialize)]
 pub struct SearchProgress {
     pub candidates: usize,
+    /// Joint inventories may exceed the machine integer range. In that
+    /// case candidates is zero and only the completed work is counted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub candidate_space_known: Option<bool>,
     pub covered: usize,
     pub evaluated: usize,
     pub matched: usize,

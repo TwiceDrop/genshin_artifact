@@ -1,4 +1,4 @@
-use super::{Conversion,Formula, Prepared};
+use super::{Conversion, Formula, Prepared};
 use crate::{
     input::{Character, Config, Input, Skill},
     panel::{Panel, Stat::*},
@@ -18,17 +18,20 @@ const PRAYER: [f64; 15] = [
     5.000, 5.278,
 ];
 const SEED_PRAYER: [f64; 15] = [
-    2.778,2.986,3.194,3.472,3.680,3.889,4.166,4.444,4.722,5.000,5.277,5.555,5.902,6.250,6.597,
+    2.778, 2.986, 3.194, 3.472, 3.680, 3.889, 4.166, 4.444, 4.722, 5.000, 5.277, 5.555, 5.902,
+    6.250, 6.597,
 ];
 
-pub(super) fn conversion(c:&Character)->Result<Conversion>{
-    let cfg=config(c)?;
-    let seed_prayer=if cfg.flag("pale_hymn_active")?{
-        SEED_PRAYER[c.skill3]+if c.constellation>=2{5.}else{0.}
-    }else{0.};
-    Ok(Conversion::Lauma{
-        base:cfg.flag("talent1_active")?,
-        skill:c.talent2(),
+pub(super) fn conversion(c: &Character) -> Result<Conversion> {
+    let cfg = config(c)?;
+    let seed_prayer = if cfg.flag("pale_hymn_active")? {
+        SEED_PRAYER[c.skill3] + if c.constellation >= 2 { 5. } else { 0. }
+    } else {
+        0.
+    };
+    Ok(Conversion::Lauma {
+        base: cfg.flag("talent1_active")?,
+        skill: c.talent2(),
         seed_prayer,
     })
 }
@@ -68,9 +71,9 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
         if c.constellation >= 6 {
             p.add("Lauma.C6", ElevateMoonbloom, 0.25);
         }
-    } else if mode==1.&&c.talent1(){
-        p.add("Lauma.initial_moon",BloomFamilyCritRate,0.15);
-        p.add("Lauma.initial_moon",BloomFamilyCritDamage,1.);
+    } else if mode == 1. && c.talent1() {
+        p.add("Lauma.initial_moon", BloomFamilyCritRate, 0.15);
+        p.add("Lauma.initial_moon", BloomFamilyCritDamage, 1.);
     } else if mode != 0. && mode != 1. {
         return Err(Failure::unsupported(
             "character.params.Lauma.talent2_mode",

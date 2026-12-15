@@ -77,13 +77,15 @@ pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
 // A selected shared field owns its hit count, including zero. C2 is a
 // personal effect, gated by the core and the presence of either field.
 pub(crate) fn polestar<'a>(
-    c:&Character, p:&mut Panel, shared:Option<(&'a str,u8)>
-)->Result<Option<(&'a str,u8)>>{
-    let state=core(c)?;
-    let field=shared.or_else(||state.field.map(|n|("Mitya.polestar",n)));
-    if c.constellation>=2 && state.mode!=0 && field.is_some(){
-        p.add("Mitya.C2",ResMinusElectro,0.2);
-        p.add("Mitya.C2",ResMinusCryo,0.2);
+    c: &Character,
+    p: &mut Panel,
+    shared: Option<(&'a str, u8)>,
+) -> Result<Option<(&'a str, u8)>> {
+    let state = core(c)?;
+    let field = shared.or_else(|| state.field.map(|n| ("Mitya.polestar", n)));
+    if c.constellation >= 2 && state.mode != 0 && field.is_some() {
+        p.add("Mitya.C2", ResMinusElectro, 0.2);
+        p.add("Mitya.C2", ResMinusCryo, 0.2);
     }
     Ok(field)
 }

@@ -96,30 +96,22 @@ impl Hit {
         })
     }
 
-    pub fn evaluate_adjusted(self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
+    pub(crate) fn factors(self, p: &Panel, adj: Adjustment) -> Result<Breakdown> {
         let d = self.def;
         let mut scaling = d.atk * p[ATK] + d.em * p[ReactionMastery] + adj.scaling;
-        let (damage, detail) = if d.shield {
-            let shield = (scaling + d.fixed) * (1. + p[ShieldStrength]);
-            (
-                Damage {
-                    non_critical: 0.,
-                    critical: 0.,
-                    expectation: shield,
-                },
-                Breakdown {
-                    scaling,
-                    multiplier: 1.,
-                    final_multiplier: 1.,
-                    fixed: d.fixed,
-                    bonus: p[ShieldStrength],
-                    defense: 1.,
-                    resistance: 1.,
-                    amplification: 1.,
-                    critical_rate: 0.,
-                    critical_damage: 0.,
-                },
-            )
+        if d.shield {
+            Ok(Breakdown {
+                scaling,
+                multiplier: 1.,
+                final_multiplier: 1.,
+                fixed: d.fixed,
+                bonus: p[ShieldStrength],
+                defense: 1.,
+                resistance: 1.,
+                amplification: 1.,
+                critical_rate: 0.,
+                critical_damage: 0.,
+            })
         } else {
             let (element_bonus, res_down) = elements(d.element);
             let category = match d.category {
@@ -234,38 +226,48 @@ impl Hit {
             let rate = (rate + cr + adj.critical_rate).clamp(0., 1.);
             let cd = cd + cdmg + adj.critical_damage;
             let final_multiplier = 1. + adj.final_bonus;
-            let amount = (scaling * multiplier + fixed)
-                * (1. + bonus)
-                * amp
-                * defense
-                * res
-                * final_multiplier;
-            (
-                Damage {
-                    non_critical: amount,
-                    critical: amount * (1. + cd),
-                    expectation: amount * (1. + rate * cd),
-                },
-                Breakdown {
-                    scaling,
-                    multiplier,
-                    final_multiplier,
-                    fixed,
-                    bonus,
-                    defense,
-                    resistance: res,
-                    amplification: amp,
-                    critical_rate: rate,
-                    critical_damage: cd,
-                },
-            )
+            Ok(Breakdown {
+                scaling,
+                multiplier,
+                final_multiplier,
+                fixed,
+                bonus,
+                defense,
+                resistance: res,
+                amplification: amp,
+                critical_rate: rate,
+                critical_damage: cd,
+            })
+        }
+    }
+
+    pub fn evaluate_adjusted(self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
+        let detail = self.factors(p, adj)?;
+        let amount = (detail.scaling * detail.multiplier + detail.fixed)
+            * (1. + detail.bonus)
+            * detail.amplification
+            * detail.defense
+            * detail.resistance
+            * detail.final_multiplier;
+        let damage = if self.def.shield {
+            Damage {
+                non_critical: 0.,
+                critical: 0.,
+                expectation: amount,
+            }
+        } else {
+            Damage {
+                non_critical: amount,
+                critical: amount * (1. + detail.critical_damage),
+                expectation: amount * (1. + detail.critical_rate * detail.critical_damage),
+            }
         };
         for (key, x) in [
             ("expectation", damage.expectation),
             ("critical", damage.critical),
             ("non_critical", damage.non_critical),
         ] {
-            finite("hit", key, x).map_err(|e| e.at(d.name))?;
+            finite("hit", key, x).map_err(|e| e.at(self.def.name))?;
         }
         Ok((damage, detail))
     }
@@ -280,13 +282,31 @@ pub enum Bound {
 }
 
 impl Bound {
+    #[cfg(feature = "numeric")]
+    pub(crate) fn factors(&self, p: &Panel) -> Result<crate::numeric::Factors> {
+        match self {
+            Self::Specific(hit) => hit.factors(p),
+            Self::Catalog(hit) => hit.factors(p),
+        }
+    }
     pub fn bind(input: &Input, skill: &crate::input::Skill, branch: &str) -> Result<Self> {
+        Self::bind_with_infusion(input, skill, branch, None)
+    }
+
+    pub fn bind_with_infusion(
+        input: &Input,
+        skill: &crate::input::Skill,
+        branch: &str,
+        infusion: Option<Element>,
+    ) -> Result<Self> {
         if crate::branches::supports(&input.character.name) {
             return Ok(Self::Specific(crate::branches::prepare(
-                input, skill, branch,
+                input, skill, branch, infusion,
             )?));
         }
-        Ok(Self::Catalog(crate::skills::prepare(input, skill, branch)?))
+        Ok(Self::Catalog(crate::skills::prepare(
+            input, skill, branch, infusion,
+        )?))
     }
 
     pub fn calculate(&self, p: &Panel) -> Result<Damage> {

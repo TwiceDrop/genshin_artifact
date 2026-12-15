@@ -326,11 +326,12 @@ impl Skirk {
         let seven = s.state["sevenPhase"] == true;
         let burst = p.covered("skirkC2", s.at);
         s.params = super::neutral("Skirk");
-        s.params["Skirk"]["c2_atk_bonus"] = json!(c.constellation>=2&&burst);
+        s.params["Skirk"]["c2_atk_bonus"] = json!(c.constellation >= 2 && burst);
         let stacks = s.state["cunning"].as_f64().unwrap_or(50.0).floor() as usize;
-        s.config = json!({"Skirk":{"cunning_stacks":stacks,"seven_phase_mode":false,"void_rift_count":0}});
+        s.config =
+            json!({"Skirk":{"cunning_stacks":stacks,"seven_phase_mode":false,"void_rift_count":0}});
         if s.category == "plunge" && seven {
-            s.state["skill1"] = json!(p.rotation.team_skill2(s.role,&p.encounter.actors));
+            s.state["skill1"] = json!(p.rotation.team_skill2(s.role, &p.encounter.actors));
         }
         if s.category == "normal" && s.state["c6"] != true {
             let bonus = seven && burst && self.used < 10;

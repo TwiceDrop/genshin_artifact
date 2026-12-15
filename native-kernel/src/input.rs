@@ -35,6 +35,8 @@ pub struct Character {
     pub skill2: usize,
     pub skill3: usize,
     pub params: Value,
+    #[serde(default)]
+    pub resonated_elements: Vec<Element>,
 }
 
 impl Character {
@@ -135,6 +137,12 @@ impl Input {
     pub fn validate(&self) -> Result<()> {
         let c = &self.character;
         let w = &self.weapon;
+        if c.resonated_elements.contains(&Element::Physical) {
+            return Err(Failure::unsupported(
+                "character.resonated_elements",
+                "Physical",
+            ));
+        }
         for (field, n, allowed) in [
             ("character.level", c.level as usize, 1..=100),
             ("character.constellation", c.constellation as usize, 0..=6),

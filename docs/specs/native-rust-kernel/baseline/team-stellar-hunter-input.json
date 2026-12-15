@@ -1,0 +1,733 @@
+{
+  "operation": "team",
+  "team": {
+    "rotation": {
+      "axis": {
+        "format": "mona-action-axis",
+        "formatVersion": 1,
+        "rulesVersion": "mona-team-engine/10",
+        "id": "sandrone-odette-actions",
+        "title": "桑多涅／奥黛塔四人动作轴",
+        "endHit": "include",
+        "initialActiveSlot": "member1",
+        "members": [
+          {
+            "slot": "member1",
+            "character": "Sandrone"
+          },
+          {
+            "slot": "member2",
+            "character": "Alyosha"
+          },
+          {
+            "slot": "member3",
+            "character": "Qiqi"
+          },
+          {
+            "slot": "member4",
+            "character": "Odette"
+          }
+        ],
+        "timeline": [
+          {
+            "kind": "action",
+            "actor": "member2",
+            "action": "skill",
+            "timeMs": 0,
+            "id": "action-1"
+          },
+          {
+            "kind": "action",
+            "actor": "member2",
+            "action": "burst",
+            "timeMs": 600,
+            "id": "action-2"
+          },
+          {
+            "kind": "action",
+            "actor": "member4",
+            "action": "skill",
+            "timeMs": 2100,
+            "id": "action-3"
+          },
+          {
+            "kind": "action",
+            "actor": "member4",
+            "action": "skill",
+            "timeMs": 2800,
+            "id": "action-4"
+          },
+          {
+            "kind": "action",
+            "actor": "member3",
+            "action": "skill",
+            "timeMs": 3900,
+            "id": "action-5"
+          },
+          {
+            "kind": "action",
+            "actor": "member3",
+            "action": "burst",
+            "timeMs": 4600,
+            "id": "action-6"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "charged",
+            "timeMs": 6600,
+            "id": "action-7"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "skill",
+            "timeMs": 10500,
+            "id": "action-8"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "burst",
+            "timeMs": 11200,
+            "id": "action-9"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "charged",
+            "timeMs": 14000,
+            "id": "action-10"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "skill",
+            "timeMs": 18000,
+            "id": "action-11"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "charged",
+            "timeMs": 18700,
+            "id": "action-12"
+          },
+          {
+            "kind": "action",
+            "actor": "member1",
+            "action": "skill",
+            "timeMs": 22600,
+            "id": "action-13"
+          }
+        ]
+      },
+      "characters": [
+        {
+          "name": "Sandrone",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "Alyosha",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "Qiqi",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "Odette",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        }
+      ],
+      "freezable": [
+        true
+      ],
+      "blizzard_strayer": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "selections": []
+    },
+    "profiles": [
+      {
+        "character": {
+          "name": "Sandrone",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "WasterGreatsword",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 1,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 2,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 3,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 4,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 5,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "Alyosha",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "BeginnersProtector",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 101,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 102,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 103,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 104,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 105,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "Qiqi",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "DullBlade",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 201,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 202,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 203,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 204,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 205,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "Odette",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "DullBlade",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 301,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 302,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 303,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 304,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 305,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      }
+    ]
+  }
+}

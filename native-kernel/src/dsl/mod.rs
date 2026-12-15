@@ -152,8 +152,30 @@ pub struct Plan {
     states: Vec<Loadout>,
     hits: Vec<(usize, Bound)>,
     nodes: Vec<Node>,
-    printed: Vec<Id>,
+    printed: Vec<Output>,
     target: Option<Id>,
+}
+
+// A print statement can label numeric results or inspect a whole damage
+// branch. Only scalar node IDs are needed by the ranking loop.
+enum Output {
+    Number(Id),
+    Boolean(Id),
+    Text(String),
+    Hit([Id; 3]),
+}
+
+impl Output {
+    fn resolve(&self, values: &[f64]) -> Value {
+        match self {
+            Self::Number(i) => json!(values[*i]),
+            Self::Boolean(i) => json!(values[*i] != 0.),
+            Self::Text(s) => Value::String(s.clone()),
+            Self::Hit([e, c, n]) => {
+                json!({"expectation":values[*e],"critical":values[*c],"non_critical":values[*n]})
+            }
+        }
+    }
 }
 
 /// Mutable buffers belong to one evaluation thread, never to the shared plan.
@@ -214,7 +236,7 @@ impl Plan {
         let direct = self.direct(&scratch.panels)?;
         self.graph(&mut scratch)?;
         self.compare(&direct, &scratch.values)?;
-        let printed: Vec<_> = self.printed.iter().map(|&i| direct[i]).collect();
+        let printed: Vec<_> = self.printed.iter().map(|v| v.resolve(&direct)).collect();
         Ok(json!({"result":self.target.map(|i|direct[i]),"output":printed}))
     }
 

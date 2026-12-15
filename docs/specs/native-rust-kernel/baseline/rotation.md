@@ -30,7 +30,7 @@
 
 运行 `cargo +stable test --manifest-path native-kernel/Cargo.toml --test rotation_lunar`。两条 20.5 秒轴直接从[兹白示例](../../../../examples/team-dps/zibai-lunar-crystallize.json)和命座 1、0、0、6 开始编译。只有第二轮第四段普攻的时间不同。原生结果各有 69 次角色命中，按来源、角色、时刻、根动作、伤害类型和元素逐一对照。五次飞踏前后浮光依次为 100→30、90→20、100→30、100→30、100→30。末轮谐奏从 0 段变为 3 段，详见[两条参考轴](team.md)。
 
-另有零命替代时间、浮光不足、轴尾排除、莉奈娅六命与零命交替回放。该组只核对事件与资源，原生整队伤害还需上层结算。
+另有零命替代时间、浮光不足、轴尾排除、莉奈娅六命与零命交替回放。该组只核对事件与资源，原生整队结算见[四人队伍逐段计分](team-score.md)。
 
 `node beta-tools/native-rotation/reference.mjs` 在旧入口读取八份其他示例，每份用零命和六命合成配置各运行一次。带 `--write` 将原始观察值保存到 [rotation-events.json](rotation-events.json)。`rotation_examples` 逐段检查时间、来源、技能索引、元素、特殊伤害类型和标称附着量，另查治疗、扣血与轴尾。`rotation_actions` 覆盖 24 人的 262 个动作在零命、六命下共 524 次独立入口调用。无资源时合法但不能释放的动作也允许只留下命令记录。另有珐露珊的飞行时间、砂糖吸收顺序、两位冰旅行者的附魔与协同、米提亚双目标返还的独立断言。
 

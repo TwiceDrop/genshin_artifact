@@ -1,20 +1,25 @@
 mod furina;
 mod mona;
 mod skirk;
+pub(super) mod tearsong;
 
 use super::runtime::{app, grouped, Attack, Plan, Task};
 use crate::timeline::{Element, Engine, Event, Position, Time};
 use serde_json::json;
 
-pub(crate) fn neutral(name:&str)->serde_json::Value {
+pub(crate) fn neutral(name: &str) -> serde_json::Value {
     match name {
-        "Furina"=>json!({"Furina":{"q_enable":false,"q_fanfare":0,"c2_overflow":0}}),
-        "Escoffier"=>json!({"Escoffier":{"hydro_cryo_count":0,"after_burst":false}}),
-        "Skirk"=>json!({"Skirk":{"death_crossing_stacks":0,"team_has_hydro_cryo":false,"c2_atk_bonus":false}}),
-        "Vodyanitsa"=>json!({"Vodyanitsa":{"e_active":false,"song_active":false,"ordinary_mode":true,
-                    "c1_active":false,"c2_active":false,"c4_stacks":0,"on_field":true}}),
-        "Mona"=>json!("NoConfig"),
-        _=>unreachable!("freeze role"),
+        "Furina" => json!({"Furina":{"q_enable":false,"q_fanfare":0,"c2_overflow":0}}),
+        "Escoffier" => json!({"Escoffier":{"hydro_cryo_count":0,"after_burst":false}}),
+        "Skirk" => {
+            json!({"Skirk":{"death_crossing_stacks":0,"team_has_hydro_cryo":false,"c2_atk_bonus":false}})
+        }
+        "Vodyanitsa" => {
+            json!({"Vodyanitsa":{"e_active":false,"song_active":false,"ordinary_mode":true,
+                    "c1_active":false,"c2_active":false,"c4_stacks":0,"on_field":true}})
+        }
+        "Mona" => json!("NoConfig"),
+        _ => unreachable!("freeze role"),
     }
 }
 
@@ -180,7 +185,6 @@ pub(super) struct State {
     parfait_ready: Time,
     parfait_left: usize,
     platter: usize,
-    song: [usize; 2],
 }
 
 impl State {
@@ -227,9 +231,6 @@ impl State {
                             16000
                         }));
                 }
-                if c.talent2() {
-                    self.song = [25, 10];
-                }
             }
             _ => {}
         }
@@ -264,7 +265,7 @@ impl State {
             }
             "Vodyanitsa" => {
                 h.data.params = neutral("Vodyanitsa");
-                h.data.params["Vodyanitsa"]["on_field"]=json!(engine.active==h.data.role);
+                h.data.params["Vodyanitsa"]["on_field"] = json!(engine.active == h.data.role);
                 h.data.config = json!({"Vodyanitsa":{"low_hp_heal":false}});
             }
             _ => {}
@@ -279,16 +280,6 @@ impl State {
             let used = self.platter.min(h.targets.len());
             self.platter -= used;
             s.state["escoTargets"] = json!(used);
-        }
-        let swirl = s.model.as_deref() == Some("direct.stellarSwirl");
-        if (matches!(s.element, Element::Hydro | Element::Cryo) || swirl)
-            && p.covered("vodyFlat", s.at)
-            && engine.special.state().wandering_active == swirl
-        {
-            let counter = &mut self.song[usize::from(engine.active != s.role)];
-            let spent = (*counter).min(h.targets.len());
-            *counter -= spent;
-            s.state["vodyTargets"] = json!(spent);
         }
         true
     }
