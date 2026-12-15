@@ -5,6 +5,7 @@
     const resume = JSON.parse(sessionStorage.getItem('kuutarPageProbe'))
     const ready = resume?.ready ?? Math.round(performance.timeOrigin + performance.now())
     const calls = new Set(resume?.calls), wasm = resume?.wasm ?? [], checkpoints = resume?.checkpoints ?? []
+    let axisExport
     const fail = reason => {
         if (window.nativeProbe) return
         window.nativeProbe = {
@@ -51,6 +52,11 @@
         cap.nativePromise = (plugin, method, args) => {
             check(plugin !== 'CapacitorHttp', 'unexpected native network request')
             if (plugin === 'MonaLocal') {
+                // Stop at the save boundary. Never open the host file picker.
+                if (method === 'saveFile') {
+                    axisExport = args
+                    return Promise.resolve({})
+                }
                 if (method === 'readCloudVault') return Promise.resolve({text:'{}'})
                 if (method === 'readVault') return Promise.resolve({text:'{"accounts":[]}'})
                 if (method === 'calculationSession') return Promise.resolve({id:'synthetic-session'})
@@ -88,6 +94,67 @@
     }
     const press = (text, last) => click('button,[role="button"],[role="radio"],a,label,span',text,last)
 
+    function upload(input, data, filename) {
+        const transfer = new DataTransfer()
+        transfer.items.add(new File([JSON.stringify(data)], filename, {type:'application/json'}))
+        input.files = transfer.files
+        input.dispatchEvent(new Event('change', {bubbles:true}))
+    }
+    async function importAxis() {
+        const axis = await (await fetch('/synthetic.mona-axis.json')).json()
+        location.hash = '/team-optimization'
+        await wait('axis import', () => find('[data-axis-import]:enabled').length)
+        const input = document.querySelector('.team-configurations input[type="file"]')
+        upload(input, axis, 'synthetic.mona-axis.json')
+        // This button appears only after the real account library write resolves.
+        await wait('active team', () => find('.team-configurations .actions button')
+            .some(el => el.innerText.trim() === '计算当前配装' && !el.disabled))
+        checkpoints.push('axis_import')
+    }
+    async function checkAxis() {
+        const expected = await (await fetch('/synthetic.mona-axis.json')).json()
+        location.hash = '/team-optimization'
+        await wait('restored team', () => find('.team-configurations .actions button').length)
+        await click('[data-tour="team.manage-btn"]')
+        const title = await wait('saved axis', () => find('#team-axis-name')[0])
+        check(title.value === expected.title, 'wrong restored axis')
+
+        // Capture the actual download Blob on desktop, or the exact text
+        // passed to MonaLocal.saveFile on Android. Nothing leaves the test.
+        const create = URL.createObjectURL
+        const blobs = new Map()
+        URL.createObjectURL = blob => {
+            const url = create.call(URL, blob)
+            blobs.set(url, blob)
+            return url
+        }
+        function capture(event) {
+            const link = event.target.closest('a[download]')
+            if (!link) return
+            event.preventDefault()
+            const blob = blobs.get(link.href)
+            axisExport = {filename:link.download, mimeType:blob.type, text:blob.text()}
+        }
+        document.addEventListener('click', capture, true)
+        try {
+            await click('.editor-actions button', '导出')
+            const output = await wait('exported axis', () => axisExport)
+            check(output.filename === expected.id + '.mona-axis.json' && output.mimeType === 'application/json', 'wrong axis file')
+            check(JSON.stringify(JSON.parse(await output.text)) === JSON.stringify(expected), 'axis changed after save and export')
+        } finally {
+            document.removeEventListener('click', capture, true)
+            URL.createObjectURL = create
+        }
+        checkpoints.push('axis_export')
+        await click('.editor-actions button', '用于计算')
+        await click('.team-configurations .actions button', '计算当前配装')
+        await wait('calculated team detail', () => find('.dps-events').length)
+        const damage = Number(find('.metric-total strong')[0].innerText.replaceAll(',', ''))
+        check(damage === 382136.84, 'unexpected team damage ' + damage)
+        checkpoints.push('team_result')
+        return {actions:expected.timeline.length, selections:expected.selections, damage}
+    }
+
     async function importAndSave() {
         location.hash = '/calculate'
         for (const text of ['关闭统计','以离线模式继续','先自己逛逛']) await press(text)
@@ -104,10 +171,7 @@
             await click('[data-slot="dropdown-menu-item"]', '导入')
         }
         const file = await wait('GOOD input', () => document.querySelector('[role="dialog"] input[type="file"]'))
-        const transfer = new DataTransfer()
-        transfer.items.add(new File([JSON.stringify(inventory)], 'GOOD.json', {type:'application/json'}))
-        file.files = transfer.files
-        file.dispatchEvent(new Event('change', {bubbles:true}))
+        upload(file, inventory, 'GOOD.json')
         await click('[role="dialog"] button', '确定')
         const uid = await wait('synthetic uid', () => find('[role="dialog"] input').filter(el => el.type !== 'file').at(-1))
         uid.value = '100000001'
@@ -117,6 +181,7 @@
         // total independently of the active filter and virtualized rows.
         await wait('six imported pieces', () => /共\s*6\s*件/.test(find('.art-count')[0]?.innerText) && find('button.art-card').length)
         checkpoints.push('GOOD')
+        await importAxis()
         location.hash = '/calculate'
 
         // Observe the real IndexedDB commit, then start a new document at
@@ -164,13 +229,14 @@
         const score = await wait('dynamic score value', () =>
             find('.artifact-grade-summary strong').map(el => el.textContent.trim()).find(value => /\d/.test(value)))
         checkpoints.push('dynamic_score')
+        const team = await checkAxis()
         await delay(180)
         check(typeof WebAssembly === 'undefined' && !wasm.length, 'WASM became available')
-        for (const operation of ['search','build_previews','dynamic_score']) {
+        for (const operation of ['search','build_previews','dynamic_score','team_result']) {
             check(calls.has(operation), 'missing native operation ' + operation)
         }
         window.nativeProbe ||= {
-            ok:true,ready_epoch_ms:ready,checkpoints,calls:[...calls].sort(),wasm,
+            ok:true,ready_epoch_ms:ready,checkpoints,calls:[...calls].sort(),wasm,team,
             elapsed_page_ms:Math.round(performance.timeOrigin + performance.now() - ready),stats,score,width:innerWidth,
         }
     }

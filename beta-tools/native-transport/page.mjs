@@ -12,7 +12,7 @@ const copy = (from, to) => cpSync(from, to, {
     recursive: true,
     filter: path => !path.endsWith('.wasm') && !lstatSync(path).isSymbolicLink(),
 })
-if (!existsSync(source)) copy(join(cache, '../kuutar-page/dist'), source)
+if (!existsSync(source)) copy(join(cache, '../kuutar-final/dist'), source)
 assert(existsSync(join(source, 'index.html')))
 copy(source, site)
 assert(!readdirSync(site, {recursive: true}).some(name => name.endsWith('.wasm')))
@@ -23,5 +23,8 @@ const html = readFileSync(join(source, 'index.html'), 'utf8')
 assert(html.includes('<head>'))
 writeFileSync(join(site, 'index.html'), html.replace('<head>', '<head>' + markup))
 copyFileSync(new URL('./page-check.js', import.meta.url), join(site, 'page-check.js'))
+const axis = JSON.parse(readFileSync(new URL('../../examples/team-dps/zibai-lunar-crystallize.json', import.meta.url)))
+axis.selections = [{action:'columbina-e', part:'skill.cycle', reactions:['Vaporize']}]
+writeFileSync(join(site, 'synthetic.mona-axis.json'), JSON.stringify(axis))
 copyFileSync(new URL('../../src/algorithms/artifact-score/vendor/LICENSE.miao', import.meta.url), join(site, 'LICENSE.miao'))
 console.log('Prepared isolated page in ' + site)
