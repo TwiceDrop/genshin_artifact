@@ -7,8 +7,8 @@ import { api } from '../runtime.mjs'
 import { createSkillMultiplierPreview } from '../../beta-data/team-engine/multiplier-preview.mjs'
 import { previewRequest } from '../../src/pages/TeamOptimizationPage/native-preview.mjs'
 
-const binary = process.env.MONA_NATIVE_BIN
-assert.ok(binary, 'set MONA_NATIVE_BIN to the local native CLI executable')
+const binary = process.env.KUUTAR_NATIVE_BIN
+assert.ok(binary, 'set KUUTAR_NATIVE_BIN to the local native CLI executable')
 const read = name => JSON.parse(readFileSync(new URL(
     '../../docs/specs/native-rust-kernel/baseline/team-' + name + '.json', import.meta.url,
 )))

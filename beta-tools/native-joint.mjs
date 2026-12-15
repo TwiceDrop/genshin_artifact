@@ -76,7 +76,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (process.argv[2] === '--request') {
         process.stdout.write(JSON.stringify(syntheticBatch(process.argv[3], Number(process.argv[4]))));
     } else {
-        assert.ok(process.argv[2], 'Usage: node beta-tools/native-joint.mjs <mona-native executable>');
+        assert.ok(process.argv[2], 'Usage: node beta-tools/native-joint.mjs <kuutar_core executable>');
         audit(process.argv[2]);
     }
 }

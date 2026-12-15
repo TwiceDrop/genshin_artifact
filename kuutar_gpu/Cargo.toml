@@ -1,0 +1,21 @@
+[package]
+name = "kuutar_gpu"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kuutar_core = { path = "../kuutar_core", features = ["numeric"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[target.'cfg(windows)'.dependencies]
+bytemuck = "1"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }

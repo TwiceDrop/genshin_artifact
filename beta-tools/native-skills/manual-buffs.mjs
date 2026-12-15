@@ -7,7 +7,7 @@ import {PREVIEW_BUFFS} from '../../beta-data/preview-7201-buffs.mjs'
 import {nativeBatch} from '../native-stream.mjs'
 import {mkdirSync,writeFileSync} from 'node:fs'
 const [exe,...filter]=process.argv.slice(2)
-if (!exe) throw Error('Expected path to mona-native')
+if (!exe) throw Error('Expected path to kuutar_core')
 const manual=Object.keys(buffs).filter(k=>!EXTENSION_BUFF_REGISTRY.has(k.replace(/^LumineCryo/,'AetherCryo'))&&!PREVIEW_BUFFS[k])
 const root=new URL('../../.cache/test/native-skills/',import.meta.url)
 mkdirSync(root,{recursive:true})

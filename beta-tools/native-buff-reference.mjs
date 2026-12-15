@@ -8,8 +8,8 @@ import {BUFF_RULE_SCHEMA} from '../beta-data/buff-rule-schema.mjs'
 import {previewBuffValues,PREVIEW_BUFFS} from '../beta-data/preview-7201-buffs.mjs'
 
 const executable = process.argv[2]
-if (!executable) throw Error('Expected path to mona-native')
-const {input:sample} = JSON.parse(readFileSync(new URL('../native-kernel/examples/citlali.json',import.meta.url)))
+if (!executable) throw Error('Expected path to kuutar_core')
+const {input:sample} = JSON.parse(readFileSync(new URL('../kuutar_core/examples/citlali.json',import.meta.url)))
 const cases = []
 const unexpected = []
 const aliases = {CriticalBase:'CriticalRate',CriticalDamageBase:'CriticalDamage',EnhanceSwirlBase:'EnhanceSwirl'}

@@ -26,17 +26,17 @@ Windows x64，Intel Family 6 Model 198，20 个逻辑处理器，Rust stable 1.9
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-search'
-cargo +stable test --offline --locked --manifest-path native-kernel/Cargo.toml --release --test search --test search_timing -- --include-ignored --nocapture --test-threads=1
-node beta-tools/native-search.mjs "$env:CARGO_TARGET_DIR/release/mona-native.exe"
+cargo +stable test --offline --locked --manifest-path kuutar_core/Cargo.toml --release --test search --test search_timing -- --include-ignored --nocapture --test-threads=1
+node beta-tools/native-search.mjs "$env:CARGO_TARGET_DIR/release/kuutar_core.exe"
 ```
 
-[搜索测试](../../../../native-kernel/tests/search.rs) 中 10 项通过，覆盖单次伤害逐套对照、装备换序、精通门槛、全部七项区间、同分、条件反转、收益、仓库排除、取消与限时。另用调试构建复核 `single` 5 项、`equipment` 4 项，未在此轮重跑两项外部参考矩阵。[独立核对脚本](../../../../beta-tools/native-search.mjs) 读取组合内核公开单次接口，逐套比较原生结果。普通、单个命名状态、同一状态三次和三个同值状态四种目标合计 4,096 个分数，最大绝对差 7.28 × 10⁻¹²。前 100 套编号集合一致。最佳编号 `[2,6,12,14,18]`，原生得分 16947.26133009655。
+[搜索测试](../../../../kuutar_core/tests/search.rs) 中 10 项通过，覆盖单次伤害逐套对照、装备换序、精通门槛、全部七项区间、同分、条件反转、收益、仓库排除、取消与限时。另用调试构建复核 `single` 5 项、`equipment` 4 项，未在此轮重跑两项外部参考矩阵。[独立核对脚本](../../../../beta-tools/native-search.mjs) 读取组合内核公开单次接口，逐套比较原生结果。普通、单个命名状态、同一状态三次和三个同值状态四种目标合计 4,096 个分数，最大绝对差 7.28 × 10⁻¹²。前 100 套编号集合一致。最佳编号 `[2,6,12,14,18]`，原生得分 16947.26133009655。
 
 与留档的组合内核相比，第 60 至 62、96 至 97 名内有次序变化。原始公开接口对同一份 `[4,8,12,14,17]` 反复求值会得到 14085.169929570022 或 14085.169929570025。原生穷举、单线程和四线程按同一目标复算，前百编号次序与分数完全相同。比较器没有引入近似相等规则。
 
 ### 计时
 
-[本机计时](../../../../native-kernel/tests/search_timing.rs) 在同一进程中运行。每个格子依次列出准备、批量计算和复算构建返回值所用微秒，排除外层 JSON 解码、传输和打印。`verify` 关闭，每次返回的 100 套仍全部复算。首个普通穷举请求含初始化，耗时 3342 / 343 / 89 微秒。下表取各自随后 11 次中位数，供本机复测参考。
+[本机计时](../../../../kuutar_core/tests/search_timing.rs) 在同一进程中运行。每个格子依次列出准备、批量计算和复算构建返回值所用微秒，排除外层 JSON 解码、传输和打印。`verify` 关闭，每次返回的 100 套仍全部复算。首个普通穷举请求含初始化，耗时 3342 / 343 / 89 微秒。下表取各自随后 11 次中位数，供本机复测参考。
 
 | 目标 | 穷举单线程 | 优化单线程 | 优化四线程 |
 | --- | --- | --- | --- |

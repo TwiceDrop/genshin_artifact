@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {api} from './runtime.mjs';
 
 const executable = process.argv[2];
-assert.ok(executable, 'Usage: node beta-tools/native-search.mjs <mona-native executable>');
+assert.ok(executable, 'Usage: node beta-tools/native-search.mjs <kuutar_core executable>');
 const baseline = JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/search.json', import.meta.url), 'utf8'));
 const {input: original, inventory, skill, targets, top} = baseline;
 const {constraint, ...base} = original;

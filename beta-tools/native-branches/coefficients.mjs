@@ -8,7 +8,7 @@ import {fixture} from '../interface-audit-7108.mjs'
 import {effect} from '../../beta-data/team-engine/rule-utils.mjs'
 import {LUMINE_CHARGED_SECOND} from '../../beta-data/traveler-model.mjs'
 
-const url = new URL('../../native-kernel/src/branches/tables.rs', import.meta.url)
+const url = new URL('../../kuutar_core/src/branches/tables.rs', import.meta.url)
 const sum = values => Object.values(values).reduce((a, b) => a + b, 0)
 const asRust = n => {
     assert.ok(Number.isFinite(n))

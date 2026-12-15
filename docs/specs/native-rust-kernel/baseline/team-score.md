@@ -2,14 +2,14 @@
 
 ## 输入和复核
 
-[月结晶示例](team-lunar-input.json)可直接交给 `mona-native`。`operation` 取 `team`，`team.rotation` 为[角色动作轴](rotation.md)，`team.profiles` 按队伍顺序传入四份角色、武器、圣遗物和敌人配置。两处的角色、等级、突破、命座和天赋必须一致。手填 `buffs` 留空，队伍自行判定增益。已有旧轴仍走原生产入口。
+[月结晶示例](team-lunar-input.json)可直接交给 `kuutar_core`。`operation` 取 `team`，`team.rotation` 为[角色动作轴](rotation.md)，`team.profiles` 按队伍顺序传入四份角色、武器、圣遗物和敌人配置。两处的角色、等级、突破、命座和天赋必须一致。手填 `buffs` 留空，队伍自行判定增益。已有旧轴仍走原生产入口。
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-team'
 Get-Content -Raw -Encoding utf8 docs/specs/native-rust-kernel/baseline/team-lunar-input.json |
-  cargo +stable run --quiet --locked --manifest-path native-kernel/Cargo.toml --bin mona-native
+  cargo +stable run --quiet --locked --manifest-path kuutar_core/Cargo.toml --bin kuutar_core
 node --no-warnings beta-tools/native-team-baseline/score.mjs
-cargo +stable test --locked --manifest-path native-kernel/Cargo.toml --test team_actions --test team_lunar --test team_freeze --test team_stellar --test team_interface
+cargo +stable test --locked --manifest-path kuutar_core/Cargo.toml --test team_actions --test team_lunar --test team_freeze --test team_stellar --test team_interface
 ```
 
 `score.mjs` 在旧公开入口运行合成轴，逐项比对当前存档。带 `--write` 才更新参考文件。Rust 执行时只读请求，测试从参考文件读取预期。所有轴均用角色等级 90、各自对应的白板武器、无套装、花生命 4780、羽攻击 311、沙杯冠各 46.6% 攻击和等级 100 的单个可冻结目标。初始满能，无循环充能判定，无敌方来伤。时序使用既有角色包的帧数和事件条件，未进行游戏实测。
@@ -44,8 +44,8 @@ Windows 和 Android 的新轴初始使用 CPU。仅显示主机枚举出的可�
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-team'
-cargo +stable build --locked --manifest-path native-kernel/Cargo.toml --bin mona-native
-$env:MONA_NATIVE_BIN = Join-Path $env:CARGO_TARGET_DIR 'debug/mona-native.exe'
+cargo +stable build --locked --manifest-path kuutar_core/Cargo.toml --bin kuutar_core
+$env:KUUTAR_NATIVE_BIN = Join-Path $env:CARGO_TARGET_DIR 'debug/kuutar_core.exe'
 node --test tests/native-axis.test.mjs tests/native-axis-page.test.mjs
 node --no-warnings beta-tools/native-team-baseline/preview.mjs
 ```

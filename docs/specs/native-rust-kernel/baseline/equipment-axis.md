@@ -34,8 +34,8 @@
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-joint'
-cargo +stable test --locked --offline --release --manifest-path native-kernel/Cargo.toml --features numeric --lib equipment::axis::
-cargo +stable test --locked --offline --release --manifest-path native-kernel/Cargo.toml --features numeric --test joint_equipment --test joint_probability --test joint
-node --no-warnings beta-tools/native-baseline/equipment-weapons.mjs .cache/test/native-joint/release/mona-native.exe
-node --no-warnings beta-tools/native-baseline/equipment-axis.mjs .cache/test/native-joint/release/mona-native.exe
+cargo +stable test --locked --offline --release --manifest-path kuutar_core/Cargo.toml --features numeric --lib equipment::axis::
+cargo +stable test --locked --offline --release --manifest-path kuutar_core/Cargo.toml --features numeric --test joint_equipment --test joint_probability --test joint
+node --no-warnings beta-tools/native-baseline/equipment-weapons.mjs .cache/test/native-joint/release/kuutar_core.exe
+node --no-warnings beta-tools/native-baseline/equipment-axis.mjs .cache/test/native-joint/release/kuutar_core.exe
 ```

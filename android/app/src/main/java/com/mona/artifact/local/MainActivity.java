@@ -5,6 +5,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(MonaLocalPlugin.class);
+        if (BuildConfig.KUUTAR_NATIVE) registerPlugin(KuutarCorePlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

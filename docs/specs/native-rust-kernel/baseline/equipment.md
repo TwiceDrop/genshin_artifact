@@ -4,7 +4,7 @@
 
 ## 已核对的范围
 
-[面板与命中样例](../../../../beta-tools/native-baseline/equipment-reference.mjs) 为每个目录名生成下表各行请求，调用现有组合内核的公开入口。[Rust 测试](../../../../native-kernel/tests/equipment.rs) 用同一输入调用 `execute_json`。按 17 个面板字段逐项比较，并分别核对普攻、重击、下落、战技、爆发的非暴击、暴击与期望。数值容差为 `1e-8 × max(1, |参考值|)`。装备元数据 `weapon_effects` 和 `weapon_precision` 不参与面板求和。
+[面板与命中样例](../../../../beta-tools/native-baseline/equipment-reference.mjs) 为每个目录名生成下表各行请求，调用现有组合内核的公开入口。[Rust 测试](../../../../kuutar_core/tests/equipment.rs) 用同一输入调用 `execute_json`。按 17 个面板字段逐项比较，并分别核对普攻、重击、下落、战技、爆发的非暴击、暴击与期望。数值容差为 `1e-8 × max(1, |参考值|)`。装备元数据 `weapon_effects` 和 `weapon_precision` 不参与面板求和。
 
 | 目录 | 角色 | 索引 | 面板 | 命中 | 结果 |
 | --- | --- | --- | ---: | ---: | --- |
@@ -21,7 +21,7 @@
 
 ## 输入与历史差异
 
-- `artifact_config` 未提供或为 `null` 时按原生默认，来歆余响的覆盖率为 0.5053。显式传入对象（含 `{}`）则按[静态字段](../../../../native-kernel/src/equipment/fields.rs)补齐缺项，包括水仙之梦三层、穹境与纺月满辉，以及另一档余响覆盖率。显式零值保留。冰风迷途四件的额外暴击在命中时加入，幻灭的额外暴击计入实际展示面板。
+- `artifact_config` 未提供或为 `null` 时按原生默认，来歆余响的覆盖率为 0.5053。显式传入对象（含 `{}`）则按[静态字段](../../../../kuutar_core/src/equipment/fields.rs)补齐缺项，包括水仙之梦三层、穹境与纺月满辉，以及另一档余响覆盖率。显式零值保留。冰风迷途四件的额外暴击在命中时加入，幻灭的额外暴击计入实际展示面板。
 - 部分装备说明与发布内核不同。下表保留本次公开入口实测行为，交给后续核实。未据此改动旧计算或存档。
 
 | 项目 | 对照结论 |
@@ -58,5 +58,5 @@
 node beta-tools/native-baseline/equipment-fields.mjs
 node beta-tools/native-baseline/equipment-reference.mjs
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-equipment'
-cargo +stable test --offline --manifest-path native-kernel/Cargo.toml --test equipment -- --include-ignored
+cargo +stable test --offline --manifest-path kuutar_core/Cargo.toml --test equipment -- --include-ignored
 ```

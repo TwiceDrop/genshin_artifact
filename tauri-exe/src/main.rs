@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod native;
+
 use std::{
     error::Error,
     fs::{self, OpenOptions},
@@ -146,7 +148,7 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 fn main() {
-    let result = tauri::Builder::default()
+    let result = native::register(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();

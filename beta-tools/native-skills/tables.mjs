@@ -6,7 +6,7 @@ import {api,data} from '../runtime.mjs'
 import {fixture,chars} from '../interface-audit-7108.mjs'
 
 const handcrafted = new Set(["Ifa","YumemizukiMizuki","Lauma","Sandrone","Odette","AetherCryo","LumineCryo","YaeMiko","Qiqi","Mitya","Vesna","Anastasya","Danica","Alyosha","Valeriy"])
-const out = new URL('../../native-kernel/src/skills/tables.json',import.meta.url)
+const out = new URL('../../kuutar_core/src/skills/tables.json',import.meta.url)
 const update = new Set(process.argv.slice(2))
 const catalog = update.size && existsSync(out) ? JSON.parse(readFileSync(out)) : {}
 const keys = ['atk_ratio','hp_ratio','def_ratio','em_ratio','extra_damage',

@@ -54,7 +54,7 @@ const output = [
     '#[rustfmt::skip]', 'pub(super) fn permanent(name: &str) -> Option<(Stat,[f64;5])> {',
     '    Some(match name {', ...passive, '        _ => return None,', '    })', '}', '',
 ].join('\n');
-const file = new URL('../../native-kernel/src/equipment/fields.rs',import.meta.url);
+const file = new URL('../../kuutar_core/src/equipment/fields.rs',import.meta.url);
 if (process.argv.includes('--write')) writeFileSync(file,output);
 else assert.equal(readFileSync(file,'utf8'),output);
 console.log('Equipment fields:', rows.length, 'sets,', Object.keys(weapons).length, 'weapons.');

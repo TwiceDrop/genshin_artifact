@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-kuutar-core"
+description = "Query local compute devices and run or cancel a native calculation."
+commands.allow = ["kuutar_devices", "kuutar_calculate", "kuutar_cancel"]

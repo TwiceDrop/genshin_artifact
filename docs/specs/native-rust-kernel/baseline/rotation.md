@@ -28,7 +28,7 @@
 
 ## 复核
 
-运行 `cargo +stable test --manifest-path native-kernel/Cargo.toml --test rotation_lunar`。两条 20.5 秒轴直接从[兹白示例](../../../../examples/team-dps/zibai-lunar-crystallize.json)和命座 1、0、0、6 开始编译。只有第二轮第四段普攻的时间不同。原生结果各有 69 次角色命中，按来源、角色、时刻、根动作、伤害类型和元素逐一对照。五次飞踏前后浮光依次为 100→30、90→20、100→30、100→30、100→30。末轮谐奏从 0 段变为 3 段，详见[两条参考轴](team.md)。
+运行 `cargo +stable test --manifest-path kuutar_core/Cargo.toml --test rotation_lunar`。两条 20.5 秒轴直接从[兹白示例](../../../../examples/team-dps/zibai-lunar-crystallize.json)和命座 1、0、0、6 开始编译。只有第二轮第四段普攻的时间不同。原生结果各有 69 次角色命中，按来源、角色、时刻、根动作、伤害类型和元素逐一对照。五次飞踏前后浮光依次为 100→30、90→20、100→30、100→30、100→30。末轮谐奏从 0 段变为 3 段，详见[两条参考轴](team.md)。
 
 另有零命替代时间、浮光不足、轴尾排除、莉奈娅六命与零命交替回放。该组只核对事件与资源，原生整队结算见[四人队伍逐段计分](team-score.md)。
 

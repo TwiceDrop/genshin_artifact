@@ -186,7 +186,7 @@ const result = [
     '#[rustfmt::skip]', 'pub(super) fn published_secondary_offset(name: &str) -> f64 {', '    match name {',
     ...[...oldOffsets].map(([name,d]) => '        "' + name + '" => ' + d + ','), '        _ => 0.,', '    }', '}', '',
 ].join('\n');
-const output = path('native-kernel/src/catalog/tables.rs');
+const output = path('kuutar_core/src/catalog/tables.rs');
 if (process.argv.includes('--write')) writeFileSync(output, result);
 else assert.equal(readFileSync(output, 'utf8'), result, 'native growth tables are out of date');
 console.log('Native catalog:', chars.length, 'characters,', arms.length, 'weapons.');

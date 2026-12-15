@@ -8,7 +8,7 @@ import {phases,roles as special} from '../native-branches/fixtures.mjs'
 import {nativeBatch} from '../native-stream.mjs'
 import {visibleDamageReactionKeys} from '../../src/algorithms/reaction-labels.mjs'
 const [exe,...selection]=process.argv.slice(2)
-if(!exe)throw Error('Pass the path to mona-native')
+if(!exe)throw Error('Pass the path to kuutar_core')
 const roles=Object.keys(chars).filter(n=>!selection.length||selection.includes(n)||selection.includes(chars[n].element))
 const near=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<1e-9*Math.max(1,Math.abs(y))
 const errors=[],summary={roles:roles.length,indices:0,profiles:0,branches:0,ranks:0,gains:0}

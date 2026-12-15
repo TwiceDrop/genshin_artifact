@@ -15,7 +15,7 @@ function compute(request) {
     const result = JSON.parse(execFileSync(local, [], {...options,input}))
     if (adb) {
         assert.match(serial,/^emulator-[0-9]+$/)
-        assert.equal(remote,'/data/local/tmp/mona-native-smoke')
+        assert.equal(remote,'/data/local/tmp/kuutar_smoke')
         const other = JSON.parse(execFileSync(adb, ['-s',serial,'shell','-T',remote], {...options,input}))
         for (const key of ['prepare_us','evaluate_us','return_us']) {
             delete other[key]
@@ -54,7 +54,7 @@ for (const [role,spec] of Object.entries(cases.cases)) {
     console.log(role,search.rows.map(r=>[r.ids[2],r.value]), adb ? 'Windows + Android' : 'Windows')
 }
 
-const replay = JSON.parse(readFileSync(new URL('../native-kernel/examples/rotation.json', import.meta.url),'utf8'))
+const replay = JSON.parse(readFileSync(new URL('../kuutar_core/examples/rotation.json', import.meta.url),'utf8'))
 const {events} = compute(replay)
 const bubble = events.find(e=>e.kind==='MonaBubble')
 assert.equal(bubble.at.time,15850)

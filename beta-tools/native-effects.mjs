@@ -22,4 +22,4 @@ for (const name of [...keys].sort()) {
   }
   rows.push(JSON.stringify(name) + ':' + JSON.stringify(row))
 }
-writeFileSync(new URL('../native-kernel/src/effects.json', import.meta.url), '{\n' + rows.join(',\n') + '\n}\n')
+writeFileSync(new URL('../kuutar_core/src/effects.json', import.meta.url), '{\n' + rows.join(',\n') + '\n}\n')

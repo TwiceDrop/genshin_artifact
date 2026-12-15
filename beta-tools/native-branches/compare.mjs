@@ -8,7 +8,7 @@ import {fixture} from '../interface-audit-7108.mjs'
 import {visibleDamageReactionKeys} from '../../src/algorithms/reaction-labels.mjs'
 
 const executable = process.argv[2]
-if (!executable) throw Error('Expected a path to the mona-native executable')
+if (!executable) throw Error('Expected a path to the kuutar_core executable')
 const components = ['expectation','non_critical','critical']
 const near = (x,y) => Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x-y)<1e-8*Math.max(1,Math.abs(y))
 

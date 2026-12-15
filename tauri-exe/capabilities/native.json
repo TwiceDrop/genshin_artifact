@@ -1,0 +1,7 @@
+{
+  "identifier": "kuutar-core",
+  "local": false,
+  "remote": { "urls": ["http://127.0.0.1:47504/*"] },
+  "windows": ["main"],
+  "permissions": ["allow-kuutar-core"]
+}

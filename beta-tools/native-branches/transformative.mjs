@@ -7,7 +7,7 @@ import {chars,fixture} from '../interface-audit-7108.mjs'
 import {nativeBatch} from '../native-stream.mjs'
 
 const [exe,...selection]=process.argv.slice(2)
-if (!exe) throw Error('Expected a path to mona-native')
+if (!exe) throw Error('Expected a path to kuutar_core')
 const roles=selection.length?selection:Object.keys(chars)
 const extension=new Set(['Vesna','Vodyanitsa','Mitya','Valeriy','Anastasya','Danica'])
 const changed={overload:[2,2.75],electro_charged:[1.2,2],shatter:[1.5,3],superconduct:[0.5,1.5]}

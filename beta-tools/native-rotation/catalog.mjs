@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {characterPackages} from '../../beta-data/team-engine/character-packages.mjs'
 
-const file = new URL('../../native-kernel/src/rotation/actions.json', import.meta.url)
+const file = new URL('../../kuutar_core/src/rotation/actions.json', import.meta.url)
 const rows = {}
 for (const rule of Object.values(characterPackages)) {
   const actions = {}

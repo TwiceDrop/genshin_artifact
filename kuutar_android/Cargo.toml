@@ -1,0 +1,16 @@
+[package]
+name = "kuutar_android"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21.1"
+kuutar_core = { path = "../kuutar_core" }
+serde_json = "1"
+
+[profile.release]
+strip = "debuginfo"

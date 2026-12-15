@@ -2,7 +2,7 @@
 
 [返回重构清单](spec.md)
 
-原生工程在 [native-kernel](../../../native-kernel)，使用独立的 stable 工具链。根目录原有的 nightly 版本、发布内核、网页、Worker 和用户存储不变。命令行一次从标准输入读取一份 UTF-8 JSON，成功在标准输出返回对象或数组。失败使用非零退出码，标准错误的 `error` 包含 `stage`、`field`、`reason`。库调用为 `mona_native::execute_json`。
+原生工程在 [kuutar_core](../../../kuutar_core)，使用独立的 stable 工具链。根目录原有的 nightly 版本、发布内核、网页、Worker 和用户存储不变。命令行一次从标准输入读取一份 UTF-8 JSON，成功在标准输出返回对象或数组。失败使用非零退出码，标准错误的 `error` 包含 `stage`、`field`、`reason`。库调用为 `kuutar_core::execute_json`。
 
 ## 运行合成示例
 
@@ -10,13 +10,13 @@
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-root'
-cargo +stable build --locked --release --manifest-path native-kernel/Cargo.toml
-Get-Content -Raw -LiteralPath native-kernel/examples/citlali.json | & "$env:CARGO_TARGET_DIR/release/mona-native.exe"
-Get-Content -Raw -LiteralPath native-kernel/examples/rotation.json | & "$env:CARGO_TARGET_DIR/release/mona-native.exe"
+cargo +stable build --locked --release --manifest-path kuutar_core/Cargo.toml
+Get-Content -Raw -LiteralPath kuutar_core/examples/citlali.json | & "$env:CARGO_TARGET_DIR/release/kuutar_core.exe"
+Get-Content -Raw -LiteralPath kuutar_core/examples/rotation.json | & "$env:CARGO_TARGET_DIR/release/kuutar_core.exe"
 ```
 
-- [茜特菈莉换沙](../../../native-kernel/examples/citlali.json) 有六件圣遗物，两套组合都需实际计分。精通沙 6 的目标值 6249.972 高于攻击沙 3 的 4325.6952。首档增加 23 精通，护盾增加 238.464。
-- [莫娜泡影](../../../native-kernel/examples/rotation.json) 的时间单位是 1/3000 秒。第 317 帧命中时产生一条蒸发事件，事件的父节点为泡影伤害。前一次无伤害附着只触发冻结。
+- [茜特菈莉换沙](../../../kuutar_core/examples/citlali.json) 有六件圣遗物，两套组合都需实际计分。精通沙 6 的目标值 6249.972 高于攻击沙 3 的 4325.6952。首档增加 23 精通，护盾增加 238.464。
+- [莫娜泡影](../../../kuutar_core/examples/rotation.json) 的时间单位是 1/3000 秒。第 317 帧命中时产生一条蒸发事件，事件的父节点为泡影伤害。前一次无伤害附着只触发冻结。
 
 ## 请求与返回
 

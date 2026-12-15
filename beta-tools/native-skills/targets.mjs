@@ -7,7 +7,7 @@ const [exe,...selection]=process.argv.slice(2)
 const schemas=Object.fromEntries(Object.entries(targets).map(([n,t])=>[n,{
   owner:t.for,fields:Object.fromEntries((t.config??[]).map(c=>[c.name,c.type==='option'?c.options.length:c.type]))
 }]))
-const table=new URL('../../native-kernel/src/targets/catalog.json',import.meta.url)
+const table=new URL('../../kuutar_core/src/targets/catalog.json',import.meta.url)
 const serialized=JSON.stringify(schemas,null,2)+'\n'
 if(exe==='--write'){mkdirSync(new URL('.',table),{recursive:true});writeFileSync(table,serialized)}
 else if(readFileSync(table,'utf8').replaceAll('\r\n','\n')!==serialized)throw Error('Target configuration metadata changed')

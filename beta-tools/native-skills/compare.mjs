@@ -7,8 +7,8 @@ import {nativeBatch} from '../native-stream.mjs'
 import {visibleDamageReactionKeys} from '../../src/algorithms/reaction-labels.mjs'
 
 const [exe,...filter]=process.argv.slice(2)
-if(!exe) throw Error('Pass the path to mona-native')
-const books=JSON.parse(readFileSync(new URL('../../native-kernel/src/skills/tables.json',import.meta.url)))
+if(!exe) throw Error('Pass the path to kuutar_core')
+const books=JSON.parse(readFileSync(new URL('../../kuutar_core/src/skills/tables.json',import.meta.url)))
 const roles=Object.keys(books).filter(k=>!filter.length||filter.includes(k)||filter.includes(chars[k].element))
 const phases=process.env.MONA_PHASES?.split(',')??['base','gear','constellation']
 const sum=obj=>Object.values(obj??{}).reduce((a,b)=>a+b,0)

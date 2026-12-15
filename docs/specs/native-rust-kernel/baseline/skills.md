@@ -36,7 +36,7 @@
 
 另用 `implicit,infused` 两组核对 8,044 条分支。29 名角色在省略参数时与编辑器默认配置不同。单独核对爱诺 22 条精通增幅，以及 11 条附魔后旧界面错误改变直伤元素标签的情况。月曜与星烁直伤沿用实际伤害元素。沃雅妮莎第 11 项旧入口省略配置时不能计算，该项对照使用编辑器字段。
 
-[逐段语言测试](../../../../native-kernel/tests/dsl.rs) 核对前向引用、显式关闭、属性别名、技能参数、打印、三值分支、类型、运算优先级、错误行列和旧手法。薇斯纳与米提亚的特殊分支可用旧 `.normal` 名称读取。桑多涅同一声明的两种直接星伤按所读字段分别绑定。
+[逐段语言测试](../../../../kuutar_core/tests/dsl.rs) 核对前向引用、显式关闭、属性别名、技能参数、打印、三值分支、类型、运算优先级、错误行列和旧手法。薇斯纳与米提亚的特殊分支可用旧 `.normal` 名称读取。桑多涅同一声明的两种直接星伤按所读字段分别绑定。
 
 [手动 BUFF 对照](../../../../beta-tools/native-skills/manual-buffs.mjs) 额外覆盖 51 项非声明式效果，分别启用、部分覆盖和禁用。1,530 组面板及命中包含 5 组单独验算。旧薇斯纳路径在讨龙、贯月矢、白辰之环三组半覆盖时仍给满值，另两组沃雅妮莎六命面板漏水冰增伤。原生按实际覆盖率和已有共享规则处理。薇斯纳星耀祝礼读取装备转化后的最终攻击力，按 14% 封顶。
 
@@ -48,10 +48,10 @@
 
 ```powershell
 $env:MONA_PHASES = 'base,gear,constellation,low,mid,min,max,buffed'
-node beta-tools/native-skills/compare.mjs <mona-native.exe>
-node beta-tools/native-skills/endpoints.mjs <mona-native.exe>
-node beta-tools/native-skills/manual-buffs.mjs <mona-native.exe>
-node beta-tools/native-skills/flins.mjs <mona-native.exe>
+node beta-tools/native-skills/compare.mjs <kuutar_core.exe>
+node beta-tools/native-skills/endpoints.mjs <kuutar_core.exe>
+node beta-tools/native-skills/manual-buffs.mjs <kuutar_core.exe>
+node beta-tools/native-skills/flins.mjs <kuutar_core.exe>
 ```
 
-独立测试见 [skills.rs](../../../../native-kernel/tests/skills.rs)、[branches.rs](../../../../native-kernel/tests/branches.rs) 与 [transformative.rs](../../../../native-kernel/tests/transformative.rs)。这些记录不代表浏览器实测或生产入口切换。
+独立测试见 [skills.rs](../../../../kuutar_core/tests/skills.rs)、[branches.rs](../../../../kuutar_core/tests/branches.rs) 与 [transformative.rs](../../../../kuutar_core/tests/transformative.rs)。这些记录不代表浏览器实测或生产入口切换。

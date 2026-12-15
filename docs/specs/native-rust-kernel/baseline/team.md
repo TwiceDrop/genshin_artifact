@@ -33,11 +33,11 @@
 
 ## 新轴的最短示例
 
-在仓库根目录用 PowerShell 执行以下命令即可回放[合成示例](../../../../native-kernel/examples/rotation.json)。
+在仓库根目录用 PowerShell 执行以下命令即可回放[合成示例](../../../../kuutar_core/examples/rotation.json)。
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-timeline'
-Get-Content -LiteralPath native-kernel/examples/rotation.json -Raw | cargo +stable run --quiet --locked --manifest-path native-kernel/Cargo.toml
+Get-Content -LiteralPath kuutar_core/examples/rotation.json -Raw | cargo +stable run --quiet --locked --manifest-path kuutar_core/Cargo.toml
 ```
 
 示例使用已展开的接触。角色编号、目标编号都从 0 开始。动作 `mq` 的 `bubble` 段指定蒸发。第 107 帧泡影的无伤害附着引发冻结，第 316 帧自然解冻，第 317 帧泡影伤害产生一次蒸发通知。用下列三个入口复核时，同一条轴都带 `selections`。另存新轴时暂不选择普通反应可写空数组。旧轴仍通过旧入口读取，不补写默认选择。
@@ -52,4 +52,4 @@ Get-Content -LiteralPath native-kernel/examples/rotation.json -Raw | cargo +stab
 
 月笼、星扩散风伤和星涡冰爆有独立的 `special_hits` 数组。每条记录按 `event_id` 和 `target` 匹配。用回放给出的 `snapshot` 读取每位参与者的面板，抗性取实际命中时的值。若需要莉奈娅的防御力，即使她没有参与当次反应，也在 `members` 提供她的面板。每次命中只算一次，结果在 `contributions` 列出每位角色分得的伤害。没有派生命中时可省略该数组。
 
-运行 `cargo +stable test --locked --manifest-path native-kernel/Cargo.toml --test timeline --test timeline_baseline --test timeline_manual` 可以复核自动机制、八条参考轴和手动选择。批量用例分别关闭再恢复后台超载和冰附着。在缺少冰附着的候选里，星扩散风伤消失，手动冰扩散仍通知效果。恢复后只保留实际星扩散和其他颜色的普通扩散。
+运行 `cargo +stable test --locked --manifest-path kuutar_core/Cargo.toml --test timeline --test timeline_baseline --test timeline_manual` 可以复核自动机制、八条参考轴和手动选择。批量用例分别关闭再恢复后台超载和冰附着。在缺少冰附着的候选里，星扩散风伤消失，手动冰扩散仍通知效果。恢复后只保留实际星扩散和其他颜色的普通扩散。

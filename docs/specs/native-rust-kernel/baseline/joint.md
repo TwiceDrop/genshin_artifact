@@ -4,7 +4,7 @@
 
 ## 两个入口
 
-`joint` 和 `joint_batch` 都传 `team`、`inventory`。`team` 沿用单次四人轴的 `rotation` 和四份 `profiles`。所有编号按轴中角色顺序排列，每人依次是花、羽、沙、杯、冠。仅用合成数据的最小调用见[联合搜索测试](../../../../native-kernel/tests/joint.rs)。
+`joint` 和 `joint_batch` 都传 `team`、`inventory`。`team` 沿用单次四人轴的 `rotation` 和四份 `profiles`。所有编号按轴中角色顺序排列，每人依次是花、羽、沙、杯、冠。仅用合成数据的最小调用见[联合搜索测试](../../../../kuutar_core/tests/joint.rs)。
 
 | 请求 | 用法 |
 | --- | --- |
@@ -27,10 +27,10 @@
 
 命中自身的暴击等数值由单次伤害规则取期望。影响将来状态的随机事件按当前路径实际读取的 `Roll.key` 分支。相同事件再次出现必须复用第一次选择。未发生的后续脉冲不参与抽取。候选间可共享静态动作与技能绑定，每次重新生成面板、治疗和随机概率。退款成功可能增加后续脉冲，因此按成功退款前缀重新编轴。缓存只保留当前深度的祖先，治疗判定不复制一份新轴。计算过程中没有按小概率删除路径。
 
-- [概率用例](../../../../native-kernel/tests/joint_probability.rs) 将四命爱可菲短轴限制为 3 个治疗判定。换冠后概率从 24.2% 改为 55.3%，再升至 100%，分别有 8、8、1 条有效路径。逐个枚举布尔组合后，总伤和每个人的期望贡献均一致。最后换回第一件装备，明细与初次完全相同。
+- [概率用例](../../../../kuutar_core/tests/joint_probability.rs) 将四命爱可菲短轴限制为 3 个治疗判定。换冠后概率从 24.2% 改为 55.3%，再升至 100%，分别有 8、8、1 条有效路径。逐个枚举布尔组合后，总伤和每个人的期望贡献均一致。最后换回第一件装备，明细与初次完全相同。
 - 六命 Mitya 在信标短轴上没有退款时触发 5 次脉冲，有退款时可触发第 6 次。共 63 条实际路径，命中数为 38 或 39。对照完整的 64 个六位选择串，并用前五次均不返还的概率 `0.66⁵` 单独复核，期望总伤 232797.56976438942。
 - 二命芙宁娜在 2.5 秒重击切换，歌者第一次治疗发生在第 63 帧后。生命沙和攻击沙的后续间隔分别为 105 和 109 帧。5.35 秒结束时前者触发两次，后者一次。
-- [冰套用例](../../../../native-kernel/tests/joint_equipment.rs) 用同一命中的可冻结与不可冻结两个目标比较三件、四件和再次三件。原有手填暴击加成及编轴标志不会重复计入。二件冰伤保留，四件暴击按该目标命中前的冰附着和冻结状态决定。
+- [冰套用例](../../../../kuutar_core/tests/joint_equipment.rs) 用同一命中的可冻结与不可冻结两个目标比较三件、四件和再次三件。原有手填暴击加成及编轴标志不会重复计入。二件冰伤保留，四件暴击按该目标命中前的冰附着和冻结状态决定。
 
 ## CPU 核对记录
 
@@ -38,10 +38,10 @@ Windows x64，Intel Family 6 Model 198，20 个逻辑处理器，Rust stable 1.9
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-joint'
-cargo +stable test --offline --locked --manifest-path native-kernel/Cargo.toml --release --features numeric --test joint --test joint_probability --test joint_equipment -- --test-threads=1
-cargo +stable test --offline --locked --manifest-path native-kernel/Cargo.toml --release --features numeric --lib joint::
-node beta-tools/native-joint.mjs "$env:CARGO_TARGET_DIR/release/mona-native.exe"
-& .\beta-tools\native-joint-cpu.ps1 -Executable "$env:CARGO_TARGET_DIR/release/mona-native.exe" -Count 1024
+cargo +stable test --offline --locked --manifest-path kuutar_core/Cargo.toml --release --features numeric --test joint --test joint_probability --test joint_equipment -- --test-threads=1
+cargo +stable test --offline --locked --manifest-path kuutar_core/Cargo.toml --release --features numeric --lib joint::
+node beta-tools/native-joint.mjs "$env:CARGO_TARGET_DIR/release/kuutar_core.exe"
+& .\beta-tools\native-joint-cpu.ps1 -Executable "$env:CARGO_TARGET_DIR/release/kuutar_core.exe" -Count 1024
 ```
 
 8 项联合搜索、3 项候选概率与生命、6 项[装备时序与换装](equipment-axis.md)、3 项内部概率及分配计数测试通过。两名角色从三件沙中选择的 6 种队伍与独立双循环逐套核对，单线程、三线程的顺序与贡献完全一致。复核 4 组既有月结晶样例。启用 `numeric` 此处只确认相同 CPU 测试仍然通过。
