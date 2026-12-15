@@ -26,6 +26,8 @@
 <script setup>
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
 import {createScoreWorkerClient} from '@/algorithms/artifact-score/worker-client.mjs'
+import {nativeEnabled,nativeRequest} from '@/native/client.mjs'
+import {nativeScoringTask} from '@/native/scoring.mjs'
 import {recordUsage} from '@/usage-stats/index.mjs'
 import {damageReactionOptions,defaultDamageReaction} from '@/algorithms/reaction-labels.mjs'
 import sets from '@/assets/_gen_artifact'
@@ -47,7 +49,9 @@ const targetOptions = computed(() => {
   if (props.input.target_function?.use_dsl) options.push({ value: 'dsl', label: 'MONA-DSL · result' })
   return options
 })
-const client=createScoreWorkerClient(()=>new Worker(new URL('../../workers/dynamic_score.worker.js',import.meta.url)))
+const client=createScoreWorkerClient(()=>nativeEnabled()
+    ? nativeScoringTask(nativeRequest, 'dynamic_score')
+    : new Worker(new URL('../../workers/dynamic_score.worker.js',import.meta.url)))
 const scoreRequest=computed(()=>JSON.parse(JSON.stringify({input:props.input,basis:basis.value,objective:target.value==='dsl'?{kind:'dsl'}:{kind:'skill',reaction:target.value,infusion:props.infusion},constraints:props.constraints,
     sets:Object.values(sets).filter(s=>s.maxStar===5&&['flower','feather','sand','cup','head'].every(k=>s[k])).map(s=>s.name2)})))
 let generation=0

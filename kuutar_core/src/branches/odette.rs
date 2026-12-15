@@ -112,8 +112,8 @@ pub(super) fn index(token: &str, branch: &str) -> Option<usize> {
         .map(|row| row.1)
 }
 
-pub(super) fn preview(index:usize)->Option<&'static str>{
-    SKILLS.iter().find(|r|r.1==index).map(|r|r.2.branch())
+pub(super) fn preview(index: usize) -> Option<&'static str> {
+    SKILLS.iter().find(|r| r.1 == index).map(|r| r.2.branch())
 }
 
 pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {

@@ -1,4 +1,21 @@
 <template>
+    <template v-if="nativeResults.nativeResults">
+        <UiSegmentedControl v-model="damageType" class="damage-type-control"
+            label="伤害类型" :options="nativeChoices" />
+        <template v-if="nativeResults.nativeResults[damageType]">
+            <span v-if="nativeResults.nativeResults[damageType].event_probability != null">
+                触发概率 {{ formatStellarDamage(nativeResults.nativeResults[damageType].event_probability * 100) }}%
+            </span>
+            <span v-if="isHeal || isShield" class="damage-display">{{ formatStellarDamage(nativeResults[damageType].expectation) }}</span>
+            <DamageMetrics v-else :result="nativeResults[damageType]" :format="formatStellarDamage" />
+            <dl class="native-detail">
+                <div v-for="item in nativeFields" :key="item.key">
+                    <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
+                </div>
+            </dl>
+        </template>
+    </template>
+    <template v-else>
     <div style="margin-bottom: 16px;" class="flex-row damage-reaction-controls">
         <UiSegmentedControl v-model="damageType" class="damage-type-control"
             label="伤害类型" :options="compositionOptions" />
@@ -172,6 +189,7 @@
             </div>
         </div>
     </div>
+    </template>
 </template>
 
 <script>
@@ -184,6 +202,8 @@ import {STELLAR_DETAIL_KEYS,stellarDetail,stellarDetailState,stellarDetailResult
 import {lunarDetailState, lunarCalculation} from '@/algorithms/lunar-detail.mjs'
 import { LEVEL_MULTIPLIER } from "@/constants/levelMultiplier"
 import { damageReactionOptions, defaultDamageReaction } from "@/algorithms/reaction-labels.mjs"
+import { DAMAGE_REACTION_LABELS } from '@/algorithms/reaction-labels.mjs'
+import { nativeDetailRows } from '@/native/analysis.mjs'
 
 function sum(arr) {
     let s = 0
@@ -253,6 +273,14 @@ export default {
             this.eventProbability = analysis.event_probability ?? 1
             this.targetCount = this.teamHit ? (analysis.target_count ?? 1) : 1
             this.nativeResults = analysis
+            this.element = analysis.element
+            this.isHeal = analysis.is_heal
+            this.isShield = analysis.is_shield
+            this.isDamage = !this.isHeal && !this.isShield
+            if (analysis.nativeResults) {
+                this.damageType = defaultDamageReaction(analysis) || Object.keys(analysis.nativeResults)[0]
+                return
+            }
             this.stellarDetailStates = Object.fromEntries(STELLAR_DETAIL_KEYS.filter(key => analysis[key]).map(key => [key, stellarDetailState(stellarDetail(analysis,key,this.characterName))]))
             let map = {
                 "independentState": "independent_damage_multiplier",
@@ -279,10 +307,6 @@ export default {
                 "aggravateState": "aggravate_compose",
                 "spreadState": "spread_compose",
             }
-            this.element = analysis.element
-            this.isHeal = analysis.is_heal
-            this.isShield = analysis.is_shield
-            this.isDamage = !this.isHeal && !this.isShield
             this.reactionOptions = damageReactionOptions(analysis, { includeUncalibrated: true })
             this.stellarResults = this.reactionOptions.filter(({ key }) => !['normal', 'melt', 'vaporize', 'spread', 'aggravate'].includes(key))
                 .map(option => ({ ...option, ...analysis[option.key], reason: analysis.reaction_availability?.[option.key]?.reason }))
@@ -309,6 +333,15 @@ export default {
         }
     },
     computed: {
+        nativeChoices() {
+            return Object.entries(this.nativeResults.nativeResults).map(([value,row]) => ({
+                value, label: ['reaction','equipment'].includes(row.kind) ? row.skill
+                    : value === 'normal' ? this.normalDamageName : DAMAGE_REACTION_LABELS[value],
+            }))
+        },
+        nativeFields() {
+            return nativeDetailRows(this.nativeResults.nativeResults[this.damageType])
+        },
         compositionOptions() {
             return this.reactionOptions.map(option => ({
                 value: option.key,
@@ -584,6 +617,11 @@ export default {
     }
 }
 </script>
+<style scoped>
+.native-detail { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); font-size: 13px; }
+.native-detail dt { color: var(--cx-dim); }
+.native-detail dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
 
 <style scoped lang="scss">
 .damage-reaction-controls { flex-wrap: wrap; gap: 12px; }

@@ -1,6 +1,7 @@
 //! MONA-DSL declarations bind to the same hits used by damage analysis.
 mod lexer;
 mod parser;
+pub(crate) use parser::validate_syntax;
 
 use crate::{
     equipment::Loadout,

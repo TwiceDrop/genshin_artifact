@@ -164,35 +164,134 @@ fn qiqi_radiance_exports_the_corrected_c2_panel_to_c6() {
     source["input"]["buffs"] = json!([]);
     let mut r = json!({"operation":"support","character":"Kaeya","sources":[source],
         "buffs":[],"artifact_effect_mode":"auto"});
-    let attack = |r: &Value| run(r)["sources"][0]["automatic"][1]["config"]["QiqiC6StellarConduct"]["atk"]
-        .as_f64().unwrap();
-    assert_eq!(attack(&r),472.);
+    let attack = |r: &Value| {
+        run(r)["sources"][0]["automatic"][1]["config"]["QiqiC6StellarConduct"]["atk"]
+            .as_f64()
+            .unwrap()
+    };
+    assert_eq!(attack(&r), 472.);
     r["sources"][0]["input"]["character"]["params"]["Qiqi"]["stellar_conduct_state"] = json!(true);
     // C2 is 50% of the 287 + 185 base attack, not the published 0.5 flat.
-    assert_eq!(attack(&r),708.);
+    assert_eq!(attack(&r), 708.);
 }
 
 #[test]
 fn full_vodyanitsa_payload_reaches_panel_but_unrelated_fields_still_fail() {
     let mut input = qiqi()["input"].clone();
-    let common = json!({"hp":50000,"constellation":6,"e_level":10,"on_field":true,"ordinary_mode":true});
+    let common =
+        json!({"hp":50000,"constellation":6,"e_level":10,"on_field":true,"ordinary_mode":true});
     let mut buffs = Vec::new();
-    for name in ["VodyanitsaE","VodyanitsaA1","VodyanitsaA4","VodyanitsaC1","VodyanitsaC2","VodyanitsaC6","VodyanitsaSignature"] {
+    for name in [
+        "VodyanitsaE",
+        "VodyanitsaA1",
+        "VodyanitsaA4",
+        "VodyanitsaC1",
+        "VodyanitsaC2",
+        "VodyanitsaC6",
+        "VodyanitsaSignature",
+    ] {
         let mut p = common.clone();
-        if name=="VodyanitsaSignature" {
-            p["refine"]=json!(1);
-            p["boosted"]=json!(false);
-            p["stacks"]=json!(2);
+        if name == "VodyanitsaSignature" {
+            p["refine"] = json!(1);
+            p["boosted"] = json!(false);
+            p["stacks"] = json!(2);
         }
         buffs.push(json!({"name":name,"source":"preset:hydro","config":{(name):p}}));
     }
-    input["buffs"]=json!(buffs);
+    input["buffs"] = json!(buffs);
     let mut r = json!({"operation":"panel","input":input});
     // 472 base, +8% signature, +311 feather, +400 from C1.
-    assert!((run(&r)["atk"].as_f64().unwrap()-1220.76).abs()<1e-8);
+    assert!((run(&r)["atk"].as_f64().unwrap() - 1220.76).abs() < 1e-8);
     r["input"]["buffs"][0]["config"]["VodyanitsaE"]["unknown"] = json!(42);
-    assert!(execute_json(&r.to_string()).unwrap_err().field.contains("unknown"));
+    assert!(execute_json(&r.to_string())
+        .unwrap_err()
+        .field
+        .contains("unknown"));
     r["input"]["buffs"][0]["config"]["VodyanitsaE"] = common;
     r["input"]["buffs"][0]["config"]["VodyanitsaE"]["hp"] = json!("invalid");
-    assert!(execute_json(&r.to_string()).unwrap_err().field.contains("hp"));
+    assert!(execute_json(&r.to_string())
+        .unwrap_err()
+        .field
+        .contains("hp"));
+}
+
+#[test]
+fn linked_vodyanitsa_c2_keeps_ordinary_crit_out_of_cryo_and_anemo_stellar_swirl() {
+    let mut donor = qiqi();
+    donor["source_id"] = json!("preset:hydro");
+    donor["triggers"] = json!({});
+    let mut recipient = donor["input"].clone();
+    recipient["character"]["constellation"] = json!(0);
+    recipient["artifacts"] = json!([]);
+    recipient["buffs"] = json!([]);
+    donor["input"] = recipient.clone();
+    let water = &mut donor["input"];
+    water["character"]["name"] = json!("Vodyanitsa");
+    water["character"]["constellation"] = json!(2);
+    water["character"]["params"] = json!({"Vodyanitsa":{
+        "e_active":false,"song_active":false,"ordinary_mode":false,"c1_active":false,
+        "c2_active":true,"c4_stacks":0,"on_field":true
+    }});
+    water["weapon"]["name"] = json!("ApprenticesNotes");
+
+    let sandrone = json!({"Sandrone":{"stellar_base_active":true,
+        "em_conversion_active":true,"c1_team_stellar":true,"c6_elevate_active":true}});
+    for (name, weapon, index, params, branch, expected) in [
+        (
+            "Kaeya",
+            "DullBlade",
+            11,
+            json!("NoConfig"),
+            "normal",
+            [1., 0.5],
+        ),
+        (
+            "Vesna",
+            "DullBlade",
+            17,
+            json!({"Vesna":{"stance":true,"radiance":true,
+            "disciplinary_stacks":0,"anemo_cryo_count":1,"other_count":1}}),
+            "direct_stellarswirl",
+            [0.5, 1.1],
+        ),
+        (
+            "Sandrone",
+            "WasterGreatsword",
+            5,
+            sandrone.clone(),
+            "direct_stellarconduct",
+            [0.5, 1.1],
+        ),
+        (
+            "Sandrone",
+            "WasterGreatsword",
+            18,
+            sandrone,
+            "direct_stellarswirl",
+            [0.5, 1.1],
+        ),
+    ] {
+        recipient["character"]["name"] = json!(name);
+        recipient["character"]["params"] = params;
+        recipient["weapon"]["name"] = json!(weapon);
+        for (mode, expected_cd) in ["ordinary", "stellar"].into_iter().zip(expected) {
+            let result = run(
+                &json!({"operation":"support","character":name,"stellar_mode":mode,
+                "buffs":[],"sources":[donor],"artifact_effect_mode":"auto"}),
+            );
+            let effect = &result["sources"][0]["automatic"][0];
+            assert_eq!(effect["name"], "VodyanitsaC2");
+            recipient["buffs"] = json!([{"name":effect["name"],"config":effect["config"],
+                "source":effect["source_id"]}]);
+            let hit = run(&json!({"operation":"hit","input":recipient,"branch":branch,
+                "skill":{"index":index,"config":"NoConfig"}}));
+            let cd = hit[branch]["critical"].as_f64().unwrap()
+                / hit[branch]["non_critical"].as_f64().unwrap()
+                - 1.;
+            assert!(
+                (cd - expected_cd).abs() < 1e-12,
+                "{name} {branch} {mode} CD = {cd}"
+            );
+        }
+    }
 }

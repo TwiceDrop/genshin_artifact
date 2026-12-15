@@ -165,31 +165,36 @@ pub(crate) fn reference(
 
 /// Commit each path to the display trace before scoring the next one. A
 /// five-slot inventory is unnecessary when evaluating an existing loadout.
-pub(crate) fn integrated_trace(team:&Team, control:&SearchControl<'_>) -> Result<Value> {
-    let mut evaluator=Evaluator::new(team)?;
-    let mut gear=std::array::from_fn(|_|Vec::new());
-    for (i,profile) in team.profiles.iter().enumerate() {
-        gear[i]=crate::panel::pieces(&profile.artifacts)
-            .map_err(|e|e.at(format!("team.profiles[{i}]")))?;
+pub(crate) fn integrated_trace(team: &Team, control: &SearchControl<'_>) -> Result<Value> {
+    let mut evaluator = Evaluator::new(team)?;
+    let mut gear = std::array::from_fn(|_| Vec::new());
+    for (i, profile) in team.profiles.iter().enumerate() {
+        gear[i] = crate::panel::pieces(&profile.artifacts)
+            .map_err(|e| e.at(format!("team.profiles[{i}]")))?;
     }
-    let panels=evaluator.panels(&gear)?;
-    let panels:Vec<_>=panels.iter().enumerate()
-        .map(|(i,p)|p.describe(&team.profiles[i].character.name)).collect();
-    let mut summary=Summary::default();
-    let mut trace=team::trace::Trace::default();
-    let complete=probability::visit(
-        |bits|evaluator.plan(bits)?.score_for_view(&gear,bits),
-        |r|&r.rolls,
-        |weight, report|{
-            summary.add(weight,&report);
-            trace.record(weight,report);
+    let panels = evaluator.panels(&gear)?;
+    let panels: Vec<_> = panels
+        .iter()
+        .enumerate()
+        .map(|(i, p)| p.describe(&team.profiles[i].character.name))
+        .collect();
+    let mut summary = Summary::default();
+    let mut trace = team::trace::Trace::default();
+    let complete = probability::visit(
+        |bits| evaluator.plan(bits)?.score_for_view(&gear, bits),
+        |r| &r.rolls,
+        |weight, report| {
+            summary.add(weight, &report);
+            trace.record(weight, report);
             Ok(())
         },
-        ||control.cancelled.load(Ordering::Relaxed)
+        || control.cancelled.load(Ordering::Relaxed),
     )?;
-    if !complete { return Ok(json!({"cancelled":true})); }
-    let mut response=json!({"summary":summary.finish()?,"panels":panels,"cancelled":false});
-    response["eventTrace"]=trace.finish();
+    if !complete {
+        return Ok(json!({"cancelled":true}));
+    }
+    let mut response = json!({"summary":summary.finish()?,"panels":panels,"cancelled":false});
+    response["eventTrace"] = trace.finish();
     Ok(response)
 }
 

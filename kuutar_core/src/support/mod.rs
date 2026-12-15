@@ -65,6 +65,63 @@ impl Manual {
     }
 }
 
+// Only successful sources may reserve gear, identify manual buffs or add a
+// teammate for automatic set options. One failed source leaves all three intact.
+#[derive(Default)]
+struct Party<'a> {
+    occupied: HashSet<u64>,
+    linked: HashMap<&'a str, String>,
+    owners: HashSet<String>,
+}
+
+impl<'a> Party<'a> {
+    fn link(
+        &mut self,
+        i: usize,
+        source: &'a Source,
+        stellar: bool,
+        manual: &[Manual],
+    ) -> std::result::Result<Value, String> {
+        let path = format!("sources[{i}].input");
+        let mut input: Input = serde_json::from_value(source.input.clone())
+            .map_err(|e| Failure::new("decode", &path, e.to_string()).to_string())?;
+        if input
+            .artifacts
+            .iter()
+            .any(|a| self.occupied.contains(&a.id))
+        {
+            return Ok(json!({"occupied":true}));
+        }
+
+        preset::character(&mut input.character);
+        let grant = preset::weapon(&mut input.weapon)?;
+        let panel = pieces(&input.artifacts)
+            .and_then(|gear| {
+                Loadout::prepare(&input, false)?.equip(&gear.iter().collect::<Vec<_>>(), None)
+            })
+            .map_err(|e| e.at(path).to_string())?;
+        let mut automatic = buffs::generate(
+            &source.source_id,
+            &input,
+            &panel,
+            &source.triggers,
+            stellar,
+            grant,
+        )?;
+
+        // The source list shows all triggered effects, including manual overrides.
+        let names: Vec<_> = automatic.iter().map(|e| e.name).collect();
+        automatic.retain(|effect| !manual.iter().any(|buff| buff.replaces(effect)));
+        self.occupied.extend(input.artifacts.iter().map(|a| a.id));
+        if !automatic.is_empty() {
+            self.owners.insert(input.character.name.clone());
+        }
+        self.linked
+            .insert(&source.source_id, input.character.name.clone());
+        Ok(json!({"effectNames":names,"automatic":automatic}))
+    }
+}
+
 impl SupportRequest {
     fn stellar(&self) -> bool {
         match self.stellar_mode.as_deref() {
@@ -80,71 +137,30 @@ impl SupportRequest {
     }
 
     pub(crate) fn run(&self) -> Result<Value> {
-        let mut linked = HashMap::new();
-        let mut occupied = HashSet::new();
-        let mut owners = HashSet::new();
-        let mut reports = Vec::with_capacity(self.sources.len());
+        let mut party = Party::default();
         let stellar = self.stellar();
-        for (i, source) in self.sources.iter().enumerate() {
-            let mut input: Input = match serde_json::from_value(source.input.clone()) {
-                Ok(input) => input,
-                Err(error) => {
-                    let failure =
-                        Failure::new("decode", format!("sources[{i}].input"), error.to_string());
-                    reports.push(json!({"error":failure.to_string()}));
-                    continue;
-                }
-            };
-            if input.artifacts.iter().any(|a| occupied.contains(&a.id)) {
-                reports.push(json!({"occupied":true}));
-                continue;
-            }
-            preset::character(&mut input.character);
-            let grant = match preset::weapon(&mut input.weapon) {
-                Ok(grant) => grant,
-                Err(error) => {
-                    reports.push(json!({"error":error}));
-                    continue;
-                }
-            };
-            let panel = pieces(&input.artifacts).and_then(|gear| {
-                Loadout::prepare(&input, false)?.equip(&gear.iter().collect::<Vec<_>>(), None)
-            });
-            let panel = match panel {
-                Ok(panel) => panel,
-                Err(error) => {
-                    reports
-                        .push(json!({"error":error.at(format!("sources[{i}].input")).to_string()}));
-                    continue;
-                }
-            };
-            let mut automatic =
-                match buffs::generate(&source.source_id, &input, &panel, &source.triggers, stellar, grant)
-                {
-                    Ok(effects) => effects,
-                    Err(error) => {
-                        reports.push(json!({"error":error}));
-                        continue;
-                    }
-                };
-            occupied.extend(input.artifacts.iter().map(|a| a.id));
-            let names: Vec<_> = automatic.iter().map(|e| e.name).collect();
-            automatic.retain(|effect| !self.buffs.iter().any(|buff| buff.replaces(effect)));
-            if !automatic.is_empty() {
-                owners.insert(input.character.name.clone());
-            }
-            linked.insert(source.source_id.as_str(), input.character.name.clone());
-            reports.push(json!({"effectNames":names,"automatic":automatic}));
-        }
-
+        let reports: Vec<_> = self
+            .sources
+            .iter()
+            .enumerate()
+            .map(|(i, source)| {
+                party
+                    .link(i, source, stellar, &self.buffs)
+                    .unwrap_or_else(|error| json!({"error":error}))
+            })
+            .collect();
         let config = if self.artifact_effect_mode == "auto" {
-            owners.extend(
+            party.owners.extend(
                 self.buffs
                     .iter()
-                    .filter_map(|buff| buff.owner(&linked))
+                    .filter_map(|buff| buff.owner(&party.linked))
                     .map(str::to_owned),
             );
-            sets::automatic(&self.character, &owners, self.artifact_config.as_ref())?
+            sets::automatic(
+                &self.character,
+                &party.owners,
+                self.artifact_config.as_ref(),
+            )?
         } else {
             json!(self.artifact_config)
         };

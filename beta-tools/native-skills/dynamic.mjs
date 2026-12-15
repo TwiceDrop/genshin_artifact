@@ -4,6 +4,7 @@ import {fixture,sets} from '../interface-audit-7108.mjs'
 import {nativeBatch} from '../native-stream.mjs'
 import {roundingBuild, latestRoundingBuild} from '../../tests/fixtures/dynamic-score-rounding.mjs'
 import {createMonaScoreService} from '../../src/algorithms/artifact-score/service.mjs'
+import {scoreRequest} from '../../src/native/scoring.mjs'
 
 const both = ['A','B']
 const requests = [], originals = []
@@ -19,9 +20,9 @@ for (const basis of both) {
       : {set_mode:{Set4:'GladiatorsFinale'}, panel_max:{recharge:2.1}}
     const search = {starts:1, passes:2, finalists:1}
     const req = {input, objective, basis, sets:names, constraints, search}
-    requests.push({operation:'dynamic_score', ...req})
     originals.push({...req, input:{...input, skill, target_function:{...target_function,use_dsl:dsl,dsl_source:source}},
       objective:dsl ? {kind:'dsl'} : {kind:'skill', reaction:'normal', infusion:'None'}})
+    requests.push(scoreRequest(originals.at(-1)))
   }
 }
 const native = nativeBatch(process.argv[2],requests)
@@ -37,10 +38,22 @@ function compare(actual,expected,path) {
     for (const [key,value] of Object.entries(expected)) compare(actual[key],value,path+'.'+key)
   }
 }
+function comparison(request) {
+  // The published DSL prints its variable and character list for each
+  // individual substitution. Keep diagnostics other than those two lists.
+  const log = console.log
+  console.log = (...args) => {
+    const [names] = args
+    if (args.length === 1 && (names === '[Amber]' || names === '["a"]')) return
+    log(...args)
+  }
+  try { return createMonaScoreService(api).score(request) }
+  finally { console.log = log }
+}
 for (const [i,result] of native.entries()) {
   const label = requests[i].basis + ' ' + requests[i].objective.kind
   assert.equal(result.error,undefined,JSON.stringify(result.error))
-  const {conditions,timing,...expected} = createMonaScoreService(api).score(originals[i])
+  const {conditions,timing,...expected} = comparison(originals[i])
   compare(result,expected,label)
   console.log(label,'evaluations',result.timing.evaluations,'current',result.currentDamage,'reference',result.referenceDamage,'score',result.score)
 }

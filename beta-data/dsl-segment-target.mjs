@@ -1,7 +1,10 @@
 import {normalizeBuffParameters} from './buff-rule-registry.mjs';
 import {assertDirectReactionDsl} from './direct-reaction-scope.mjs';
 import {segmentDslError} from './dsl-segment-source.mjs';
+import {applyDslSegmentState} from './dsl-segment-state.mjs';
 import {travelerModelName} from './traveler-model.mjs';
+
+export {applyDslSegmentState};
 
 const elements = ['None', 'Pyro', 'Hydro', 'Electro', 'Cryo', 'Anemo', 'Geo', 'Dendro', 'Physical'];
 const panelProperties = new Map(Object.entries({
@@ -16,17 +19,6 @@ const reactions = ['normal', 'melt', 'vaporize', 'spread', 'aggravate', 'direct_
     'direct_mooncrystallize', 'direct_stellarconduct', 'direct_stellarswirl'];
 const legacyStellarNormal = {Mitya: 'direct_stellarconduct', Vesna: 'direct_stellarswirl'};
 const transformativeSkill = {index: 0, config: 'NoConfig'};
-
-export function applyDslSegmentState(input, state) {
-    if (!state) return input;
-    const next = {...input, buffs: state.buffs};
-    for (const key of ['character', 'weapon']) {
-        if (!state[key] || !Object.keys(state[key]).length) continue;
-        const current = input[key];
-        next[key] = {...current, params: {[current.name]: {...current.params?.[current.name], ...state[key]}}};
-    }
-    return next;
-}
 
 function validateFields(fields, definitions, kind) {
     for (const [name, value] of Object.entries(fields)) {

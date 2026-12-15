@@ -143,6 +143,7 @@
                     <span>显示全部伤害类型</span>
                 </label>
 
+                <p v-if="nativePreview?.error" class="skill-error">{{ nativePreview.error }}</p>
                 <ul class="skill-list" aria-label="技能">
                     <li v-for="row in rows" :key="row.index" class="skill-row">
                         <div class="skill-name">
@@ -210,6 +211,10 @@ import { weaponData } from '@weapon';
 import { buffData } from '@buff';
 import names from '../../../beta-data/dsl-skill-names.json';
 import { DSL_VALUES, DSL_DAMAGE_TYPES, skillRows, availableDamageTypes, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
+import { damageReactionOptions } from '@/algorithms/reaction-labels.mjs';
+import { nativeEnabled } from '@/native/client.mjs';
+import { single } from '@/native/single.mjs';
+import { useNativeResult } from '@/native/use-result.mjs';
 import { useI18n } from '@/i18n/i18n';
 import DslParamFields from './DslParamFields.vue';
 import UiDialog from '@/components/ui/UiDialog.vue';
@@ -474,20 +479,48 @@ const selectedDialogState = computed(() =>
 
 const previewInput = computed(() => dslGeneratorInput(props.input, selectedDialogState.value));
 
-const rows = computed(() =>
+const visibleSkills = computed(() =>
     !props.active || !(props.wide || showSkills.value)
         ? []
-        : skillRows(character.value, names[state.value.character]).map(row => {
-              let options = [];
-              let error = '';
-              try {
-                  options = availableDamageTypes(props.mona, previewInput.value, row, skillConfig.value, infusion.value);
-              } catch (e) {
-                  error = e.message || String(e);
-              }
-              return { ...row, options: showAll.value ? DSL_DAMAGE_TYPES : options, error };
-          })
+        : skillRows(character.value, names[state.value.character])
 );
+
+const previewRequest = computed(() => {
+    if (!visibleSkills.value.length) return null;
+    const indices = new Set(visibleSkills.value.map(row => row.index));
+    const skills = [...indices].map(index => ({ index, config: skillConfig.value }));
+    return { input: previewInput.value, skills, infusion: infusion.value };
+});
+
+const nativePreview = nativeEnabled() ? useNativeResult(async signal => {
+    const request = previewRequest.value;
+    if (!request) return null;
+    const { hits } = await single.preview(request.input, request.skills, request.infusion, signal);
+    return { request, hits };
+}) : null;
+
+const rows = computed(() => {
+    // A new character can render before the post-render watcher starts.
+    // Never use the preceding character's hit indices for this request.
+    const preview = nativePreview?.value.value;
+    if (nativePreview && (!preview || preview.request !== previewRequest.value)) return [];
+    return visibleSkills.value.map(row => {
+        let options = [];
+        let error = '';
+        if (preview) {
+            const hit = preview.hits.get(row.index);
+            error = hit.error;
+            if (!error) options = damageReactionOptions(hit.value);
+        } else {
+            try {
+                options = availableDamageTypes(props.mona, previewInput.value, row, skillConfig.value, infusion.value);
+            } catch (e) {
+                error = e.message || String(e);
+            }
+        }
+        return { ...row, options: showAll.value ? DSL_DAMAGE_TYPES : options, error };
+    });
+});
 
 watch([skillConfig, infusion, showAll, selectedDialogState], () => {
     selection.value = {};

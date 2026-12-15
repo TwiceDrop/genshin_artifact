@@ -1,12 +1,5 @@
-async function initMonaWasm() {
-    const mona = await import("../../mona_wasm/pkg")
-    // const { memory } = await import("../../mona_wasm/pkg/mona_wasm_bg.wasm")
-
-    return mona
-}
-
-const mona = initMonaWasm()
-
 export async function useMona() {
-    return await mona
+    // Module loading is already memoized by the browser. The old replay
+    // entry must not initialize merely because a native page imports a helper.
+    return import("../../mona_wasm/pkg")
 }

@@ -15,13 +15,26 @@ use serde_json::{json, Value};
 enum Request {
     AscensionHp,
     Support(Box<crate::support::SupportRequest>),
-    Roster {query: crate::roster::Query},
+    Roster {
+        query: crate::roster::Query,
+    },
     Panel {
         input: Input,
     },
-    Attributes { input: Input },
-    Analysis { input: Input, skill: Skill, infusion: Option<crate::timeline::Element> },
-    CharacterPreview { input: Input, skills: Vec<Skill>, infusion: Option<crate::timeline::Element> },
+    Attributes {
+        input: Input,
+    },
+    BuildPreviews(Box<crate::analysis::BuildPreviews>),
+    Analysis {
+        input: Input,
+        skill: Skill,
+        infusion: Option<crate::timeline::Element>,
+    },
+    CharacterPreview {
+        input: Input,
+        skills: Vec<Skill>,
+        infusion: Option<crate::timeline::Element>,
+    },
     Transformative {
         input: Input,
     },
@@ -35,6 +48,9 @@ enum Request {
         input: Input,
         source: String,
     },
+    ValidateDsl {
+        source: String,
+    },
     Score {
         input: Input,
         source: Option<String>,
@@ -43,7 +59,10 @@ enum Request {
     Search(Box<SearchRequest>),
     Curve(Box<crate::scoring::Curve>),
     DynamicScore(Box<crate::scoring::Dynamic>),
-    BonusPerStat {input:Input,goal:Value},
+    BonusPerStat {
+        input: Input,
+        goal: Value,
+    },
     JointBatch(Box<crate::joint::batch::BatchRequest>),
     Joint(Box<crate::joint::JointRequest>),
     Potential {
@@ -118,10 +137,19 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
     match &request {
         Request::AscensionHp => Ok(crate::catalog::ascension_hp()),
         Request::Support(request) => request.run(),
-        Request::Roster {query} => crate::roster::evaluate(query),
+        Request::Roster { query } => crate::roster::evaluate(query),
         Request::Attributes { input } => crate::analysis::attributes(input),
-        Request::Analysis { input, skill, infusion } => crate::analysis::single(input,skill,*infusion),
-        Request::CharacterPreview { input, skills, infusion } => crate::analysis::preview(input,skills,*infusion),
+        Request::BuildPreviews(request) => request.run(control),
+        Request::Analysis {
+            input,
+            skill,
+            infusion,
+        } => crate::analysis::single(input, skill, *infusion),
+        Request::CharacterPreview {
+            input,
+            skills,
+            infusion,
+        } => crate::analysis::preview(input, skills, *infusion),
         Request::Team { team } => Ok(json!(crate::team::evaluate(team, &[])?)),
         Request::TeamResult { team } => crate::joint::batch::integrated_trace(team, control),
         Request::TeamPreview { team } => crate::team::preview(team),
@@ -149,16 +177,27 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
         Request::Search(request) => request.search(control),
         Request::Curve(request) => request.run(control),
         Request::DynamicScore(request) => request.run(control),
-        Request::BonusPerStat {input,goal} => crate::scoring::bonus_per_stat(input,goal),
-        Request::Score {input,source,goal} => crate::search::score(input,source.as_deref(),goal.as_ref()),
+        Request::BonusPerStat { input, goal } => crate::scoring::bonus_per_stat(input, goal),
+        Request::Score {
+            input,
+            source,
+            goal,
+        } => crate::search::score(input, source.as_deref(), goal.as_ref()),
         Request::JointBatch(request) => request.run(control),
         Request::Joint(request) => request.run(control),
         Request::Potential { inventory, pf } => crate::potential::evaluate(inventory, pf),
         Request::ArtifactMarks { query } => crate::potential::marks::evaluate(query),
-        Request::ArtifactRank { input, goal, inventory } => crate::potential::rank(input, goal, inventory),
-        Request::TheoreticalSet { input, goal, source, seed } => {
-            crate::potential::theoretical(input, source.as_deref(), goal.as_ref(), *seed, control)
-        }
+        Request::ArtifactRank {
+            input,
+            goal,
+            inventory,
+        } => crate::potential::rank(input, goal, inventory),
+        Request::TheoreticalSet {
+            input,
+            goal,
+            source,
+            seed,
+        } => crate::potential::theoretical(input, source.as_deref(), goal.as_ref(), *seed, control),
         Request::Gain {
             input,
             source,
@@ -167,6 +206,10 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
             step,
             count,
         } => crate::search::gain(input, source.as_deref(), goal.as_ref(), stat, *step, *count),
+        Request::ValidateDsl { source } => {
+            crate::dsl::validate_syntax(source)?;
+            Ok(json!(true))
+        }
         Request::Dsl { input, source } => {
             let gear = pieces(&input.artifacts)?;
             crate::dsl::Plan::compile(input, source)?.preview(&gear.iter().collect::<Vec<_>>())

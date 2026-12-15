@@ -26,7 +26,7 @@
             @confirm="handleConfirmEdit" />
         <UiDialog v-else v-model="detailOpen" title="圣遗物详情" width="min(640px, 94vw)">
             <artifact-detail v-if="openedArtifact && detailMode === 'view'" :item="openedArtifact" :score="openedScore" :highlight-tags="highlightTags"
-                :score-label="scoreCharacter" :grade="openedScore === null ? undefined : getMarkClass(openedScore)"
+                :score-label="scoreCharacter" :grade="openedMarks[0]?.grade"
                 @edit="detailMode = 'edit'" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true" />
         </UiDialog>
 
@@ -86,9 +86,9 @@
 
         <Transition v-if="pagedArtifacts.length" name="artifact-page" @leave="removePreviousPage">
             <UiHoverPreview :key="page" target="button.art-card" class="art-grid art-hover-grid" data-tour="artifacts.grid">
-                <artifact-card v-for="{ item, score } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
+                <artifact-card v-for="{ item, score, grade } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
                     short-recharge :hide-fixed-main-stat="hideFixedMainStats" :score="hideMiaoScore ? null : score"
-                    :score-label="scoreCharacter" :grade="hideMiaoScore || score === null ? undefined : getMarkClass(score)"
+                    :score-label="scoreCharacter" :grade="hideMiaoScore ? undefined : grade"
                     :selected="item.id === openedArtifactId" @open="openArtifact(item.id)" />
             </UiHoverPreview>
         </Transition>
@@ -138,7 +138,8 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
 import ArtifactPromptDialog from './ArtifactPromptDialog.vue'
-import { scoreCharacterNames, rankingContext, scoreBuild, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import { scoreCharacterNames, rankingContext } from '@/algorithms/artifact-score/score.mjs'
+import { useMarksInventory } from '@/native/use-marks.mjs'
 import characters from '@/assets/_gen_character'
 import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { scoreContextHighlights } from '@/utils/character-artifact-highlights'
@@ -307,14 +308,8 @@ const filteredArtifacts = computed(() => {
     return results;
 })
 
-const artifactToBeDisplayed = computed(() => {
-    const context = scoreCharacter.value ? rankingContext(scoreCharacter.value) : null
-    const rows = filteredArtifacts.value.map(item => ({
-        item,
-        score: context ? scoreBuild([item], context).artifacts[0].score : null
-    }))
-    return context ? rows.sort((a, b) => b.score! - a.score!) : rows
-})
+const marksContext = computed(() => scoreCharacter.value ? rankingContext(scoreCharacter.value) : null)
+const artifactToBeDisplayed = useMarksInventory(filteredArtifacts, marksContext)
 const pageCount = computed(() => Math.max(1, Math.ceil(artifactToBeDisplayed.value.length / pageSize)))
 const pagedArtifacts = computed(() => artifactToBeDisplayed.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 watch([activeName, filterSet, filterMainStat, filterGe16, scoreCharacter], () => { page.value = 1 }, { deep: true })
@@ -349,8 +344,8 @@ const openedArtifactId = ref(-1)
 const detailOpen = ref(false)
 const detailMode = ref<'view' | 'edit'>('view')
 const openedArtifact = computed(() => artifactStore.artifacts.value.get(openedArtifactId.value))
-const openedScore = computed(() => openedArtifact.value && scoreCharacter.value
-    ? scoreBuild([openedArtifact.value], rankingContext(scoreCharacter.value)).artifacts[0].score : null)
+const openedMarks = useMarksInventory(computed(() => openedArtifact.value ? [openedArtifact.value] : []), marksContext)
+const openedScore = computed(() => openedMarks.value[0]?.score ?? null)
 function openArtifact(id: number) {
     openedArtifactId.value = id
     scoreArtifactId.value = id

@@ -234,6 +234,9 @@ pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()
                 if flag("ordinary_mode") {
                     add(CriticalDamageHydro, 0.5);
                     add(CriticalDamageCryo, 0.5);
+                    // Direct stellar hits inherit elemental crit from the panel.
+                    // Cancel only C2's ordinary bonus, and only for its elements.
+                    add(StellarSwirlCritDamageHydroCryo, -0.5);
                     add(StellarConductCritDamageCryo, -0.5);
                 } else {
                     add(StellarSwirlCritDamage, 0.6);

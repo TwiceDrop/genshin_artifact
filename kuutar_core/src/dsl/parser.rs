@@ -1,4 +1,5 @@
 mod expressions;
+mod syntax;
 use super::{
     lexer::{lex, position, Token},
     *,
@@ -8,18 +9,35 @@ use expressions::Term;
 use std::collections::HashMap;
 
 pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
+    parse(Some(input), source)
+}
+
+/// Imports have no recipient, equipment or skill table to bind against.
+/// Traverse the same declarations, literals and expression grammar without
+/// producing an executable graph or requiring an objective.
+pub(crate) fn validate_syntax(source: &str) -> Result<()> {
+    parse(None, source).map(drop)
+}
+
+fn parse(input: Option<&Input>, source: &str) -> Result<Plan> {
+    let tokens = lex(source)?;
     let mut p = Parser {
-        tokens: lex(source)?,
+        import: input.is_none().then(|| syntax::Import::new(&tokens)),
+        tokens,
         cursor: 0,
         source,
         buffs: HashMap::new(),
         states: HashMap::new(),
-        inputs: vec![input.clone()],
+        inputs: input.cloned().into_iter().collect(),
         defs: HashMap::new(),
         variables: HashMap::new(),
         plan: Plan {
             segmented: false,
-            states: vec![Loadout::prepare(input, false)?],
+            states: input
+                .map(|i| Loadout::prepare(i, false))
+                .transpose()?
+                .into_iter()
+                .collect(),
             hits: Vec::new(),
             nodes: Vec::new(),
             printed: Vec::new(),
@@ -32,13 +50,13 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
     for keyword in ["buff", "state"] {
         for start in 0..p.tokens.len().saturating_sub(2) {
             if p.tokens[start].text == keyword && p.tokens[start + 2].text == "=" {
+                p.plan.segmented = true;
                 p.cursor = start;
                 p.statement()?;
                 spans.insert(start, p.cursor);
             }
         }
     }
-    p.plan.segmented = !spans.is_empty();
     p.cursor = 0;
     while !p.peek().is_empty() {
         if let Some(end) = spans.get(&p.cursor) {
@@ -46,6 +64,9 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
         } else {
             p.statement()?;
         }
+    }
+    if p.syntax_only() {
+        return Ok(p.plan);
     }
     p.plan.target = match p.variables.get("result") {
         Some(Term::Number(id)) => Some(*id),
@@ -59,6 +80,7 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
 }
 
 struct Parser<'s> {
+    import: Option<syntax::Import<'s>>,
     tokens: Vec<Token<'s>>,
     cursor: usize,
     source: &'s str,
@@ -71,6 +93,10 @@ struct Parser<'s> {
 }
 
 impl<'s> Parser<'s> {
+    fn syntax_only(&self) -> bool {
+        self.import.is_some()
+    }
+
     fn peek(&self) -> &'s str {
         self.tokens[self.cursor].text
     }
@@ -108,17 +134,21 @@ impl<'s> Parser<'s> {
         self.plan.nodes.push(Node { op, position });
         id
     }
-    fn literal(&mut self) -> Result<Value> {
+    fn field(&mut self) -> Result<String> {
+        if !self.peek().starts_with('"') {
+            return self.id().map(str::to_owned);
+        }
+        let value = serde_json::from_str(self.peek()).map_err(|e| self.error(e.to_string()))?;
+        self.cursor += 1;
+        Ok(value)
+    }
+    fn literal(&mut self, skill: bool) -> Result<Value> {
         if self.take("{") {
             let mut values = serde_json::Map::new();
             while !self.take("}") {
-                let key = if self.peek().starts_with('"') {
-                    self.literal()?.as_str().unwrap().to_owned()
-                } else {
-                    self.id()?.to_owned()
-                };
+                let key = self.field()?;
                 self.expect(":")?;
-                if values.insert(key.clone(), self.literal()?).is_some() {
+                if values.insert(key.clone(), self.literal(skill)?).is_some() {
                     return Err(self.error(format!("duplicate key {key}")));
                 }
                 if !self.take(",") {
@@ -131,7 +161,7 @@ impl<'s> Parser<'s> {
         if self.take("[") {
             let mut values = Vec::new();
             while !self.take("]") {
-                values.push(self.literal()?);
+                values.push(self.literal(skill)?);
                 if !self.take(",") {
                     self.expect("]")?;
                     break;
@@ -146,6 +176,9 @@ impl<'s> Parser<'s> {
             let v = serde_json::from_str(self.peek()).map_err(|e| self.error(e.to_string()))?;
             self.cursor += 1;
             return Ok(v);
+        }
+        if !skill && self.syntax_only() {
+            return self.segment_scalar();
         }
         let term = self.expression(1)?;
         let value = match term {
@@ -186,6 +219,16 @@ impl<'s> Parser<'s> {
 
     fn statement(&mut self) -> Result<()> {
         let pos = self.here();
+        if self.syntax_only()
+            && !matches!(self.peek(), "buff" | "state" | "dmg" | "prop")
+            && !self
+                .tokens
+                .get(self.cursor + 1)
+                .is_some_and(|t| t.text == "=")
+        {
+            self.expression(1)?;
+            return Ok(());
+        }
         let kind = self.id()?;
         if kind == "print" && self.take("(") {
             let args = self.arguments()?;
@@ -198,14 +241,29 @@ impl<'s> Parser<'s> {
         let declaration = matches!(kind, "buff" | "state" | "dmg" | "prop");
         let name = if declaration { self.id()? } else { kind };
         self.expect("=")?;
-        if self.defs.contains_key(name) || declaration && self.variables.contains_key(name) {
+        let duplicate = if let Some(import) = self.import.as_mut() {
+            self.plan.segmented
+                && matches!(kind, "prop" | "dmg")
+                && !import.declarations.insert(name)
+        } else {
+            self.defs.contains_key(name) || declaration && self.variables.contains_key(name)
+        };
+        if duplicate {
             return Err(self.error(format!("duplicate declaration {name}")));
         }
         match kind {
             "buff" => {
+                let rule_position = self.here();
                 let rule = self.id()?;
+                if self.syntax_only() && !crate::effects::known(rule) {
+                    return Err(Failure::new(
+                        "dsl",
+                        rule_position,
+                        format!("unknown BUFF {rule}"),
+                    ));
+                }
                 self.expect("(")?;
-                let params = self.literal()?;
+                let params = self.literal(false)?;
                 self.expect(")")?;
                 if !params.is_object() {
                     return Err(self.error("expected BUFF options"));
@@ -230,44 +288,66 @@ impl<'s> Parser<'s> {
             })?,
             "prop" | "dmg" => {
                 let role = self.id()?;
-                let owner = &self.inputs[0].character.name;
-                let model = owner
-                    .strip_prefix("Lumine")
-                    .is_some_and(|e| role.strip_prefix("Aether") == Some(e));
-                if role != owner && !model {
-                    return Err(Failure::new("dsl", pos, format!("wrong owner {role}")));
+                if let Some(input) = self.inputs.first() {
+                    let owner = &input.character.name;
+                    let model = owner
+                        .strip_prefix("Lumine")
+                        .is_some_and(|e| role.strip_prefix("Aether") == Some(e));
+                    if role != owner && !model {
+                        return Err(Failure::new("dsl", pos, format!("wrong owner {role}")));
+                    }
                 }
                 self.expect(".")?;
+                let key_pos = self.here();
                 let key = self.id()?;
+                if self.syntax_only() {
+                    Self::public_field(key, &key_pos)?;
+                }
                 let mut config = json!("NoConfig");
                 let mut infusion = None;
                 if kind == "dmg" && self.take("(") && !self.take(")") {
-                    let mut fields = self.literal()?;
-                    let args = fields
-                        .as_object_mut()
-                        .ok_or_else(|| self.error("expected skill options"))?;
-                    if let Some(element) = args.remove("fumo") {
-                        if element != "None" {
-                            infusion =
-                                Some(serde_json::from_value(element).map_err(|e| {
-                                    Failure::new("dsl", &pos, format!("fumo: {e}"))
-                                })?);
+                    if self.syntax_only() && !self.plan.segmented {
+                        self.expression(1)?;
+                    } else {
+                        if let Some(import) = &mut self.import {
+                            import.skill_parameters = true;
                         }
-                    }
-                    if !args.is_empty() {
-                        config = json!({(self.inputs[0].character.name.clone()):fields});
+                        let mut fields = self.literal(true)?;
+                        if let Some(import) = &mut self.import {
+                            import.skill_parameters = false;
+                        }
+                        let args = fields
+                            .as_object_mut()
+                            .ok_or_else(|| self.error("expected skill options"))?;
+                        if let Some(input) = self.inputs.first() {
+                            if let Some(element) = args.remove("fumo") {
+                                if element != "None" {
+                                    infusion =
+                                        Some(serde_json::from_value(element).map_err(|e| {
+                                            Failure::new("dsl", &pos, format!("fumo: {e}"))
+                                        })?);
+                                }
+                            }
+                            if !args.is_empty() {
+                                config = json!({(input.character.name.clone()):fields});
+                            }
+                        }
                     }
                     self.expect(")")?;
                 }
                 let state = if self.take("@") {
+                    let alias_pos = self.here();
                     let alias = self.id()?;
-                    *self
-                        .states
-                        .get(alias)
-                        .ok_or_else(|| self.error(format!("unknown state {alias}")))?
+                    *self.states.get(alias).ok_or_else(|| {
+                        Failure::new("dsl", alias_pos, format!("unknown state {alias}"))
+                    })?
                 } else {
                     0
                 };
+                if self.syntax_only() {
+                    self.variables.insert(name, Term::Deferred);
+                    return Ok(());
+                }
                 if kind == "dmg" {
                     if key == "transformative" {
                         if config != "NoConfig" || infusion.is_some() {
@@ -337,41 +417,48 @@ impl<'s> Parser<'s> {
     }
 
     fn state(&mut self, name: &'s str) -> Result<()> {
-        let mut input = self.inputs[0].clone();
+        let mut input = self.inputs.first().cloned();
         let mut fields = std::collections::HashSet::new();
         self.expect("{")?;
         while !self.take("}") {
-            let key = self.id()?;
-            if !fields.insert(key) {
+            let key = self.field()?;
+            if !fields.insert(key.clone()) {
                 return Err(self.error(format!("duplicate state field {key}")));
             }
             self.expect(":")?;
             if key == "buffs" {
-                input.buffs.clear();
+                if let Some(input) = &mut input {
+                    input.buffs.clear();
+                }
                 self.expect("[")?;
                 while !self.take("]") {
+                    let alias_pos = self.here();
                     let alias = self.id()?;
-                    let buff = self
-                        .buffs
-                        .get(alias)
-                        .ok_or_else(|| self.error(format!("unknown BUFF {alias}")))?;
-                    input.buffs.push(buff.clone());
+                    let buff = self.buffs.get(alias).ok_or_else(|| {
+                        Failure::new("dsl", alias_pos, format!("unknown BUFF {alias}"))
+                    })?;
+                    if let Some(input) = &mut input {
+                        input.buffs.push(buff.clone());
+                    }
                     if !self.take(",") {
                         self.expect("]")?;
                         break;
                     }
                 }
             } else {
-                let (owner, params) = match key {
-                    "character" => (&input.character.name, &mut input.character.params),
-                    "weapon" => (&input.weapon.name, &mut input.weapon.params),
-                    _ => return Err(self.error(format!("unknown state field {key}"))),
-                };
-                let edits = self.literal()?;
+                if !matches!(key.as_str(), "character" | "weapon") {
+                    return Err(self.error(format!("unknown state field {key}")));
+                }
+                let edits = self.literal(false)?;
                 let updates = edits
                     .as_object()
                     .ok_or_else(|| self.error("expected state options"))?;
-                if !updates.is_empty() {
+                if let Some(input) = input.as_mut().filter(|_| !updates.is_empty()) {
+                    let (owner, params) = if key == "character" {
+                        (&input.character.name, &mut input.character.params)
+                    } else {
+                        (&input.weapon.name, &mut input.weapon.params)
+                    };
                     let target = params
                         .get_mut(owner.as_str())
                         .and_then(Value::as_object_mut)
@@ -392,15 +479,19 @@ impl<'s> Parser<'s> {
         if !fields.contains("buffs") {
             return Err(self.error("state requires buffs"));
         }
-        let state = if let Some(n) = self.inputs.iter().position(|i| i == &input) {
-            n
+        let state = if let Some(input) = input {
+            if let Some(n) = self.inputs.iter().position(|i| i == &input) {
+                n
+            } else {
+                let next = self.inputs.len();
+                self.plan.states.push(
+                    Loadout::prepare(&input, false).map_err(|e| e.at(format!("state.{name}")))?,
+                );
+                self.inputs.push(input);
+                next
+            }
         } else {
-            let next = self.inputs.len();
-            self.plan
-                .states
-                .push(Loadout::prepare(&input, false).map_err(|e| e.at(format!("state.{name}")))?);
-            self.inputs.push(input);
-            next
+            self.states.len()
         };
         if self.states.insert(name, state).is_some() {
             return Err(self.error(format!("duplicate state {name}")));

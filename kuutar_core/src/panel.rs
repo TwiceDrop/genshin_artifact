@@ -160,6 +160,7 @@ pub enum Stat {
     StellarSwirlFlat,
     StellarSwirlCritRate,
     StellarSwirlCritDamage,
+    StellarSwirlCritDamageHydroCryo,
     StellarSwirlElevation,
     StellarSwirlBaseBonus,
     StellarSwirlIndependentBaseMultiplier,

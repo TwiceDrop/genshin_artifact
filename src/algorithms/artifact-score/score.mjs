@@ -1,4 +1,4 @@
-import data, { analyzeArtifact, createScoreEvaluator, getMarkClass } from './vendor/miao.mjs'
+import data, { analyzeArtifact, createScoreEvaluator, getMarkClass, resolveScoreProfile, rankingVariants } from './vendor/miao.mjs'
 
 export const STAT_KEYS = {
     lifeStatic: 'hpPlus', lifePercentage: 'hp', attackStatic: 'atkPlus', attackPercentage: 'atk',
@@ -25,6 +25,19 @@ const scoreOptions = context => {
         fixedTitle: mode === 'stellar' ? '薇斯纳-直接星扩散·固定词条评分' : '薇斯纳-普通风伤·固定词条评分' }
 }
 const scoreEvaluator = (context, artifacts) => createScoreEvaluator(context.name, artifacts, scoreOptions(context))
+export function selectedScoreProfile(context, artifacts) {
+    if (!context?.name || !supported(context.name)) return null
+    const { title, ...profile } = resolveScoreProfile(context.name, artifacts, scoreOptions(context))
+    return { title, weights: isVesna(context.name) ? profile.weights : null, profile }
+}
+export function characterScoreProfiles(artifact) {
+    const groups = rankingVariants().filter(group => !isVesna(group[0].name)).map(group =>
+        group.map(({name, elem, label}) => [label, selectedScoreProfile({name, options: {elem}}, [artifact]).profile]))
+    for (const name of ['薇斯纳', '薇斯纳·星扩散']) {
+        groups.push([[name, selectedScoreProfile(rankingContext(name), [artifact]).profile]])
+    }
+    return groups
+}
 const travelerElements = { 风: 'anemo', 岩: 'geo', 雷: 'electro', 草: 'dendro', 水: 'hydro', 火: 'pyro', 冰: 'cryo' }
 export const scoreCharacterNames = Object.keys(data.usefulAttr)
     .filter(name => name !== '薇斯纳')
@@ -66,10 +79,15 @@ export function equippedScoreContext({ character, label, element, weaponName, we
     } }
 }
 
+export const incompleteGrade = '未齐装'
+export const unsupportedScore = count => ({
+    supported: false, title: '暂无该角色的评分规则', artifacts: [], total: null, grade: '待适配', count
+})
+
 export function scoreBuild(items, context) {
     const artifacts = items.filter(Boolean).map(toScoreArtifact)
     if (!context?.name || !supported(context.name)) {
-        return { supported: false, title: '暂无该角色的评分规则', artifacts: [], total: null, grade: '待适配', count: artifacts.length }
+        return unsupportedScore(artifacts.length)
     }
     const evaluator = scoreEvaluator(context, artifacts)
     const scores = artifacts.map(a => {
@@ -80,7 +98,7 @@ export function scoreBuild(items, context) {
     const complete = artifacts.length === 5 && new Set(artifacts.map(a => a.pos)).size === 5
     return { supported: true, title: evaluator.title, weights: isVesna(context.name) ? evaluator.weights : null,
         artifacts: scores, total, average: round(total / 5),
-        grade: complete ? getMarkClass(total / 5) : '未齐装', count: artifacts.length, complete }
+        grade: complete ? getMarkClass(total / 5) : incompleteGrade, count: artifacts.length, complete }
 }
 
 export function scoreDetails(item, context, equipped = []) {

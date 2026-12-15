@@ -1,6 +1,7 @@
 import {visibleDamageReactionKeys} from './reaction-labels.mjs'
 const sum=x=>Object.values(x||{}).reduce((a,b)=>a+b,0)
 const stats=[['hp','生命值','HPFixed',{value:100}],['atk','攻击力','ATKFixed',{value:10}],['def','防御力','DEFFixed',{value:10}],['elemental_mastery','元素精通','ElementalMastery',{value:20}],['recharge','元素充能效率','Recharge',{p:10}],['critical','暴击率','Critical',{p:-10}],['critical_damage','暴击伤害','CriticalDamage',{p:10}]]
+export const resultStatLabels = Object.fromEntries(stats.map(([key, label]) => [key, label]))
 export function resultDamagePreview(mona,input,artifacts,infusion,{details=true}={}){
  const x={...input,artifacts},element=infusion==='None'?null:infusion,analysis=mona.CalculatorInterface.get_damage_analysis(x,element),keys=visibleDamageReactionKeys(analysis),panel=mona.CommonInterface.get_attribute(x)
  const recharge=sum(panel.recharge)

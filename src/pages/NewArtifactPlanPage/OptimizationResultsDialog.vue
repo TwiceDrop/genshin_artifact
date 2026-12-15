@@ -22,7 +22,7 @@
       <tr v-if="row.error"><td colspan="5" class="error">{{row.error}}</td></tr>
       <tr v-if="detailIndex===row.originalIndex&&detail"><td colspan="5">
        <div class="result-artifacts"><template v-for="(a,i) in row.items" :key="i"><artifact-display v-if="a" shadcn :item="a" :character-name="input.character.name"/><span v-else>未装备</span></template></div>
-       <p v-if="detail.error" class="error">{{detail.error}}</p><template v-else><damage-panel :analysis-from-wasm="detail.analysis" /><div class="result-stats"><span v-for="s in detail.attributes" :key="s.key">{{s.label}} <b>{{s.percent?percent(s.value):s.value.toFixed(1)}}</b></span></div></template>
+       <p v-if="detail.error" class="error">{{detail.error}}</p><template v-else><damage-panel :analysis-from-wasm="detail.analysis" /><div class="result-stats"><span v-for="s in detail.attributes" :key="s.key">{{resultStatLabels[s.key]}} <b>{{s.percent?percent(s.value):s.value.toFixed(1)}}</b></span></div></template>
       </td></tr>
      </template></tbody>
     </table>
@@ -40,12 +40,14 @@ import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
 import ArtifactDisplay from '@/components/display/ArtifactDisplay.vue'
 import DamagePanel from './DamagePanel.vue'
 import {convertArtifact} from '@/utils/converter'
-import {resultDamagePreview} from '@/algorithms/optimization-results.mjs'
+import {resultDamagePreview,resultStatLabels} from '@/algorithms/optimization-results.mjs'
+import {single} from '@/native/single.mjs'
+import {useNativeResult} from '@/native/use-result.mjs'
 import {visibleDamageReactionKeys,defaultDamageReaction,damageReactionLabel} from '@/algorithms/reaction-labels.mjs'
 import {sameHitBaseline,percentChange,displayScore} from '@/algorithms/single-result-comparison.mjs'
 import characters from '@/assets/_gen_character'
 import {useI18n} from '@/i18n/i18n'
-const props=defineProps({modelValue:Boolean,results:Array,input:Object,infusion:String,mona:Object,getArtifact:Function,selectedIndex:Number,skillLabel:String,objectiveLabel:String,objectiveBefore:Number,chargeMin:Number,baselineAnalysis:Object,baselineLabel:String})
+const props=defineProps({modelValue:Boolean,results:Array,input:Object,infusion:String,native:Boolean,mona:Object,getArtifact:Function,selectedIndex:Number,skillLabel:String,objectiveLabel:String,objectiveBefore:Number,chargeMin:Number,baselineAnalysis:Object,baselineLabel:String})
 const emit=defineEmits(['update:modelValue','select'])
 const {ta,t}=useI18n(),scrollbar=ref(),limit=ref(8),detailIndex=ref(null)
 const sortMetric=ref('objective'),sortDirection=ref('desc'),requestedReaction=ref('')
@@ -61,11 +63,26 @@ const hitMetric=computed(()=>['objective','recharge'].includes(sortMetric.value)
 const metricName=computed(()=>({expectation:'期望',critical:'暴击',non_critical:'非暴击'})[hitMetric.value])
 const characterLabel=computed(()=>ta(characters[props.input.character.name].nameLocale))
 function preview(items,details){try{return resultDamagePreview(props.mona,props.input,items.filter(Boolean).map(convertArtifact),props.infusion,{details})}catch(e){return {error:e.message||String(e)}}}
-const allRows=computed(()=>!props.modelValue?[]:props.results.map((r,originalIndex)=>{
+const candidates=computed(()=>!props.modelValue?[]:props.results.map((r,originalIndex)=>{
  const items=['flower','feather','sand','goblet','head'].map(k=>r[k]==null?null:props.getArtifact(r[k]))
- return {originalIndex,items,value:r.value,...preview(items,false)}
+ return {originalIndex,items,value:r.value}
 }))
-const detail=computed(()=>detailIndex.value==null?null:preview(allRows.value[detailIndex.value].items,true))
+const previews = props.native ? useNativeResult(signal => {
+ if (!candidates.value.length) return []
+ const builds = candidates.value.map(row => row.items.filter(Boolean).map(convertArtifact))
+ return single.builds(props.input, builds, props.infusion, signal)
+}) : null
+const allRows=computed(()=>{
+ if(previews?.value.pending)return []
+ return candidates.value.map(row=>({
+    ...row,...(previews ? previews.value.error ? {error:previews.value.error} : previews.value.value[row.originalIndex]
+                        : preview(row.items,false))
+ }))
+})
+const detail=computed(()=>{
+ const row=detailIndex.value==null?null:allRows.value[detailIndex.value]
+ return !row || previews ? row : preview(row.items,true)
+})
 const reactionOptions=computed(()=>[...new Set(allRows.value.flatMap(row=>visibleDamageReactionKeys(row.analysis)))])
 const sortReaction=computed({get:()=>reactionOptions.value.includes(requestedReaction.value)?requestedReaction.value:defaultDamageReaction(allRows.value.find(row=>!row.error)?.analysis),set:key=>{requestedReaction.value=key}})
 function labelReaction(k){const a=allRows.value.find(r=>r.analysis?.[k])?.analysis;return k==='normal'&&a?(a.is_heal?t('dmg.heal'):t('dmg',a.element)):damageReactionLabel(k)}

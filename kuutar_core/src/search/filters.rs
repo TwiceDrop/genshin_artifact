@@ -198,12 +198,21 @@ impl Constraints {
         use Metric::*;
         let mut sum = 0.;
         for (metric, min) in [
-            (Hp, self.hp_min), (Atk, self.atk_min), (Def, self.def_min),
-            (ElementalMastery, self.em_min), (Recharge, self.recharge_min),
-            (Critical, self.crit_min), (CriticalDamage, self.crit_dmg_min),
+            (Hp, self.hp_min),
+            (Atk, self.atk_min),
+            (Def, self.def_min),
+            (ElementalMastery, self.em_min),
+            (Recharge, self.recharge_min),
+            (Critical, self.crit_min),
+            (CriticalDamage, self.crit_dmg_min),
         ] {
             let v = metric.read(panel);
-            let max = self.panel_max.as_ref().and_then(|m| m.get(&metric)).copied().flatten();
+            let max = self
+                .panel_max
+                .as_ref()
+                .and_then(|m| m.get(&metric))
+                .copied()
+                .flatten();
             let gap = if let Some(lower) = min.filter(|n| *n > 0. && v < *n) {
                 (lower - v) / lower
             } else if let Some(upper) = max.filter(|n| v > *n) {
@@ -211,7 +220,9 @@ impl Constraints {
             } else {
                 0.
             };
-            if gap > 32. * f64::EPSILON { sum += gap; }
+            if gap > 32. * f64::EPSILON {
+                sum += gap;
+            }
         }
         sum
     }

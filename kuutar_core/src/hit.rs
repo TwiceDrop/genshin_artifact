@@ -20,7 +20,7 @@ pub enum Branch {
 }
 
 impl Branch {
-    pub(crate) fn allowed(self, element:Element, damage:bool)->bool{
+    pub(crate) fn allowed(self, element: Element, damage: bool) -> bool {
         use Element::*;
         match self {
             Self::Normal => true,
@@ -84,7 +84,7 @@ pub struct Adjustment {
 
 impl Hit {
     pub fn prepare(input: &Input, def: SkillDef, branch: Branch) -> Result<Self> {
-        if !branch.allowed(def.element,!def.shield) {
+        if !branch.allowed(def.element, !def.shield) {
             return Err(Failure::unsupported(
                 "skill.reaction",
                 format!("{}.{branch:?}", def.name),

@@ -4,6 +4,8 @@ use super::*;
 
 #[derive(Clone)]
 pub(super) enum Term<'s> {
+    /// A syntax-only reference whose value and type depend on execution.
+    Deferred,
     Number(Id),
     Boolean(Id),
     Text(String),
@@ -18,6 +20,7 @@ use Term::*;
 impl Term<'_> {
     pub(super) fn kind(&self) -> &'static str {
         match self {
+            Deferred => "unbound",
             Number(_) => "number",
             Boolean(_) => "bool",
             Text(_) => "string",
@@ -52,6 +55,25 @@ impl Term<'_> {
 }
 
 impl<'s> Parser<'s> {
+    pub(super) fn public_field(field: &str, pos: &str) -> Result<()> {
+        if matches!(
+            field,
+            "moonfall"
+                | "moonelectro"
+                | "mooncrystallize"
+                | "stellarconduct"
+                | "stellarswirl_anemo"
+                | "stellarswirl_cryo"
+        ) {
+            return Err(Failure::new(
+                "dsl",
+                pos,
+                format!("removed independent reaction {field}"),
+            ));
+        }
+        Ok(())
+    }
+
     fn triple(&mut self, t: &Term<'s>, pos: &str) -> Result<[Id; 3]> {
         match t {
             Hit(id) => Ok([
@@ -101,6 +123,15 @@ impl<'s> Parser<'s> {
             let pos = self.here();
             self.cursor += 1;
             let right = self.expression(priority + u8::from(!matches!(op, Binary::Pow)))?;
+            if self.syntax_only() {
+                if matches!(op, Binary::Div) && matches!(right,Number(n) if self.constant(n)?==0.) {
+                    return Err(Failure::new("dsl", pos, "divide by zero"));
+                }
+                if matches!(left, Deferred) || matches!(right, Deferred) {
+                    left = Deferred;
+                    continue;
+                }
+            }
             let (a, b) = match op {
                 Binary::And | Binary::Or => (left.boolean(&pos)?, right.boolean(&pos)?),
                 Binary::Eq | Binary::Ne if matches!(left, Boolean(_)) => {
@@ -132,9 +163,24 @@ impl<'s> Parser<'s> {
             let t = self.expression(1)?;
             self.expect(")")?;
             t
+        } else if self.syntax_only() && self.take("{") {
+            // Ordinary DSL accepts expressions as skill arguments. An
+            // object's fields are only bound when the skill is executed.
+            while !self.take("}") {
+                self.id()?;
+                self.expect(":")?;
+                self.expression(1)?;
+                if !self.take(",") {
+                    self.expect("}")?;
+                    break;
+                }
+            }
+            Deferred
         } else if self.take("-") {
-            let n = self.expression(7)?.number(&pos)?;
-            Number(self.push(Op::Unary(Unary::Neg, n), pos.clone()))
+            match self.expression(7)? {
+                Deferred => Deferred,
+                value => Number(self.push(Op::Unary(Unary::Neg, value.number(&pos)?), pos.clone())),
+            }
         } else if word.starts_with(|c: char| c.is_ascii_digit()) {
             self.cursor += 1;
             let value = word
@@ -148,6 +194,15 @@ impl<'s> Parser<'s> {
             Text(word.to_owned())
         } else {
             let name = self.id()?;
+            if self.import.as_ref().is_some_and(|i| i.skill_parameters)
+                && !matches!(name, "true" | "false")
+            {
+                return Err(Failure::new(
+                    "dsl",
+                    pos,
+                    "expected constant skill parameter",
+                ));
+            }
             if let Some((_, token, _, _)) = self.defs.get(name) {
                 if *token == "transformative" {
                     Transform(name)
@@ -173,6 +228,8 @@ impl<'s> Parser<'s> {
                     | "ln"
             ) {
                 Function(name)
+            } else if self.syntax_only() {
+                Deferred
             } else {
                 return Err(Failure::new("dsl", pos, format!("unknown name {name}")));
             }
@@ -180,6 +237,11 @@ impl<'s> Parser<'s> {
         loop {
             let member = self.here();
             if self.take("(") {
+                if self.syntax_only() {
+                    self.arguments()?;
+                    term = Deferred;
+                    continue;
+                }
                 let Function(name) = term else {
                     return Err(Failure::new("dsl", member, "not a function"));
                 };
@@ -190,7 +252,28 @@ impl<'s> Parser<'s> {
             let key = if self.take(".") {
                 self.id()?.to_owned()
             } else if self.take("[") {
-                let Text(raw) = self.expression(1)? else {
+                let fixed = self
+                    .peek()
+                    .starts_with(|c: char| c == '"' || c.is_ascii_digit())
+                    && self
+                        .tokens
+                        .get(self.cursor + 1)
+                        .is_some_and(|t| t.text == "]");
+                if !fixed
+                    && self
+                        .import
+                        .as_ref()
+                        .is_some_and(|i| i.fixed_member(self.tokens[self.cursor - 2].text))
+                {
+                    return Err(Failure::new("dsl", member, "expected fixed skill member"));
+                }
+                let value = self.expression(1)?;
+                if self.syntax_only() && (!fixed || !matches!(value, Text(_))) {
+                    self.expect("]")?;
+                    term = Deferred;
+                    continue;
+                }
+                let Text(raw) = value else {
                     return Err(Failure::new("dsl", member, "expected string member"));
                 };
                 self.expect("]")?;
@@ -203,7 +286,12 @@ impl<'s> Parser<'s> {
             } else {
                 break;
             };
-            term = self.member(term, &key, &member)?;
+            term = if self.syntax_only() {
+                Self::public_field(&key, &member)?;
+                Deferred
+            } else {
+                self.member(term, &key, &member)?
+            };
         }
         Ok(term)
     }

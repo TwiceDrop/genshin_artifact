@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
+import { wasmSingleOptimize } from '../src/wasm/single_optimize.js'
+import { wasmPanelOptimize } from '../src/wasm/panel_optimize.js'
+
+const baseline = JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/search.json', import.meta.url)))
+const { input, inventory, targets } = baseline
+const target_function = { name: 'MaxATK', params: 'NoConfig', use_dsl: true, dsl_source: targets.repeated }
+const artifact_config = { config_obsidian_codex: { set2_rate: 1, set4_rate: 1 } }
+const damage = { ...input, artifact_config, target_function, algorithm: 'AStar' }
+const panel_search = {
+    metric: 'elemental_mastery', direction: 'asc', minArtifactLevel: 12, resultLimit: 2,
+    bounds: { recharge: { min: 1.15 }, elemental_mastery: { min: 220, max: 360 } },
+}
+const panelConfig = {
+    character: input.character, weapon: input.weapon, buffs: [], artifact_config,
+    constraint: { set_mode: { Set22: ['GladiatorsFinale', 'WanderersTroupe'] } }, panel_search,
+}
+
+function host(t, handle) {
+    const previous = process.env.VUE_APP_KUUTAR_NATIVE
+    process.env.VUE_APP_KUUTAR_NATIVE = '1'
+    globalThis.isTauri = true
+    globalThis.window = { crypto }
+    mockIPC(handle)
+    t.after(() => {
+        clearMocks()
+        delete globalThis.isTauri
+        delete globalThis.window
+        if (previous === undefined) delete process.env.VUE_APP_KUUTAR_NATIVE
+        else process.env.VUE_APP_KUUTAR_NATIVE = previous
+    })
+}
+
+test('single search passes the saved target, inventory and constraints to Rust and preserves ranked slots', async t => {
+    const filter = { reserved_ids: [11], excluded_owners: ['Amber'], sand_main_stat: ['ATKPercentage'] }
+    const constraint = { ...input.constraint, panel_max: { critical: 0.9 } }
+    const config = { ...damage, filter, constraint }
+    const before = structuredClone({ config, inventory })
+    host(t, (command, { request }) => {
+        assert.equal(command, 'kuutar_calculate')
+        const { character, weapon, buffs, enemy } = input
+        assert.deepEqual(JSON.parse(JSON.stringify(request)), {
+            operation: 'search', input: { character, weapon, buffs, enemy, artifact_config, artifacts: [] },
+            inventory, goal: target_function, filter, constraint, algorithm: 'bounded', limit: 100, allow_partial: true, verify: false,
+        })
+        return { complete: true, rows: [
+            { ids: [2, 6, 12, 14, 18], value: 40 },
+            { ids: [1, 7, 10, 15, 17], value: 30 },
+        ] }
+    })
+    assert.deepEqual(await wasmSingleOptimize(config, inventory), [
+        { flower: 2, feather: 6, sand: 12, goblet: 14, head: 18, value: 40, ratio: 1 },
+        { flower: 1, feather: 7, sand: 10, goblet: 15, head: 17, value: 30, ratio: 0.75 },
+    ])
+    assert.deepEqual({ config, inventory }, before)
+})
+
+test('ordinary searches retain missing slots and teammate effects without changing the saved source', async t => {
+    const team_context = [{ source_id: 'preset:ally', preset_name: 'ally', triggers: { recipientOnField: true } }]
+    const buff = { name: 'ATKPercentage', config: { ATKPercentage: { p: 25 } }, source_id: 'preset:ally',
+        source_character: 'Vesna', source_effect: 'preset:ally:team-attack' }
+    const partial = inventory.filter(piece => piece.slot !== 'Flower')
+    host(t, (command, { request }) => {
+        assert.equal(command, 'kuutar_calculate')
+        assert.equal(request.algorithm, 'exhaustive')
+        assert.equal(request.allow_partial, true)
+        assert.equal(request.input.team_context, undefined)
+        assert.deepEqual(JSON.parse(JSON.stringify(request.input.buffs)), [
+            { name: buff.name, config: buff.config, source: buff.source_effect },
+        ])
+        assert.deepEqual(request.inventory, partial)
+        return { complete: true, rows: [{ ids: [null, 5, 9, 13, 17], value: -1 }] }
+    })
+    for (const goal of [
+        { ...target_function, use_dsl: false },
+        { ...target_function, dsl_source: '// state s = { buffs: [] } @s\nresult = -1' },
+    ]) {
+        const config = { ...damage, algorithm: 'Naive', target_function: goal, buffs: [buff], team_context }
+        const before = structuredClone(config)
+        assert.deepEqual(await wasmSingleOptimize(config, partial), [
+            { flower: null, feather: 5, sand: 9, goblet: 13, head: 17, value: -1, ratio: null },
+        ])
+        assert.deepEqual(config, before)
+    }
+})
+
+test('panel search moves the limit outside the goal and returns only the seven snapshot totals', async t => {
+    const panel = { hp: 17100, atk: 1800, def: 891, elemental_mastery: 220, recharge: 1.2, critical: 0.4, critical_damage: 1.1 }
+    host(t, (command, { request }) => {
+        assert.equal(command, 'kuutar_calculate')
+        const { character, weapon, buffs, artifact_config, constraint } = panelConfig
+        const { resultLimit, ...criteria } = panel_search
+        assert.deepEqual(JSON.parse(JSON.stringify(request)), {
+            operation: 'search', input: { character, weapon, buffs, artifact_config, artifacts: [] },
+            inventory, goal: { kind: 'panel', ...criteria }, constraint, algorithm: 'bounded', limit: resultLimit, verify: false,
+        })
+        return { complete: true, rows: [
+            { ids: [1, 5, 9, 13, 17], value: 220, panel: { ...panel, sources: [], base_atk: 600 } },
+            { ids: [1, 5, 10, 13, 17], value: 220, panel },
+        ] }
+    })
+    assert.deepEqual(await wasmPanelOptimize(panelConfig, inventory), [
+        { flower: 1, feather: 5, sand: 9, goblet: 13, head: 17, panel, value: 220 },
+        { flower: 1, feather: 5, sand: 10, goblet: 13, head: 17, panel, value: 220 },
+    ])
+})
+
+test('cancellation discards partial rows, a concurrent success and late progress', async t => {
+    let active, finish
+    const events = [], progress = [], cancellations = []
+    host(t, (command, job) => {
+        if (command === 'kuutar_cancel') {
+            cancellations.push(job.id)
+            return { found: true }
+        }
+        active = job
+        return new Promise(resolve => { finish = resolve })
+    })
+    const options = { onDebug: e => events.push(e), onProgress: p => progress.push(p) }
+    await assert.rejects(wasmSingleOptimize(damage, inventory, { ...options, signal: AbortSignal.abort() }),
+        { name: 'AbortError', message: '计算已取消' })
+    assert.equal(active, undefined)
+    for (const cancelled of [true, false]) {
+        const controller = new AbortController()
+        const job = wasmPanelOptimize(panelConfig, inventory, { ...options, signal: controller.signal })
+        await Promise.resolve()
+        const { id, progress: channel } = active
+        const count = progress.length
+        if (!cancelled) controller.abort()
+        finish({ complete: !cancelled, cancelled, rows: [{ ids: [1, 5, 9, 13, 17], value: 7 }] })
+        await assert.rejects(job, { name: 'AbortError', message: '计算已取消' })
+        if (!cancelled) assert.deepEqual(cancellations, [id])
+        channel.onmessage({ id, progress: { candidates: 10, covered: 10, complete: true } })
+        assert.equal(progress.length, count)
+        assert.equal(events.at(-1).phase, 'cancelled')
+    }
+})
+
+test('progress counts pruned builds as covered and reports completion once, after the result arrives', async t => {
+    let now = 0
+    t.mock.method(performance, 'now', () => now)
+    const progress = [], events = []
+    const part = { candidates: 40, covered: 10, evaluated: 6, matched: 3, pruned_by_set: 1,
+        pruned_by_stats: 2, pruned_by_rank: 1, complete: false, cancelled: false, timed_out: false }
+    const end = { ...part, covered: 40, evaluated: 36, matched: 18, complete: true }
+    host(t, (command, { id, progress: channel }) => {
+        now = 1000
+        channel.onmessage({ id, progress: part })
+        now = 4000
+        channel.onmessage({ id, progress: end })
+        return { ...end, matched_is_exact: false, rechecked: 1, rows: [{ ids: [1, 5, 9, 13, 17], value: 0 }] }
+    })
+    const rows = await wasmSingleOptimize(damage, inventory, {
+        onProgress: p => progress.push(p), onDebug: e => events.push(e),
+    })
+    assert.deepEqual(progress.map(p => [p.candidateSpace, p.evaluated, p.remainingGroups, p.percent, p.etaMs]), [
+        [40, 6, 30, 25, 3000], [40, 36, 0, 100, 0],
+    ])
+    assert.equal(progress[1].matchedIsExact, false)
+    assert.equal(progress[1].prunedByRank, 1)
+    assert.equal(progress[1].retained, 1)
+    assert.equal(rows[0].ratio, null)
+    assert.equal(events[0].phase, 'optimization-started')
+    assert.equal(events.at(-1).phase, 'completed')
+    assert.equal(events.at(-1).resultCount, 1)
+})
+
+test('Rust errors keep their stage, field and reason in Debug and never start a Worker', async t => {
+    const detail = { stage: 'dsl', field: 'source[3:7]', reason: 'unknown name' }
+    const events = []
+    host(t, () => { throw detail })
+    await assert.rejects(wasmSingleOptimize(damage, inventory, {
+        onDebug(event) {
+            events.push(event)
+            if (event.phase === 'optimization-started') throw Error('broken diagnostic listener')
+        },
+    }), { ...detail, message: '配装计算失败：[dsl] source[3:7] unknown name' })
+    const { error } = events.find(e => e.phase === 'native-error')
+    assert.equal(error.stage, 'dsl')
+    assert.equal(error.field, 'source[3:7]')
+    assert.equal(error.reason, 'unknown name')
+    assert.match(error.stack, /unknown name/)
+    assert.equal(events.at(-1).phase, 'failed')
+    delete globalThis.isTauri
+    await assert.rejects(wasmPanelOptimize(panelConfig, inventory), { stage: 'ipc', field: 'platform' })
+})
+
+test('only a complete Rust result can be recorded as a successful search', async t => {
+    const responses = [
+        { complete: false, timed_out: true, rows: [{ ids: [1, 5, 9, 13, 17], value: 7 }] },
+        { complete: true, rows: null },
+    ]
+    host(t, () => responses.shift())
+    for (const field of ['timed_out', 'rows']) {
+        const events = []
+        await assert.rejects(wasmSingleOptimize(damage, inventory, { onDebug: e => events.push(e) }),
+            { stage: 'search', field })
+        assert.equal(events.at(-1).phase, 'failed')
+    }
+})
+
+test('without native opt-in both entry points still use their own Worker and release it', async t => {
+    host(t, () => assert.fail('unexpected native request'))
+    process.env.VUE_APP_KUUTAR_NATIVE = '0'
+    const released = []
+    globalThis.Worker = class {
+        constructor(url) {
+            this.entry = url.pathname.split('/').at(-1)
+            queueMicrotask(() => this.onmessage({ data: { type: 'ready' } }))
+        }
+        postMessage({ optimizeConfig, artifacts }) {
+            assert.equal(artifacts, inventory)
+            assert.equal(optimizeConfig, this.entry === 'panel_optimization.js' ? panelConfig : damage)
+            this.onmessage({ data: { type: 'results', data: { results: [] } } })
+        }
+        terminate() { released.push(this.entry) }
+    }
+    t.after(() => { delete globalThis.Worker })
+    assert.deepEqual(await wasmSingleOptimize(damage, inventory), [])
+    assert.deepEqual(await wasmPanelOptimize(panelConfig, inventory), [])
+    assert.deepEqual(released, ['optimize_artifact.js', 'panel_optimization.js'])
+})

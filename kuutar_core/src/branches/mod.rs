@@ -327,23 +327,25 @@ enum Formula {
 
 /// Decide the active branch from the same role data used for binding.
 /// A disabled hit will still return its original condition error on bind.
-pub(crate) fn preview(c:&Character,index:usize)->Result<Option<&'static str>>{
-    use stellar::Reaction::{Conduct,Swirl};
-    Ok(match (c.name.as_str(),index){
-        ("YumemizukiMizuki",14|15)=>Some(Swirl.branch()),
-        ("Lauma",9|10)=>Some("direct_moonbloom"),
-        ("Sandrone",i)=>sandrone::preview(i),
-        ("Odette",i)=>odette::preview(i),
-        ("AetherCryo"|"LumineCryo",13)=>Some(Conduct.branch()),
-        ("AetherCryo"|"LumineCryo",14)=>Some(Swirl.branch()),
-        ("AetherCryo"|"LumineCryo",15|16)=>match traveler::mode(c)?{
-            1=>Some(Conduct.branch()),2=>Some(Swirl.branch()),_=>None,
+pub(crate) fn preview(c: &Character, index: usize) -> Result<Option<&'static str>> {
+    use stellar::Reaction::{Conduct, Swirl};
+    Ok(match (c.name.as_str(), index) {
+        ("YumemizukiMizuki", 14 | 15) => Some(Swirl.branch()),
+        ("Lauma", 9 | 10) => Some("direct_moonbloom"),
+        ("Sandrone", i) => sandrone::preview(i),
+        ("Odette", i) => odette::preview(i),
+        ("AetherCryo" | "LumineCryo", 13) => Some(Conduct.branch()),
+        ("AetherCryo" | "LumineCryo", 14) => Some(Swirl.branch()),
+        ("AetherCryo" | "LumineCryo", 15 | 16) => match traveler::mode(c)? {
+            1 => Some(Conduct.branch()),
+            2 => Some(Swirl.branch()),
+            _ => None,
         },
-        ("Qiqi",19)|("Mitya",8|12|13|15)|("YaeMiko",14|16)=>Some(Conduct.branch()),
-        ("Vesna",i)=>vesna::preview(c,i)?,
-        ("Anastasya",i)=>anastasya::preview(c,i)?,
-        ("Danica",i)=>danica::preview(i),
-        _=>None,
+        ("Qiqi", 19) | ("Mitya", 8 | 12 | 13 | 15) | ("YaeMiko", 14 | 16) => Some(Conduct.branch()),
+        ("Vesna", i) => vesna::preview(c, i)?,
+        ("Anastasya", i) => anastasya::preview(c, i)?,
+        ("Danica", i) => danica::preview(i),
+        _ => None,
     })
 }
 

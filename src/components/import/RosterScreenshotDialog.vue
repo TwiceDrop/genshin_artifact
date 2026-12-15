@@ -19,7 +19,7 @@
                     <span>{{ locale[weapons[row.role.weapon]?.nameLocale] || '待核对武器' }}<template v-if="row.role.weaponLevel"> Lv.{{ row.role.weaponLevel }}</template><template v-if="row.role.refine"> · 精{{ row.role.refine }}</template></span>
                     <span>圣遗物 {{ row.drafts.length }} 件</span><span>天赋 {{ row.role.talents.map(x=>x || '？').join(' / ') }}</span>
                 </div>
-                <p class="comparison-result" :class="{different: checks[row.id].differences || checks[row.id].error}">{{ checks[row.id].summary }}</p>
+                <p v-if="checks[row.id]" class="comparison-result" :class="{different: checks[row.id].differences || checks[row.id].error}">{{ checks[row.id].summary }}</p>
                 <div v-if="editing[row.id]" :id="'gear-review-'+row.id" class="editor">
                     <fieldset :disabled="saving || row.saved">
                         <div class="fields">
@@ -75,6 +75,8 @@ import { slotLabels } from '@/import/artifact-screenshot.mjs'
 import { readArtifactScreenshot } from '@/import/local-artifact-ocr'
 import { readRoleHeader } from '@/import/battle-record-role-share'
 import { compareRolePanel, reviewedRole, rosterChoices, promotionLevels } from '@/import/roster-screenshot'
+import { nativeEnabled } from '@/native/client.mjs'
+import { latest } from '@/native/use-result.mjs'
 
 const props = defineProps({files:{type:Array, required:true}, save:Function, returnFocus:Function})
 const emit = defineEmits(['close'])
@@ -84,17 +86,23 @@ const completed = computed(() => rows.value.filter(row => row.finished).length)
 const job=new AbortController()
 const selected=computed(()=>rows.value.filter(r=>r.selected && !r.saved))
 const weaponOptions=name=>Object.values(weapons).filter(w=>w.type === characters[name]?.weapon)
-function panelCheck(r) {
-    try {
-        const panel = compareRolePanel(reviewedRole(r), r.role.stats)
+function panelCheck(r, signal = job.signal) {
+    function show(panel) {
         const measured = Object.keys(panel).filter(label => r.role.stats[label] !== '' && r.role.stats[label] != null)
         const mismatches = measured.filter(label => Number(r.role.stats[label]) !== Number(panel[label]))
         const differences = mismatches.length
         const summary = differences ? '面板有 ' + differences + ' 项差异' : measured.length ? '已识别的 ' + measured.length + ' 项面板数值一致' : '暂无可对比的面板数值'
         return {panel,mismatches,differences,summary}
-    } catch(e) {return {error:e.message,summary:e.message}}
+    }
+    const failure=e=>({error:e.message,summary:e.message})
+    try {
+        const result = compareRolePanel(reviewedRole(r), r.role.stats, {signal})
+        return nativeEnabled() ? result.then(show, failure) : show(result)
+    } catch(e) {return failure(e)}
 }
-const checks=computed(()=>Object.fromEntries(rows.value.filter(r=>r.role).map(r=>[r.id,panelCheck(r)])))
+const checks=nativeEnabled()
+    ? latest(async signal=>Object.fromEntries(await Promise.all(rows.value.filter(r=>r.role).map(async r=>[r.id,await panelCheck(r,signal)]))),{})
+    : computed(()=>Object.fromEntries(rows.value.filter(r=>r.role).map(r=>[r.id,panelCheck(r)])))
 async function recognizeFiles(files) {
     reading.value=true
     error.value=''
@@ -108,7 +116,7 @@ async function recognizeFiles(files) {
                 const result=await readArtifactScreenshot(file,job.signal,sets,locale,artifactTags, async (canvas,worker,signal,layout)=>{
                     row.aspect=canvas.height/canvas.width
                     return readRoleHeader(canvas,worker,signal,{characters,weapons,locale,rosterChoices},layout)
-                }, candidate => panelCheck(candidate).differences === 0)
+                }, async candidate => (await panelCheck(candidate)).differences === 0)
                 if(job.signal.aborted) return
                 if (!result.drafts.length && !(result.role.uid && result.role.character)) throw new Error('未识别到原神战绩角色或圣遗物，请核对原图。')
                 Object.assign(row,result,{selected:true,status:''})

@@ -1,4 +1,4 @@
-import { computed, onActivated, reactive, shallowRef, watch } from 'vue'
+import { computed, onActivated, onScopeDispose, reactive, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { characterData } from '@/assets/character'
 import { weaponByType, weaponData } from '@/assets/weapon'
@@ -11,6 +11,7 @@ import { getWeaponDefaultConfigWasmInterface } from '@/utils/weapon'
 import { deepCopy, downloadString } from '@/utils/common'
 import { isPickerCharacter } from '@/import/character-summary.mjs'
 import { useMona } from '@/wasm/mona'
+import { nativeEnabled, nativeRequest } from '@/native/client.mjs'
 import { useAccountStore } from '@/store/pinia/account'
 import { cloudApi, cloudContextRevision } from '@/platform/cloud.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
@@ -87,6 +88,7 @@ export function useDslManagement() {
     const catalog = computed(() => ({ characters: Object.fromEntries(eligibleRoles.value.map(role => [role.name, role])),
         weapons: weaponData, buffs: buffData, skillNames }))
     const previewEnemy = newEnemyConfig()
+    const native = nativeEnabled()
     const mona = shallowRef<Awaited<ReturnType<typeof useMona>> | null>(null)
     const wide = useMediaQuery('(min-width: 1100px)')
     const list = shallowRef<DslLibraryEntry[]>([])
@@ -114,6 +116,7 @@ export function useDslManagement() {
         busy: false,
         error: '',
         onlineStatus: '',
+        native,
         mona,
         wide,
         canSave: computed((): boolean => {
@@ -186,7 +189,14 @@ export function useDslManagement() {
     }, { immediate: true })
 
     onActivated(() => { if (!vm.loading && !vm.busy) void refresh(contextAccount) })
-    void useMona().then(value => { mona.value = value }, showError)
+    let fileCheck: AbortController | undefined
+    if (native) {
+        const cancel = () => fileCheck?.abort()
+        onScopeDispose(cancel)
+        watch([account.currentAccountId, account.reloadGeneration, account.applyingCloud], cancel, {flush: 'sync'})
+    } else {
+        void useMona().then(value => { mona.value = value }, showError)
+    }
 
     function selectCharacter(name: string) {
         vm.character = name
@@ -326,15 +336,27 @@ export function useDslManagement() {
     function importFile(file: File) {
         return run(async id => {
             const generation = account.reloadGeneration.value
-            const isCurrent = () => !account.applyingCloud.value && account.currentAccountId.value === id
+            const job = native ? new AbortController() : undefined
+            fileCheck = job
+            const isCurrent = () => !job?.signal.aborted && !account.applyingCloud.value && account.currentAccountId.value === id
                 && account.reloadGeneration.value === generation
-            const raw = await file.text()
-            if (!isCurrent()) return
-            const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
-            const { DSLInterface } = await useMona()
-            if (!isCurrent()) return
-            DSLInterface.validateSource(document.source)
-            await addImportedDocument(id, document, isCurrent)
+            try {
+                const raw = await file.text()
+                if (!isCurrent()) return
+                const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
+                if (job) {
+                    await nativeRequest({operation: 'validate_dsl', source: document.source}, {signal: job.signal})
+                } else {
+                    const { DSLInterface } = await useMona()
+                    if (!isCurrent()) return
+                    DSLInterface.validateSource(document.source)
+                }
+                if (isCurrent()) await addImportedDocument(id, document, isCurrent)
+            } catch (error) {
+                if (isCurrent()) throw error
+            } finally {
+                fileCheck = undefined
+            }
         })
     }
 

@@ -37,7 +37,7 @@ pub fn index(name: &str, token: &str) -> Result<usize> {
     book(name)?.index(token)
 }
 
-pub(crate) fn direct_branches(name:&str,index:usize)->Result<&'static [String]>{
+pub(crate) fn direct_branches(name: &str, index: usize) -> Result<&'static [String]> {
     Ok(&book(name)?.row(index)?.direct)
 }
 

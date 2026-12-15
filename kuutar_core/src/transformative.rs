@@ -178,10 +178,10 @@ impl Transform {
 pub(crate) fn evaluate(input: &Input) -> Result<Value> {
     let gear = pieces(&input.artifacts)?;
     let p = Loadout::prepare(input, false)?.equip(&gear.iter().collect::<Vec<_>>(), None)?;
-    with_panel(input,&p)
+    with_panel(input, &p)
 }
 
-pub(crate) fn with_panel(input:&Input,p:&Panel)->Result<Value>{
+pub(crate) fn with_panel(input: &Input, p: &Panel) -> Result<Value> {
     let mut out = Map::new();
     for (field, rule) in FIELDS {
         let value = Transform::bind(input, field, rule).calculate(p)?;

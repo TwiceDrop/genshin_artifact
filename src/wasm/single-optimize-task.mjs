@@ -1,6 +1,15 @@
+export function optimizationTrace(onDebug) {
+    return event => { try { onDebug?.(event) } catch { /* Diagnostics must not interrupt calculation. */ } }
+}
+
+export const optimizationAbortError = () => new DOMException('计算已取消', 'AbortError')
+export const invalidOptimizationResult = '计算线程返回了无法识别的结果，请刷新页面后重试。'
+export const optimizationErrorMessage = (phase, message) =>
+    (phase === 'initialization' ? '计算内核加载失败：' : '配装计算失败：') + message
+
 // One worker per calculation. Cancellation and every terminal event release it.
 export function runSingleOptimizeWorker(worker, optimizeConfig, artifacts, {onDebug, onProgress, signal} = {}) {
-    const trace = event => { try { onDebug?.(event) } catch { /* Diagnostics must not interrupt calculation. */ } }
+    const trace = optimizationTrace(onDebug)
     trace({phase:'worker-created'})
     return new Promise((resolve, reject) => {
         let settled = false, sent = false
@@ -14,7 +23,7 @@ export function runSingleOptimizeWorker(worker, optimizeConfig, artifacts, {onDe
             if (error) reject(error)
             else resolve(result)
         }
-        const abort = () => finish(new DOMException('计算已取消', 'AbortError'))
+        const abort = () => finish(optimizationAbortError())
         signal?.addEventListener('abort', abort, {once:true})
         if (signal?.aborted) { abort(); return }
         worker.onmessage = ({data}) => {
@@ -30,12 +39,12 @@ export function runSingleOptimizeWorker(worker, optimizeConfig, artifacts, {onDe
             } else if (data?.type === 'error') {
                 trace({phase:'worker-error',error:data.error})
                 const message = data.error?.message || '计算线程返回未知错误'
-                finish(new Error((data.error?.phase === 'initialization' ? '计算内核加载失败：' : '配装计算失败：') + message))
+                finish(new Error(optimizationErrorMessage(data.error?.phase, message)))
             } else if (data?.type === 'results' && Array.isArray(data.data?.results)) {
                 finish(null, data.data.results)
             } else {
                 trace({phase:'invalid-worker-message',type:data?.type})
-                finish(new Error('计算线程返回了无法识别的结果，请刷新页面后重试。'))
+                finish(new Error(invalidOptimizationResult))
             }
         }
         worker.onerror = event => {

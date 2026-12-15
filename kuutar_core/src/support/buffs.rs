@@ -54,17 +54,16 @@ impl<'a> Donor<'a> {
         // The donor's own passive was already applied by Loadout. Only the
         // separate active-party-member effects are exported here.
         match grant {
-            Grant::Attack {rate, magus} if self.front => {
-                let amount = [0.16, 0.20, 0.24, 0.28, 0.32][tier]
-                    * if magus { 1.75 } else { 1. }
-                    * rate;
+            Grant::Attack { rate, magus } if self.front => {
+                let amount =
+                    [0.16, 0.20, 0.24, 0.28, 0.32][tier] * if magus { 1.75 } else { 1. } * rate;
                 self.emit(
                     "ATKPercentage",
                     json!({"p":amount * 100.}),
                     Some(format!("{}:AthameArtis:team-attack", self.id)),
                 );
             }
-            Grant::Damage {rate} if self.front => {
+            Grant::Damage { rate } if self.front => {
                 let increment = [0.10, 0.13, 0.16, 0.19, 0.22][tier];
                 let cap = [0.26, 0.34, 0.42, 0.50, 0.58][tier];
                 let amount = (self.panel[ATK] / 1000. * increment).min(cap) * rate;
@@ -215,11 +214,14 @@ impl<'a> Donor<'a> {
         let c = self.character;
         let p = &c.params["Valeriy"];
         if p["directive"] == true {
-            self.named("ValeriyDirective",json!({
-                "atk":self.panel[ATK],"talent_level":c.skill1 + 1,"ascended":c.talent2(),
-                "momentum":p["momentum"],
-                "radiance":p["radiance"] != false,"recipient_on_field":self.front,"active":true
-            }));
+            self.named(
+                "ValeriyDirective",
+                json!({
+                    "atk":self.panel[ATK],"talent_level":c.skill1 + 1,"ascended":c.talent2(),
+                    "momentum":p["momentum"],
+                    "radiance":p["radiance"] != false,"recipient_on_field":self.front,"active":true
+                }),
+            );
         }
         if c.constellation >= 2 && p["c2_active"] == true {
             self.named("ValeriyC2", json!({"active":true}));

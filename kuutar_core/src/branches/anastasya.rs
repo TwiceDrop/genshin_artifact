@@ -105,7 +105,7 @@ pub(super) fn index(token: &str) -> Option<usize> {
         .map(|&(id, _)| id)
 }
 
-fn stellar(index:usize,radiance:u8)->bool{
+fn stellar(index: usize, radiance: u8) -> bool {
     match index {
         13 | 19..=23 => radiance != 0,
         25..=27 | 29..=33 => true,
@@ -113,9 +113,15 @@ fn stellar(index:usize,radiance:u8)->bool{
     }
 }
 
-pub(super) fn preview(c:&Character,index:usize)->Result<Option<&'static str>>{
-    let radiance=protection(c)?.radiance;
-    Ok(stellar(index,radiance).then(||if radiance==2{Swirl.branch()}else{Conduct.branch()}))
+pub(super) fn preview(c: &Character, index: usize) -> Result<Option<&'static str>> {
+    let radiance = protection(c)?.radiance;
+    Ok(stellar(index, radiance).then(|| {
+        if radiance == 2 {
+            Swirl.branch()
+        } else {
+            Conduct.branch()
+        }
+    }))
 }
 
 fn active(c: &Character, skill: &Skill, direct: bool) -> Result<Protection> {
@@ -133,7 +139,7 @@ fn active(c: &Character, skill: &Skill, direct: bool) -> Result<Protection> {
         33 => c.constellation >= 6 && s.mode == 2,
         idx => return Err(Failure::unsupported("skill.index", idx)),
     };
-    if !enabled || direct != stellar(skill.index,s.radiance) {
+    if !enabled || direct != stellar(skill.index, s.radiance) {
         return Err(Failure::new(
             "input",
             "character.params.Anastasya",

@@ -232,7 +232,7 @@
 
         <div v-else class="dsl-generator-wrap">
           <DslGenerator
-            v-if="vm.mona"
+            v-if="vm.native || vm.mona"
             v-model="vm.draft.generator"
             :mona="vm.mona"
             :input="vm.generatorInput"

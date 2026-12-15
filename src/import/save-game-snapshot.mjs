@@ -8,23 +8,16 @@ import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { mergeUidWarehouse } from './uid-warehouse.mjs'
 import { wornArtifactIds } from './roster-equipment.mjs'
 import { useMona } from '@/wasm/mona'
+import { prepareAscensionInference } from '@/native/ascension.mjs'
 
 export function saveGameSnapshot(snapshot, source, session, preserveEquipped = false) {
     return savePreparedSnapshot(String(snapshot.role.uid), () => snapshot, source, session, preserveEquipped)
 }
 
 export async function savePreparedSnapshot(uid, build, source, session, preserveEquipped = false, warehouse = []) {
-    const mona = await useMona()
+    const inferAscend = await prepareAscensionInference(useMona)
     session.check()
-    const converter = createMysConverter({ characters, weapons, artifacts, targets, locale,
-        inferAscend(c, w, hp) {
-            if (!Number.isFinite(hp)) return undefined
-            const values = [false, true].map(ascend => mona.CommonInterface.get_attribute({ character: { ...c, ascend }, weapon: w, artifacts: [], buffs: [], artifact_config: null }).hp['角色基础生命'])
-            const errors = values.map(n => Math.abs(n - hp))
-            if (Math.min(...errors) > 3 || Math.abs(values[0] - values[1]) < 1) return undefined
-            return errors[1] < errors[0]
-        },
-    })
+    const converter = createMysConverter({ characters, weapons, artifacts, targets, locale, inferAscend })
     return session.run(uid, source, async draft => {
         const snapshot = await build(draft)
         session.check()

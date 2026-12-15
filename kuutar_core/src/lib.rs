@@ -13,7 +13,7 @@ mod hit;
 mod input;
 pub mod jobs;
 mod joint;
-#[cfg(feature="numeric")]
+#[cfg(feature = "numeric")]
 pub mod numeric;
 mod panel;
 mod potential;

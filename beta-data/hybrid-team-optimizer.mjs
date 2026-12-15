@@ -1,6 +1,7 @@
 import {expandedWeaponEffects} from './expanded-weapons.mjs';
+import {TEAM_BUFF_SOURCES} from './team-buff-sources.mjs';
 
-export const TEAM_BUFF_SOURCES = Object.freeze(['Vodyanitsa','Vesna','Odette','Qiqi','Sandrone','Mitya','Valeriy']);
+export {TEAM_BUFF_SOURCES};
 
 const SLOTS = ['Flower', 'Feather', 'Sand', 'Goblet', 'Head'];
 const RESULT_SLOT = Object.fromEntries(SLOTS.map(slot => [slot, slot.toLowerCase()]));

@@ -51,7 +51,7 @@
                 </div>
             </template>
         </UiDialog>
-        <optimization-results-dialog v-if="showOptimizationResults && !panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :input="damageAnalysisWasmInterface" :infusion="fumo" :mona="mona" :get-artifact="getResultArtifact" :selected-index="reviewIndex"
+        <optimization-results-dialog v-if="showOptimizationResults && !panelResultSnapshot && !linkedTeam?.pending" v-model="showOptimizationResults" :results="optimizationResults" :input="damageAnalysisWasmInterface" :infusion="fumo" :native="native" :mona="mona" :get-artifact="getResultArtifact" :selected-index="reviewIndex"
             :charge-min="resultSearchInput?.constraint?.recharge_min" :objective-label="resultObjectiveLabel" :objective-before="reviewDsl?.before"
             :baseline-analysis="comparisonDamage.value" :baseline-label="reviewBaselineLabel" :skill-label="reviewSkill" @select="applyReviewCandidate" />
         <panel-results-dialog v-if="showOptimizationResults && panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :snapshot="panelResultSnapshot" :selected-index="optimizationResultIndex" @select="applyReviewCandidate" />
@@ -187,7 +187,7 @@
 
 <!--    stats marginal bonus    -->
         <UiDialog v-model="showOptimalGainCurve" title="最优词条收益曲线" width="min(1100px, 94vw)">
-            <optimal-stat-gain-curve v-if="showOptimalGainCurve"
+            <optimal-stat-gain-curve v-if="showOptimalGainCurve && characterDamageAnalysis"
                 :input="damageAnalysisWasmInterface" :analysis="characterDamageAnalysis" :fumo="fumo" :account-id="accountStore.currentAccountId.value" />
         </UiDialog>
         <UiDialog
@@ -262,7 +262,7 @@
         </UiDialog>
         <UiAlert v-if="betaCalculationError" tone="error" class="calculation-page-error">{{ betaCalculationError }}</UiAlert>
         <div class="calc-content cx-scope" data-theme="mist">
-            <calc-top-bar :target-label="optimizeTargetLabel" :running="optimizationRunning || dynamicScoreState.running"
+            <calc-top-bar :target-label="optimizeTargetLabel" :running="optimizationRunning || dynamicScoreState.running || !!linkedTeam?.pending"
                 @target="optimizeSettingsOpen = true" @calculation-settings="handleClickSetupOptimization"
                 @artifact-settings="handleClickArtifactConfig"
                 @run="optimizeSettingsOpen = false; handleOptimizeArtifact()">
@@ -493,13 +493,13 @@
             <UiDialog v-model="attributesDrawerOpen" title="全部属性" width="min(760px, 94vw)">
                 <div class="attributes-body condition-settings-content" data-theme="mist">
                     <UiAlert v-if="comparisonAttribute.error" tone="warning">{{ comparisonAttribute.error }}</UiAlert>
-                    <attribute-panel shadcn
+                    <attribute-panel v-if="displayAttributes" shadcn
                         :attribute="displayAttributes"
                         :baseline="comparisonAttribute.value"
                     ></attribute-panel>
                     <div class="panel-actions">
-                        <UiButton variant="primary" @click="showOptimalGainCurve = true" :disabled="!!betaCalculationError"><i-ep-histogram aria-hidden="true" />最优收益曲线 · 0～20 条</UiButton>
-                        <UiButton @click="handleClickAttributeAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statCurve') }}</UiButton>
+                        <UiButton variant="primary" @click="showOptimalGainCurve = true" :disabled="!!betaCalculationError || !characterDamageAnalysis"><i-ep-histogram aria-hidden="true" />最优收益曲线 · 0～20 条</UiButton>
+                        <UiButton :disabled="nativePending" @click="handleClickAttributeAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statCurve') }}</UiButton>
                     </div>
                 </div>
             </UiDialog>
@@ -572,7 +572,7 @@
                                 </div>
                                 <div class="artifact-score-summary">
                                     <UiButton v-if="useNewScore" class="calculate-artifact-score" variant="primary" size="small"
-                                        :disabled="optimizationRunning || dynamicScoreState.running" :loading="dynamicScoreState.running"
+                                        :disabled="optimizationRunning || dynamicScoreState.running || nativePending" :loading="dynamicScoreState.running"
                                         @click="dynamicScoreController?.start()">计算当前圣遗物新评分</UiButton>
                                     <div class="artifact-grade-summary" aria-label="角色圣遗物评分">
                                         <div v-if="useNewScore"><span>{{ artifactScoreContext.label }} · 新评分 · 单件合计</span><strong class="miao-score" :data-grade="dynamicTotalGrade">{{ displayedScoreTotal }}</strong></div>
@@ -627,7 +627,7 @@
                     </template>
                 </character-hero-card>
                 <div class="calc-editor">
-                        <damage-result-card class="damage-card" v-model="characterSkillIndex" :groups="damageSkillGroups" :direct-reaction-skills="directReactionSkills" @details="handleDisplayAnalysis">
+                        <damage-result-card class="damage-card" v-model="characterSkillIndex" :groups="damageSkillGroups" :pending="nativePending" :direct-reaction-skills="directReactionSkills" @details="handleDisplayAnalysis">
                             <template v-if="damageMode" #actions>
                                 <button type="button" class="damage-mode" @click="openHeroSection('character')">当前模式：{{ damageMode.label }}（点击切换）</button>
                             </template>
@@ -685,7 +685,8 @@ import scoreCharacters from '@/assets/_gen_character'
 import {singleSearchArtifactConfig} from '@/algorithms/single-artifact-effects.mjs'
 import scoreWeapons from '@/assets/_gen_weapon'
 import scoreLocale from '@/i18n/generated/zh-cn.json'
-import { scoreBuild, equippedScoreContext, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import { equippedScoreContext, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import { useMarksBuild } from '@/native/use-marks.mjs'
 import {canExportArtifactLoadout, createArtifactLoadout} from '@/algorithms/artifact-loadout-export.mjs'
 import {convertArtifact} from "@util/converter"
 import {deepCopy, downloadString} from "@/utils/common"
@@ -786,6 +787,12 @@ import {use5Artifacts} from "@/composables/artifact"
 import {positions} from "@/constants/artifact"
 import {positionToIndex, displayedTag, displayedTagParts, newDefaultArtifactConfigForWasm} from "@/utils/artifacts"
 import {useMona} from "@/wasm/mona"
+import {wasmBonusPerStat} from '@/wasm'
+import {nativeEnabled} from '@/native/client.mjs'
+import {single} from '@/native/single.mjs'
+import {nativeSingleTeamContext} from '@/native/support.mjs'
+import {nativeRoster} from '@/native/roster.mjs'
+import {useNativeResult} from '@/native/use-result.mjs'
 import {useKumiStore} from "@/store/pinia/kumi"
 import SimpleLoading from "@/components/loading/SimpleLoading.vue"
 import SimpleError from "@/components/loading/SimpleError.vue"
@@ -842,7 +849,8 @@ const kumiStore = useKumiStore()
 const accountStore = useAccountStore()
 
 // mona
-const mona = await useMona()
+const native = nativeEnabled()
+const mona = native ? null : await useMona()
 
 // router
 const route = useRoute()
@@ -1088,7 +1096,7 @@ const canExportLoadout = computed(() => canExportArtifactLoadout(artifactItems.v
 async function exportArtifactLoadout() {
     if (!canExportLoadout.value) return
     try {
-        const plan = createArtifactLoadout({
+        const plan = await createArtifactLoadout({
             character: characterInterface.value,
             name: scoreLocale[scoreCharacters[characterName.value].nameLocale],
             weapon: weaponInterface.value,
@@ -1406,18 +1414,30 @@ const teamContextSources = ref<ITeamContextSource[]>([])
 const teamContextStellarMode = ref(false)
 const selectedTeamArtifactIds = computed(() => new Set(teamContextSources.value.flatMap(source =>
     (presetStore.presets.value[source.presetName]?.item.artifactIds || []).filter(id => Number.isInteger(id) && id >= 0))))
-const teamContextResult = computed(() => deriveSingleTeamContext(mona, {
+const teamRecipient = computed(() => ({
     character: characterInterface.value,
     weapon: weaponInterface.value,
     target_function: targetFunctionInterface.value,
-    equipped_artifact_ids: artifactIds.value,
-    artifacts: artifactWasmFormat.value,
+    equipped_artifact_ids: !native || teamContextSources.value.length ? artifactIds.value : [],
+    artifacts: native ? [] : artifactWasmFormat.value,
     buffs: buffsInterface.value,
     team_effects: {stellar_mode:teamContextStellarMode.value ? 'stellar' : 'ordinary'},
-}, teamContextSources.value, presetStore.presets.value,
-id => artifactStore.getArtifact(id), convertArtifact))
+}))
+const linkedTeam = native ? useNativeResult((signal: AbortSignal) =>
+    nativeSingleTeamContext(teamRecipient.value, teamContextSources.value, presetStore.presets.value,
+        (id: number) => artifactStore.getArtifact(id), convertArtifact,
+        {signal, artifactEffectMode: artifactEffectMode.value, artifactConfig: artifactConfig.value})) : null
+const teamContextResult = computed(() => {
+    if (!linkedTeam) return deriveSingleTeamContext(mona, teamRecipient.value, teamContextSources.value,
+        presetStore.presets.value, id => artifactStore.getArtifact(id), convertArtifact)
+    const { value, error } = linkedTeam.value
+    return value ?? {buffs: [], automatic: [], sources: [], issues: error ? [error] : [],
+        team_context: [], effectiveArtifactConfig: null}
+})
 const effectiveBuffs = computed(() => teamContextResult.value.buffs)
-const effectiveArtifactConfig = computed(() => artifactEffectMode.value === 'auto'
+const effectiveArtifactConfig = computed(() => 'effectiveArtifactConfig' in teamContextResult.value
+    ? teamContextResult.value.effectiveArtifactConfig
+    : artifactEffectMode.value === 'auto'
     ? singleSearchArtifactConfig(artifactConfig.value, characterName.value, effectiveBuffs.value, teamContextResult.value.sources)
     : artifactConfig.value)
 const teamContextError = computed(() => teamContextResult.value.issues.join(' '))
@@ -1474,6 +1494,14 @@ const damageAnalysisContext = computed(() => {
 
 const damageAnalysisWasmInterface = computed(() => ({...damageAnalysisContext.value, skill: characterSkillInterface.value}))
 
+const activePreview = native ? useNativeResult((signal: AbortSignal) => {
+    if (!linkedTeam?.value.value || teamContextError.value) return null
+    const indices = new Set<number>(damageSkillGroups.value.flatMap(group => group.items.map(hit => hit.index)))
+    const skills = [...indices].map(index => ({index, config: characterSkillConfig.value}))
+    return single.preview(damageAnalysisContext.value, skills, fumo.value, signal)
+}) : null
+const nativePending = computed(() => !!(linkedTeam?.value.pending || activePreview?.value.pending))
+
 function calculateSkillDamage(index: number) {
     try {
         const input = {...damageAnalysisContext.value, skill: {index, config: characterSkillConfig.value}}
@@ -1487,6 +1515,8 @@ function calculateSkillDamage(index: number) {
 // The list and the selected result share each hit's analysis. Changing the selection reuses it.
 const skillCalculations = new Map<number, ComputedRef<ReturnType<typeof calculateSkillDamage>>>()
 function skillCalculation(index: number) {
+    if (activePreview) return activePreview.value.value?.hits.get(index) ??
+        {value:null, error:activePreview.value.error}
     let calculation = skillCalculations.get(index)
     if (!calculation) {
         calculation = computed(() => calculateSkillDamage(index))
@@ -1500,6 +1530,7 @@ const characterDamageAnalysis = computed(() => damageCalculation.value.value)
 const showTransformativeDamage = ref(false)
 const transformativeCalculation = computed(() => {
     if (!showTransformativeDamage.value) return { value: null, error: '' }
+    if (activePreview) return {value:activePreview.value.value?.transformative, error:activePreview.value.error}
     try { return { value: mona.CalculatorInterface.get_transformative_damage(damageAnalysisWasmInterface.value), error: '' } }
     catch (error: any) { return { value: null, error: error.message || String(error) } }
 })
@@ -1507,13 +1538,14 @@ const characterTransformativeDamage = computed(() => transformativeCalculation.v
 
 function handleDisplayAnalysis() {
     if (betaCalculationError.value) return showCalculationNotice('error', betaCalculationError.value)
+    const analysis = characterDamageAnalysis.value
     showDamageAnalysisDialog.value = true
 
     nextTick(() => {
         if (damageAnalysisComponent.value) {
             const component = damageAnalysisComponent.value
 
-            component.setValue(characterDamageAnalysis.value)
+            component.setValue(analysis)
         }
     })
 }
@@ -1533,15 +1565,18 @@ const getAttributeWasmInterface = computed(() => {
 })
 
 const attributeCalculation = computed(() => {
+    if (activePreview) return {value:activePreview.value.value?.attributes, error:activePreview.value.error}
     try { return { value: mona.CommonInterface.get_attribute(getAttributeWasmInterface.value), error: '' } }
     catch (error: any) { return { value: null, error: error.message || String(error) } }
 })
 const attributeFromWasm = computed(() => attributeCalculation.value.value || {})
-const displayAttributes = computed(() => rosterAttributes({
+const rosterInput = computed(() => ({
     character: characterInterface.value, weapon: weaponInterface.value, artifacts: artifactWasmFormat.value,
 }))
+const activeRoster = native ? useNativeResult((signal:AbortSignal) => nativeRoster(rosterInput.value, {signal})) : null
+const displayAttributes = computed(() => activeRoster ? activeRoster.value.value : rosterAttributes(rosterInput.value))
 
-const betaCalculationError = computed(() => teamContextError.value || attributeCalculation.value.error || damageCalculation.value.error || transformativeCalculation.value.error)
+const betaCalculationError = computed(() => teamContextError.value || activeRoster?.value.error || attributeCalculation.value.error || damageCalculation.value.error || transformativeCalculation.value.error)
 
 const artifactScoreContext = computed(() => {
     const c = scoreCharacters[characterName.value]
@@ -1566,7 +1601,7 @@ function openScoreBasis(){dynamicScoreController.value?.openBasis()}
 function openDynamicScore(){dynamicScoreEnabled.value=true;nextTick(()=>{dynamicScore.value?openScoreBasis():openScoreSettings()})}
 const dynamicScoreInput=computed(()=>({...damageAnalysisWasmInterface.value,target_function:targetFunctionInterface.value}))
 function dynamicPieceScore(index:number){const row=dynamicScore.value?.rows[index];return row?.score==null?'不可定义':row.score.toFixed(1)+' '+getMarkClass(row.score)}
-const artifactBuildScore = computed(() => scoreBuild(artifactItems.value, artifactScoreContext.value))
+const artifactBuildScore = useMarksBuild(artifactItems, artifactScoreContext)
 function artifactPieceScore(index: number) {
     const score = artifactBuildScore.value.artifacts.find(a => a.pos === index)
     return score ? `${score.score.toFixed(1)} ${score.grade}` : '待适配'
@@ -1593,10 +1628,13 @@ const bonusPerStatWasmInterface = computed(() => {
     }
 })
 
-function handleClickAttributeAnalysis() {
+async function handleClickAttributeAnalysis() {
     if (betaCalculationError.value) return showCalculationNotice('error', betaCalculationError.value)
     try {
-        miscPerStatBonus.value = mona.BonusPerStat.bonus_per_stat(bonusPerStatWasmInterface.value)
+        const input = bonusPerStatWasmInterface.value
+        const values = await wasmBonusPerStat(input)
+        if (input !== bonusPerStatWasmInterface.value) return
+        miscPerStatBonus.value = values
         showArtifactPerBonusDialog.value = true
     } catch (error: any) {
         showCalculationNotice('error', error.message || String(error))
@@ -1761,6 +1799,7 @@ const ELEMENT_BONUS: Record<string, [string, string]> = {
 }
 const heroStats = computed(() => {
     const attribute = displayAttributes.value
+    if (!attribute) return []
     const baseline: any = comparisonAttribute.value.value
     const element = ELEMENT_BONUS[scoreCharacters[characterName.value].element] ?? ['bonus_physical', 'stat.physicalBonus']
     const rows: [string, string, boolean, boolean][] = [
@@ -1925,8 +1964,20 @@ const reviewBaselineLabel=computed(()=>!comparisonEnabled.value?'未启用对比
 // build evaluation only needs unique unsigned IDs for its own occupied slots.
 const comparisonArtifactsWasm = computed(() => comparisonBaseline.value?.flatMap((item: IArtifact | null, slot: number) =>
     item ? [{ ...convertArtifact(item), id: slot }] : []))
+const nativeDslReview = native ? useNativeResult(async (signal: AbortSignal) => {
+    if (!optimizationResults.value.length || optimizationMode.value !== 'damage' || !targetFunctionUseDSL.value ||
+        !linkedTeam?.value.value || teamContextError.value) return null
+    const input = getOptimizeArtifactWasmInterface()
+    const [current, before] = await Promise.all([
+        single.dslScore(input, artifactWasmFormat.value, signal),
+        comparisonBaseline.value ? single.dslScore(input, comparisonArtifactsWasm.value, signal) : null,
+    ])
+    return {current, before, error: ''}
+}) : null
 const reviewDsl=computed(()=>{
     if(optimizationMode.value!=='damage'||!targetFunctionUseDSL.value)return null
+    if(nativeDslReview) return nativeDslReview.value.error
+        ? {current:null, before:null, error:nativeDslReview.value.error} : nativeDslReview.value.value
     const input=getOptimizeArtifactWasmInterface()
     let current=null,before=null,error=''
     try {current=dslObjective(mona,input,artifactWasmFormat.value)
@@ -1934,15 +1985,23 @@ const reviewDsl=computed(()=>{
     } catch(e:any){error=e.message||String(e)}
     return {current,before,error}
 })
+const nativeComparisonRoster = native ? useNativeResult((signal: AbortSignal) =>
+    comparisonBaseline.value ? nativeRoster({...rosterInput.value, artifacts:comparisonArtifactsWasm.value}, {signal}) : null) : null
 const comparisonAttribute = computed(() => {
     if (!comparisonBaseline.value) return { value: null, error: '' }
+    if (nativeComparisonRoster) return nativeComparisonRoster.value
     try {
         return { value: rosterAttributes({ character: characterInterface.value, weapon: weaponInterface.value,
             artifacts: comparisonArtifactsWasm.value }), error: '' }
     } catch (error: any) { return { value: null, error: `对比基准面板无法计算：${error.message || error}` } }
 })
+const nativeComparisonDamage = native ? useNativeResult((signal: AbortSignal) => {
+    if (!comparisonBaseline.value || !linkedTeam?.value.value || teamContextError.value) return null
+    return single.analysis({...damageAnalysisWasmInterface.value, artifacts: comparisonArtifactsWasm.value}, fumo.value, signal)
+}) : null
 const comparisonDamage = computed(() => {
     if (!comparisonBaseline.value) return { value: null, error: '' }
+    if (nativeComparisonDamage) return nativeComparisonDamage.value
     try {
         const input = { ...damageAnalysisWasmInterface.value, artifacts: comparisonArtifactsWasm.value }
         return { value: mona.CalculatorInterface.get_damage_analysis(input, fumo.value === 'None' ? null : fumo.value), error: '' }
@@ -2173,7 +2232,7 @@ async function exportOptimizationDebug() {
     catch (error: any) { showCalculationNotice('error', '调试包导出失败：' + (error.message || String(error))) }
 }
 function handleOptimizeArtifact() {
-    if (optimizationRunning.value || dynamicScoreState.value.running) return
+    if (optimizationRunning.value || dynamicScoreState.value.running || linkedTeam?.value.pending) return
     if (calculationState.active) { showCalculationNotice('info', '当前有计算线程正在进行'); return }
     const invalidBounds = optimizationMode.value === 'panel'
         ? invalidPanelSearchRange.value : invalidPanelRange.value
@@ -2204,6 +2263,7 @@ function handleOptimizeArtifact() {
     const originalPreset = miscCurrentPresetName.value
     const originalOwnershipFilter = ownershipFilterKey.value
     const panelMode = optimizationMode.value === 'panel'
+    const originalGear = panelMode ? deepCopy(artifactWasmFormat.value) : null
     let panelSnapshot: any
 
     let optimizeInterface: any, artifacts: IArtifactWasm[]
@@ -2215,7 +2275,7 @@ function handleOptimizeArtifact() {
         artifacts = getArtifactsToBeCalculated()
         if (panelMode) panelSnapshot = {
             input: optimizeInterface, options: deepCopy(panelSearchOptions.value),
-            baseline: readPanel(mona,optimizeInterface,artifactWasmFormat.value),
+            baseline: native ? null : readPanel(mona,optimizeInterface,originalGear),
             items: Object.fromEntries(artifacts.map(a=>[a.id,deepCopy(artifactStore.getArtifact(a.id))])),
         }
         debug?.capture(optimizeInterface,artifacts,{excludedArtifactPresets:miyousheStore.data.value.excludedArtifactPresets,minimumArtifactLevel:panelMode?panelSearchOptions.value.minArtifactLevel:16,sandMainStats:constraintSandMainStats.value,gobletMainStats:constraintGobletMainStats.value,headMainStats:constraintHeadMainStats.value,reservedPresetArtifactCount:reservedArtifactIds.value.size})
@@ -2238,6 +2298,7 @@ function handleOptimizeArtifact() {
     const items=Object.fromEntries([...artifactStore.artifacts.value.values()].map(a=>[a.id,deepCopy(a)]))
     const historyDetail={input:optimizeInterface,items,artifacts,view:{preset:getPresetItem(),skill:deepCopy(characterSkillInterface.value),enemy:deepCopy(enemyConfig.value),infusion:fumo.value,singleConfig:deepCopy(artifactConfig.value)}}
     const job=calculationHistory.start({accountId:originalAccount,kind:'single',label:characterLocale.value,members:historyMembers([optimizeInterface],items,[[]])},historyDetail,async ({signal,onProgress}:any)=>{
+        if (native && panelMode) panelSnapshot.baseline = await single.panelBaseline(optimizeInterface, originalGear, signal)
         const results=await runOptimize(optimizeInterface,artifacts,{signal,onDebug:debug?debugEvent:undefined,onProgress:(progress:any)=>{onProgress(progress);optimizationProgress.value=progress;optimizationProgressReceivedElapsed.value=Date.now()-start.getTime()}})
         return {detail:{...historyDetail,results,panelSnapshot:panelMode?panelSnapshot:null},summary:{members:historyMembers([optimizeInterface],items,[results.length?buildIds(results[0]):[]])}}
     })
@@ -2311,12 +2372,20 @@ function invalidateDamageResults(){
     if(restoringHistory||!resultSearchInput.value||panelResultSnapshot.value)return
     resultSearchInput.value=null;optimizationResults.value=[];optimizationResultIndex.value=0;showOptimizationResults.value=false
 }
-watch(()=>resultSearchInput.value?JSON.stringify(getOptimizeArtifactWasmInterface()):'',key=>{
+watch(()=>!linkedTeam?.value.pending && resultSearchInput.value ? JSON.stringify(getOptimizeArtifactWasmInterface()) : '',key=>{
+    if (linkedTeam?.value.pending) return
     if(resultSearchInput.value && (optimizationMode.value!=='damage'||key!==JSON.stringify(resultSearchInput.value)))invalidateDamageResults()
 })
 watch(optimizationMode,()=>{if(optimizationMode.value!=='damage')invalidateDamageResults()})
 watch(()=>artifactStore.artifacts.value,()=>{if(!artifactSnapshot.value)invalidateDamageResults()},{deep:true})
-watch(panelSettingsKey,invalidatePanelResults)
+// A pending support request has no effective buffs yet. Only compare two
+// settled settings snapshots, so wearing a result does not erase the list.
+let lastPanelSettings: string | undefined
+watch(() => linkedTeam?.value.pending ? undefined : panelSettingsKey.value, key => {
+    if (key === undefined) return
+    if (lastPanelSettings !== undefined && lastPanelSettings !== key) invalidatePanelResults()
+    lastPanelSettings = key
+}, {immediate:true})
 watch(() => artifactStore.artifacts.value,invalidatePanelResults,{deep:true})
 
 watch(() => [accountStore.currentAccountId.value, accountStore.reloadGeneration.value], () => {

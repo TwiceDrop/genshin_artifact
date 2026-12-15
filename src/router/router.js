@@ -20,6 +20,10 @@ const KumiPage = () => import (/* webpackChunkName: "kumi-page" */ "@page/KumiPa
 
 const webName = process.env.MONA_TITLE;
 
+// Both calculators read the account, inventory and saved presets on entry.
+// The native page can mount before IndexedDB has returned those records.
+const loadCalculationAccount = () => accountReady
+
 const routes = [
     {
         path: "/online-account",
@@ -42,6 +46,7 @@ const routes = [
     {
         path: "/team-optimization",
         component: TeamOptimizationPage,
+        beforeEnter: loadCalculationAccount,
         meta: {
             title: "整队优化",
             keepAlive: true,
@@ -114,6 +119,7 @@ const routes = [
         path: "/calculate",
         name: "calculate",
         component: NewArtifactPlanPage,
+        beforeEnter: loadCalculationAccount,
         meta: {
             keepAlive: true,
             title: "莫娜计算器",

@@ -84,8 +84,8 @@ fn spirit(idx: usize) -> bool {
     matches!(idx, 13..=15 | 17 | 19)
 }
 
-pub(super) fn preview(c:&Character,index:usize)->Result<Option<&'static str>>{
-    Ok((spirit(index)&&state(c)?.radiance).then_some(Swirl.branch()))
+pub(super) fn preview(c: &Character, index: usize) -> Result<Option<&'static str>> {
+    Ok((spirit(index) && state(c)?.radiance).then_some(Swirl.branch()))
 }
 
 pub(super) fn index(token: &str) -> Option<usize> {

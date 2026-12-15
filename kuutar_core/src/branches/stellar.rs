@@ -105,7 +105,12 @@ impl Strike {
                     flat: p[StellarSwirlFlat],
                     elevation: p[StellarSwirlElevation],
                     critical_rate: cr + p[StellarSwirlCritRate],
-                    critical_damage: cd + p[StellarSwirlCritDamage],
+                    critical_damage: cd
+                        + p[StellarSwirlCritDamage]
+                        + match self.element {
+                            Element::Cryo | Element::Hydro => p[StellarSwirlCritDamageHydroCryo],
+                            _ => 0.,
+                        },
                 },
             ),
             Reaction::Conduct => {

@@ -85,11 +85,15 @@ pub(super) fn index(token: &str, branch: &str) -> Option<usize> {
     }
 }
 
-pub(super) fn preview(index:usize)->Option<&'static str>{
-    SKILLS.iter().find_map(|&(_,conduct,swirl)|{
-        if conduct==index{Some(Reaction::Conduct.branch())}
-        else if swirl==index{Some(Reaction::Swirl.branch())}
-        else{None}
+pub(super) fn preview(index: usize) -> Option<&'static str> {
+    SKILLS.iter().find_map(|&(_, conduct, swirl)| {
+        if conduct == index {
+            Some(Reaction::Conduct.branch())
+        } else if swirl == index {
+            Some(Reaction::Swirl.branch())
+        } else {
+            None
+        }
     })
 }
 
