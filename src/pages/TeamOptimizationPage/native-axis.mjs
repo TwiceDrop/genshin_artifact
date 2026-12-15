@@ -90,12 +90,21 @@ export function previewLabels(axis, preview) {
 export function traceLabels(axis, trace) {
     const display = commandLabels(axis)
     return { ...trace, events:trace.events.map(event => {
-        if (event.channel !== 'effects' && event.channel !== 'hits') return event
+        if (!['applications', 'effects', 'hits'].includes(event.channel)) return event
         return { ...event, states:event.states.map(state => {
             const hit = state.value
-            if (event.channel === 'hits') return { ...state, value:display(hit,hit.role) }
-            if (!hit.reaction) return state
-            return { ...state, value:{ ...hit, label:reactionLabel(hit.reaction) } }
+            const value = { ...hit }
+            if (event.channel === 'hits') value.label = display(hit,hit.role).label
+            if (event.channel === 'applications') value.label = '施加' + colors[hit.element] + '元素'
+            if (hit.reaction) value.label = reactionLabel(hit.reaction)
+            const parts = []
+            if (event.channel === 'hits') parts.push(colors[hit.element])
+            if (hit.part != null) parts.push('第' + (hit.part + 1) + '段')
+            if (hit.target != null) parts.push('目标 ' + (hit.target + 1))
+            if (hit.targets?.length) parts.push('目标 ' + hit.targets.map(target => target + 1).join(' / '))
+            if (event.channel === 'applications') parts.push(hit.gauge + 'U', hit.accepted ? '生效' : '未触发')
+            value.eventContext = parts.join(' · ')
+            return { ...state, value }
         }) }
     }) }
 }

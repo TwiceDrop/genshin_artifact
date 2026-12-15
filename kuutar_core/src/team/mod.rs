@@ -908,7 +908,7 @@ impl<'a> Plan<'a> {
         Ok(Report {
             samples,
             effects: if view {
-                self.effect_samples()
+                self.effect_samples(&mut hits)
             } else {
                 Vec::new()
             },

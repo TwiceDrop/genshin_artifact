@@ -1,7 +1,7 @@
 //! Fold exact-probability paths into the event/state format consumed by both
 //! editors. Identical states share their mass. Never average a gauge, health,
 //! resource, or critical roll to construct a combat state that did not occur.
-use super::{health, Panel, Plan, Report, Result};
+use super::{health, Hit, Panel, Plan, Report, Result};
 use crate::panel::Stat::HP;
 use crate::special::SpecialKind;
 use crate::timeline::{EventKind, ManualEffect};
@@ -12,11 +12,31 @@ impl Plan<'_> {
     /// Use actual automatic reactions from the same replay as the damage.
     /// When a manual selection lost priority its target stays attached to
     /// that automatic event for diagnostics. Do not emit another reaction.
-    pub(super) fn effect_samples(&self) -> Vec<(String, Value)> {
+    pub(super) fn effect_samples(&self, hits: &mut [Hit]) -> Vec<(String, Value)> {
         let replay = &self.compiled.replay;
+        let events: HashMap<_, _> = replay.events.iter().map(|e| (e.id.as_str(), e)).collect();
+        // Follow the editor's segment order, counting even the hits without
+        // elemental applications or available manual reactions.
+        let mut ordinals = HashMap::<&str, HashMap<&str, usize>>::new();
+        for s in &self.compiled.segments {
+            let parts = ordinals.entry(&s.action).or_default();
+            let next = parts.len();
+            parts.entry(&s.part).or_insert(next);
+        }
+        let mut reactions = HashMap::<(&str, usize), Vec<&str>>::new();
         let mut effects = Vec::new();
         for e in &replay.events {
             let mut value = match &e.kind {
+                // Apply is the command. Application is its resolved outcome
+                // per target and includes attempts blocked by the ICD.
+                EventKind::Application {
+                    element,
+                    gauge,
+                    accepted,
+                    ..
+                } => {
+                    json!({"element":element,"gauge":gauge,"accepted":accepted})
+                }
                 EventKind::Frozen => json!({"label":"冻结"}),
                 EventKind::Special(kind) => match kind {
                     SpecialKind::StellarConduct => json!({"label":"星超导"}),
@@ -27,6 +47,9 @@ impl Plan<'_> {
                         json!({"label":"月结晶","stacks":count})
                     }
                     SpecialKind::Harmony { .. } => json!({"label":"月笼谐奏"}),
+                    SpecialKind::VortexBurst { stacks } => {
+                        json!({"label":"星涡爆发","stacks":stacks})
+                    }
                     _ => continue,
                 },
                 EventKind::Manual { reaction, effect } => {
@@ -39,6 +62,29 @@ impl Plan<'_> {
                 }
                 _ => continue,
             };
+            if matches!(e.kind, EventKind::Application { .. }) {
+                value["kind"] = json!("application");
+                value["phase"] = json!("application");
+            } else {
+                value["kind"] = json!("activate");
+                value["phase"] = json!("reaction");
+                value["trigger"] = json!(e.role);
+                // Freeze belongs to the preceding application. Ordinary
+                // and automatic reactions refer directly to their contact.
+                if let Some(mut parent) = e.parent.as_deref().map(|id| events[id]) {
+                    if matches!(parent.kind, EventKind::Application { .. }) {
+                        parent = events[parent.parent.as_deref().unwrap()];
+                    }
+                    if parent.hit_element().is_some() {
+                        for &target in &e.targets {
+                            reactions
+                                .entry((&parent.id, target))
+                                .or_default()
+                                .push(&e.id);
+                        }
+                    }
+                }
+            }
             let suppressed = replay
                 .priority
                 .iter()
@@ -49,13 +95,48 @@ impl Plan<'_> {
             }
             value["time"] = json!(e.at.time.seconds());
             value["at"] = json!(e.at);
+            value["eventId"] = json!(e.id);
+            value["parentId"] = json!(e.parent);
             value["role"] = json!(e.role);
-            value["kind"] = json!("activate");
+            value["active"] = json!(e.active);
+            value["onField"] = json!(e.active == e.role);
             value["action"] = json!(e.action);
             value["segment"] = json!(e.part);
+            if let Some(part) = ordinals
+                .get(e.action.as_str())
+                .and_then(|parts| parts.get(e.part.as_str()))
+            {
+                value["part"] = json!(part);
+            }
             value["targets"] = json!(e.targets);
             value["source"] = json!(e.kind);
             effects.push((e.id.clone(), value));
+        }
+        for hit in hits {
+            if hit.category == "equipment" {
+                continue;
+            }
+            let e = events[hit.event_id.as_str()];
+            let mut links = serde_json::Map::new();
+            if let EventKind::Special(SpecialKind::Hit(_)) = e.kind {
+                // The impact can have several damage contributors. Its
+                // trigger is the owner of the replay event, never the
+                // contributor selected for this damage row.
+                let mut cause = events[e.parent.as_deref().unwrap()];
+                if matches!(cause.kind, EventKind::Special(SpecialKind::Launch { .. })) {
+                    cause = events[cause.parent.as_deref().unwrap()];
+                }
+                links.insert("trigger".into(), json!(e.role));
+                links.insert("reactionId".into(), json!(cause.id));
+                links.insert("parentId".into(), json!(e.parent));
+            }
+            if let Some(ids) = reactions.get(&(e.id.as_str(), hit.target)) {
+                links.insert("trigger".into(), json!(e.role));
+                links.insert("reactions".into(), json!(ids));
+            }
+            if !links.is_empty() {
+                hit.analysis["eventTrace"] = Value::Object(links);
+            }
         }
         effects
     }
@@ -113,7 +194,7 @@ impl Trace {
     }
     pub(crate) fn record(&mut self, weight: f64, report: Report) {
         let mut parts = HashMap::<(String, bool), HashMap<String, usize>>::new();
-        for h in report.hits {
+        for mut h in report.hits {
             // Automatic follow-up hits never occupy a slot of the original
             // character action in the reaction editor.
             let character = h.index.is_some();
@@ -131,6 +212,16 @@ impl Trace {
                 "non_critical":h.damage.non_critical,"critical":h.damage.critical,"expectation":h.damage.expectation,
             });
             let chance = h.analysis["event_probability"].as_f64().unwrap_or(1.);
+            if let Some(Value::Object(links)) =
+                h.analysis.as_object_mut().unwrap().remove("eventTrace")
+            {
+                value.as_object_mut().unwrap().extend(links);
+            }
+            value["phase"] = json!(if value.get("reactionId").is_some() {
+                "reaction_damage"
+            } else {
+                "hit"
+            });
             value["native"] = h.analysis;
             self.push(
                 "hits",
@@ -174,7 +265,12 @@ impl Trace {
             self.push("resources", id, weight, value);
         }
         for (id, value) in report.effects {
-            self.push("effects", id, weight, value);
+            let channel = if value["kind"] == "application" {
+                "applications"
+            } else {
+                "effects"
+            };
+            self.push(channel, id, weight, value);
         }
     }
     pub(crate) fn finish(self) -> Value {
