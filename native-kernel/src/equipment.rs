@@ -1,0 +1,110 @@
+#[rustfmt::skip]
+mod fields;
+mod sets;
+mod weapons;
+
+use crate::{
+    catalog,
+    input::Input,
+    panel::{
+        affix, Panel, Piece,
+        Stat::{self, *},
+    },
+    Failure, Result,
+};
+
+/// Includes invariant effects only. Build-dependent conversions must be
+/// applied after the artifact and set contributions in equip().
+pub struct Loadout {
+    base: Panel,
+    sets: sets::Sets,
+    weapon: weapons::Passive,
+    role_conversion: Option<crate::characters::Conversion>,
+    conversion: Option<crate::branches::Conversion>,
+}
+
+impl Loadout {
+    pub fn prepare(input: &Input, trace: bool) -> Result<Self> {
+        input.validate()?;
+        let c = &input.character;
+        let w = &input.weapon;
+        let role = catalog::character(&c.name, c.level, c.ascend)
+            .ok_or_else(|| Failure::unsupported("character.name", &c.name))?;
+        let lookup = if catalog::uses_extension(&c.name) {
+            catalog::extension_weapon
+        } else {
+            catalog::weapon
+        };
+        let weapon = lookup(&w.name, w.level, w.ascend)
+            .ok_or_else(|| Failure::unsupported("weapon.name", &w.name))?;
+        if role.weapon != weapon.kind {
+            return Err(Failure::new(
+                "input",
+                "weapon.name",
+                format!("{} needs {}", c.name, role.weapon),
+            ));
+        }
+        let mut p = Panel::new(trace);
+        for (key, value) in [(ATKBase, role.atk), (HPBase, role.hp), (DEFBase, role.def)] {
+            p.add(&c.name, key, value);
+        }
+        p.add(&w.name, ATKBase, weapon.atk);
+        for (source, extra) in [(&c.name, role.extra), (&w.name, weapon.extra)] {
+            if let Some((key, value)) = extra {
+                p.add(source, affix(&key)?, value);
+            }
+        }
+        crate::characters::passives(c, &mut p)?;
+        let passive = weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?;
+        crate::buffs::apply(input, &mut p)?;
+        let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
+        Ok(Self {
+            base: p,
+            weapon: passive,
+            sets: sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?,
+            role_conversion: crate::characters::conversion(c)?,
+            conversion: crate::branches::conversion(c)?,
+        })
+    }
+
+    pub fn equip(&self, pieces: &[&Piece], extra: Option<(Stat, f64)>) -> Result<Panel> {
+        let mut panel = self.base.clone();
+        let mut emblem = false;
+        for (i, a) in pieces.iter().enumerate() {
+            let source = if panel.sources.is_some() {
+                format!("artifact/{}", a.id)
+            } else {
+                String::new()
+            };
+            for &(stat, value) in &a.rolls {
+                panel.add(&source, stat, value);
+            }
+            if pieces[..i].iter().any(|b| b.set == a.set) {
+                continue;
+            }
+            let count = pieces[i..].iter().filter(|b| b.set == a.set).count();
+            emblem |= self.sets.apply(&mut panel, a, count)?;
+        }
+        if let Some((key, value)) = extra {
+            panel.add("gain", key, value);
+        }
+        panel.finish()?;
+        self.weapon.apply(&mut panel)?;
+        if let Some(conversion) = &self.role_conversion {
+            conversion.apply(&mut panel);
+            panel.finish()?;
+        }
+        if let Some(conversion) = &self.conversion {
+            conversion.apply(&mut panel);
+            panel.finish()?;
+        }
+        if emblem {
+            panel.add(
+                "EmblemOfSeveredFate",
+                BonusElementalBurst,
+                (0.25 * panel[Recharge]).min(0.75),
+            );
+        }
+        Ok(panel)
+    }
+}

@@ -1,0 +1,360 @@
+{
+  "Skirk": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{}},
+      "skill.hold": {"offset":0,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}}},
+      "burst": {"offset":7900,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Furina": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":900,"parameters":{}},
+      "burst": {"offset":6000,"parameters":{}},
+      "normal.1": {"offset":1500,"parameters":{}},
+      "normal.2": {"offset":1500,"parameters":{}},
+      "normal.3": {"offset":1500,"parameters":{}},
+      "normal.4": {"offset":1500,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Escoffier": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":4150,"parameters":{}},
+      "burst": {"offset":0,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Vodyanitsa": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{}},
+      "burst": {"offset":0,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Mona": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "burst": {"offset":0,"parameters":{"bubbleDelayMs":{"min":0,"max":8000,"integer":false}}},
+      "skill": {"offset":16450,"parameters":{}},
+      "skill.hold": {"offset":17200,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Alyosha": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":900,"parameters":{}},
+      "skill.hold": {"offset":5650,"parameters":{}},
+      "burst": {"offset":5900,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":150,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "YaeMiko": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":4900,"parameters":{}},
+      "burst": {"offset":10100,"parameters":{}},
+      "normal.1": {"offset":1200,"parameters":{}},
+      "normal.2": {"offset":1600,"parameters":{}},
+      "normal.3": {"offset":2150,"parameters":{}},
+      "charged": {"offset":4500,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Qiqi": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":1650,"parameters":{}},
+      "burst": {"offset":4150,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":150,"parameters":{}},
+      "normal.4": {"offset":150,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "charged": {"offset":150,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Odette": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":3350,"parameters":{}},
+      "burst": {"offset":7200,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":150,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Sandrone": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":1200,"parameters":{}},
+      "burst": {"offset":7800,"parameters":{}},
+      "charged": {"offset":24000,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Mitya": {"element":"Electro","moonsign":false,"lunar":false,"conduct":true,"swirl":false,"replaces":true,
+    "actions": {
+      "skill": {"offset":900,"parameters":{}},
+      "skill.hold": {"offset":2100,"parameters":{}},
+      "burst": {"offset":6600,"parameters":{}},
+      "charged": {"offset":0,"parameters":{"holdMs":{"min":1000,"max":10000,"integer":false}}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Valeriy": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":1500,"parameters":{}},
+      "burst": {"offset":3300,"parameters":{}},
+      "normal.1": {"offset":1500,"parameters":{}},
+      "normal.2": {"offset":1500,"parameters":{}},
+      "normal.3": {"offset":1500,"parameters":{}},
+      "charged": {"offset":1500,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Sucrose": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":700,"parameters":{}},
+      "normal.2": {"offset":900,"parameters":{}},
+      "normal.3": {"offset":1350,"parameters":{}},
+      "normal.4": {"offset":1400,"parameters":{}},
+      "charged": {"offset":2700,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "skill": {"offset":2100,"parameters":{}},
+      "burst": {"offset":6850,"parameters":{}}
+    }
+  },
+  "Vesna": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":3900,"parameters":{}},
+      "burst": {"offset":6300,"parameters":{}},
+      "normal.1": {"offset":900,"parameters":{}},
+      "normal.2": {"offset":1350,"parameters":{}},
+      "normal.3": {"offset":2100,"parameters":{}},
+      "normal.4": {"offset":1350,"parameters":{}},
+      "normal.5": {"offset":1800,"parameters":{}},
+      "normal.6": {"offset":2400,"parameters":{}},
+      "charged": {"offset":2550,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Faruzan": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":700,"parameters":{}},
+      "normal.2": {"offset":500,"parameters":{}},
+      "normal.3": {"offset":1200,"parameters":{}},
+      "normal.4": {"offset":1450,"parameters":{}},
+      "aimed": {"offset":750,"parameters":{}},
+      "charged": {"offset":5950,"parameters":{"travelMs":{"min":0,"max":3000,"integer":false}}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "skill": {"offset":700,"parameters":{}},
+      "burst": {"offset":2700,"parameters":{}}
+    }
+  },
+  "Anastasya": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":600,"parameters":{}},
+      "skill.hold": {"offset":600,"parameters":{}},
+      "skill.release": {"offset":5700,"parameters":{}},
+      "burst": {"offset":6000,"parameters":{}},
+      "normal.1": {"offset":1200,"parameters":{}},
+      "normal.2": {"offset":1200,"parameters":{}},
+      "normal.3": {"offset":1200,"parameters":{}},
+      "normal.4": {"offset":1800,"parameters":{}},
+      "normal.5": {"offset":1800,"parameters":{}},
+      "aimed": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Danica": {"element":"Electro","moonsign":false,"lunar":false,"conduct":true,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{}},
+      "burst": {"offset":7200,"parameters":{}},
+      "clean": {"offset":0,"parameters":{}},
+      "clean.order": {"offset":0,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "charged.end": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Diona": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "aimed": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":2100,"parameters":{}},
+      "skill.hold": {"offset":2250,"parameters":{}},
+      "burst": {"offset":2900,"parameters":{}}
+    }
+  },
+  "AetherCryo": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "charged": {"offset":2200,"parameters":{}},
+      "skill": {"offset":1600,"parameters":{}},
+      "burst": {"offset":4194,"parameters":{}}
+    }
+  },
+  "LumineCryo": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "charged": {"offset":2200,"parameters":{}},
+      "skill": {"offset":1600,"parameters":{}},
+      "burst": {"offset":4194,"parameters":{}}
+    }
+  },
+  "Zibai": {"element":"Geo","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{}},
+      "skill.cycle": {"offset":0,"parameters":{}},
+      "stride": {"offset":1700,"parameters":{}},
+      "burst": {"offset":5400,"parameters":{}},
+      "normal.1": {"offset":550,"parameters":{}},
+      "normal.2": {"offset":600,"parameters":{}},
+      "normal.3": {"offset":1350,"parameters":{}},
+      "normal.4": {"offset":2350,"parameters":{}},
+      "charged": {"offset":1600,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Columbina": {"element":"Hydro","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":1150,"parameters":{}},
+      "normal.2": {"offset":1000,"parameters":{}},
+      "normal.3": {"offset":2050,"parameters":{}},
+      "charged": {"offset":3600,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":1200,"parameters":{}},
+      "skill.cycle": {"offset":1200,"parameters":{}},
+      "burst": {"offset":6000,"parameters":{}}
+    }
+  },
+  "Linnea": {"element":"Geo","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":1250,"parameters":{}},
+      "normal.2": {"offset":1100,"parameters":{}},
+      "normal.3": {"offset":2850,"parameters":{}},
+      "aimed": {"offset":1250,"parameters":{}},
+      "charged": {"offset":4800,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":0,"parameters":{}},
+      "skill.refresh": {"offset":0,"parameters":{}},
+      "skill.mega": {"offset":2500,"parameters":{}},
+      "burst": {"offset":4800,"parameters":{}}
+    }
+  },
+  "Illuga": {"element":"Geo","moonsign":true,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{}},
+      "normal.2": {"offset":800,"parameters":{}},
+      "normal.3": {"offset":1600,"parameters":{}},
+      "normal.4": {"offset":2150,"parameters":{}},
+      "charged": {"offset":1150,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill.hold": {"offset":1800,"parameters":{}},
+      "skill": {"offset":0,"parameters":{}},
+      "burst": {"offset":2100,"parameters":{}}
+    }
+  }
+}
