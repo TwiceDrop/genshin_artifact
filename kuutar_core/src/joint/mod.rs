@@ -99,6 +99,15 @@ pub(crate) struct JointRequest {
     detail: bool,
 }
 
+fn thread_error(field: impl Into<String>, panic: Box<dyn std::any::Any + Send>) -> crate::Failure {
+    let reason = panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("thread panicked with a non-string payload");
+    crate::Failure::new("joint", field, reason)
+}
+
 impl JointRequest {
     fn current(&self, role: usize, slot: usize) -> Option<u64> {
         match &self.initial_ids {
@@ -184,6 +193,47 @@ impl JointRequest {
         self.execute(control, Some(backend))
     }
 
+    /// Keep the scoring thread limit and the exact ranking. Contiguous
+    /// chunks are joined in order, including after a partial search.
+    fn recheck(
+        &self,
+        catalog: &Catalog<'_>,
+        rows: &[workers::Row],
+        threads: usize,
+    ) -> Result<Vec<Value>> {
+        let verify = |chunk: &[workers::Row]| -> Result<Vec<Value>> {
+            let mut results = Vec::with_capacity(chunk.len());
+            for row in chunk {
+                let (direct, paths) =
+                    batch::reference(&catalog.team(&self.team, &row.ids), self.detail, || false)?
+                        .unwrap();
+                batch::compare(&row.summary, &direct, &row.ids)?;
+                results.push(self.row(&row.ids, &direct, paths)?);
+            }
+            Ok(results)
+        };
+        if threads == 1 || rows.len() < 2 {
+            return verify(rows);
+        }
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            let width = rows.len().div_ceil(threads);
+            for (i, chunk) in rows.chunks(width).enumerate() {
+                let start = i * width;
+                let field = format!("recheck[{start}..{}]", start + chunk.len());
+                let handle = std::thread::Builder::new()
+                    .spawn_scoped(scope, move || verify(chunk))
+                    .map_err(|e| crate::Failure::new("joint", &field, e.to_string()))?;
+                handles.push((field, handle));
+            }
+            let mut results = Vec::with_capacity(rows.len());
+            for (field, handle) in handles {
+                results.extend(handle.join().map_err(|err| thread_error(field, err))??);
+            }
+            Ok(results)
+        })
+    }
+
     fn execute(
         &self,
         control: &SearchControl<'_>,
@@ -203,14 +253,7 @@ impl JointRequest {
             backend,
         )?;
         let returning = Instant::now();
-        let mut results = Vec::with_capacity(outcome.rows.len());
-        for row in outcome.rows {
-            let (direct, paths) =
-                batch::reference(&catalog.team(&self.team, &row.ids), self.detail, || false)?
-                    .unwrap();
-            batch::compare(&row.summary, &direct, &row.ids)?;
-            results.push(self.row(&row.ids, &direct, paths)?);
-        }
+        let results = self.recheck(&catalog, &outcome.rows, outcome.workers)?;
         let p = outcome.progress;
         let reason = if p.complete {
             "exhausted"

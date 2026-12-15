@@ -1,8 +1,12 @@
 use super::{catalog::Catalog, JointRequest, TeamIds};
 use crate::{search::filters::SetMode, Failure, Result};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+
+mod neighborhood;
+use neighborhood::Neighborhood;
 
 type Position = (usize, usize);
+type Pools = [[Vec<u64>; 5]; 4];
 
 /// For one slot there are only 16 subsets of four recipients. A given
 /// artifact contributes either to no recipient or to exactly one of them.
@@ -43,7 +47,8 @@ impl Matches {
 
 pub(super) struct Space<'a> {
     request: &'a JointRequest,
-    pools: [[Vec<u64>; 5]; 4],
+    pools: Pools,
+    preferred: Option<Pools>,
     order: [Position; 20],
     sets: HashMap<u64, [u8; 4]>,
     mask: [[u8; 5]; 4],
@@ -83,8 +88,9 @@ impl<'a> Space<'a> {
                 required[r][slot] = Some(id);
             }
         }
-        let mut pools: [[Vec<u64>; 5]; 4] =
-            std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
+        let mut pools: Pools = Default::default();
+        let mut preferred: Pools = Default::default();
+        let mut highest = [[0; 5]; 4];
         let mut mask = [[0; 5]; 4];
         let mut sets = HashMap::new();
         let mut allowed = HashMap::new();
@@ -110,6 +116,13 @@ impl<'a> Space<'a> {
                     continue;
                 }
                 pools[r][slot].push(a.id);
+                if a.level > highest[r][slot] {
+                    highest[r][slot] = a.level;
+                    preferred[r][slot].clear();
+                }
+                if a.level == highest[r][slot] {
+                    preferred[r][slot].push(a.id);
+                }
                 mask[r][slot] |= bits[r];
                 eligible |= 1 << r;
             }
@@ -130,7 +143,13 @@ impl<'a> Space<'a> {
                     ));
                 }
             }
-            pool.sort_unstable_by_key(|&id| (Some(id) != current, id));
+            let by_id = |&id: &u64| (Some(id) != current, id);
+            pool.sort_unstable_by_key(by_id);
+            if preferred[r][slot].len() != pool.len() {
+                preferred[r][slot].sort_unstable_by_key(by_id);
+            } else {
+                preferred[r][slot].clone_from(pool);
+            }
         }
         order.sort_by_key(|&(r, k)| {
             (
@@ -149,6 +168,7 @@ impl<'a> Space<'a> {
         };
         Ok(Self {
             request,
+            preferred: (preferred != pools).then_some(preferred),
             pools,
             mask,
             sets,
@@ -184,8 +204,8 @@ impl<'a> Space<'a> {
     }
 }
 
-/// A cursor stores only the current partial assignment. No list of the
-/// potentially enormous Cartesian product is ever materialized.
+/// The exact cursor stores one partial assignment. A limited search also
+/// remembers its local moves so it can skip them during exact traversal.
 pub(super) struct Cursor<'a> {
     space: &'a Space<'a>,
     chosen: TeamIds,
@@ -221,12 +241,25 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    pub fn scored(&mut self, ids: &TeamIds, value: f64) {
+        if let Some(local) = &mut self.neighborhood {
+            local.scored(ids, value);
+        }
+    }
+
+    /// A sweep can pause the cursor, but only exact traversal can exhaust it.
+    pub fn advance(&mut self, stop: impl Fn() -> bool) -> bool {
+        let Some(local) = self.neighborhood.as_mut().filter(|n| n.active()) else {
+            return false;
+        };
+        local.advance(self.space, stop);
+        true
+    }
+
     pub fn next(&mut self, stop: impl Fn() -> bool) -> Option<TeamIds> {
         let s = self.space;
-        if let Some(local) = &mut self.neighborhood {
-            if let Some(ids) = local.next(s, &stop) {
-                return Some(ids);
-            }
+        if let Some(local) = self.neighborhood.as_mut().filter(|n| n.active()) {
+            return local.next(s, &stop);
         }
         while !self.exhausted && !stop() {
             let d = self.depth;
@@ -258,7 +291,7 @@ impl<'a> Cursor<'a> {
             }
             if d + 1 == 20 {
                 if let Some(local) = &mut self.neighborhood {
-                    if local.visited.remove(&self.chosen) {
+                    if local.visited.remove(&self.chosen).is_some() {
                         continue;
                     }
                 } else if s.request.time_limit_ms.is_some()
@@ -271,59 +304,6 @@ impl<'a> Cursor<'a> {
                 return Some(self.chosen);
             }
             self.depth += 1;
-        }
-        None
-    }
-}
-
-/// A small budget should reach all four roles before spending it on many
-/// variants of the last few slots. Try individual substitutions and legal
-/// exchanges around the first build, then continue the exact traversal.
-/// Only neighbors need a seen set, bounded by four times the inventory.
-struct Neighborhood {
-    base: TeamIds,
-    cursor: usize,
-    count: usize,
-    visited: HashSet<TeamIds>,
-}
-
-impl Neighborhood {
-    fn new(space: &Space<'_>, base: TeamIds) -> Self {
-        let width = space.pools.iter().flatten().map(Vec::len).max().unwrap();
-        Self {
-            base,
-            cursor: 0,
-            count: 20 * width,
-            visited: HashSet::new(),
-        }
-    }
-
-    fn next(&mut self, s: &Space<'_>, stop: impl Fn() -> bool) -> Option<TeamIds> {
-        while self.cursor < self.count && !stop() {
-            let i = self.cursor;
-            self.cursor += 1;
-            let (r, k) = (i % 4, (i / 4) % 5);
-            let Some(&id) = s.pools[r][k].get(i / 20) else {
-                continue;
-            };
-            let old = self.base[r][k];
-            if id == old {
-                continue;
-            }
-            let mut ids = self.base;
-            ids[r][k] = id;
-            if let Some(other) = self.base.iter().position(|build| build[k] == id) {
-                if s.allowed[&old] & (1 << other) == 0 {
-                    continue;
-                }
-                ids[other][k] = old;
-                if !s.reachable(&ids, 20, other) {
-                    continue;
-                }
-            }
-            if s.reachable(&ids, 20, r) && self.visited.insert(ids) {
-                return Some(ids);
-            }
         }
         None
     }

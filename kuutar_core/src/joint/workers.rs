@@ -51,11 +51,21 @@ fn offer(rows: &mut BinaryHeap<Row>, row: Row, limit: usize) {
     }
 }
 
+#[derive(Default)]
+struct Worker<'a> {
+    evaluator: Option<Evaluator<'a>>,
+    rows: BinaryHeap<Row>,
+}
+
 struct State<'a> {
     next: Cursor<'a>,
     issued: usize,
     progress: SearchProgress,
     last: Instant,
+    // Physical device dispatches can end at a feedback boundary. Keep
+    // progress notifications aligned to a logical batch across rounds.
+    deferred: Vec<SearchProgress>,
+    batch_fill: usize,
 }
 
 struct Job<'a> {
@@ -66,10 +76,11 @@ struct Job<'a> {
     budget: Option<Duration>,
     failed: AtomicBool,
     check_panels: bool,
+    batch_size: usize,
     state: Mutex<State<'a>>,
 }
 
-impl Job<'_> {
+impl<'a> Job<'a> {
     fn stop(&self) -> bool {
         self.failed.load(AtomicOrdering::Relaxed)
             || self.control.cancelled.load(AtomicOrdering::Acquire)
@@ -92,15 +103,34 @@ impl Job<'_> {
         Some(ids)
     }
 
-    fn record(&self, matched: bool) {
+    fn record(&self, scored: Option<(&TeamIds, f64)>) {
         let mut state = self.state.lock().expect("joint search state");
         state.progress.evaluated += 1;
-        state.progress.matched += usize::from(matched);
+        if let Some((ids, value)) = scored {
+            state.progress.matched += 1;
+            state.next.scored(ids, value);
+        }
         state.progress.pruned_by_set = state.next.pruned;
         state.progress.covered = state.progress.evaluated + state.next.pruned;
         if state.progress.evaluated <= 4 || state.last.elapsed() >= Duration::from_millis(100) {
-            (self.control.progress)(state.progress.clone());
+            let snapshot = state.progress.clone();
+            if self.batch_size <= 1 {
+                (self.control.progress)(snapshot);
+            } else {
+                state.deferred.push(snapshot);
+            }
             state.last = Instant::now();
+        }
+        if self.batch_size > 1 && scored.is_some() {
+            state.batch_fill += 1;
+            if state.batch_fill == self.batch_size {
+                state.batch_fill = 0;
+            }
+        }
+        if !state.deferred.is_empty() && (state.batch_fill == 0 || scored.is_none()) {
+            for snapshot in state.deferred.drain(..) {
+                (self.control.progress)(snapshot);
+            }
         }
     }
 
@@ -118,7 +148,7 @@ impl Job<'_> {
             },
             self.request.limit.get(),
         );
-        self.record(true);
+        self.record(Some((&ids, value)));
         Ok(())
     }
 
@@ -150,12 +180,25 @@ impl Job<'_> {
 
     fn worker(
         &self,
+        worker: &mut Worker<'a>,
         #[cfg(feature = "numeric")] mut backend: Option<&mut dyn crate::numeric::JointScorer>,
-    ) -> Result<BinaryHeap<Row>> {
-        let mut evaluator = Evaluator::new(&self.request.team)?;
-        let mut rows = BinaryHeap::new();
+    ) -> Result<()> {
+        // Bind the rotation in parallel once per worker. Every score still
+        // rebuilds its panels, effects and probability paths.
+        let Worker { evaluator, rows } = worker;
+        let evaluator = match evaluator {
+            Some(plan) => plan,
+            None => evaluator.insert(Evaluator::new(&self.request.team)?),
+        };
         #[cfg(feature = "numeric")]
         let mut pending = Vec::new();
+        #[cfg(feature = "numeric")]
+        let mut remaining = if backend.is_some() {
+            let fill = self.state.lock().expect("joint search state").batch_fill;
+            self.batch_size - fill
+        } else {
+            0
+        };
         while let Some(ids) = self.issue() {
             let field = |e: Failure| e.at(format!("candidate{ids:?}"));
             let gear = self.catalog.select(&ids).map_err(field)?;
@@ -168,21 +211,21 @@ impl Job<'_> {
                     .zip(&panels)
                     .any(|(role, p)| !role.constraint.accepts_team_panel(p))
                 {
-                    self.record(false);
+                    self.record(None);
                     continue;
                 }
             }
             #[cfg(feature = "numeric")]
             if let Some(device) = backend.as_deref_mut() {
-                let Some(row) =
-                    crate::numeric::candidate(&mut evaluator, &gear, ids, || self.stop())
-                        .map_err(field)?
+                let Some(row) = crate::numeric::candidate(evaluator, &gear, ids, || self.stop())
+                    .map_err(field)?
                 else {
                     break;
                 };
                 pending.push(row);
-                if pending.len() >= device.max_batch() {
-                    self.dispatch(device, &mut pending, &mut rows)?;
+                if pending.len() >= remaining {
+                    self.dispatch(device, &mut pending, rows)?;
+                    remaining = self.batch_size;
                 }
                 continue;
             }
@@ -192,34 +235,34 @@ impl Job<'_> {
             else {
                 break;
             };
-            self.accept(&mut rows, ids, summary)?;
+            self.accept(rows, ids, summary)?;
         }
         // A cancelled probability tree contributes nothing. All fully
         // resolved candidates already in the batch remain eligible.
         #[cfg(feature = "numeric")]
         if let Some(device) = backend {
             if !pending.is_empty() {
-                self.dispatch(device, &mut pending, &mut rows)?;
+                self.dispatch(device, &mut pending, rows)?;
             }
         }
-        Ok(rows)
+        Ok(())
     }
 
-    fn run(&self, workers: usize) -> Result<Vec<Row>> {
-        if workers == 1 {
-            return Ok(self
-                .worker(
-                    #[cfg(feature = "numeric")]
-                    None,
-                )?
-                .into_sorted_vec());
+    fn run(&self, workers: &mut [Worker<'a>]) -> Result<()> {
+        if let [only] = workers {
+            return self.worker(
+                only,
+                #[cfg(feature = "numeric")]
+                None,
+            );
         }
         thread::scope(|scope| {
             let mut handles = Vec::new();
-            for _ in 0..workers {
+            for worker in workers {
                 let handle = thread::Builder::new()
-                    .spawn_scoped(scope, || {
+                    .spawn_scoped(scope, move || {
                         self.worker(
+                            worker,
                             #[cfg(feature = "numeric")]
                             None,
                         )
@@ -231,16 +274,12 @@ impl Job<'_> {
                     })?;
                 handles.push(handle);
             }
-            let mut winners = BinaryHeap::new();
-            for handle in handles {
-                let rows = handle
+            for (index, handle) in handles.into_iter().enumerate() {
+                handle
                     .join()
-                    .map_err(|_| Failure::new("joint", "worker", "thread failed"))??;
-                for row in rows {
-                    offer(&mut winners, row, self.request.limit.get());
-                }
+                    .map_err(|err| super::thread_error(format!("worker[{index}]"), err))??;
             }
-            Ok(winners.into_sorted_vec())
+            Ok(())
         })
     }
 }
@@ -258,7 +297,7 @@ pub(super) fn search(
     catalog: &Catalog<'_>,
     space: &Space<'_>,
     control: &SearchControl<'_>,
-    #[cfg(feature = "numeric")] backend: Option<&mut dyn crate::numeric::JointScorer>,
+    #[cfg(feature = "numeric")] mut backend: Option<&mut dyn crate::numeric::JointScorer>,
 ) -> Result<Outcome> {
     let requested = request.threads.map_or(1, |n| usize::from(n.get()));
     #[cfg(feature = "numeric")]
@@ -274,7 +313,12 @@ pub(super) fn search(
     };
     (control.progress)(progress.clone());
     let started = Instant::now();
+    #[cfg(feature = "numeric")]
+    let batch_size = backend.as_ref().map_or(1, |d| d.max_batch());
+    #[cfg(not(feature = "numeric"))]
+    let batch_size = 1;
     let job = Job {
+        batch_size,
         request,
         catalog,
         control,
@@ -290,17 +334,46 @@ pub(super) fn search(
             issued: 0,
             progress,
             last: started,
+            deferred: Vec::new(),
+            batch_fill: 0,
         }),
     };
-    #[cfg(feature = "numeric")]
-    let rows = match backend {
-        Some(device) => job.worker(Some(device))?.into_sorted_vec(),
-        None => job.run(workers)?,
-    };
-    #[cfg(not(feature = "numeric"))]
-    let rows = job.run(workers)?;
+    // Commit feedback in rounds independent of thread completion
+    // order. Joining a CPU round (or flushing the device's final batch)
+    // guarantees no outstanding work can change the next centre.
+    let mut pool: Vec<_> = (0..workers).map(|_| Worker::default()).collect();
+    loop {
+        #[cfg(feature = "numeric")]
+        match backend.as_deref_mut() {
+            Some(device) => job.worker(&mut pool[0], Some(device))?,
+            None => job.run(&mut pool)?,
+        }
+        #[cfg(not(feature = "numeric"))]
+        job.run(&mut pool)?;
+        if job.stop() {
+            break;
+        }
+        let mut state = job.state.lock().expect("joint search state");
+        if request.max_evaluations.is_some_and(|n| state.issued >= n)
+            || space.total == Some(state.progress.covered)
+            || !state.next.advance(|| job.stop())
+            || job.stop()
+        {
+            break;
+        }
+    }
+    let mut winners = BinaryHeap::new();
+    for worker in pool {
+        for row in worker.rows {
+            offer(&mut winners, row, request.limit.get());
+        }
+    }
+    let rows = winners.into_sorted_vec();
     let elapsed = started.elapsed();
     let state = job.state.into_inner().expect("joint search state");
+    for snapshot in state.deferred {
+        (control.progress)(snapshot);
+    }
     let mut progress = state.progress;
     progress.pruned_by_set = state.next.pruned;
     progress.covered = progress.evaluated + state.next.pruned;
