@@ -84,6 +84,12 @@ fn key(action: &str, part: &str) -> String {
 }
 
 impl<'a> Engine<'a> {
+    pub(crate) fn targets(&self) -> &[Target] {
+        &self.targets
+    }
+    pub(crate) fn omen(&self, target: usize) -> f64 {
+        self.mona.bonus(target, self.now)
+    }
     fn new(encounter: &'a Encounter, actions: &'a [Action]) -> Self {
         let actors = encounter.actors;
         let count = encounter.freezable.len();

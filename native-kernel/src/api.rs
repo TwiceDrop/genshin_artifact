@@ -1,8 +1,9 @@
 use crate::{
     equipment::Loadout,
     hit::Bound,
-    input::{Artifact, Input, Skill},
+    input::{Input, Skill},
     panel::pieces,
+    search::{SearchControl, SearchRequest},
     timeline::{Candidate, ManualAxis},
     Failure, Result,
 };
@@ -15,6 +16,9 @@ enum Request {
     Panel {
         input: Input,
     },
+    Transformative {
+        input: Input,
+    },
     Hit {
         input: Input,
         skill: Skill,
@@ -24,16 +28,12 @@ enum Request {
         input: Input,
         source: String,
     },
-    Search {
-        input: Input,
-        source: String,
-        inventory: Vec<Artifact>,
-        limit: usize,
-        verify: bool,
-    },
+    Search(Box<SearchRequest>),
+    JointBatch(Box<crate::joint::batch::BatchRequest>),
     Gain {
         input: Input,
-        source: String,
+        source: Option<String>,
+        goal: Option<Value>,
         stat: String,
         step: f64,
         count: usize,
@@ -53,13 +53,28 @@ enum Request {
     Rotation {
         rotation: Box<crate::rotation::Rotation>,
     },
+    Team {
+        team: Box<crate::team::Team>,
+    },
 }
 
 pub fn execute_json(body: &str) -> Result<Value> {
+    execute_json_with_control(
+        body,
+        &SearchControl {
+            cancelled: &std::sync::atomic::AtomicBool::new(false),
+            progress: &|_| {},
+        },
+    )
+}
+
+pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Result<Value> {
     let request: Request =
         serde_json::from_str(body).map_err(|e| Failure::new("decode", "request", e.to_string()))?;
     let axis_error = |reason: String| Failure::new("timeline", "axis", reason);
     match &request {
+        Request::Team { team } => Ok(json!(crate::team::evaluate(team, &[])?)),
+        Request::Transformative { input } => crate::transformative::evaluate(input),
         Request::Replay { axis } => Ok(json!(axis.replay().map_err(axis_error)?)),
         Request::ReactionOptions { axis, action, part } => {
             Ok(json!(axis.choices(action, part).map_err(axis_error)?))
@@ -70,20 +85,16 @@ pub fn execute_json(body: &str) -> Result<Value> {
         Request::Rotation { rotation } => Ok(json!(rotation
             .compile()
             .map_err(|reason| Failure::new("rotation", "axis", reason))?)),
-        Request::Search {
-            input,
-            source,
-            inventory,
-            limit,
-            verify,
-        } => crate::search::search(input, source, inventory, *limit, *verify),
+        Request::Search(request) => request.search(control),
+        Request::JointBatch(request) => request.run(control),
         Request::Gain {
             input,
             source,
+            goal,
             stat,
             step,
             count,
-        } => crate::search::gain(input, source, stat, *step, *count),
+        } => crate::search::gain(input, source.as_deref(), goal.as_ref(), stat, *step, *count),
         Request::Dsl { input, source } => {
             let gear = pieces(&input.artifacts)?;
             crate::dsl::Plan::compile(input, source)?.preview(&gear.iter().collect::<Vec<_>>())

@@ -10,6 +10,23 @@ use serde_json::json;
 
 const DIRECT: &str = "direct.lunarCrystallize";
 
+/// Single-character coverage switches stay neutral. Team bonuses are read
+/// from the provider's actual windows at each hit and projectile launch.
+pub(crate) fn neutral(name:&str,actors:&[Element;4])->serde_json::Value{
+    let count=|element|actors.iter().filter(|&&x|x==element).count();
+    match name {
+        "Zibai"=>json!({"Zibai":{"interval_mode":false,"talent1_enabled":false,"other_geo":count(Element::Geo)-1,
+            "hydro":count(Element::Hydro),"kick2_rate":0,"c1_rate":0,"c2_talent2_rate":0,"c4_rate":0,"c6_light_excess":0}}),
+        "Illuga"=>json!({"Illuga":{"q_buff_active":false,"p2_buff_active":false,"full_moon":false,"team_hydro_geo_count":1}}),
+        "Linnea"=>json!({"Linnea":{"talent1_enabled":false,"talent2_mode":0,"talent3_enabled":false,
+            "c1_record_mooncrystallize_rate":0,"c1_record_mega_layers":0,"c2_geo_hydro_crit_damage_rate":0,
+            "c2_mega_crit_damage_rate":0,"c4_mode":0,"c4_rate":0,"c6_full_moon":false}}),
+        "Columbina"=>json!({"Columbina":{"p1_max_hp_stack":false,"p3_active":false,"p2_stacks":0,"lunar_domain_active":false,
+            "gravity_type":3,"has_verdant_dew":false,"c2_active":false,"c4_active":false,"c6_active":false}}),
+        _=>unreachable!("lunar role"),
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Tag {
     Ordinary,
@@ -178,7 +195,7 @@ impl State {
             }
         }
         if let Some(l) = &self.linnea {
-            if !l.before(hit) {
+            if !l.before(p,hit) {
                 return false;
             }
             if hit.data.model.as_deref() == Some(DIRECT)

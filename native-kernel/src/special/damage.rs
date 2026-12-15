@@ -22,7 +22,9 @@ impl DirectKind {
             Self::LunarCrystallize => 1.6,
             Self::LunarCharged => 3.0,
             Self::LunarBloom => 1.0,
-            Self::StellarConduct { coefficient } | Self::StellarSwirl { coefficient } => coefficient,
+            Self::StellarConduct { coefficient } | Self::StellarSwirl { coefficient } => {
+                coefficient
+            }
         }
     }
 }
@@ -77,7 +79,11 @@ pub(crate) fn direct_damage_with_base_addend(
     modifiers: Modifiers,
     enemy_resistance: f64,
 ) -> Damage {
-    damage(base * kind.coefficient() + addend, modifiers, enemy_resistance)
+    damage(
+        base * kind.coefficient() + addend,
+        modifiers,
+        enemy_resistance,
+    )
 }
 
 fn damage(base: f64, stats: Modifiers, enemy_resistance: f64) -> Damage {

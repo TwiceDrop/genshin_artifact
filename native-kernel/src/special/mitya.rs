@@ -88,6 +88,13 @@ impl Mitya {
         }
     }
 
+    pub fn spend(&mut self, time: Time, n: u8) -> u8 {
+        let live = self.state(time).beacons;
+        let spent = live.min(n);
+        self.beacons = live - spent;
+        spent
+    }
+
     pub fn lifetime(&self) -> Time {
         Time::ms(if self.config.talent4 { 10000 } else { 6000 })
     }

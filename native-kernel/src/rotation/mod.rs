@@ -1,8 +1,12 @@
 //! Compile player commands into resolved contacts and dispatch them on the
 //! same clock as attachments, finite resources and delayed projectiles.
 mod axis;
-mod lunar;
+pub(crate) mod freeze;
+mod glimmer;
+pub(crate) mod lunar;
 mod runtime;
+mod stellar;
+mod wind;
 
 pub use crate::input::Character;
 use crate::timeline::{Element, Event, EventKind, Position, Replay, Selection, Time};
@@ -22,6 +26,7 @@ pub struct Rotation {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Segment {
+    pub targets: Vec<usize>,
     pub action: String,
     pub part: String,
     pub role: usize,
@@ -84,6 +89,32 @@ pub struct Heal {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct HpDrain {
+    pub at: Position,
+    pub role: usize,
+    pub action: String,
+    pub part: String,
+    pub ratio: f64,
+    pub current_hp: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct EnergyGrant {
+    pub at: Position,
+    pub role: usize,
+    pub action: String,
+    pub amount: f64,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Roll {
+    pub key: String,
+    pub probability: f64,
+    pub taken: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Compiled {
     pub initial_active: usize,
     pub replay: Replay,
@@ -91,6 +122,9 @@ pub struct Compiled {
     pub resources: Vec<Resource>,
     pub windows: Vec<Window>,
     pub heals: Vec<Heal>,
+    pub hp_drains: Vec<HpDrain>,
+    pub energy: Vec<EnergyGrant>,
+    pub rolls: Vec<Roll>,
     pub end: Time,
 }
 
@@ -112,14 +146,29 @@ impl Compiled {
         if !event.is_character_hit() {
             return None;
         }
-        self.segments
-            .iter()
-            .find(|s| s.action == event.action && s.part == event.part)
+        self.segments.iter().find(|s| {
+            s.action == event.action
+                && s.part == event.part
+                && s.at == event.at
+                && s.targets == event.targets
+        })
     }
 }
 
 impl Rotation {
+    pub(crate) fn team_skill2(&self, role:usize, elements:&[Element;4])->usize {
+        let hydro_cryo=elements.iter().all(|e|matches!(e,Element::Cryo|Element::Hydro));
+        let bonus=hydro_cryo&&self.characters.iter().any(|c|c.name=="Skirk");
+        (self.characters[role].skill2+usize::from(bonus)).min(14)
+    }
+
     pub fn compile(&self) -> Result<Compiled, String> {
-        runtime::compile(self)
+        self.compile_with_refunds(&[])
+    }
+
+    /// Each bit belongs to one live Mitya C6 pulse on this path. Unspecified
+    /// suffixes use the deterministic, no-refund action-axis preview.
+    pub fn compile_with_refunds(&self, refunds: &[bool]) -> Result<Compiled, String> {
+        runtime::compile(self, refunds)
     }
 }

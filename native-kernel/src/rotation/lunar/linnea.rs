@@ -286,7 +286,7 @@ impl Linnea {
             );
         }
     }
-    pub fn before(&self, h: &mut Attack) -> bool {
+    pub fn before(&self,p:&Plan<'_>, h: &mut Attack) -> bool {
         if h.data.role == self.role {
             if matches!(h.tag, Tag::Hammer { warm: true })
                 && (!self.warm || h.data.at.time >= self.until)
@@ -295,9 +295,7 @@ impl Linnea {
             }
             h.data.config =
                 json!({"Linnea":{"c1_record_mooncrystallize_rate":0,"c1_record_mega_layers":0}});
-            h.data.params = json!({"Linnea":{"talent1_enabled":false,"talent2_mode":0,"talent3_enabled":false,
-                "c1_record_mooncrystallize_rate":0,"c1_record_mega_layers":0,"c2_geo_hydro_crit_damage_rate":0,
-                "c2_mega_crit_damage_rate":0,"c4_mode":0,"c4_rate":0,"c6_full_moon":false}});
+            h.data.params = super::neutral("Linnea",&p.encounter.actors);
         }
         true
     }

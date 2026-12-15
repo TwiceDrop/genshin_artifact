@@ -157,6 +157,23 @@ fn overloaded_core_generates_four_beacons_and_expirations_do_not_share_a_clock()
     assert_eq!(engine.state().mitya.unwrap().crit_stacks, 0);
 }
 
+#[test]
+fn beacon_consumption_keeps_the_original_expiry_and_critical_stacks() {
+    let mut engine = resource_party(Some(MITYA), None);
+    let targets = [Target::default()];
+    engine.grant_beacons("burst", position(0, 1), BeaconGrant::Burst);
+    engine.before(position(9999, 2), &targets);
+    assert_eq!(engine.spend_beacons(1), 1);
+    assert_eq!(engine.state().mitya.unwrap().beacons, 2);
+    engine.before(position(10000, 3), &targets);
+    assert_eq!(engine.spend_beacons(2), 0);
+    assert_eq!(engine.state().mitya.unwrap().crit_stacks, 3);
+    engine.grant_beacons("skill", position(10000, 4), BeaconGrant::Skill);
+    assert_eq!(engine.spend_beacons(5), 1);
+    assert_eq!(engine.spend_beacons(1), 0);
+    assert_eq!(engine.state().mitya.unwrap().crit_stacks, 4);
+}
+
 const LINNEA: LinneaConfig = LinneaConfig {
     role: 2,
     constellation: 1,
@@ -269,6 +286,16 @@ fn c6_direct_and_harmony_share_the_same_catalog_and_expire_at_ten_seconds() {
     for root in 2..=4 {
         attach(&mut engine, &mut targets, 2, 1.0, root);
     }
+    // Zibai's second burst hit shares (time, root, order, step=0) with
+    // the first. The harmony caused by the first hit is still pending.
+    let burst = position(0, 4);
+    engine.before(burst, &targets);
+    near(engine.spend_lunar_direct(false), 0.0);
+    let harmony = Position { step: 12, ..burst };
+    assert_eq!(engine.next_timer(), Some(harmony));
+    engine.before(Position { step: 11, ..burst }, &targets);
+    assert_eq!(engine.state().catalog_mean, Some(0.0));
+    engine.before(harmony, &targets);
     assert_eq!(engine.state().catalog_mean, Some(18.0));
     // A Mega Hammer spends ten stacks before the first projectile launches.
     near(engine.spend_lunar_direct(true), 22.5);

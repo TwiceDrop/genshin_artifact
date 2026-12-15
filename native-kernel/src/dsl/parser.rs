@@ -203,7 +203,15 @@ impl<'s> Parser<'s> {
                     0
                 };
                 if kind == "dmg" {
-                    if !branches::supports(role) {
+                    if key == "transformative" {
+                        if config != "NoConfig" {
+                            return Err(Failure::new(
+                                "dsl",
+                                pos,
+                                "transformative has no skill parameters",
+                            ));
+                        }
+                    } else if !branches::supports(role) {
                         characters::index(role, key)
                             .map_err(|e| Failure::new("dsl", &pos, e.reason))?;
                     }
@@ -365,6 +373,13 @@ impl<'s> Parser<'s> {
                 }
             } else if let Some((state, token, config)) = self.defs.get(name).cloned() {
                 self.expect(".")?;
+                if token == "transformative" {
+                    let field = self.id()?;
+                    let rule =
+                        crate::transformative::Transform::prepare(&self.inputs[state], field)
+                            .map_err(|e| Failure::new("dsl", &pos, e.to_string()))?;
+                    return Ok(self.push(Op::Transform(state, rule), pos));
+                }
                 let branch = match self.id()? {
                     "n" => "normal",
                     "m" => "melt",

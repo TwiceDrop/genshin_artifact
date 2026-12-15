@@ -24,6 +24,18 @@ pub struct Loadout {
 }
 
 impl Loadout {
+    /// Fixed sets and nonnegative base stats make the seven displayed
+    /// search attributes monotone in every artifact roll. For conversions
+    /// we only use the exact panel and never assume this property.
+    pub(crate) fn supports_panel_bounds(&self) -> bool {
+        self.role_conversion.is_none()
+            && self.conversion.is_none()
+            && self.weapon.is_static()
+            && [HPBase, ATKBase, DEFBase]
+                .iter()
+                .all(|&s| self.base[s] >= 0.)
+    }
+
     pub fn prepare(input: &Input, trace: bool) -> Result<Self> {
         input.validate()?;
         let c = &input.character;
@@ -69,16 +81,9 @@ impl Loadout {
 
     pub fn equip(&self, pieces: &[&Piece], extra: Option<(Stat, f64)>) -> Result<Panel> {
         let mut panel = self.base.clone();
+        panel.add_rolls(pieces);
         let mut emblem = false;
         for (i, a) in pieces.iter().enumerate() {
-            let source = if panel.sources.is_some() {
-                format!("artifact/{}", a.id)
-            } else {
-                String::new()
-            };
-            for &(stat, value) in &a.rolls {
-                panel.add(&source, stat, value);
-            }
             if pieces[..i].iter().any(|b| b.set == a.set) {
                 continue;
             }

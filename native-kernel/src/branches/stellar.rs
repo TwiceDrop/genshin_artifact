@@ -1,83 +1,150 @@
-use super::{direct,Formula,Prepared};
+use super::{direct, Formula, Prepared};
 use crate::{
-    panel::{elements,Panel,Stat::{self,*}},
-    special::{Damage,DirectKind,Modifiers},
-    timeline::Element,input::Input,Failure,Result,
+    input::Input,
+    panel::{
+        elements, Panel,
+        Stat::{self, *},
+    },
+    special::{Damage, DirectKind, Modifiers},
+    timeline::Element,
+    Failure, Result,
 };
 use serde_json::Value;
 
-#[derive(Clone,Copy,Debug,PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Reaction {
     Swirl,
     Conduct,
 }
 
-impl Reaction{
-    pub fn branch(self)->&'static str{
-        match self{Self::Swirl=>"direct_stellarswirl",Self::Conduct=>"direct_stellarconduct"}
+impl Reaction {
+    pub fn branch(self) -> &'static str {
+        match self {
+            Self::Swirl => "direct_stellarswirl",
+            Self::Conduct => "direct_stellarconduct",
+        }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Independent {
+    Fixed(f64),
+    OdetteA4,
 }
 
 /// A direct stellar skill uses the attacking character's own stat and element.
 /// Skill coefficients live in each character module, never in this dispatcher.
-#[derive(Clone,Copy,Debug,PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Strike {
-    pub reaction:Reaction,
-    pub stat:Stat,
-    pub element:Element,
-    pub target_res:f64,
-    pub ratio:f64,
-    pub extra_cd:f64,
-    pub base_atk_ratio:f64,
-    pub skill_bonus:f64,
+    pub reaction: Reaction,
+    pub stat: Stat,
+    pub element: Element,
+    pub target_res: f64,
+    pub ratio: f64,
+    pub extra_cd: f64,
+    pub base_atk_ratio: f64,
+    pub skill_bonus: f64,
+    pub independent: Independent,
+    pub swirl_coefficient: f64,
+    pub conduct_coefficient: Option<f64>,
+    pub danica_c6: bool,
 }
 
-impl Strike{
-    pub fn from_atk(input:&Input,reaction:Reaction,element:Element,ratio:f64)->Self{
-        Self{reaction,stat:ATK,element,target_res:input.resistance(element),
-            ratio,extra_cd:0.,base_atk_ratio:0.,skill_bonus:0.}
-    }
-
-    pub fn prepare(self,name:&'static str,branch:&str)->Result<Prepared>{
-        if branch!=self.reaction.branch(){
-            return Err(Failure::unsupported("skill.branch",format!("{name}.{branch}")));
+impl Strike {
+    pub fn from_atk(input: &Input, reaction: Reaction, element: Element, ratio: f64) -> Self {
+        Self {
+            reaction,
+            stat: ATK,
+            element,
+            target_res: input.resistance(element),
+            ratio,
+            extra_cd: 0.,
+            base_atk_ratio: 0.,
+            skill_bonus: 0.,
+            independent: Independent::Fixed(1.),
+            swirl_coefficient: 1.,
+            conduct_coefficient: None,
+            danica_c6: false,
         }
-        Ok(Prepared{name,element:self.element,kind:"damage",formula:Formula::Stellar(self)})
     }
 
-    pub fn compute(self,p:&Panel,detail:Option<&mut Value>)->Damage{
-        let (cr,cd)=p.attack_crit(self.element);
-        let cd=cd+self.extra_cd;
-        let (kind,stats)=match self.reaction{
-            Reaction::Swirl=>(DirectKind::StellarSwirl{coefficient:1.},Modifiers{
-                mastery:p[ReactionMastery],
-                base_bonus:p[StellarSwirlBaseBonus],
-                reaction_bonus:p[StellarSwirlBonus]+self.skill_bonus,
-                multiplier:1.+p[StellarSwirlIndependentBaseMultiplier],
-                flat:p[StellarSwirlFlat],
-                elevation:p[StellarSwirlElevation],
-                critical_rate:cr+p[StellarSwirlCritRate],
-                critical_damage:cd+p[StellarSwirlCritDamage],
-            }),
-            Reaction::Conduct=>{
-                let (flat,crit)=match self.element {
-                    Element::Cryo=>(StellarConductFlatCryo,StellarConductCritDamageCryo),
-                    Element::Electro=>(StellarConductFlatElectro,StellarConductCritDamageElectro),
-                    _=>unreachable!("conduct skills have Cryo or Electro ownership"),
+    pub fn prepare(self, name: &'static str, branch: &str) -> Result<Prepared> {
+        if branch != self.reaction.branch() {
+            return Err(Failure::unsupported(
+                "skill.branch",
+                format!("{name}.{branch}"),
+            ));
+        }
+        Ok(Prepared {
+            name,
+            element: self.element,
+            kind: "damage",
+            formula: Formula::Stellar(self),
+        })
+    }
+
+    pub fn compute(self, p: &Panel, detail: Option<&mut Value>) -> Damage {
+        let (cr, cd) = p.attack_crit(self.element);
+        let cd = cd + self.extra_cd;
+        let multiplier = match self.independent {
+            Independent::Fixed(value) => value,
+            Independent::OdetteA4 => super::odette::independent(p),
+        };
+        let (kind, stats) = match self.reaction {
+            Reaction::Swirl => (
+                DirectKind::StellarSwirl {
+                    coefficient: self.swirl_coefficient,
+                },
+                Modifiers {
+                    mastery: p[ReactionMastery],
+                    base_bonus: p[StellarSwirlBaseBonus],
+                    reaction_bonus: p[StellarSwirlBonus] + self.skill_bonus,
+                    multiplier: multiplier * (1. + p[StellarSwirlIndependentBaseMultiplier]),
+                    flat: p[StellarSwirlFlat],
+                    elevation: p[StellarSwirlElevation],
+                    critical_rate: cr + p[StellarSwirlCritRate],
+                    critical_damage: cd + p[StellarSwirlCritDamage],
+                },
+            ),
+            Reaction::Conduct => {
+                let (flat, crit) = match self.element {
+                    Element::Cryo => (StellarConductFlatCryo, StellarConductCritDamageCryo),
+                    Element::Electro => {
+                        (StellarConductFlatElectro, StellarConductCritDamageElectro)
+                    }
+                    _ => unreachable!("conduct skills have Cryo or Electro ownership"),
                 };
-                (DirectKind::StellarConduct{coefficient:1.+p[StellarConductBaseMultiplier]},Modifiers{
-                    mastery:p[ReactionMastery],
-                    base_bonus:p[StellarConductBaseBonus],
-                    reaction_bonus:p[EnhanceStellarSuperconduct]+self.skill_bonus,
-                    multiplier:1.,
-                    flat:p[StellarConductFlat]+p[flat],
-                    elevation:p[StellarConductElevation],
-                    critical_rate:cr+p[StellarConductCritRate],
-                    critical_damage:cd+p[StellarConductCritDamage]+p[crit],
-                })
+                let clean = if self.danica_c6 {
+                    (p[ATK] / 2000.).min(1.)
+                } else {
+                    0.
+                };
+                (
+                    DirectKind::StellarConduct {
+                        coefficient: self.conduct_coefficient.unwrap_or(1. + p[StellarConductBaseMultiplier]),
+                    },
+                    Modifiers {
+                        mastery: p[ReactionMastery],
+                        base_bonus: p[StellarConductBaseBonus],
+                        reaction_bonus: p[EnhanceStellarSuperconduct] + self.skill_bonus,
+                        multiplier,
+                        flat: p[StellarConductFlat] + p[flat],
+                        elevation: p[StellarConductElevation],
+                        critical_rate: cr + p[StellarConductCritRate] + 0.1 * clean,
+                        critical_damage: cd + p[StellarConductCritDamage] + p[crit] + clean,
+                    },
+                )
             }
         };
-        let res=self.target_res-p[ResMinusBase]-p[elements(self.element).1];
-        direct(kind,p[self.stat],self.ratio,p[ATK]*self.base_atk_ratio,stats,res,detail)
+        let res = self.target_res - p[ResMinusBase] - p[elements(self.element).1];
+        direct(
+            kind,
+            p[self.stat],
+            self.ratio,
+            p[ATK] * self.base_atk_ratio,
+            stats,
+            res,
+            detail,
+        )
     }
 }

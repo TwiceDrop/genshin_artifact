@@ -158,6 +158,10 @@ fn royal_rate(current: f64, increment: f64) -> f64 {
 }
 
 impl Passive {
+    pub(super) fn is_static(&self) -> bool {
+        self.dependent.is_empty()
+    }
+
     pub(super) fn apply(&self, p: &mut Panel) -> Result<()> {
         if self.dependent.is_empty() {
             return Ok(());

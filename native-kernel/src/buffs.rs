@@ -1,102 +1,131 @@
-use crate::{
-    input::{Config, Input},
-    panel::{Panel, Stat::*},
-    Failure, Result,
-};
+//! Manual sources. A supplied source stat belongs to the donor. Gates on the
+//! recipient still apply. Rotation triggers are evaluated separately.
+mod support;
+use crate::{effects, input::{Buff, Input}, panel::{elements, Panel, Stat::*}, Failure, Result};
+use serde_json::Value;
 use std::collections::HashSet;
 
-pub fn apply(input: &Input, panel: &mut Panel) -> Result<()> {
-    let recipient = &input.character.name;
-    let mut seen = HashSet::new();
-    for (i, b) in input.buffs.iter().enumerate() {
-        let name = b.name.as_str();
-        if b.lock == Some(true)
-            || b.config[name]["active"] == false
-            || b.recipient.as_ref().is_some_and(|r| r != recipient)
-        {
+fn selected(b:&Buff, recipient:&str)->bool{
+    b.lock != Some(true) && b.config[&b.name]["active"] != false &&
+        b.recipient.as_ref().is_none_or(|r|r==recipient)
+}
+
+fn repeatable(name:&str)->bool {
+    matches!(name,"CustomMoonReactionBase"|"CustomStellarReactionBase"|"CustomElementalBonus"|
+        "EnhanceStellarGlimmerReaction"|"ElevateStellarGlimmerReaction"|"EnhanceMoonReaction"|
+        "ATKPercentage"|"DEFPercentage"|"HPPercentage"|"ATKFixed"|"DEFFixed"|"HPFixed"|
+        "Critical"|"CriticalDamage"|"CustomBonus"|"ElementalMastery"|"Recharge"|"DEFMinus"|
+        "ResMinus"|"HealingBonus"|"BaseDmg"|"ShieldStrength"|"DefPenetration"|
+        "SpinMoonSerenade"|"RealmMirrorNight")
+}
+
+pub fn apply(input:&Input,panel:&mut Panel)->Result<()> {
+    let who=&input.character.name;
+    let mut seen=HashSet::new();
+    let mut anastasya=None;
+    let mut field=None;
+    // Where multiple sources declare the same lunar weapon retain the
+    // strongest active contribution. A disabled effect is not a claim.
+    let mut lunar:[Option<(&Buff,Value,f64)>;3]=[None,None,None];
+    for (i,b) in input.buffs.iter().enumerate() {
+        if !selected(b,who) {continue;}
+        let name=b.name.as_str();
+        let path=format!("buffs[{i}].config.{name}");
+        let source=b.source.as_deref().unwrap_or(name);
+        if let Some(slot)=["NightweaversLookingGlass","GoldenFrostboundOath","FracturedHalo"].iter().position(|v|*v==name){
+            let cfg=effects::parameters(b).map_err(|e|e.at(&path))?;
+            let strength=support::lunar_strength(name,&cfg);
+            if lunar[slot].as_ref().is_none_or(|x|x.2<strength) {lunar[slot]=Some((b,cfg,strength));}
             continue;
         }
-        let source = b.source.as_deref().unwrap_or(name);
-        let path = format!("buffs[{i}].config");
-        let cfg = |keys: &[&str]| Config::read(&b.config, name, &path, keys);
-        let mut add = |stat, x| panel.add(source, stat, x);
-        match name {
-            "IndependentDamageMultiplier"
-            | "MoonReactionDamageMultiplier"
-            | "StellarSwirlDamageMultiplier" => {
-                if !seen.insert(name) {
-                    continue;
-                }
-                let stat = match name {
-                    "IndependentDamageMultiplier" => IndependentBaseMultiplier,
-                    "StellarSwirlDamageMultiplier" => StellarSwirlIndependentBaseMultiplier,
-                    _ => MoonReactionDamageMultiplier,
-                };
-                let config = if stat == IndependentBaseMultiplier {
-                    cfg(&["p", "scope", "active"])?
-                } else {
-                    cfg(&["p", "active"])?
-                };
-                if let Some(scope) = config.fields.get("scope") {
-                    if scope != 0 && scope != "ordinary" {
-                        return Err(Failure::unsupported(format!("{path}.{name}.scope"), scope));
-                    }
-                }
-                let pct = if config.fields.contains_key("p") {
-                    config.number("p")?
-                } else {
-                    100.
-                };
-                add(stat, pct / 100. - 1.);
-            }
-            "StellarConductBaseMultiplier" => {
-                add(
-                    StellarConductBaseMultiplier,
-                    cfg(&["value", "active"])?.number("value")?,
-                );
-            }
-            "EnhanceMoonReaction"
-            | "ElevateMoonbloom"
-            | "CriticalMoonReaction"
-            | "CriticalDamageMoonReaction" => {
-                let key = match name {
-                    "EnhanceMoonReaction" => EnhanceMoonReaction,
-                    "ElevateMoonbloom" => ElevateMoonbloom,
-                    "CriticalMoonReaction" => CriticalMoonReaction,
-                    _ => CriticalDamageMoonReaction,
-                };
-                add(key, cfg(&["p", "active"])?.number("p")? / 100.);
-            }
-            "BaseDmg" | "ElementalMastery" | "ATKFixed" | "HPFixed" | "DEFFixed" => {
-                let key = if name == "BaseDmg" {
-                    ExtraDmgBase
-                } else {
-                    crate::panel::affix(name)?
-                };
-                add(key, cfg(&["value", "active"])?.number("value")?);
-            }
-            "CustomBonus" | "ShieldStrength" | "DEFMinus" | "DefPenetration" | "ResMinus"
-            | "ATKPercentage" | "DEFPercentage" | "HPPercentage" | "Critical"
-            | "CriticalDamage" | "Recharge" | "HealingBonus" => {
-                let key = match name {
-                    "CustomBonus" => BonusBase,
-                    "ShieldStrength" => ShieldStrength,
-                    "DEFMinus" => DefMinus,
-                    "DefPenetration" => DefPenetration,
-                    "ResMinus" => ResMinusBase,
-                    "Critical" => CriticalRate,
-                    _ => crate::panel::affix(name)?,
-                };
-                add(key, cfg(&["p", "active"])?.number("p")? / 100.);
-            }
-            _ if crate::effects::has_rule(name) => {
-                if seen.insert(name) {
-                    crate::effects::apply(b, input, panel)
-                        .map_err(|e| e.at(format!("{path}.{name}")))?;
-                }
-            }
-            _ => return Err(Failure::unsupported(format!("buffs[{i}].name"), name)),
+        if !repeatable(name) && !seen.insert(name) {continue;}
+        if effects::has_rule(name) {
+            effects::apply(b,input,panel).map_err(|e|e.at(path))?;
+            continue;
         }
+        if matches!(name,"ShieldStrength"|"DefPenetration") {
+            let c=crate::input::Config::read(&b.config,name,&format!("buffs[{i}].config"),&["p","active"])?;
+            panel.add(source,if name=="ShieldStrength"{ShieldStrength}else{DefPenetration},c.number("p")?/100.);
+            continue;
+        }
+        let cfg=effects::parameters(b).map_err(|e|e.at(&path))?;
+        if name=="AnastasyaA4" {anastasya=Some(source);continue;}
+        if name=="ResonancePolestarField" {
+            field=Some((source,cfg["stacks"].as_f64().expect("normalized field count") as u8));
+            continue;
+        }
+        apply_manual(b,&cfg,input,panel).map_err(|e|e.at(path))?;
+    }
+    for (b,cfg,_) in lunar.into_iter().flatten() {apply_manual(b,&cfg,input,panel)?;}
+    if who=="Mitya" {
+        field=crate::branches::mitya_polestar(&input.character,panel,field)?;
+    }
+    if let Some((source,stacks))=field{
+        let bonus=crate::special::element_bonus(stacks);
+        panel.add(source,CryoBonus,bonus);
+        panel.add(source,ElectroBonus,bonus);
+        panel.add(source,ResMinusPhysical,0.4);
+        panel.add(source,StellarConductBaseMultiplier,crate::special::conduct_coefficient(stacks,false)-1.);
+    }
+    if let Some(source)=anastasya {
+        let own=who=="Anastasya";
+        if (!own||input.character.talent2()) && field.is_some_and(|(_,n)|n>0&&n<12) {
+            panel.add(source,StellarConductBaseMultiplier,0.05);
+        }
+        if !own {panel.add(source,StellarSwirlIndependentBaseMultiplier,0.1*(1.+panel[StellarSwirlIndependentBaseMultiplier]));}
+    }
+    Ok(())
+}
+
+fn apply_manual(b:&Buff,cfg:&Value,input:&Input,panel:&mut Panel)->Result<()> {
+    let name=b.name.as_str();
+    let source=b.source.as_deref().unwrap_or(name);
+    let mut add=|k,v|panel.add(source,k,v);
+    // Keys and types are checked against the editor schema before dispatch.
+    let n=|k:&str|cfg[k].as_f64().expect("numeric buff field");
+    let pct=||n("p")/100.;
+    let element=||serde_json::from_value(cfg["element"].clone()).map_err(|_|Failure::unsupported("element",&cfg["element"]));
+    match name {
+        "IndependentDamageMultiplier"|"StellarSwirlDamageMultiplier"|"MoonReactionDamageMultiplier"=>{
+            let key=match name {
+                "IndependentDamageMultiplier"=>IndependentBaseMultiplier,
+                "StellarSwirlDamageMultiplier"=>StellarSwirlIndependentBaseMultiplier,
+                _=>MoonReactionDamageMultiplier,
+            };
+            if pct()<0.{return Err(Failure::unsupported("p",n("p")));}
+            add(key,pct()-1.);
+        }
+        "CustomMoonReactionBase"=>add([EnhanceMoonelectroBase,EnhanceMoonCrystallizeBase,EnhanceMoonbloomBase][n("reaction") as usize],pct()),
+        "CustomStellarReactionBase"=>add([StellarConductBaseBonus,StellarSwirlBaseBonus][n("reaction") as usize],pct()),
+        "EnhanceStellarGlimmerReaction"=>{add(StellarSwirlBonus,pct());add(EnhanceStellarSuperconduct,pct());}
+        "ElevateStellarGlimmerReaction"=>{add(StellarSwirlElevation,pct());add(StellarConductElevation,pct());}
+        "CustomElementalBonus"=>add(elements(element()?).0,pct()),
+        "StellarConductBaseMultiplier"=>add(StellarConductBaseMultiplier,n("value")),
+        "ElementalMastery"|"ATKFixed"|"HPFixed"|"DEFFixed"=>add(crate::panel::affix(name)?,n("value")),
+        "BaseDmg"=>add(ExtraDmgBase,n("value")),
+        "EnhanceMoonReaction"|"ElevateMoonbloom"|"ElevateMoonCrystallize"|"ElevateMoonelectro"|
+        "CriticalMoonReaction"|"CriticalDamageMoonReaction"|"CustomBonus"|"DEFMinus"|"ResMinus"|
+        "ATKPercentage"|"DEFPercentage"|"HPPercentage"|"Critical"|"CriticalDamage"|"Recharge"|"HealingBonus"=>{
+            let key=match name {
+                "CustomBonus"=>BonusBase,"DEFMinus"=>DefMinus,"ResMinus"=>ResMinusBase,
+                "Critical"=>CriticalRate,_=>effects::stat(name)?,
+            };
+            add(key,pct());
+        }
+        "ResonancePyro2"=>add(ATKPercentage,0.25),
+        "ResonanceHydro2"=>add(HPPercentage,0.25),
+        "ResonanceCryo2"=>add(CriticalAttacking,0.15*n("rate")),
+        "ResonanceGeo2"=>{add(ShieldStrength,0.15);add(BonusBase,0.15*n("rate1"));add(ResMinusGeo,0.2*n("rate2"));}
+        "ResonanceDendro2"=>add(ElementalMastery,50.+30.*n("rate1")+20.*n("rate2")),
+        "ResonanceMoonOmen"=>{
+            use crate::timeline::Element::*;
+            let rate=match element()?{
+                Pyro|Electro|Cryo=>0.00009,Hydro=>0.000006,Anemo|Dendro=>0.000225,Geo=>0.0001,
+                Physical=>return Err(Failure::unsupported("element","Physical")),
+            };
+            add(EnhanceMoonReaction,(rate*n("value")).min(0.36));
+        }
+        _=>support::apply(input,b,cfg,panel)?,
     }
     Ok(())
 }

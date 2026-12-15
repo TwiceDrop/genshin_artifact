@@ -18,8 +18,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use wind::Wind;
 
-pub use damage::{direct_damage, Contribution, Contributor, Damage, DirectKind, Modifiers};
 pub(crate) use damage::direct_damage_with_base_addend;
+pub use damage::{direct_damage, Contribution, Contributor, Damage, DirectKind, Modifiers};
 pub use event::{Impact, ImpactKind, SpecialEvent, SpecialKind};
 pub use linnea::{CatalogProjection, LinneaConfig, Shot};
 pub use mitya::{BeaconGrant, CoreMode, MityaConfig, MityaState};
@@ -172,6 +172,11 @@ impl Special {
             }
             if let Some(scheduled) = self.delayed.remove(&due) {
                 for event in scheduled {
+                    if matches!(event.kind, SpecialKind::Harmony { .. }) {
+                        if let Some(catalog) = &mut self.catalog {
+                            self.events.push(catalog.grant_harmony(&event));
+                        }
+                    }
                     if let SpecialKind::Launch {
                         contributors,
                         domain_double,
@@ -216,13 +221,13 @@ impl Special {
                 self.moon.attach(e);
             } else if e.element == Element::Geo {
                 if let Some(harmony) = self.moon.react(e, target, &mut self.events) {
-                    if let Some(catalog) = &mut self.catalog {
-                        self.events.push(catalog.grant_harmony(&harmony));
-                    }
                     if let SpecialKind::Harmony { contributors } = &harmony.kind {
                         self.projectiles(&harmony, contributors);
                     }
-                    self.events.push(harmony);
+                    // Capture the domain and owners on the triggering contact.
+                    // Wait for the harmony step to grant catalogue stacks so a
+                    // second hit at the original position cannot spend them.
+                    self.delayed.entry(harmony.at).or_default().push(harmony);
                 }
             }
         }
@@ -277,6 +282,14 @@ impl Special {
             .as_mut()
             .expect("Mitya's character runtime")
             .set_core(mode, until);
+    }
+
+    /// Only consume live beacons. The character runtime resolves refunds and C4.
+    pub fn spend_beacons(&mut self, n: u8) -> u8 {
+        self.mitya
+            .as_mut()
+            .expect("Mitya's character runtime")
+            .spend(self.clock, n)
     }
 
     /// Grants from a cast or a resolved refund share the generation path.

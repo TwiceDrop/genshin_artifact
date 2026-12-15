@@ -1,4 +1,8 @@
 use super::axis::Root;
+use super::freeze;
+use super::glimmer;
+use super::stellar;
+use super::wind;
 use super::{lunar, CommandKind, Compiled, Heal, Resource, Rotation, Segment, Window};
 use crate::timeline::{
     Action, ActionKind, Application, Element, Encounter, EndHit, Engine, Icd, ManualAxis, Position,
@@ -7,18 +11,33 @@ use crate::timeline::{
 use serde_json::json;
 use std::collections::BTreeMap;
 
-pub(super) fn compile(rotation: &Rotation) -> Result<Compiled, String> {
+pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled, String> {
     let roots = rotation.roots()?;
     let upper = roots
         .iter()
         .map(|r| r.at.time + r.offset)
         .max()
         .unwrap_or_default();
+    let allowance: u64 = rotation
+        .characters
+        .iter()
+        .map(|c| match &*c.name {
+            "Qiqi" => 1,
+            "Sandrone" if c.constellation >= 6 => 12,
+            "Odette" if c.constellation >= 4 => 5,
+            "Diona" => 12,
+            "Faruzan" => 33,
+            "Sucrose" => 5,
+            "Vesna" if c.constellation >= 6 => 9,
+            "Anastasya" => 102,
+            _ => 0,
+        })
+        .sum();
     let (actors, special, resources) = rotation.rules();
     let mut encounter = Encounter {
         actors,
         special,
-        end: upper,
+        end: upper + Time::frames(allowance),
         end_hit: rotation.axis.end_hit,
         initial_active: rotation.axis.slot(&rotation.axis.initial_active_slot)?,
         freezable: rotation.freezable.clone(),
@@ -29,9 +48,15 @@ pub(super) fn compile(rotation: &Rotation) -> Result<Compiled, String> {
     loop {
         let last = roots.iter().map(|r| r.at.root + 50).max().unwrap_or(0);
         let engine = encounter.start(&[], resources, last)?;
-        let mut plan = Plan::new(rotation, &roots, &encounter)?;
+        let mut plan = Plan::new(rotation, &roots, &encounter, refunds)?;
         let trace = plan.execute(engine)?;
-        let end = plan.completions.iter().copied().max().unwrap_or_default();
+        let end = plan
+            .completions
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or_default()
+            .max(plan.followup_end);
         if end != encounter.end {
             if end > encounter.end {
                 return Err("rotation.end: computed duration exceeds the command horizon".into());
@@ -53,6 +78,9 @@ pub(super) fn compile(rotation: &Rotation) -> Result<Compiled, String> {
             resources: plan.resources,
             windows: plan.windows,
             heals: plan.heals,
+            hp_drains: plan.hp_drains,
+            energy: plan.energy,
+            rolls: plan.rolls,
             end,
         });
     }
@@ -96,6 +124,7 @@ impl Attack {
         };
         Self {
             data: Segment {
+                targets: Vec::new(),
                 action: root.id().into(),
                 part: part.into(),
                 role: root.role,
@@ -159,6 +188,10 @@ pub(super) enum Task {
     Cast(usize),
     Hit(Box<Attack>),
     Timer(lunar::Timer),
+    Freeze(freeze::Timer),
+    Stellar(stellar::Timer),
+    Wind(wind::Timer),
+    Glimmer(glimmer::Timer),
     Heal(usize, &'static str, bool),
 }
 
@@ -167,12 +200,18 @@ pub(super) struct Plan<'a> {
     pub roots: &'a [Root<'a>],
     pub encounter: &'a Encounter,
     queue: BTreeMap<(Position, String), Task>,
+    hit_order: i32,
     pub completions: Vec<Time>,
     pub actions: Vec<Action>,
     pub segments: Vec<Segment>,
     pub resources: Vec<Resource>,
     pub windows: Vec<Window>,
     pub heals: Vec<Heal>,
+    pub hp_drains: Vec<super::HpDrain>,
+    pub energy: Vec<super::EnergyGrant>,
+    pub refunds: &'a [bool],
+    pub rolls: Vec<super::Roll>,
+    pub followup_end: Time,
 }
 
 impl<'a> Plan<'a> {
@@ -180,18 +219,25 @@ impl<'a> Plan<'a> {
         rotation: &'a Rotation,
         roots: &'a [Root<'a>],
         encounter: &'a Encounter,
+        refunds: &'a [bool],
     ) -> Result<Self, String> {
         let mut plan = Self {
             rotation,
             roots,
             encounter,
             queue: BTreeMap::new(),
+            hit_order: 0,
             completions: Vec::new(),
             actions: Vec::new(),
             segments: Vec::new(),
             resources: Vec::new(),
             windows: Vec::new(),
             heals: Vec::new(),
+            hp_drains: Vec::new(),
+            energy: Vec::new(),
+            refunds,
+            rolls: Vec::new(),
+            followup_end: Time::default(),
         };
         let mut previous = encounter.initial_active;
         for (i, root) in roots.iter().enumerate() {
@@ -212,7 +258,16 @@ impl<'a> Plan<'a> {
             if !switch {
                 plan.schedule(root.at, root.id().to_owned(), Task::Cast(i));
                 match &*rotation.characters[root.role].name {
+                    "Vesna" | "Faruzan" | "Sucrose" => wind::seed(&mut plan, i),
+                    "AetherCryo" | "LumineCryo" | "Anastasya" | "Danica" | "Diona" => {
+                        glimmer::seed(&mut plan, i)
+                    }
                     "Zibai" | "Illuga" | "Linnea" | "Columbina" => lunar::seed(&mut plan, i)?,
+                    "Skirk" | "Mona" | "Furina" | "Escoffier" | "Vodyanitsa" => {
+                        freeze::seed(&mut plan, i)
+                    }
+                    "Sandrone" | "Alyosha" | "YaeMiko" | "Qiqi" | "Odette" | "Mitya"
+                    | "Valeriy" => stellar::seed(&mut plan, i),
                     name => {
                         return Err(format!(
                             "rotation.{}: unsupported {name}/{}",
@@ -234,6 +289,7 @@ impl<'a> Plan<'a> {
             }
             plan.queue.insert((at, key), task);
         }
+        plan.hit_order = serial;
         Ok(plan)
     }
 
@@ -262,6 +318,19 @@ impl<'a> Plan<'a> {
         }
     }
 
+    /// Dynamic contacts without an inherited order take their position when
+    /// their timer fires. This also orders two casts of the same owner at a
+    /// common timestamp with a delayed reaction from an earlier stage.
+    pub fn assign_order(&mut self, h: &mut Attack) {
+        h.data.at.order = self.hit_order;
+        self.hit_order += 1;
+    }
+
+    pub fn emit(&mut self, mut h: Attack) {
+        self.assign_order(&mut h);
+        self.hit(h);
+    }
+
     pub fn window(&mut self, role: usize, key: &str, start: Position, life: Time) -> usize {
         let index = self.windows.len();
         self.windows.push(Window {
@@ -278,15 +347,87 @@ impl<'a> Plan<'a> {
         self.windows.iter().any(|w| w.key == key && w.covers(at))
     }
 
+    pub fn role(&self, name: &str) -> Option<usize> {
+        self.rotation.characters.iter().position(|c| c.name == name)
+    }
+
+    pub fn child(
+        &self,
+        s: &Segment,
+        key: &str,
+        delay: Time,
+        role: usize,
+        index: usize,
+        category: &str,
+        element: Element,
+    ) -> Attack {
+        let root = self.roots.iter().find(|r| r.id() == s.action).unwrap();
+        let at = Position {
+            time: s.at.time + delay,
+            step: if delay == Time::default() {
+                s.at.step + 1
+            } else {
+                0
+            },
+            ..s.at
+        };
+        let mut h = Attack::new(
+            root,
+            format!("{}/{key}", s.part),
+            Time::default(),
+            index,
+            category,
+            element,
+        )
+        .at(at);
+        h.data.role = role;
+        h
+    }
+
+    pub fn follow(&mut self, s: &Segment, hit: Attack) {
+        let root = self.roots.iter().find(|r| r.id() == s.action).unwrap();
+        if root.at.time <= s.at.time && s.at.time <= root.at.time + root.offset {
+            self.followup_end = self.followup_end.max(hit.data.at.time);
+        }
+        self.hit(hit);
+    }
+
+    pub fn heal(&mut self, i: usize, t: Time, kind: &'static str, team: bool) {
+        let r = &self.roots[i];
+        let at = Position {
+            time: t,
+            root: r.at.root + 10,
+            ..r.at
+        };
+        self.schedule(
+            at,
+            format!("{}/heal/{kind}", r.id()),
+            Task::Heal(i, kind, team),
+        );
+    }
+
+    pub fn recast(&self, i: usize, skill: &str) -> Option<Position> {
+        self.roots[i + 1..]
+            .iter()
+            .find(|a| a.role == self.roots[i].role && a.is_cast(skill))
+            .map(|a| a.at)
+    }
+
     fn execute(&mut self, mut engine: Engine<'_>) -> Result<crate::timeline::Replay, String> {
         let mut lunar = lunar::State::new(self);
+        let mut freeze = freeze::State::default();
+        let mut stellar = stellar::State::default();
+        let mut wind = wind::State::default();
+        let mut glimmer = glimmer::State::default();
         loop {
             let pending = self.queue.keys().next().map(|k| k.0);
             let first = engine.events.len();
             if let Some(at) = engine.next().filter(|&p| pending.is_none_or(|q| p <= q)) {
+                stellar.advance(self, at, engine.active);
                 engine.step(at)?;
             } else if let Some(((at, _), task)) = self.queue.pop_first() {
                 engine.advance(at);
+                stellar.advance(self, at, engine.active);
                 lunar.prepare(self, &mut engine, at);
                 match task {
                     Task::Switch(i) => {
@@ -301,17 +442,42 @@ impl<'a> Plan<'a> {
                             kind: ActionKind::Switch,
                         };
                         lunar.leave(self, engine.active, r.role, at);
+                        freeze.leave(self, engine.active, r.role, at);
+                        stellar.leave(self, engine.active, r.role, at);
+                        wind.leave(self, engine.active, i, at);
+                        glimmer.switch(self, &engine, i, at);
                         engine.contact(&switch)?;
                     }
                     Task::Cast(i) => {
                         let root = &self.roots[i];
-                        engine.command(root.id(), root.name(), root.role, at);
+                        let key = engine.command(root.id(), root.name(), root.role, at);
                         lunar.cast(self, &mut engine, i);
+                        freeze.cast(self, &mut engine, i)?;
+                        stellar.cast(self, &mut engine, i, &key);
+                        wind.cast(self, i);
+                        glimmer.cast(self, &engine, i);
                     }
                     Task::Timer(timer) => lunar.timer(self, &mut engine, at, timer),
+                    Task::Freeze(timer) => freeze.timer(self, &engine, at, timer),
+                    Task::Stellar(timer) => stellar.timer(self, &mut engine, at, timer),
+                    Task::Wind(timer) => wind.timer(self, &engine, at, timer),
+                    Task::Glimmer(timer) => glimmer.timer(self, &engine, at, timer),
                     Task::Heal(i, healing, team) => {
                         let root = &self.roots[i];
                         if self.inside(at.time) {
+                            if healing == "vodyanitsa.skill"
+                                && self.rotation.characters[root.role].constellation >= 1
+                            {
+                                self.window(
+                                    root.role,
+                                    "vodyanitsa.c1",
+                                    Position {
+                                        step: at.step + 1,
+                                        ..at
+                                    },
+                                    Time::ms(5000),
+                                );
+                            }
                             self.heals.push(Heal {
                                 at,
                                 action: root.id().into(),
@@ -326,11 +492,22 @@ impl<'a> Plan<'a> {
                         }
                     }
                     Task::Hit(mut hit) => {
-                        let enabled = lunar.before_hit(self, &mut engine, &mut hit);
+                        let enabled = freeze.before(self, &engine, &mut hit)
+                            && lunar.before_hit(self, &mut engine, &mut hit);
+                        if enabled {
+                            glimmer.before(self, &engine, &mut hit);
+                            wind.before(self, &engine, &mut hit);
+                            stellar.before(self, &engine, &mut hit);
+                        }
                         let action = hit.action(enabled);
                         if enabled {
                             engine.contact(&action)?;
                             lunar.on_hit(self, &mut engine, &hit, first);
+                            freeze.after(self, &engine, &hit);
+                            hit.data.targets = hit.targets.clone();
+                            stellar.after(self, &engine, &hit, first);
+                            wind.after(self, &engine, &hit);
+                            glimmer.after(self, &engine, &hit, first);
                             self.segments.push(hit.data);
                         }
                         self.actions.push(action);
@@ -342,8 +519,14 @@ impl<'a> Plan<'a> {
             }
             for event in &engine.events[first..] {
                 lunar.on_event(self, event);
+                freeze.event(self, &engine, event);
+                stellar.event(self, &engine, event);
+                wind.event(self, &engine, event);
             }
         }
+        self.hp_drains.sort_by_key(|d| d.at);
+        self.heals.sort_by_key(|h| h.at);
+        self.energy.sort_by_key(|e| e.at);
         engine.run()
     }
 }

@@ -272,6 +272,10 @@ impl Panel {
 
     pub fn add(&mut self, source: &str, stat: Stat, amount: f64) {
         self.values[stat as usize] += amount;
+        self.record(source, stat, amount);
+    }
+
+    fn record(&mut self, source: &str, stat: Stat, amount: f64) {
         if let Some(log) = self.sources.as_mut() {
             if amount != 0. {
                 log.push(Contribution {
@@ -280,6 +284,28 @@ impl Panel {
                     amount,
                 })
             }
+        }
+    }
+
+    /// The published panel groups artifact affixes by stat. Accumulate that
+    /// contribution before adding it to the character, but keep each source
+    /// for detail views. All keys accepted by affix() end at PhysicalBonus.
+    pub(crate) fn add_rolls(&mut self, gear: &[&Piece]) {
+        let mut totals = [0.; PhysicalBonus as usize + 1];
+        for piece in gear {
+            let source = self
+                .sources
+                .as_ref()
+                .map(|_| format!("artifact/{}", piece.id));
+            for &(key, value) in &piece.rolls {
+                totals[key as usize] += value;
+                if let Some(source) = &source {
+                    self.record(source, key, value);
+                }
+            }
+        }
+        for (stat, amount) in self.values.iter_mut().zip(totals) {
+            *stat += amount;
         }
     }
 
@@ -361,7 +387,7 @@ impl Piece {
 
 pub fn pieces(items: &[Artifact]) -> Result<Vec<Piece>> {
     let mut ids = std::collections::HashSet::new();
-    items
+    let mut gear = items
         .iter()
         .enumerate()
         .map(|(i, a)| {
@@ -374,5 +400,9 @@ pub fn pieces(items: &[Artifact]) -> Result<Vec<Piece>> {
             }
             Piece::new(a).map_err(|e| e.at(format!("artifacts[{i}]")))
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    // Damage, DSL, panel and gain take arbitrary-order equipped lists.
+    // Use the optimizer's canonical slot order for the same floating sums.
+    gear.sort_by_key(|piece| piece.slot);
+    Ok(gear)
 }

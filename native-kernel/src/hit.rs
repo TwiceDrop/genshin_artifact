@@ -19,10 +19,24 @@ pub enum Branch {
     Spread,
 }
 
+impl Branch {
+    pub(crate) fn parse(key: &str) -> Result<Self> {
+        Ok(match key {
+            "normal" => Self::Normal,
+            "vaporize" => Self::Vaporize,
+            "melt" => Self::Melt,
+            "aggravate" => Self::Aggravate,
+            "spread" => Self::Spread,
+            _ => return Err(Failure::unsupported("skill.reaction", key)),
+        })
+    }
+}
+
 #[derive(Serialize, Debug, Clone, Copy)]
 pub struct Breakdown {
     pub scaling: f64,
     pub multiplier: f64,
+    pub final_multiplier: f64,
     pub fixed: f64,
     pub bonus: f64,
     pub defense: f64,
@@ -54,7 +68,7 @@ pub struct Adjustment {
     pub flat: f64,
     pub res_minus: f64,
     pub def_minus: f64,
-    pub multiplier: f64,
+    pub final_bonus: f64,
 }
 
 impl Hit {
@@ -82,20 +96,6 @@ impl Hit {
         })
     }
 
-    pub fn evaluate(self, p: &Panel) -> Result<(Damage, Breakdown)> {
-        self.evaluate_with_cd(p, 0.)
-    }
-
-    pub fn evaluate_with_cd(self, p: &Panel, extra_cd: f64) -> Result<(Damage, Breakdown)> {
-        self.evaluate_adjusted(
-            p,
-            Adjustment {
-                critical_damage: extra_cd,
-                ..Adjustment::default()
-            },
-        )
-    }
-
     pub fn evaluate_adjusted(self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
         let d = self.def;
         let mut scaling = d.atk * p[ATK] + d.em * p[ReactionMastery] + adj.scaling;
@@ -110,6 +110,7 @@ impl Hit {
                 Breakdown {
                     scaling,
                     multiplier: 1.,
+                    final_multiplier: 1.,
                     fixed: d.fixed,
                     bonus: p[ShieldStrength],
                     defense: 1.,
@@ -194,7 +195,7 @@ impl Hit {
                 )
                 .unwrap(),
             };
-            let multiplier = 1. + p[IndependentBaseMultiplier] + adj.multiplier;
+            let multiplier = 1. + p[IndependentBaseMultiplier];
             let additive = match self.branch {
                 Branch::Spread | Branch::Aggravate => {
                     let (ratio, key) = if self.branch == Branch::Spread {
@@ -232,7 +233,13 @@ impl Hit {
             let (rate, cd) = p.attack_crit(d.element);
             let rate = (rate + cr + adj.critical_rate).clamp(0., 1.);
             let cd = cd + cdmg + adj.critical_damage;
-            let amount = (scaling * multiplier + fixed) * (1. + bonus) * amp * defense * res;
+            let final_multiplier = 1. + adj.final_bonus;
+            let amount = (scaling * multiplier + fixed)
+                * (1. + bonus)
+                * amp
+                * defense
+                * res
+                * final_multiplier;
             (
                 Damage {
                     non_critical: amount,
@@ -242,6 +249,7 @@ impl Hit {
                 Breakdown {
                     scaling,
                     multiplier,
+                    final_multiplier,
                     fixed,
                     bonus,
                     defense,
@@ -267,8 +275,8 @@ impl Hit {
 /// so that, e.g., Sandrone's two direct stellar hits can share one DSL alias.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Bound {
-    Basic(Hit),
     Specific(crate::branches::Prepared),
+    Catalog(crate::skills::Prepared),
 }
 
 impl Bound {
@@ -278,39 +286,24 @@ impl Bound {
                 input, skill, branch,
             )?));
         }
-        let def = crate::characters::resolve(&input.character, skill)?;
-        let branch = match branch {
-            "normal" => Branch::Normal,
-            "melt" => Branch::Melt,
-            "vaporize" => Branch::Vaporize,
-            "spread" => Branch::Spread,
-            "aggravate" => Branch::Aggravate,
-            _ => return Err(Failure::unsupported("skill.reaction", branch)),
-        };
-        Ok(Self::Basic(Hit::prepare(input, def, branch)?))
+        Ok(Self::Catalog(crate::skills::prepare(input, skill, branch)?))
     }
 
     pub fn calculate(&self, p: &Panel) -> Result<Damage> {
         Ok(match self {
-            Self::Basic(hit) => hit.evaluate(p)?.0,
             Self::Specific(hit) => hit.calculate(p)?,
+            Self::Catalog(hit) => hit.calculate(p)?,
         })
     }
 
     pub fn describe(&self, p: &Panel, branch: &str, owner: &str) -> Result<serde_json::Value> {
         use serde_json::json;
         let (name, element, kind, damage, detail) = match self {
-            Self::Basic(hit) => {
-                let (d, v) = hit.evaluate(p)?;
-                (
-                    hit.def.name,
-                    hit.def.element,
-                    if hit.def.shield { "shield" } else { "damage" },
-                    d,
-                    json!(v),
-                )
-            }
             Self::Specific(hit) => {
+                let (d, v) = hit.evaluate(p)?;
+                (hit.name, hit.element, hit.kind, d, v)
+            }
+            Self::Catalog(hit) => {
                 let (d, v) = hit.evaluate(p)?;
                 (hit.name, hit.element, hit.kind, d, v)
             }

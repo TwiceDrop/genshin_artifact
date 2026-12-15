@@ -9,6 +9,7 @@ pub(super) struct Zibai {
     constellation: u8,
     full: bool,
     cycle: bool,
+    cycle_window:Option<usize>,
     window: Option<usize>,
     until: Time,
     origin: Time,
@@ -23,17 +24,33 @@ pub(super) struct Zibai {
 }
 
 impl Zibai {
-    pub fn new(plan: &Plan<'_>, role: usize, full: bool) -> Self {
+    pub fn new(plan: &mut Plan<'_>, role: usize, full: bool) -> Self {
         let first = plan
             .roots
             .iter()
             .find(|r| r.role == role && r.is_cast("skill"));
-        Self {
+        let mut state=Self {
             role,
             full,
             constellation: plan.rotation.characters[role].constellation,
-            cycle: first.is_some_and(|r| r.name() == "skill.cycle"),
             ..Self::default()
+        };
+        if first.is_some_and(|r|r.name()=="skill.cycle"){
+            state.cycle(plan,Position{time:Time::default(),root:i32::MIN,step:0,order:0},true);
+        }
+        state
+    }
+
+    fn cycle(&mut self,plan:&mut Plan<'_>,at:Position,on:bool){
+        if self.cycle==on{return;}
+        self.cycle=on;
+        if self.constellation<6{return;}
+        if on{
+            let start=Position{step:at.step+1,..at};
+            let duration=plan.encounter.end-at.time+Time::from_ticks(1);
+            self.cycle_window=Some(plan.window(self.role,"zibai.cycle",start,duration));
+        }else if let Some(index)=self.cycle_window.take(){
+            plan.windows[index].close_after(at);
         }
     }
 
@@ -82,7 +99,7 @@ impl Zibai {
             self.advance(at.time);
             self.until = at.time;
             self.c4 = false;
-            self.cycle = false;
+            self.cycle(plan,at,false);
             self.record(plan, at);
         }
     }
@@ -105,7 +122,7 @@ impl Zibai {
         let geo = Element::Geo;
         match r.name() {
             "skill" | "skill.cycle" => {
-                self.cycle = r.name() == "skill.cycle";
+                self.cycle(p,r.at,r.name()=="skill.cycle");
                 self.origin = t;
                 self.until = t + Time::ms(15000);
                 self.used = 0;

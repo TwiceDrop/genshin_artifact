@@ -1,6 +1,5 @@
 use super::{app, Attack, Plan};
 use crate::timeline::{Element, Position, Time};
-use serde_json::json;
 
 #[derive(Default)]
 pub(super) struct Illuga {
@@ -26,7 +25,7 @@ impl Illuga {
     pub fn before(&mut self, p: &mut Plan<'_>, active: usize, h: &mut Attack) {
         let s = &mut h.data;
         if s.role == self.role {
-            s.params = json!({"Illuga":{"q_buff_active":false,"p2_buff_active":false,"full_moon":false,"team_hydro_geo_count":1}});
+            s.params = super::neutral("Illuga",&p.encounter.actors);
         }
         if s.element != Element::Geo || s.role != active || s.at.time >= self.until {
             return;

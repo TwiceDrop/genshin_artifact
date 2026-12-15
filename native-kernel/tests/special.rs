@@ -240,6 +240,7 @@ fn lunar_tracks_contributors_across_contacts_and_uses_three_launch_snapshots() {
     close(r.targets[1].hydro.amount, 1.1);
     r.apply(100, 3, Geo, 1.0, &[1]);
     assert_eq!(r.special.state().moon_count, 0);
+    r.until(Time::ms(100));
     let harmony = r
         .events
         .iter()
@@ -329,6 +330,7 @@ fn lunar_cooldown_needs_a_fresh_contact_and_spent_water_no_longer_contributes() 
     assert_eq!(r.special.state().moon_count, 3);
     assert_eq!(r.special.state().last_harmony, Some(Time::ms(0)));
     r.apply(617, 2, Geo, 1.0, &[0]);
+    r.until(Time::ms(617));
     let plays: Vec<_> = r
         .events
         .iter()

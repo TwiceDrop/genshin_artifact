@@ -154,6 +154,9 @@ impl Command {
                 Ok(Time::frames(108) + clock(self.param("bubbleDelayMs").unwrap_or(8000.0))?)
             }
             ("Mitya", Some("charged")) => clock(self.param("holdMs").unwrap_or(2800.0)),
+            ("Faruzan", Some("charged")) => {
+                Ok(Time::frames(119) + clock(self.param("travelMs").unwrap_or(0.0))?)
+            }
             _ => Ok(entry.offset),
         }
     }

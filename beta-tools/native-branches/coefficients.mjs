@@ -27,13 +27,19 @@ const attackRows = {
     Qiqi: [range(0,11),[12,15,16],[17]],
     YaeMiko: [range(0,6),[7,8,9,10,13,15],[11,12]],
     Mitya: [range(0,7),[9,10,11],[14]],
+    Alyosha: [range(0,8),[9,10],[11,12]],
+    Vesna: [range(0,9),[...range(10,16),18,19],[17]],
+    Valeriy: [range(0,7),[8,9],[10,11]],
+    Anastasya: [range(0,9),range(10,23),[24,28]],
+    Danica: [range(0,8),[9,12,13,...range(14,17)],[18,20,21]],
 }
 
 function setup(name) {
     const x = fixture(name)
     x.artifacts = []
     x.character.constellation = 6
-    if (name==='Mitya') x.character.constellation=0
+    if (['Mitya','Anastasya','Danica'].includes(name)) x.character.constellation=0
+    if (name==='Vesna') Object.assign(x.character.params.Vesna,{stance:false,radiance:false,disciplinary_stacks:0})
     if (['AetherCryo','LumineCryo'].includes(name)) {
         x.character.params[name].radiance_mode = 0
         x.character.params[name].cold_glow_stacks = 0
@@ -67,12 +73,44 @@ const lines = [
     'pub(super) fn ordinary(role: &str) -> &\'static [Row] {',
     '    match role {',
 ]
+
+// Keep the two Gachabase numeric catalogues independent of the executable.
+// Columns are transposed once so a switched ordinary / stellar skill can
+// read its own level without a second version of the ordinary table.
+const catalogs = {}
+for(const [role,element,widths] of [['Anastasya','cryo',[20,15]],['Danica','electro',[10,8]]]){
+    const name = role.toLowerCase()
+    const source = readFileSync(new URL(`../../mona_core/src/character/characters/${element}/${name}_data.rs`,import.meta.url),'utf8')
+    const rows = [...source.matchAll(/^\s*\[([.0-9 ,]+)\],/gm)].map(match=>match[1].split(',').map(Number))
+    assert.equal(rows.length,45,role)
+    for(const [i,width] of widths.entries()){
+        const group = rows.slice((i+1)*15,(i+2)*15)
+        const table = Array.from({length:width},(_,j)=>group.map(row=>row[j]))
+        catalogs[role.toUpperCase()+'_S'+(i+2)] = table
+    }
+}
+
+function numericColumn(name,index) {
+    if(name==='Anastasya') {
+        if(index>=10&&index<=23)return ['ANASTASYA_S2', index<=12?index-10:index===13?2:index<=18?index-9:index-14]
+        if(index===24||index===28)return ['ANASTASYA_S3',index===24?0:8]
+    }
+    if(name==='Danica'){
+        if(index>=9&&index<=17)return ['DANICA_S2',index<=13?index-9:index-8]
+        if(index>=18)return ['DANICA_S3',index-18]
+    }
+}
+
 for (const [name,groups] of Object.entries(attackRows)) {
     const x = setup(name)
     lines.push('        "' + name + '" => &[')
     for (const [i,group] of groups.entries()) for (const index of group) {
         const token = data.skillNames[name][index]
         if (name==='Mitya') x.character.params.Mitya.core_mode=index===11?1:2
+        if (name==='Anastasya') Object.assign(x.character.params.Anastasya,{
+            protection:index>=14&&index!==24?2:1,radiance:0
+        })
+        if (name==='Danica') x.character.params.Danica.form=index<9?0:index>=14?2:1
         const field = 'skill'+(i+1)
         // The old Lumine adapter writes the ordinary Ice Condensation
         // correction into a missing label. Its total is finite, its ratio
@@ -87,13 +125,24 @@ for (const [name,groups] of Object.entries(attackRows)) {
         if (lumineSecond) assert.ok(Math.abs(natural.normal.non_critical-sum(natural.atk)*(ratios[9]+1.4)*0.45)<1e-9)
         else assert.equal(ratios[9],sum(natural.atk_ratio))
         assert.ok(natural.normal.expectation>0,name+'.'+token)
-        const table = ratios.every(v=>v===ratios[0]) ? asRust(ratios[0])+'; 15' : ratios.map(asRust).join(', ')
+        let table = '['+(ratios.every(v=>v===ratios[0]) ? asRust(ratios[0])+'; 15' : ratios.map(asRust).join(', '))+']'
+        const column=numericColumn(name,index)
+        if(column){
+            const [key,j]=column
+            assert.deepEqual(catalogs[key][j],ratios,name+'.'+token)
+            table=key+'['+j+']'
+        }
         const skill = ['Normal','Skill','Burst'][i]
-        lines.push('            Row('+[index,JSON.stringify(token),natural.element,bonuses[tag],skill,'['+table+']'].join(', ')+'),')
+        lines.push('            Row('+[index,JSON.stringify(token),natural.element,bonuses[tag],skill,table].join(', ')+'),')
     }
     lines.push('        ],')
 }
 lines.push('        _ => &[],','    }','}','')
+for (const [key,columns] of Object.entries(catalogs)){
+    lines.push('#[rustfmt::skip]',`pub(super) const ${key}: [[f64; 15]; ${columns.length}] = [`)
+    for(const values of columns)lines.push('    ['+values.map(asRust).join(', ')+'],')
+    lines.push('];')
+}
 
 // Rows not present in the historical Rust skill catalog.
 const extras = [
@@ -117,6 +166,7 @@ const extras = [
     ['QIQI_Q','Qiqi',18,'skill3','atk_ratio'],
     ['QIQI_Q_FIXED','Qiqi',18,'skill3','extra_damage'],
     ['QIQI_STELLAR','Qiqi',19,'skill3','direct_stellarconduct_ratio'],
+    ['VALERIY_FIXED','Valeriy',9,'skill2','extra_damage'],
 ]
 for (const [key,role,index,talent,kind] of extras) {
     const ratios = coefficient(setup(role),index,talent,kind)
@@ -125,6 +175,9 @@ for (const [key,role,index,talent,kind] of extras) {
 }
 const sandrone = JSON.parse(readFileSync(new URL('../../beta-data/sandrone-stellar-skills.json',import.meta.url)))
 const mitya = JSON.parse(readFileSync(new URL('../../beta-data/mitya-v4.json',import.meta.url)))
+const valeriy = JSON.parse(readFileSync(new URL('../../beta-data/valeriy-v4.json',import.meta.url)))
+const directive=valeriy.talents[0].levels.map(row=>row.parameters[6])
+lines.push('#[rustfmt::skip]','pub(super) const VALERIY_DIRECTIVE: [f64; 15] = ['+directive.map(asRust).join(', ')+'];')
 for (const [name,talent,key,index,mode] of [
     ['GRADIENT',0,9,8,2],['OVERFLOW',1,3,12,1],['DETONATION',1,4,13,1],['MITYA_BURST_EM',2,1,14,2]
 ]) {

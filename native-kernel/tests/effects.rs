@@ -60,3 +60,22 @@ fn first_impossible_effect_names_the_source_and_the_field() {
         );
     }
 }
+
+#[test]
+fn every_editor_buff_has_a_native_route_and_durin_requires_an_element() {
+    let book: Value = serde_json::from_str(include_str!("../src/effects.json")).unwrap();
+    let mut errors = vec![];
+    for name in book.as_object().unwrap().keys() {
+        let mut query = request(json!([{"name":name,"config":"NoConfig"}]));
+        if matches!(name.as_str(), "DurinC2" | "DurinTalent2") {
+            let error = execute_json(&query.to_string()).unwrap_err();
+            assert!(error.reason.contains("另一元素"));
+            query["input"]["buffs"][0]["config"] = json!({(name):{"reaction_element":1}});
+        }
+        if let Err(e) = execute_json(&query.to_string()) {
+            errors.push(format!("{name}: {e}"));
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+    assert_eq!(book.as_object().unwrap().len(), 283);
+}

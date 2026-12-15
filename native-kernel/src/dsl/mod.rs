@@ -107,6 +107,7 @@ enum Unary {
 enum Op {
     Constant(f64),
     Property(usize, Stat),
+    Transform(usize, crate::transformative::Transform),
     Hit(usize, Component),
     Unary(Unary, Id),
     Binary(Binary, Id, Id),
@@ -123,6 +124,7 @@ impl Op {
         Ok(match self {
             Self::Constant(x) => x,
             Self::Property(state, key) => panels[state][key],
+            Self::Transform(state, rule) => rule.calculate(&panels[state])?,
             Self::Hit(id, part) => part.get(hit(id)?),
             Self::Unary(op, id) => {
                 let v = read(id);
@@ -259,6 +261,29 @@ impl Plan {
         scratch: &mut Scratch,
     ) -> Result<f64> {
         self.prepare_panels(gear, bonus, scratch)?;
+        self.score_panels(verify, scratch)
+    }
+
+    pub(crate) fn base(&self) -> &Loadout {
+        &self.states[0]
+    }
+
+    pub(crate) fn score_prepared(
+        &self,
+        gear: &[&Piece],
+        base: Panel,
+        verify: bool,
+        scratch: &mut Scratch,
+    ) -> Result<f64> {
+        scratch.panels.clear();
+        scratch.panels.push(base);
+        for state in &self.states[1..] {
+            scratch.panels.push(state.equip(gear, None)?);
+        }
+        self.score_panels(verify, scratch)
+    }
+
+    fn score_panels(&self, verify: bool, scratch: &mut Scratch) -> Result<f64> {
         self.graph(scratch)?;
         if verify {
             let direct = self.direct(&scratch.panels)?;

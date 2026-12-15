@@ -17,7 +17,7 @@ function compute(request) {
         assert.match(serial,/^emulator-[0-9]+$/)
         assert.equal(remote,'/data/local/tmp/mona-native-smoke')
         const other = JSON.parse(execFileSync(adb, ['-s',serial,'shell','-T',remote], {...options,input}))
-        for (const key of ['prepare_us','evaluate_us']) {
+        for (const key of ['prepare_us','evaluate_us','return_us']) {
             delete other[key]
             delete result[key]
         }
