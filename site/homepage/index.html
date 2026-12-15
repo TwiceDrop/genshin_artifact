@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>霜月工坊 · 原神圣遗物配装与四人轴计算工具</title>
+  <meta name="description" content="霜月工坊（KUUTAR LAB）：献给《原神》玩家的圣遗物自动配装、单人伤害计算、四人联合优化与 MONA-DSL 自定义手法工具。支持 Windows 桌面版与 Android 移动版，离线可用。">
+  <meta name="theme-color" content="#191825">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="霜月工坊 · KUUTAR LAB">
+  <meta property="og:description" content="原神圣遗物自动配装、四人轴整队优化与 MONA-DSL 手法计算工具。">
+  <link rel="preload" as="image" href="assets/keyart.png" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="assets/long-cang-title.woff2" crossorigin>
+  <script>
+    (function (d) {
+      var h = d.documentElement, n = navigator, c = n.connection || {}, q = location.search;
+      var reduce = (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || /[?&]motion=off/.test(q);
+      h.classList.add("js");
+      if (!reduce) h.classList.add("motion");
+      if ((n.deviceMemory && n.deviceMemory <= 2) || (n.hardwareConcurrency && n.hardwareConcurrency <= 2) || c.saveData || /[?&]lite=1/.test(q)) h.classList.add("lite");
+      setTimeout(function () { if (!window.__frostReady) h.classList.remove("motion"); }, 3000);
+    })(document);
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- 飘落的霜晶与星尘（app.js 生成，纯 CSS transform，减少动态或低端机自动隐藏） -->
+  <div class="frost-sky" id="frost-sky" aria-hidden="true"></div>
+
+  <a class="skip" href="#main">跳到正文</a>
+
+  <!-- 顶部导航 -->
+  <header class="nav" id="site-nav">
+    <a class="brand" href="#home" aria-label="霜月工坊 主页">
+      <img class="brand-mark" src="assets/avatar-columbina.webp" width="32" height="32" alt="">
+      <span class="brand-name">霜月工坊</span>
+    </a>
+    <nav aria-label="网站导航">
+      <ul class="nav-links">
+        <li><a href="#home" data-nav="home" aria-current="true">主页</a></li>
+        <li><a href="#quick-start" data-nav="quick-start">快速上手</a></li>
+        <li><a href="#docs" data-nav="docs">使用指南</a></li>
+        <li><a href="#download" data-nav="download">下载与社区</a></li>
+        <li><a href="#faq" data-nav="faq">常见问题</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Screen 1：首屏 -->
+    <section id="home" class="hero" data-section="home" data-page>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-art-move" id="hero-art-move">
+          <img class="hero-img" src="assets/keyart.png" width="1920" height="1080" alt="" fetchpriority="high" decoding="async">
+          <canvas class="hero-canvas" id="hero-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <h1 class="hero-title" aria-label="霜月工坊">
+          <em><span class="ch" style="--i:0" aria-hidden="true">霜</span><span class="ch" style="--i:1" aria-hidden="true">月</span></em><span class="ch" style="--i:2" aria-hidden="true">工</span><span class="ch title-tail" style="--i:3" aria-hidden="true">坊<span class="moon-crest" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <path d="M31.5 9.5C22.4 10.6 15.8 18.8 16.9 27.9C17.8 35.1 23.2 40.7 30.1 41.9C21.2 44.3 11.9 39.2 9.4 30.3C6.9 21.4 12.1 12.1 21 9.6C24.6 8.6 28.2 8.7 31.5 9.5Z" fill="url(#crest-grad)"/>
+              <path d="M34 14L35.4 18.2L39.6 19.6L35.4 21L34 25.2L32.6 21L28.4 19.6L32.6 18.2L34 14Z" fill="#EFF0F7"/>
+              <defs>
+                <linearGradient id="crest-grad" x1="10" y1="8" x2="32" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#9AD8F0"/>
+                  <stop offset="1" stop-color="#A89BD5"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </span></span>
+        </h1>
+
+        <p class="hero-en" data-intro="up" style="--i:0">
+          <i aria-hidden="true"></i>
+          <span>KUUTAR LAB</span>
+          <i aria-hidden="true"></i>
+        </p>
+
+        <!-- 月相星轨装饰条（对应霜月工坊冰晶月相视觉） -->
+        <svg class="hero-divider" viewBox="0 0 280 34" fill="none" aria-hidden="true" data-intro="up" style="--i:0">
+          <defs>
+            <linearGradient id="rail-grad" x1="0" y1="17" x2="280" y2="17" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#9AD8F0"/>
+              <stop offset="55%" stop-color="#8275AD"/>
+              <stop offset="100%" stop-color="#8275AD" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="17" x2="276" y2="17" stroke="url(#rail-grad)" stroke-width="1.4"/>
+          <circle cx="14" cy="17" r="4.5" stroke="#9AD8F0" stroke-width="1.3" fill="#191825"/>
+          <path d="M46 11.5C43.2 12.2 41.3 14.8 41.9 17.7C42.4 20.1 44.3 21.9 46.7 22.3C43.5 23.1 40.2 21.2 39.4 18C38.6 14.8 40.5 11.5 43.7 10.7C44.5 10.5 45.3 10.8 46 11.5Z" fill="#9AD8F0"/>
+          <circle cx="78" cy="17" r="6" fill="#9AD8F0" fill-opacity="0.22" stroke="#9AD8F0" stroke-width="1.4"/>
+          <circle cx="78" cy="17" r="2.6" fill="#EFF0F7"/>
+          <path d="M112 10L114.2 14.8L119 17L114.2 19.2L112 24L109.8 19.2L105 17L109.8 14.8L112 10Z" fill="#E2C078"/>
+          <circle cx="148" cy="17" r="2.2" fill="#A89BD5"/>
+          <circle cx="176" cy="17" r="1.6" fill="#9AD8F0" fill-opacity="0.7"/>
+          <circle cx="204" cy="17" r="1.2" fill="#8275AD" fill-opacity="0.6"/>
+        </svg>
+
+        <p class="hero-lead" data-intro="up" style="--i:1">献给《原神》玩家的圣遗物配装与四人轴计算工具</p>
+
+        <div class="cta-row" data-intro="up" style="--i:2">
+          <a class="btn btn-primary" href="https://cnb.cool/twicedrop/genshin_artifact/-/releases" target="_blank" rel="noopener">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+            <span><strong>国内下载（CNB 推荐）</strong><small>Windows Tauri 桌面版 · Android</small></span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/TwiceDrop/genshin_artifact/releases" target="_blank" rel="noopener">
+            <svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+            <span><strong>GitHub</strong><small>Releases · 开源源码与日志</small></span>
+          </a>
+        </div>
+
+        <a class="btn hero-android" href="#download" data-intro="up" style="--i:3">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+          <span><strong>Android 移动版与社区</strong><small>双端同引擎 · 备份与云端互通</small></span>
+        </a>
+      </div>
+
+      <button type="button" class="hero-motion-toggle" id="hero-motion-toggle" aria-label="暂停背景动画" data-action="pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="hero-motion-pause" d="M9 5v14m6-14v14"/>
+          <path class="hero-motion-play" d="m9 5 10 7-10 7z"/>
+        </svg>
+      </button>
+
+      <a class="hero-cue" href="#optimizer" data-intro="fade"><span>往下滚，看五件圣遗物怎么寻优</span><i aria-hidden="true"></i></a>
+    </section>
+
+    <!-- Screen 2：五槽位圣遗物寻优与乘区拆解（霜月工坊核心功能） -->
+    <section id="optimizer" class="opt-sec" data-section="home" data-page>
+      <div class="opt-pin">
+        <div class="opt-copy wrap">
+          <h2 class="h2">哪五件最配，<br>算一遍就知道。</h2>
+          <p class="sub">把整库圣遗物交给工坊，设好充能下限、双暴阈值与套装要求。CPU + GPU 极速遍历万组花羽沙杯头搭配，挑出伤害最高的一套，并把每个伤害乘区清清楚楚拆给你看。</p>
+        </div>
+
+        <div class="opt-stage" aria-hidden="true">
+          <!-- 五槽位霜月星环 -->
+          <div class="opt-ring" id="opt-ring">
+            <div class="opt-ticks"></div>
+            <div class="opt-track"></div>
+            <div class="opt-inner"></div>
+            <div class="opt-center">
+              <small>已评估组合</small>
+              <strong class="opt-combos tabular" id="opt-combos">12,480</strong>
+              <span class="opt-gain tabular" id="opt-gain">期望 184,620 · +11.4%</span>
+            </div>
+            <div class="opt-slots" id="opt-slots">
+              <div class="slot-orb" data-slot="0" style="--deg: 0deg">
+                <div class="slot-node is-locked"><b>花</b><small>+20</small></div>
+              </div>
+              <div class="slot-orb" data-slot="1" style="--deg: 72deg">
+                <div class="slot-node"><b>羽</b><small>+20</small></div>
+              </div>
+              <div class="slot-orb" data-slot="2" style="--deg: 144deg">
+                <div class="slot-node"><b>沙</b><small>充能</small></div>
+              </div>
+              <div class="slot-orb" data-slot="3" style="--deg: 216deg">
+                <div class="slot-node"><b>杯</b><small>生命%</small></div>
+              </div>
+              <div class="slot-orb" data-slot="4" style="--deg: 288deg">
+                <div class="slot-node"><b>头</b><small>暴击</small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 伤害乘区实时构成面板 -->
+          <div class="opt-breakdown">
+            <p class="opt-bd-head"><span>伤害构成 · 实时乘区</span><span class="hint" id="opt-status">寻优锁定中</span></p>
+            <ol class="opt-bd-list" id="opt-bd-list">
+              <li class="is-now">
+                <div class="bd-row"><span>基础伤害区</span><code class="tabular" data-bd="0">26,480</code></div>
+                <div class="bd-track"><i style="width: 78%; background: var(--accent)"></i></div>
+              </li>
+              <li>
+                <div class="bd-row"><span>元素增伤区</span><code class="tabular" data-bd="1">×2.466</code></div>
+                <div class="bd-track"><i style="width: 68%; background: var(--brand-soft)"></i></div>
+              </li>
+              <li>
+                <div class="bd-row"><span>双暴期望区</span><code class="tabular" data-bd="2">×2.823</code></div>
+                <div class="bd-track"><i style="width: 86%; background: var(--gold)"></i></div>
+              </li>
+              <li>
+                <div class="bd-row"><span>反应增幅 / 擢升</span><code class="tabular" data-bd="3">×1.620</code></div>
+                <div class="bd-track"><i style="width: 62%; background: #7eb8ff"></i></div>
+              </li>
+              <li>
+                <div class="bd-row"><span>抗性与防御区</span><code class="tabular" data-bd="4">×0.548</code></div>
+                <div class="bd-track"><i style="width: 55%; background: var(--mint)"></i></div>
+              </li>
+            </ol>
+            <div class="opt-bd-foot tabular">
+              <span>套装：<strong>纺月的夜歌 ×4</strong></span>
+              <span>充能 <strong>148.6%</strong> ✓</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screens 3-5：核心功能舞台（桌面左文右固定窗口，手机图上文下） -->
+    <section id="features" class="features" data-section="home" data-page>
+      <div class="features-body wrap">
+        <div class="stage-col">
+          <div id="stage" class="stage" aria-hidden="true">
+            <div class="app-rail">
+              <img class="app-logo" src="assets/avatar-columbina.webp" width="32" height="32" alt="" loading="lazy">
+              <span class="app-ico on" data-rail="0"><svg viewBox="0 0 24 24"><path d="M4 19h16M7 15V9m5 6V5m5 10v-4"/></svg></span>
+              <span class="app-ico" data-rail="1"><svg viewBox="0 0 24 24"><path d="M9 7a3 3 0 1 0 0 .1zM3 20c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 1 0 0 .1M16 14c3 0 5 2 5 5"/></svg></span>
+              <span class="app-ico" data-rail="2"><svg viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9zM3 9h18M9 4l3 16M15 4l-3 16"/></svg></span>
+              <span class="app-ico" data-rail="3"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
+              <span class="app-ico" data-rail="4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+              <span class="app-ico-bar" id="app-ico-bar" style="transform: translateY(0px)"></span>
+            </div>
+
+            <div class="app-main">
+              <div class="app-top">
+                <span class="crumb">霜月工坊 ›</span>
+                <strong id="stage-crumb">单人自动配装</strong>
+                <span class="app-lv">V7.3</span>
+              </div>
+
+              <div class="app-body">
+                <!-- 场景 0：单人自动配装 -->
+                <div class="scene is-active" data-scene="0">
+                  <div class="ax-bar">
+                    <b>单次计算 · 期望伤害</b>
+                    <span class="ax-sum">CPU + GPU 加速寻优</span>
+                    <span class="ax-btn">自动配装</span>
+                  </div>
+                  <div class="calc-hero-mini">
+                    <div class="calc-char">
+                      <b class="av c-hydro"><img src="assets/avatar-columbina.webp" width="64" height="64" alt="" loading="lazy"></b>
+                      <div>
+                        <strong>哥伦比娅 · C2 R1</strong>
+                        <small>充能 ≥ 145% · 纺月的夜歌 ×4</small>
+                      </div>
+                    </div>
+                    <div class="calc-score">
+                      <strong class="tabular">184,620</strong>
+                      <span class="delta-up">+11.4% 对比当前</span>
+                    </div>
+                  </div>
+                  <div class="stat-pills tabular">
+                    <span>生命值 <b>41,280</b></span>
+                    <span>暴击率 <b>84.2%</b></span>
+                    <span>暴击伤害 <b>216.5%</b></span>
+                    <span>充能效率 <b>148.6%</b></span>
+                  </div>
+                  <div class="relics">
+                    <span class="relic"><b>生之花 +20</b>双暴 42.6 分</span>
+                    <span class="relic"><b>死之羽 +20</b>生命 · 充能</span>
+                    <span class="relic"><b>时之沙 +20</b>充能 · 暴击</span>
+                    <span class="relic"><b>空之杯 +20</b>生命% · 暴伤</span>
+                    <span class="relic"><b>理之冠 +20</b>暴击 · 生命%</span>
+                    <span class="relic relic-hl"><b>套装生效</b>纺月的夜歌 ×4</span>
+                  </div>
+                  <p class="scene-foot"><span>支持面板约束、套装组排除与实时乘区构成</span><span class="ok">耗时 0.42s</span></p>
+                </div>
+
+                <!-- 场景 1：四人联合优化 · 动作轴 -->
+                <div class="scene" data-scene="1">
+                  <div class="ax-bar">
+                    <b>四人圣遗物搭配 · 第 1 套</b>
+                    <span class="ax-sum">21.1s 循环 · 四人互不抢装备</span>
+                    <span class="ax-btn gold-pill">DPS 56,420</span>
+                  </div>
+                  <div class="team-rows">
+                    <div class="t-row">
+                      <b class="av c-geo"><img src="assets/avatar-zibai.webp" width="64" height="64" alt="" loading="lazy"></b>
+                      <div class="t-meta">
+                        <div class="t-top"><strong>兹白</strong><span class="tabular">617,426 <em>51.9%</em></span></div>
+                        <div class="t-bar"><i style="width:51.9%;background:#e8c77d"></i></div>
+                      </div>
+                      <span class="t-set">纺月 ×4</span>
+                    </div>
+                    <div class="t-row">
+                      <b class="av c-gold"><img src="assets/avatar-linnea.webp" width="64" height="64" alt="" loading="lazy"></b>
+                      <div class="t-meta">
+                        <div class="t-top"><strong>莉奈娅</strong><span class="tabular">284,952 <em>23.9%</em></span></div>
+                        <div class="t-bar"><i style="width:23.9%;background:#a89bd5"></i></div>
+                      </div>
+                      <span class="t-set">绝缘 ×2</span>
+                    </div>
+                    <div class="t-row">
+                      <b class="av c-hydro"><img src="assets/avatar-columbina.webp" width="64" height="64" alt="" loading="lazy"></b>
+                      <div class="t-meta">
+                        <div class="t-top"><strong>哥伦比娅</strong><span class="tabular">242,563 <em>20.4%</em></span></div>
+                        <div class="t-bar"><i style="width:20.4%;background:#9AD8F0"></i></div>
+                      </div>
+                      <span class="t-set">逐影 ×2</span>
+                    </div>
+                    <div class="t-row">
+                      <b class="av c-violet"><img src="assets/avatar-illuga.webp" width="64" height="64" alt="" loading="lazy"></b>
+                      <div class="t-meta">
+                        <div class="t-top"><strong>叶洛亚</strong><span class="tabular">45,529 <em>3.8%</em></span></div>
+                        <div class="t-bar"><i style="width:8%;background:#6fcf97"></i></div>
+                      </div>
+                      <span class="t-set">翠绿 ×4</span>
+                    </div>
+                  </div>
+                  <p class="scene-foot"><span>逐段命中、血量变动与 BUFF 覆盖均可点击展开</span><span class="ok">总伤 1,190,470</span></p>
+                </div>
+
+                <!-- 场景 2：圣遗物仓库与 MONA-DSL -->
+                <div class="scene" data-scene="2">
+                  <div class="manual">
+                    <div class="manual-now">
+                      <small>MONA-DSL 手法管理 · 在线分享</small>
+                      <strong><b class="av c-hydro"><img src="assets/avatar-furina.webp" width="64" height="64" alt="" loading="lazy"></b>自定义循环目标</strong>
+                    </div>
+                    <div class="manual-keys">
+                      <span class="key">可视化生成</span>
+                      <span class="key key-ice">在线分享</span>
+                    </div>
+                  </div>
+                  <div class="share">
+                    <div class="share-top">
+                      <strong>手法表达式与一键导入</strong>
+                      <small>支持 JSON 文件 · 分享链接 · 在线更新</small>
+                    </div>
+                    <div class="share-steps">
+                      <span>战技 ×3</span><span class="ice">重击蒸发 ×4</span><span class="gold">元素爆发 ×1</span><span>队友 BUFF</span>
+                    </div>
+                    <div class="share-line"><i></i></div>
+                    <div class="share-foot">
+                      <span>生成链接发群里 → 朋友点开直接预览并导入</span>
+                      <span class="badge">已联动计算器</span>
+                    </div>
+                  </div>
+                  <p class="scene-foot"><span>圣遗物支持扫描器 JSON、GOOD v3、截图与 UID 导入</span><span class="ok">离线可用</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="captions">
+          <div class="features-head">
+            <h2 class="h2" data-reveal>单人配装、四人轴、DSL 手法，<br class="br-wide">一个工坊里算完。</h2>
+          </div>
+
+          <article class="caption is-active" data-step="0">
+            <h3>单人自动配装</h3>
+            <p class="cap-title">几百件圣遗物，一秒挑出最优解</p>
+            <p>支持充能下限、双暴阈值、套装限制与圣遗物组防抢装。CPU 多线程与 GPU 加速搜索结果保持同规则一致，算完直接和当前穿戴对比伤害提升，乘区明细一目了然。</p>
+            <ul class="ticks">
+              <li>点开单件即可查看角色适配评分与词条收益曲线</li>
+              <li>每次自动配装自动留存历史记录，随时回看对比</li>
+            </ul>
+          </article>
+
+          <article class="caption" data-step="1" data-page>
+            <h3>四人联合优化 · 动作轴</h3>
+            <p class="cap-title">四个人一起算，谁也不抢谁的圣遗物</p>
+            <p>围绕真实四人动作轴，逐帧追踪附着、反应、BUFF 持续与血量变化，同时为四名角色分配不冲突的 20 件圣遗物。结果弹窗按成员对齐展示伤害占比、生效套装与未满级提醒。</p>
+            <ul class="ticks">
+              <li>可视化时间轴编辑器，支持倍率预览与逐段伤害分析</li>
+              <li>动作轴支持在线分享链接，群友免装软件也能直接预览</li>
+            </ul>
+          </article>
+
+          <article class="caption" data-step="2" data-page>
+            <h3>圣遗物仓库与 MONA-DSL</h3>
+            <p class="cap-title">从导入到自定义手法，顺手就能用</p>
+            <p>支持主流扫描器 JSON（莫娜格式与 GOOD v3）、单件截图识别、UID 与米游社同步；内置 MONA-DSL 手法管理页，可可视化勾选或手写自定义循环，并直接联动到单次计算目标。</p>
+            <ul class="ticks">
+              <li>多本地账号独立隔离，大小号与帮朋友算互不串档</li>
+              <li>在线账号支持加密云同步与局域网手机电脑互传</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 6：还有这些 -->
+    <section class="more wrap" data-section="home" data-page>
+      <div class="more-head">
+        <h2 class="h2" data-reveal>算得准、导得快，<br class="br-wide">电脑手机都能用。</h2>
+      </div>
+      <ul class="more-list" data-stagger>
+        <li class="more-item">
+          <span class="more-icon" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+          </span>
+          <h3>开源透明的计算内核</h3>
+          <p>原生 WASM 内核与扩展规则层开源可审计；遇到计算疑问可一键开启 Debug 导出调试包，复现定位每一跳乘区。</p>
+        </li>
+        <li class="more-item">
+          <span class="more-icon" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </span>
+          <h3>四人轴与 DSL 链接分享</h3>
+          <p>排好的四人动作轴、自定义 MONA-DSL 手法与角色预设快照都能生成在线链接，发进群里点开即可查看或一键导入。</p>
+        </li>
+        <li class="more-item">
+          <span class="more-icon" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="11" rx="2"/><path d="M7 19h6"/><rect x="15" y="10" width="6" height="11" rx="1.5"/></svg>
+          </span>
+          <h3>Windows 与 Android 双端互通</h3>
+          <p>Windows Tauri 桌面版支持软件内检查更新（CNB 优先），Android 端共用同一套界面与算法，支持局域网互传与整包备份。</p>
+        </li>
+      </ul>
+      <p class="trust" data-reveal>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8.5-7 9.5-3.5-1-7-4.5-7-9.5V7l7-4z"/><path d="m9 12 2 2 4-4"/></svg>
+        不改游戏文件、不注入游戏进程、不读游戏内存；离线模式下，你的圣遗物、预设与计算记录只保存在本地设备。
+      </p>
+    </section>
+
+    <!-- Screen 7：快速上手 -->
+    <section id="quick-start" class="quick wrap" data-section="quick-start" data-page>
+      <h2 class="h2" data-reveal>四步算出第一套配装</h2>
+      <div class="steps-wrap">
+        <div class="steps-line" aria-hidden="true"><i id="steps-line-fill"></i></div>
+        <ol class="steps" data-stagger>
+          <li>
+            <span class="step-n">1</span>
+            <h3>导入圣遗物与角色</h3>
+            <p>在「圣遗物」导入扫描器 JSON（莫娜 / GOOD v3）或截图补录；在「角色」页用 UID 或米游社快速导入当前面板。</p>
+          </li>
+          <li>
+            <span class="step-n">2</span>
+            <h3>载入预设与配装目标</h3>
+            <p>进入「单次计算」选好角色预设，勾选队友 BUFF 与敌人抗性，选择默认目标或你的自定义 MONA-DSL 手法。</p>
+          </li>
+          <li>
+            <span class="step-n">3</span>
+            <h3>设置约束并自动配装</h3>
+            <p>设好充能效率下限、套装偏好或防抢装过滤，点「自动配装」，一秒对比伤害提升并一键保存为套装组。</p>
+          </li>
+          <li>
+            <span class="step-n">4</span>
+            <h3>整队四人轴与分享</h3>
+            <p>需要四人不抢装备或评估整队 DPS 时，进入「多人优化」导入或编排动作轴，算完可生成分享链接发给朋友。</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Screen 8：使用指南 -->
+    <section id="docs" class="qa wrap" data-section="docs" data-page>
+      <div class="split">
+        <div>
+          <h2 class="h2" data-reveal>使用指南</h2>
+          <p class="sub" data-reveal>上手前扫一眼就行，工坊内每个核心页面右上角也都有「？」引导按钮，随时按模块查看步骤。</p>
+        </div>
+        <div class="docs-grid" data-stagger>
+          <article class="doc">
+            <h3>圣遗物导入与 UID 同步</h3>
+            <p>全仓库同步推荐用「导出工具汇总」里的扫描器导出 JSON 再导入；临时补几件可用「截图导入」或手动录入；「角色」页支持 UID 展柜与米游社导入。</p>
+          </article>
+          <article class="doc">
+            <h3>单人配装与 MONA-DSL</h3>
+            <p>「计算设置」可设充能/双暴下限，「圣遗物设置」可排除已被其他套装组占用的圣遗物；想自定义复杂输出循环，去「DSL 管理」新建或导入他人链接。</p>
+          </article>
+          <article class="doc">
+            <h3>四人联合优化与动作轴</h3>
+            <p>多人优化以动作轴为单位，自动保证四名角色不共用同一件圣遗物；可在「管理计算配置」编辑出手顺序、预览倍率，并在结果页查看逐段伤害构成。</p>
+          </article>
+          <article class="doc">
+            <h3>多账号、备份与跨设备迁移</h3>
+            <p>在「账号」页可隔离多个本地存档；在「设置」可一键整包导出备份，同局域网可用「手机互传」，登录在线账号也可开启云端同步。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 9：下载与社区 -->
+    <section id="download" class="support wrap" data-section="download" data-page>
+      <h2 class="h2" data-reveal>下载与社区</h2>
+      <div class="support-grid" data-stagger>
+        <article class="support-card support-channel">
+          <div class="support-channel-copy">
+            <h3>免费开源 · 双端下载</h3>
+            <p>霜月工坊基于莫娜占卜铺持续迭代并保持开源免费。推荐优先使用 CNB 国内高速源下载，支持程序内自动检查更新。</p>
+            <div class="support-actions">
+              <a class="btn btn-primary" href="https://cnb.cool/twicedrop/genshin_artifact/-/releases" target="_blank" rel="noopener">
+                <span><strong>CNB 国内下载</strong><small>Windows EXE · Android APK</small></span>
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/TwiceDrop/genshin_artifact/releases" target="_blank" rel="noopener">
+                <span><strong>GitHub Releases</strong><small>备用下载与更新日志</small></span>
+              </a>
+            </div>
+          </div>
+          <div class="community-box">
+            <span class="community-kicker">BUG 反馈与交流</span>
+            <strong class="community-qq tabular">1087955401</strong>
+            <span class="community-sub">QQ 反馈群</span>
+            <button type="button" class="copy-qq-btn" id="copy-qq-btn" data-qq="1087955401">复制群号</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Screen 10：常见问题 + 页脚 -->
+    <section id="faq" class="qa wrap" data-section="faq" data-page>
+      <div class="split">
+        <div>
+          <h2 class="h2" data-reveal>常见问题</h2>
+        </div>
+        <div class="acc" data-stagger>
+          <details name="faq" open>
+            <summary>Windows 该下哪个包？怎么从旧版升级？</summary>
+            <div class="acc-body"><p>推荐下载 Windows Tauri 桌面版 EXE，退出旧版后直接打开即可，支持程序内检查更新（CNB 优先）。如果之前用的是网页便携包或安装版，在旧版「设置 → 导出数据」备份全部本地账号，再导入 Tauri 桌面版即可无损迁移。</p></div>
+          </details>
+          <details name="faq">
+            <summary>Android 正式版和 mobiletest 有什么区别？</summary>
+            <div class="acc-body"><p>两版功能完全一致：正式版沿用原有包名与签名，可直接覆盖升级；mobiletest 使用独立包名，可与正式版并存安装、数据各自隔离，方便同时体验测试版本。</p></div>
+          </details>
+          <details name="faq">
+            <summary>圣遗物怎么导入最快？支持哪些格式？</summary>
+            <div class="acc-body"><p>整库导入推荐使用「导出工具汇总」中的扫描器导出莫娜 JSON 或 GOOD v3 JSON 后一键导入；日常只多了几件新圣遗物时，可以直接用「截图导入」或手动新增。</p></div>
+          </details>
+          <details name="faq">
+            <summary>断网或离线模式能用吗？</summary>
+            <div class="acc-body"><p>可以。圣遗物管理、单人配装、四人轴计算、DSL 编辑与历史记录等全部核心功能均在本地完成，离线照常使用；仅 UID/米游社拉取、在线分享、云端同步与检查更新需要联网。</p></div>
+          </details>
+          <details name="faq">
+            <summary>存档存在哪？换电脑或手机怎么同步？</summary>
+            <div class="acc-body"><p>离线模式下数据保存在当前设备的本地存储中。可在「设置 → 导出数据」一键整包备份所有本地账号（含圣遗物、预设、四人轴与历史记录），也支持同局域网「手机互传」或登录在线账号开启云同步。</p></div>
+          </details>
+          <details name="faq">
+            <summary>会影响游戏账号安全吗？会上传我的数据吗？</summary>
+            <div class="acc-body"><p>不修改游戏文件、不注入进程、不读取游戏内存。不登录在线账号时所有数据仅留在本机；匿名使用统计不包含 UID、圣遗物或计算配置，且可在设置中随时关闭。</p></div>
+          </details>
+          <details name="faq">
+            <summary>遇到计算报错或数值疑问怎么办？</summary>
+            <div class="acc-body"><p>请在计算页面勾选 Debug 开关并复现问题，在刷新前点击「导出 Debug」获取调试包，连同软件版本号和截图提交到 GitHub Issues 或反馈 QQ 群（1087955401），方便快速定位每一项乘区。</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img class="footer-logo" src="assets/avatar-columbina.webp" width="36" height="36" alt="" loading="lazy">
+        <strong>霜月工坊 · KUUTAR LAB</strong>
+        <span>玩家自制的非官方《原神》配装与伤害计算工具，与米哈游没有关联。</span>
+      </div>
+      <div class="footer-meta">
+        <span>© 2026 霜月工坊</span>
+        <a href="https://github.com/TwiceDrop/genshin_artifact" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://cnb.cool/twicedrop/genshin_artifact" target="_blank" rel="noopener">CNB 仓库</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 桌面整屏滚动右侧页码条 -->
+  <nav class="page-dots" id="page-dots" aria-label="翻到第几屏">
+    <button type="button" class="is-active" aria-current="true" data-go="0"><span class="lbl">首页</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="1"><span class="lbl">五槽位寻优</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="2"><span class="lbl">单人自动配装</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="3"><span class="lbl">四人联合优化</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="4"><span class="lbl">仓库与 DSL</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="5"><span class="lbl">还有这些</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="6"><span class="lbl">快速上手</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="7"><span class="lbl">使用指南</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="8"><span class="lbl">下载与社区</span><i aria-hidden="true"></i></button>
+    <button type="button" data-go="9"><span class="lbl">常见问题</span><i aria-hidden="true"></i></button>
+  </nav>
+</body>
+</html>
