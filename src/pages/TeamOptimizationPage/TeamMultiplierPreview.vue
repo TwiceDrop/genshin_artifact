@@ -45,7 +45,9 @@
  </TeamDialog>
 </template>
 <script setup lang="ts">
-import {ref,onMounted,onBeforeUnmount} from 'vue'
+import {ref,watch,onMounted,onBeforeUnmount} from 'vue'
+import {hasSelections,previewLabels} from './native-axis.mjs'
+import {useNativePreview} from './native-preview.mjs'
 import TeamDialog from './TeamDialog.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import SimpleLoading from '@/components/loading/SimpleLoading.vue'
@@ -65,7 +67,12 @@ const number=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const ratios=(values:Record<string,number>)=>Object.entries(values).filter(([,v])=>v!==0).map(([key,v])=>`${number(v*100)}%${stats[key]}`).join(' + ')||'0'
 let worker:Worker|null=null
 function fail(message:string,stack?:string){console.error(stack||message);error.value=message;worker?.terminate();worker=null}
+const native=useNativePreview(()=>[props.axis,props.characters])
+watch([native.preview,native.error],([result,message])=>{
+ if(hasSelections(props.axis)){preview.value=result&&previewLabels(props.axis,result);error.value=message}
+},{immediate:true})
 onMounted(()=>{
+ if(hasSelections(props.axis))return
  worker=new Worker(new URL('@worker/team_multiplier_preview.js',import.meta.url))
  worker.onerror=e=>fail(e.message)
  worker.onmessage=({data})=>{

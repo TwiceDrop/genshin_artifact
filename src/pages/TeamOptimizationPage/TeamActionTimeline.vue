@@ -28,6 +28,8 @@
    <strong>{{ actionLabel(selected) }}</strong>
    <label>时间（秒） <TeamNumberInput :model-value="selected.timeMs/1000" :min="0" :step="0.1" :disabled="disabled" aria-label="时间（秒）" @update:model-value="updateTime"/></label>
    <label v-for="field in parameters" :key="field.key">{{ field.label }}<TeamNumberInput :model-value="selected.params?.[field.key]===undefined?undefined:selected.params[field.key]/(field.scale||1)" :min="field.min/(field.scale||1)" :max="field.max/(field.scale||1)" :step="field.step" :disabled="disabled" allow-empty :aria-label="field.label" @update:model-value="setParameter(field,$event)"/></label>
+   <UiButton v-if="nativeAxis && selected.kind==='action'" :disabled="disabled" @click="emit('reactions',selected.id)">反应</UiButton>
+   <UiButton v-if="nativeAxis" :disabled="disabled" @click="emit('copy',selected.id)">复制</UiButton>
    <UiButton :disabled="disabled||selectedIndex===0" @click="reorder(-1)">↑</UiButton><UiButton :disabled="disabled||selectedIndex===axis.timeline.length-1" @click="reorder(1)">↓</UiButton><UiButton variant="danger" :disabled="disabled" @click="remove(selected.id)">删除</UiButton>
   </div>
  </div>
@@ -46,8 +48,10 @@ import {TEAM_ACTION_CATALOG as catalog,actionAxisTimeline} from '../../../beta-d
 import {TIMELINE_SCALE as scale,TIMELINE_LABEL_WIDTH as labelWidth,pointerTime,edgeVelocity,stackBlocks,findTimelineSnap,nudgeActionTime,actionBlockWidth} from './timeline-layout.mjs'
 import {createTeamPreviewSession} from './team-preview-session.mjs'
 import {previewActionCasts} from '../../../beta-data/team-engine/action-cast-preview.mjs'
-const props=defineProps({axis:{type:Object,required:true},characters:Array,disabled:Boolean})
-const emit=defineEmits(['update:timeline'])
+import {useNativePreview} from './native-preview.mjs'
+import {hasSelections} from './native-axis.mjs'
+const props=defineProps({axis:{type:Object,required:true},characters:Array,disabled:Boolean,nativeAxis:Boolean})
+const emit=defineEmits(['update:timeline','copy','reactions','duration'])
 const viewport=ref(null),selectedId=ref(''),drag=ref(null),preview=shallowRef(null),previewError=ref(''),previewBusy=ref(false),extraSeconds=ref(0)
 const hoverBuff=shallowRef(null)
 const buffTooltip=ref(null)
@@ -64,10 +68,11 @@ const visibleRows=computed(()=>actionAxisTimeline(props.axis,timelineProfiles.va
 const selected=computed(()=>visibleRows.value.find(row=>row.id===selectedId.value))
 const parameters=computed(()=>selected.value?.kind==='action'?catalog[props.axis.members.find(m=>m.slot===selected.value.actor).character].find(a=>a.id===selected.value.action).parameters||[]:[])
 const castInput=computed(()=>JSON.parse(JSON.stringify({axis:props.axis,characters:props.characters})))
-const castTimings=computed(()=>previewActionCasts(castInput.value.axis,castInput.value.characters))
+const castTimings=computed(()=>hasSelections(props.axis)?preview.value?.casts??[]:previewActionCasts(castInput.value.axis,castInput.value.characters))
 const timedRows=computed(()=>visibleRows.value.map(row=>{const durationMs=castTimings.value.find(c=>c.id===row.id)?.durationMs;return {...row,durationMs,width:actionBlockWidth(durationMs)}}))
 const dragWidth=computed(()=>{
  const d=drag.value;if(!d)return undefined
+ if(hasSelections(props.axis))return actionBlockWidth(castTimings.value.find(c=>c.id===d.row.id)?.durationMs)
  const row=JSON.parse(JSON.stringify({...d.row,timeMs:d.timeMs})),input=castInput.value
  const timeline=d.isNew?[...input.axis.timeline,row]:input.axis.timeline.map(a=>a.id===row.id?editedRow(a,row):a)
  const timing=previewActionCasts({...input.axis,timeline},input.characters).find(c=>c.id===row.id)
@@ -80,7 +85,7 @@ const buffTracks=computed(()=>props.axis.members.map((_,r)=>{
  return rows.map(w=>({...w,level:keys.indexOf(w.key)}))
 }))
 const trackHeight=r=>Math.max(72,blockAreaHeight(r)+Math.max(0,...buffTracks.value[r].map(w=>w.level+1))*5+10)
-const selectedHits=computed(()=>selected.value?preview.value?.roles.flatMap(role=>role.hits.filter(h=>h.eventId===selected.value.id||h.eventId.startsWith(selected.value.id+'/')))||[]:[])
+const selectedHits=computed(()=>selected.value?preview.value?.roles.flatMap(role=>role.hits.filter(h=>h.action!==undefined?h.action===selected.value.id:h.eventId===selected.value.id||h.eventId.startsWith(selected.value.id+'/')))||[]:[])
 const length=computed(()=>Math.ceil(Math.max(20,extraSeconds.value,preview.value?.duration||0,...(preview.value?.windows||[]).map(w=>w.end),...props.axis.timeline.map(row=>row.timeMs/1000))+5))
 const canvasWidth=computed(()=>labelWidth+length.value*scale+180)
 const ticks=computed(()=>Array.from({length:Math.floor(length.value/2)+1},(_,i)=>i*2))
@@ -139,8 +144,19 @@ const previewSession=createTeamPreviewSession({
  onResult:result=>{preview.value=result;previewBusy.value=false},
  onError:(message,detail)=>{console.error(detail||message);previewError.value=message;previewBusy.value=false},
 })
+const native=useNativePreview(()=>[props.axis,props.characters,buffConstellations.value])
+watch(()=>[native.preview.value,native.error.value],([result,error])=>{
+ if(!hasSelections(props.axis))return
+ emit('duration',result?.duration??0)
+ preview.value=result;previewError.value=error;previewBusy.value=!result&&!error
+},{immediate:true})
 watch(()=>[props.axis,props.characters,buffConstellations.value],()=>{
  preview.value=null;previewError.value='';previewBusy.value=true;hoverBuff.value=null;cancel()
+ if(hasSelections(props.axis)){
+  previewSession.dispose()
+  preview.value=native.preview.value;previewError.value=native.error.value;previewBusy.value=!preview.value&&!previewError.value
+  return
+ }
  previewSession.update({axis:props.axis,characters:props.characters,includeEffects:true,buffConstellations:buffConstellations.value})
 },{deep:true,immediate:true})
 watch(()=>props.disabled,value=>{if(value)cancel()})

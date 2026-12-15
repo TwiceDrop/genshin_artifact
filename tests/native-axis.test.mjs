@@ -1,0 +1,364 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import vm from 'node:vm'
+import ts from 'typescript'
+import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
+import { teamEditorEnvironment } from './helpers/team-editor-environment.mjs'
+import * as libraryApi from '../beta-data/team-dps-library.mjs'
+import * as actionApi from '../beta-data/team-engine/action-config.mjs'
+import { validateTeamDpsConfiguration } from '../beta-data/team-dps-config.mjs'
+import { legacyActionAxis } from '../beta-data/team-engine/legacy-conversion.mjs'
+import {
+    emptyTeamDpsLibrary, exportTeamDpsConfiguration, importTeamDpsConfiguration,
+} from '../beta-data/team-dps-library.mjs'
+import { teamEventRows, packTeamDpsResult, unpackTeamDpsResult } from '../beta-data/team-dps-result-view.mjs'
+import {
+    copyAction, copyAsNativeAxis, hasSelections, previewLabels, reactionParts,
+    replaceTimeline, traceLabels, updateReaction, sessionBackend, teamDevices,
+} from '../src/pages/TeamOptimizationPage/native-axis.mjs'
+import { previewRequest, useNativePreview } from '../src/pages/TeamOptimizationPage/native-preview.mjs'
+import desktop from '../src/native/desktop.cjs'
+import { nativeAnalysis, nativeDetailRows } from '../src/native/analysis.mjs'
+import { runNativeTeam, teamRequest, teamResponse } from '../src/wasm/native-team.mjs'
+import { teamDps } from '../src/wasm/team_dps.js'
+
+function fixture() {
+    const path = new URL('../docs/specs/native-rust-kernel/baseline/team-lunar-input.json', import.meta.url)
+    const { team } = JSON.parse(readFileSync(path, 'utf8'))
+    const settings = {
+        axis: { ...team.rotation.axis, selections: [] }, enemy_count: 1, frozen: true,
+        damage_scope: 'single', initial_hp: [1, 1, 1, 1],
+        initial_ids: team.profiles.map(p => p.artifacts.map(a => a.id)), enemy: team.profiles[0].enemy,
+        compute_backend: 'cpu', result_count: 1, objective: 'damage', metric: 'expectation',
+        minimum_artifact_level: 0, search_duration_ms: null,
+    }
+    return {
+        input: { team_dps:settings, single_interfaces:team.profiles }, axis:team.rotation.axis,
+        inventory:team.profiles.flatMap(p => p.artifacts), settings,
+    }
+}
+
+test('old library entries remain unchanged when a new axis is copied, edited, exported and restored', () => {
+    const { axis } = fixture()
+    const library = emptyTeamDpsLibrary()
+    const original = exportTeamDpsConfiguration(axis)
+    const old = importTeamDpsConfiguration(library, original)
+    const copy = copyAsNativeAxis(old.axis, 'new')
+    assert.equal(hasSelections(old.axis),false)
+    assert.equal(hasSelections(copy),true)
+    assert.deepEqual(copy.selections,[])
+    const picked = updateReaction(copy.selections,'columbina-e','skill.cycle','Vaporize',true)
+    copy.selections = updateReaction(picked,'columbina-e','skill.cycle','ElectroCharged',true)
+    const id = copyAction(copy,'columbina-e')
+    copy.selections[1].reactions.pop()
+    assert.deepEqual(copy.selections[0].reactions,['Vaporize','ElectroCharged'])
+    const moved = structuredClone(copy.timeline)
+    moved.find(row => row.id === id).timeMs = 1550
+    replaceTimeline(copy, moved.reverse())
+    assert.equal(copy.selections.length,2)
+    const saved = importTeamDpsConfiguration(library,exportTeamDpsConfiguration(copy))
+    assert.deepEqual(saved.axis,copy)
+    assert.equal(exportTeamDpsConfiguration(old.axis),original)
+    replaceTimeline(copy,copy.timeline.filter(row => row.id !== id))
+    assert.equal(copy.selections.length,1)
+    replaceTimeline(copy,copy.timeline.map(row => row.id==='columbina-e' ? {...row,action:'burst'} : row))
+    assert.deepEqual(copy.selections,[])
+    assert.equal(saved.axis.selections.length,2)
+    saved.axis.selections[0].action='missing'
+    assert.throws(() => exportTeamDpsConfiguration(saved.axis),/selections\[0\].*missing/)
+})
+
+test('the editor saves a fresh key for either old format and keeps the original selected until use', async t=>{
+    const source=readFileSync(new URL('../src/pages/TeamOptimizationPage/TeamOptimizationWrapper.vue',import.meta.url),'utf8')
+    const setup=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'')
+    const code=ts.transpileModule(setup+'\nglobalThis.ui={draft,openManager,copyNativeDraft,library,edit,saveDraft,applyReactions,autoSaveDraft,editingKey,createDraft,toggleMember,confirmMembers};',{
+        compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
+    }).outputText
+    const {axis}=fixture()
+    const legacy=JSON.parse(readFileSync(new URL('../examples/team-dps/skirk-vodyanitsa-20_5.mona-axis.json',import.meta.url)))
+    const old=emptyTeamDpsLibrary()
+    for(const sample of [legacy,axis])importTeamDpsConfiguration(old,JSON.stringify(sample))
+    const key=libraryApi.teamDpsLibraryKey(1)
+    const data=new Map([[key,structuredClone(old)]])
+    const account={currentAccountId:ref(1),reloadGeneration:ref(0),applyingCloud:ref(false)}
+    const env={
+        ...teamEditorEnvironment,...libraryApi,...actionApi,validateTeamDpsConfiguration,legacyActionAxis,
+        ref,shallowRef,computed,watch,onBeforeUnmount:fn=>t.after(fn),nativeEnabled:()=>true,
+        useAccountStore:()=>account,useNativePreview:()=>({preview:shallowRef(null),error:ref('')}),
+        backend:{getItem:async k=>structuredClone(data.get(k)),setItem:async(k,v)=>data.set(k,structuredClone(v))},
+        characterData:{},locale:{},console,
+    }
+    const scope=effectScope()
+    t.after(()=>scope.stop())
+    vm.createContext(env)
+    scope.run(()=>vm.runInContext(code,env))
+    await nextTick()
+    await new Promise(resolve=>setImmediate(resolve))
+    const ui=env.ui
+    ui.openManager()
+    for(const [index,original] of old.entries.entries()) {
+        ui.edit(ui.library.value.entries[index])
+        ui.copyNativeDraft()
+        assert.equal(ui.editingKey.value,null)
+        assert.equal(ui.draft.value.format,'mona-action-axis')
+        assert.equal(ui.draft.value.selections.length,0)
+        assert.notEqual(ui.draft.value.id,original.axis.id)
+        if(index===1)ui.applyReactions([{action:'columbina-e',part:'skill.cycle',reactions:['Vaporize']}])
+        await ui.autoSaveDraft()
+        assert.equal(ui.editingKey.value,index+3)
+        assert.equal(data.get(key).selectedId,old.selectedId)
+        assert.deepEqual(data.get(key).entries.slice(0,2),old.entries)
+    }
+    await ui.saveDraft(true)
+    assert.equal(data.get(key).selectedId,4)
+    assert.equal(data.get(key).entries[3].axis.selections[0].reactions[0],'Vaporize')
+    ui.createDraft()
+    for(const m of axis.members)ui.toggleMember(m.character)
+    ui.confirmMembers()
+    assert.equal(ui.draft.value.selections.length,0)
+})
+
+test('changing the edited axis cancels outstanding native previews and ignores late replies', {timeout:5000}, async t=>{
+    const before=process.env.VUE_APP_KUUTAR_NATIVE
+    process.env.VUE_APP_KUUTAR_NATIVE='1'
+    const scope=effectScope()
+    t.after(()=>{
+        scope.stop()
+        if(before===undefined)delete process.env.VUE_APP_KUUTAR_NATIVE
+        else process.env.VUE_APP_KUUTAR_NATIVE=before
+    })
+    const pending=[],cancelled=[]
+    let started
+    const next=()=>new Promise(resolve=>{started=resolve})
+    t.mock.method(desktop,'isTauri',()=>true)
+    t.mock.method(desktop,'cancel',async id=>{cancelled.push(id)})
+    t.mock.method(desktop,'open',async()=>({
+        run:job=>new Promise(resolve=>{pending.push({job,resolve});started()}),
+    }))
+    const {axis,settings}=fixture()
+    const draft=ref(axis)
+    const state=scope.run(()=>useNativePreview(()=>[draft.value]))
+    const ready=next()
+    draft.value=settings.axis
+    await ready
+    assert.equal(pending[0].job.request.operation,'team_preview')
+    const edited=next()
+    draft.value.timeline[0].timeMs=10
+    await edited
+    assert.deepEqual(cancelled,[pending[0].job.id])
+    assert.equal(pending[1].job.request.team.rotation.axis.timeline[0].timeMs,10)
+    pending[1].resolve({duration:12})
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(state.preview.value.duration,12)
+    pending[0].resolve({duration:99})
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(state.preview.value.duration,12)
+    draft.value=axis
+    await nextTick()
+    assert.equal(state.preview.value,null)
+    assert.equal(pending.length,2)
+})
+
+test('reaction choices follow only eligible Rust segments and retain their original ordinal', () => {
+    const action='strike', part='second'
+    const merged = updateReaction([{action,part,reactions:['Melt','Overload']}],action,part,'Vaporize',true)
+    assert.deepEqual(merged[0].reactions,['Overload','Vaporize'])
+    const selection = updateReaction([],action,part,{Crystallize:'Hydro'},true)
+    const two = updateReaction(selection,action,part,{Crystallize:'Cryo'},true)
+    const choices = reactionParts({segments:[
+        {action,part:'first',options:[]},
+        {action,part,options:[{Crystallize:'Hydro'},{Crystallize:'Cryo'}]},
+        {action:'other',part,options:['Melt']},
+    ]},action,two)
+    assert.equal(choices.length,1)
+    assert.equal(choices[0].ordinal,2)
+    assert.deepEqual(choices[0].chosen,[{Crystallize:'Hydro'},{Crystallize:'Cryo'}])
+    assert.deepEqual(updateReaction(two,action,part,{Crystallize:'Cryo'},false),selection)
+    assert.deepEqual(reactionParts({segments:[]},action,selection)[0].options,[{Crystallize:'Hydro'}])
+})
+
+test('legacy/native routing switches both ways and a missing host cannot dispatch a legacy worker', async t => {
+    const { input,settings,inventory,axis } = fixture()
+    const env = process.env.VUE_APP_KUUTAR_NATIVE
+    const worker = globalThis.Worker
+    t.after(() => {
+        if (env === undefined) delete process.env.VUE_APP_KUUTAR_NATIVE
+        else process.env.VUE_APP_KUUTAR_NATIVE=env
+        if (worker === undefined) delete globalThis.Worker
+        else globalThis.Worker=worker
+    })
+    let calls=0
+    globalThis.Worker=class {
+        constructor(url) {
+            calls++
+            assert.match(url.pathname,/team_dps\.js$/)
+            throw Error('legacy worker')
+        }
+    }
+    const run = () => teamDps(input,inventory,{ mode:'evaluate' })
+    const next=settings.axis
+    for (const enabled of ['0','1','0']) {
+        process.env.VUE_APP_KUUTAR_NATIVE=enabled
+        settings.axis=axis
+        assert.throws(run,/legacy worker/)
+        settings.axis=next
+        if (enabled==='0') assert.throws(run,/selections requires the native kernel/)
+        else await assert.rejects(run(),{stage:'ipc',field:'platform'})
+    }
+    assert.equal(calls,3)
+})
+
+test('team requests support empty equipped slots without accepting unknown inventory IDs', async () => {
+    const {input,inventory,settings}=fixture()
+    settings.initial_ids[0]=[-1,null,3,4,5]
+    settings.initial_ids[1]=[]
+    settings.initial_ids[2]=null
+    settings.compute_backend='gpu'
+    settings.adapter=7
+    input.single_interfaces[0].buffs=[{ name:'single-only' }]
+    const current=teamRequest(input,inventory,'evaluate')
+    assert.equal(current.operation,'team_result')
+    assert.deepEqual(current.team.profiles.map(p=>p.artifacts.length),[3,0,0,5])
+    assert.deepEqual(current.team.profiles[0].buffs,[])
+    assert.deepEqual(current.team.rotation.selections,[])
+    assert.equal(hasSelections(current.team.rotation.axis),false)
+    const data=await runNativeTeam(input,inventory,{mode:'evaluate'},async (request,options)=>{
+        assert.equal(options.backend,'cpu')
+        assert.equal(options.adapter,undefined)
+        assert.deepEqual(request,current)
+        return {summary:summary(),panels:[{atk:1},{},{},{}],eventTrace:{events:[]}}
+    })
+    assert.equal(data.results[0].panels[0].atk.compiled,1)
+    assert.equal(data.results[0].artifacts[0].sand,3)
+    settings.initial_ids[0][1]=9876543
+    assert.throws(()=>teamRequest(input,inventory,'evaluate'),/profiles\[0\].artifacts 9876543/)
+})
+
+function summary() {
+    return {damage:10,dps:2,duration:5,branches:1,contributions:[1,2,3,4],critical:[2,4,6,8],non_critical:[1,1,1,1]}
+}
+
+test('joint search uses the selected adapter and retains stopped rows without treating cancel as stop', async () => {
+    const {input,inventory,settings}=fixture()
+    settings.compute_backend='gpu'
+    settings.adapter=7
+    const progress=[]
+    const stop=new AbortController()
+    const run=(key,controller)=>runNativeTeam(input,inventory,{
+        mode:'optimize',threads:2,[key]:controller.signal,onProgress:p=>progress.push(p),
+    },async (request,options)=>{
+        assert.equal(request.operation,'joint')
+        assert.equal(request.threads,2)
+        assert.equal(options.backend,'gpu')
+        assert.equal(options.adapter,7)
+        options.onProgress({evaluated:5,matched:3,candidates:0,candidate_space_known:false})
+        controller.abort()
+        assert.equal(options.signal.aborted,true)
+        return {results:[{...summary(),ids:request.initial_ids}],cancelled:true}
+    })
+    const out=await run('stopSignal',stop)
+    assert.equal(out.search_stop_reason,'stopped')
+    assert.equal(out.results[0].critical,20)
+    assert.equal(out.results[0].character_damage[2].expectation,3)
+    assert.equal(progress[0].total_teams,null)
+    assert.equal(progress[0].evaluated_teams,5)
+    assert.equal(progress[0].feasible_teams,3)
+    assert.ok(Number.isFinite(progress[0].search_started_ms))
+    await assert.rejects(run('signal',new AbortController()),{name:'AbortError'})
+})
+
+test('the CPU is available on both hosts and only usable adapter indices are offered',()=>{
+    const gpu={name:'GPU',double_precision:true,extended_doubles:true}
+    const devices=teamDevices([
+        {...gpu,index:0,unavailable:'unavailable'},
+        {...gpu,index:2,software:true},
+        {...gpu,index:3,double_precision:false},
+        {...gpu,index:4,extended_doubles:false},
+        {...gpu,index:11},
+    ])
+    assert.deepEqual(teamDevices([]).map(d=>d.value),['cpu'])
+    assert.deepEqual(devices.map(d=>d.value),['cpu','gpu/11'])
+    assert.deepEqual(sessionBackend(devices[0].value),{compute_backend:'cpu'})
+    assert.deepEqual(sessionBackend(devices[1].value),{compute_backend:'gpu',adapter:11})
+})
+
+test('the analysis dialog receives the original Rust breakdown for each branch',()=>{
+    const base={element:'Cryo',kind:'damage',normal:{expectation:11},detail:{bonus:0.25},panel:{atk:12}}
+    const melt={element:'Cryo',kind:'damage',melt:{expectation:25},detail:{amplification:2.3}}
+    const result=nativeAnalysis({results:[base,melt]})
+    assert.deepEqual(result,nativeAnalysis([base,melt]))
+    assert.equal(nativeAnalysis(base).normal.expectation,11)
+    assert.equal(result.nativeResults.melt,melt)
+    assert.equal(result.melt.expectation,25)
+    assert.deepEqual(nativeDetailRows(result.nativeResults.normal).map(r=>r.value),['25%','12'])
+    assert.equal(nativeDetailRows(result.nativeResults.melt)[0].value,'2.3')
+})
+
+const binary=process.env.KUUTAR_NATIVE_BIN
+function run(request) {
+    const child=spawnSync(binary,[],{input:JSON.stringify(request),encoding:'utf8',maxBuffer:16*1024*1024})
+    if (child.error) throw child.error
+    assert.equal(child.status,0,child.stderr+child.stdout.slice(0,500))
+    return JSON.parse(child.stdout)
+}
+
+test('real native preview, team result, selected reactions and joint candidate agree on one axis', {skip:!binary},()=>{
+    const {input,inventory,settings}=fixture()
+    const axis=settings.axis
+    const preview=previewLabels(axis,run(previewRequest(axis,input.single_interfaces.map(p=>p.character))))
+    assert.equal(preview.duration,20.5)
+    assert.equal(preview.roles[1].hits[0].label,'万古潮汐·循环起点')
+    const current=teamRequest(input,inventory,'evaluate')
+    const result=teamResponse(current,run(current),settings).results[0]
+    const saved=unpackTeamDpsResult(JSON.parse(JSON.stringify(packTeamDpsResult(result))))
+    assert.deepEqual(saved,result)
+    const rows=teamEventRows(traceLabels(axis,result.eventTrace))
+    const hits=rows.filter(r=>r.event.channel==='hits')
+    assert.equal(hits.length,102)
+    assert.ok(Math.abs(result.expectation-467560.46777315927)<1e-6)
+    assert.ok(Math.abs(hits.reduce((n,r)=>n+r.contributions.expectation,0)-result.expectation)<1e-6)
+    assert.ok(hits.some(h=>h.event.states[0].value.native.direct_mooncrystallize))
+    const joint={...teamRequest(input,inventory,'optimize',1),max_evaluations:1}
+    const top=teamResponse(joint,run(joint),settings).results[0]
+    assert.equal(top.expectation,result.expectation)
+    assert.deepEqual(top.artifacts,result.artifacts)
+    axis.selections=[{action:'columbina-e',part:'skill.cycle',reactions:['Vaporize','ElectroCharged']}]
+    const manual=teamRequest(input,inventory,'evaluate')
+    const data=run(manual)
+    const changed=teamEventRows(traceLabels(axis,data.eventTrace))
+    const first=changed.find(row=>row.event.channel==='hits')
+    assert.ok(first.event.states[0].value.native.vaporize)
+    assert.ok(first.contributions.expectation>hits[0].contributions.expectation)
+    const effects=changed.filter(row=>row.event.channel==='effects').map(r=>r.label)
+    assert.ok(effects.includes('蒸发')&&effects.includes('感电')&&effects.includes('月结晶'))
+    const recalc=run({...teamRequest(input,inventory,'optimize',1),max_evaluations:1})
+    assert.equal(recalc.results[0].damage,data.summary.damage)
+})
+
+test('a lunar trigger overrides only hydro and a direct stellar strike keeps its dedicated formula', {skip:!binary},()=>{
+    const {input,inventory,settings}=fixture()
+    const axis=settings.axis
+    axis.selections=[{action:'linnea-refresh',part:'pummeler/0/0',reactions:[{Crystallize:'Hydro'},{Crystallize:'Pyro'}]}]
+    const lunar=run(teamRequest(input,inventory,'evaluate'))
+    const rows=teamEventRows(traceLabels(axis,lunar.eventTrace)).filter(r=>{
+        const hit=r.event.states[0].value
+        return r.event.channel==='effects'&&hit.action==='linnea-refresh'&&hit.segment==='pummeler/0/0'
+    })
+    assert.deepEqual(rows.map(r=>r.label),['月结晶','火结晶'])
+    assert.deepEqual(rows[0].event.states[0].value.priority[0].selected,{Crystallize:'Hydro'})
+    const request=JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/team-stellar-cryo-input.json',import.meta.url)))
+    request.operation='team_result'
+    const before=run(request)
+    request.team.rotation.selections=[{action:'traveler-q',part:'javelin/0',reactions:['Melt']}]
+    const after=run(request)
+    const contacts=after.eventTrace.events.map(r=>r.states[0].value)
+        .filter(h=>h.action==='traveler-q'&&h.segment==='javelin/0')
+    assert.equal(contacts.length,2)
+    assert.equal(contacts[1].reaction,'Melt')
+    assert.equal(contacts[1].source.Manual.effect,'Notify')
+    assert.equal(contacts[0].native.melt,undefined)
+    assert.ok(Math.abs(contacts[0].native.direct_stellarconduct.expectation-2180.83197376435)<1e-6)
+    assert.equal(after.summary.damage,before.summary.damage)
+})

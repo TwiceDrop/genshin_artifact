@@ -15,7 +15,7 @@ test('preview UI snapshots unsaved axis and current UID characters without writi
 });
 test('preview component terminates its worker and reports real failures',()=>{
  let mount,unmount,worker;const errors=[],sent=[];class FakeWorker{constructor(){worker=this;this.terminated=0;}postMessage(x){sent.push(x);}terminate(){this.terminated++;}}
- const env={ref,onMounted:f=>mount=f,onBeforeUnmount:f=>unmount=f,defineProps:()=>({axis:{id:'synthetic'},characters:[]}),defineEmits:()=>{},Worker:FakeWorker,URL,console:{error:e=>errors.push(e)}};
+ const env={...teamEditorEnvironment,ref,watch,onMounted:f=>mount=f,onBeforeUnmount:f=>unmount=f,defineProps:()=>({axis:{id:'synthetic'},characters:[]}),defineEmits:()=>{},Worker:FakeWorker,URL,console:{error:e=>errors.push(e)}};
  const code=script('src/pages/TeamOptimizationPage/TeamMultiplierPreview.vue').replace('import.meta.url',"'file:///synthetic/preview.vue'")+'\nglobalThis.ui={preview,error};';run(code,env);mount();worker.onmessage({data:{type:'ready'}});assert.equal(sent[0].axis.id,'synthetic');worker.onmessage({data:{type:'error',message:'native preview failed',stack:'synthetic native stack'}});assert.equal(env.ui.error.value,'native preview failed');assert.equal(worker.terminated,1);assert.deepEqual(errors,['synthetic native stack']);unmount();
  mount();worker.onmessage({data:{type:'result',result:{duration:3}}});assert.equal(env.ui.preview.value.duration,3);assert.equal(worker.terminated,1);mount();unmount();assert.equal(worker.terminated,1);
 });
