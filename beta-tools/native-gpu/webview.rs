@@ -8,11 +8,20 @@ fn main() {
         .setup(move |app| {
             let allowed = url.clone();
             let view = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(url))
-                .on_navigation(move |current| current == &allowed)
+                .on_navigation(move |current| {
+                    let mut page = current.clone();
+                    page.set_fragment(None);
+                    page == allowed
+                })
                 .visible(false)
                 .data_directory(profile.into())
-                .incognito(true)
-                .build()?;
+                .incognito(true);
+            let view = if std::env::var_os("KUUTAR_PROBE_PAGE").is_some() {
+                view.inner_size(1440., 920.)
+            } else {
+                view
+            };
+            let view = view.build()?;
             std::thread::spawn(move || {
                 let _ = std::io::stdin().read_line(&mut String::new());
                 view.close().expect("close probe window");

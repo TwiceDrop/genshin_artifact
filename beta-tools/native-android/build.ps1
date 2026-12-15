@@ -1,4 +1,4 @@
-param([string]$Sdk = $env:ANDROID_HOME, [switch]$ReuseNativeSnapshot)
+param([string]$Sdk = $env:ANDROID_HOME, [switch]$ReuseNativeSnapshot, [switch]$PageProbe)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $cache = Join-Path $repo '.cache/test/native-transport'
@@ -28,6 +28,15 @@ foreach ($name in @(
     'node_modules/@capacitor/android/capacitor/proguard-rules.pro','node_modules/@capacitor/android/capacitor/src/main'
 )) { Copy-ProbeInput $name }
 
+if ($PageProbe) {
+    & node (Join-Path $PSScriptRoot '../native-transport/page.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated site could not be staged' }
+    $config = Join-Path $cache 'capacitor.config.json'
+    $settings = Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json
+    $settings.webDir = 'site'
+    [IO.File]::WriteAllText($config, ($settings | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+}
+
 $tests = Join-Path $cache 'android/app/src/androidTest/java/com/mona/artifact/local'
 New-Item -ItemType Directory -Path $tests -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'NativeProbeTest.java') -Destination $tests -Force
@@ -50,6 +59,11 @@ try {
             Write-Output "$($lib.FullName) $($lib.Length)"
         }
         if ($archive.Entries.FullName -match '\.wasm$') { throw 'Unexpected WASM in probe' }
-        $archive.Entries.FullName | Where-Object { $_ -like 'assets/public/*' }
+        if ($PageProbe) {
+            if (!$archive.GetEntry('assets/public/page-check.js')) { throw 'Missing site probe' }
+            Write-Output "Isolated site: $($archive.Entries.Count) APK entries"
+        } else {
+            $archive.Entries.FullName | Where-Object { $_ -like 'assets/public/*' }
+        }
     } finally { $archive.Dispose() }
 } finally { Pop-Location }

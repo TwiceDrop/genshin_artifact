@@ -1,4 +1,4 @@
-param([int]$Adapter, [switch]$WebView, [switch]$ReuseNativeSnapshot)
+param([int]$Adapter, [switch]$WebView, [switch]$ReuseNativeSnapshot, [switch]$PageProbe)
 
 # Compile the actual command and ACL files against an empty tar payload.
 # The WebView probe uses a hidden test host and a private profile. Neither
@@ -6,6 +6,7 @@ param([int]$Adapter, [switch]$WebView, [switch]$ReuseNativeSnapshot)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $cache = Join-Path $repo '.cache/test/native-tauri'
+if ($PageProbe) { $WebView = $true }
 if ($WebView) {
     if (!$PSBoundParameters.ContainsKey('Adapter')) { throw 'Specify a hardware adapter with -Adapter' }
     & (Join-Path $PSScriptRoot '../native-transport/prepare.ps1') -ReuseNativeSnapshot:$ReuseNativeSnapshot
@@ -38,7 +39,13 @@ if ($WebView) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'webview.rs') -Destination (Join-Path $copy 'src/main.rs') -Force
     & cargo +stable build --release --offline --locked --manifest-path (Join-Path $copy 'Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw 'WebView2 probe failed to build' }
-    & node (Join-Path $PSScriptRoot 'webview.mjs') $Adapter
+    if ($PageProbe) {
+        & node (Join-Path $PSScriptRoot '../native-transport/page.mjs')
+        if ($LASTEXITCODE -ne 0) { throw 'Isolated site could not be staged' }
+        & node (Join-Path $PSScriptRoot 'webview.mjs') $Adapter --page
+    } else {
+        & node (Join-Path $PSScriptRoot 'webview.mjs') $Adapter
+    }
     if ($LASTEXITCODE -ne 0) { throw 'WebView2 probe failed' }
     return
 }

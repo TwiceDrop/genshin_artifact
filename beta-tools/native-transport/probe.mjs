@@ -84,6 +84,12 @@ async function run() {
         }
         if (name === 'curve' || name === 'theoretical_set') check(progress.at(-1)?.complete, 'missing final progress ' + name)
         if (name === 'curve') compare(progress.at(-1)?.detail.point, expected.points.at(-1), 'curve.final')
+        if (name === 'validate_dsl') compare(result, true, 'validate_dsl')
+        if (name === 'build_previews') {
+            check(result.length === 3 && result.every(r => r.results?.length && r.attributes?.length), 'incomplete build preview')
+            compare(result[0], result[2], 'unequipped build after swap')
+            check(result[1].recharge > result[0].recharge, 'gear change did not reach build preview')
+        }
         if (name === 'support') compare(result.sources[0].effectNames, ['QiqiTalent2StellarConduct','QiqiC6StellarConduct'], name)
         if (name === 'dynamic_score') {
             row.native_us = Math.round(result.timing.totalMs * 1000)
