@@ -22,3 +22,32 @@ test('empty worker load error is visible and a subsequent edit can retry',t=>{
  session.update({axis:{}});workers[0].onerror({});assert.deepEqual(errors,['技能预览加载失败，请刷新页面后重试。']);assert.equal(workers[0].closed,true);
  session.update({axis:{}});assert.equal(workers.length,2);session.dispose();
 });
+test('leaving a running legacy preview for a native axis does not block the next legacy worker',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const workers=[],results=[];
+ const session=createTeamPreviewSession({
+  createWorker(){
+   const worker={sent:[],postMessage(input){this.sent.push(input)},terminate(){this.closed=true}};
+   workers.push(worker);return worker;
+  },
+  onResult:value=>results.push(value),onError:assert.fail,
+ });
+ session.update({axis:{id:'before'}});
+ workers[0].onmessage({data:{type:'ready'}});
+ t.mock.timers.tick(50);
+ assert.equal(workers[0].sent.length,1);
+ session.update({axis:{id:'discard'}});
+ t.mock.timers.tick(50);
+ session.dispose();
+ assert.equal(workers[0].closed,true);
+ session.update({axis:{id:'after'}});
+ t.mock.timers.tick(50);
+ workers[1].onmessage({data:{type:'ready'}});
+ assert.deepEqual(workers[1].sent.map(input=>input.axis.id),['after']);
+ for(const worker of workers){
+  const {requestId,axis}=worker.sent[0];
+  worker.onmessage({data:{type:'result',requestId,result:axis.id}});
+ }
+ assert.deepEqual(results,['after']);
+ session.dispose();
+});

@@ -20,7 +20,7 @@
   <template #footer>
    <div class="team-dialog-actions">
     <UiButton @click="emit('close')">取消</UiButton>
-    <UiButton variant="primary" :disabled="busy || !!error" @click="emit('apply',selections)">完成</UiButton>
+    <UiButton variant="primary" :disabled="busy || (!!error && !removedOnly)" @click="emit('apply',selections)">完成</UiButton>
    </div>
   </template>
  </TeamDialog>
@@ -45,6 +45,18 @@ const seconds = ticks => Number((ticks/3000).toFixed(3))
 const compiled = shallowRef(null), error = ref(''), busy = ref(true)
 const selections = ref(JSON.parse(JSON.stringify(props.axis.selections)))
 const rows = computed(() => reactionParts(compiled.value, props.action, selections.value))
+// Moving one infusion can invalidate choices on several actions at once.
+// Allow a strict removal to reach the draft while the full preview still fails.
+function selectedKeys(list) {
+ return new Set(list.filter(row => row.action === props.action).flatMap(row =>
+  row.reactions.map(reaction => choiceKey([row.part, reaction]))
+ ))
+}
+const removedOnly = computed(() => {
+ const saved = selectedKeys(props.axis.selections)
+ const next = selectedKeys(selections.value)
+ return next.size < saved.size && [...next].every(key => saved.has(key))
+})
 function change(part, option, checked) {
  selections.value = updateReaction(selections.value, props.action, part, option, checked)
 }

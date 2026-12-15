@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import vm from 'node:vm'
 import ts from 'typescript'
-import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, nextTick, proxyRefs, ref, shallowRef, watch } from 'vue'
+import { compileScript, parse } from '@vue/compiler-sfc'
+import { nativeBatch } from '../beta-tools/native-stream.mjs'
 import { teamEditorEnvironment } from './helpers/team-editor-environment.mjs'
 import * as libraryApi from '../beta-data/team-dps-library.mjs'
 import * as actionApi from '../beta-data/team-engine/action-config.mjs'
@@ -21,7 +23,7 @@ import {
 import { previewRequest, useNativePreview } from '../src/pages/TeamOptimizationPage/native-preview.mjs'
 import desktop from '../src/native/desktop.cjs'
 import { nativeAnalysis, nativeDetailRows } from '../src/native/analysis.mjs'
-import { runNativeTeam, teamRequest, teamResponse } from '../src/wasm/native-team.mjs'
+import { nativeRotation, runNativeTeam, teamRequest, teamResponse } from '../src/wasm/native-team.mjs'
 import { teamDps } from '../src/wasm/team_dps.js'
 
 function fixture() {
@@ -297,6 +299,73 @@ test('the analysis dialog receives the original Rust breakdown for each branch',
 })
 
 const binary=process.env.KUUTAR_NATIVE_BIN
+test('two obsolete Furina infusions can be cleared one at a time while the full axis stays invalid', {skip:!binary},async t=>{
+    const file=readFileSync(new URL('../src/pages/TeamOptimizationPage/NativeReactionDialog.vue',import.meta.url),'utf8')
+    const {descriptor}=parse(file)
+    const code=compileScript(descriptor,{id:'native-reaction-dialog'}).content
+        .replace(/^import .*$/mg,'').replace('export default','globalThis.dialog =')
+    const disabled=descriptor.template.content.match(/<UiButton variant="primary" :disabled="([^"]+)"/)[1]
+    const {team}=JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/team-freeze-song-input.json',import.meta.url)))
+    const {characters,freezable}=team.rotation
+    characters[1].constellation=6
+    team.profiles[1].character=characters[1]
+    const axis={...team.rotation.axis,timeline:['skill','normal.1','normal.2'].map((action,i)=>({
+        id:'cast'+i,kind:'action',actor:'hydro',action,timeMs:1000*i,
+    })),selections:[1,2].map(i=>({action:'cast'+i,part:'normal.'+i,reactions:['Vaporize']}))}
+    const request=body=>nativeBatch(binary,[body])[0]
+    const evaluate=()=>request({operation:'team_result',team:{...team,rotation:nativeRotation(axis,characters,freezable)}})
+    const before=evaluate()
+    assert.ok(before.summary.damage>0)
+    const normalElements=()=>request({operation:'rotation',rotation:nativeRotation({...axis,selections:[]},characters,freezable)})
+        .segments.filter(segment=>segment.part.startsWith('normal.')).map(segment=>segment.element)
+    assert.deepEqual(normalElements(),['Hydro','Hydro'])
+    axis.timeline[0].timeMs=3000
+    assert.deepEqual(normalElements(),['Physical','Physical'])
+    const calls=[]
+    const env={
+        ...teamEditorEnvironment, computed,watch,ref,shallowRef,nativeRotation,AbortController,
+        UiButton:{},UiCheckbox:{},TeamDialog:{},SimpleLoading:{},characterData:{},locale:{},
+        console:{error:e=>assert.match(e.message,/Vaporize/)},
+        async nativeRequest(body){
+            calls.push(body.rotation)
+            const result=request(body)
+            if(result.error)throw new Error(result.error.reason)
+            return result
+        },
+    }
+    vm.runInNewContext(code,env)
+    const next=()=>new Promise(resolve=>setImmediate(resolve))
+    for(const i of [1,2]){
+        assert.match(evaluate().error.reason,/Vaporize/)
+        const scope=effectScope()
+        t.after(()=>scope.stop())
+        const action='cast'+i
+        const ui=scope.run(()=>proxyRefs(env.dialog.setup({axis,characters,freezable,action},{expose(){},emit(){}})))
+        const locked=()=>vm.runInNewContext(disabled,ui)
+        await next()
+        assert.equal(locked(),true)
+        assert.deepEqual(Array.from(ui.rows[0].chosen),['Vaporize'])
+        ui.change('normal.'+i,'Vaporize',false)
+        await next()
+        assert.equal(axis.selections.length,3-i,'the dialog edits an isolated draft')
+        assert.equal(calls.at(-1).selections.length,2-i,'all sibling choices reach the kernel')
+        assert.equal(!!ui.error,i===1)
+        assert.equal(locked(),false,'the removal can be applied even if another action remains invalid')
+        if(i===1){
+            ui.change('arkhe','ElectroCharged',true)
+            await next()
+            assert.equal(locked(),true,'an invalid axis cannot add a different selection')
+            ui.change('arkhe','ElectroCharged',false)
+            await next()
+            assert.equal(locked(),false)
+        }
+        axis.selections=JSON.parse(JSON.stringify(ui.selections))
+        scope.stop()
+    }
+    assert.deepEqual(axis.selections,[])
+    assert.ok(evaluate().summary.damage>0)
+})
+
 function run(request) {
     const child=spawnSync(binary,[],{input:JSON.stringify(request),encoding:'utf8',maxBuffer:16*1024*1024})
     if (child.error) throw child.error

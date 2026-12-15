@@ -6,13 +6,16 @@ export function createTeamPreviewSession({createWorker,onResult,onError}){
   if(!ready||inFlight||!pending)return;
   const input=pending;pending=null;inFlight=true;worker.postMessage(input);
  }
+ function dispose(){
+  clearTimeout(timer);timer=null;pending=null;ready=false;inFlight=false;
+  const current=worker;worker=null;current?.terminate();
+ }
  function start(){
   if(worker)return;
   const current=createWorker();worker=current;ready=false;
   function loadFailure(message,detail){
    if(worker!==current)return;
-   clearTimeout(timer);pending=null;ready=false;inFlight=false;
-   current.terminate();worker=null;onError(message,detail);
+   dispose();onError(message,detail);
   }
   current.onerror=event=>loadFailure(event.message||'技能预览加载失败，请刷新页面后重试。',event.error?.stack||event);
   current.onmessage=({data})=>{
@@ -33,6 +36,6 @@ export function createTeamPreviewSession({createWorker,onResult,onError}){
    const snapshot=JSON.parse(JSON.stringify(input));
    timer=setTimeout(()=>{pending={...snapshot,requestId};send();},50);
   },
-  dispose(){clearTimeout(timer);worker?.terminate();worker=null;pending=null;},
+  dispose,
  };
 }
