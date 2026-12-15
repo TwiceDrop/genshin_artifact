@@ -1,0 +1,1179 @@
+{
+  "amber": {
+    "panels": [
+      {
+        "hp": 14241,
+        "atk": 1080.4879999999998,
+        "def": 601,
+        "elemental_mastery": 0,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      },
+      {
+        "hp": 14241,
+        "atk": 890.36,
+        "def": 601,
+        "elemental_mastery": 187,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      }
+    ],
+    "hits": [
+      {
+        "critical": 520.7411916,
+        "non_critical": 347.1607944,
+        "expectation": 409.82331778919996,
+        "is_heal": false,
+        "is_shield": false
+      },
+      {
+        "critical": 429.10900200000003,
+        "non_critical": 286.072668,
+        "expectation": 337.708784574,
+        "is_heal": false,
+        "is_shield": false
+      }
+    ],
+    "objective": {
+      "source": "dmg h = Amber.Normal1\nresult = h.normal.e",
+      "scores": [
+        409.82331778919996,
+        337.708784574
+      ],
+      "stat": "atk_percentage",
+      "firstGain": [
+        0.021901215006552475,
+        0.026578013387842974
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 3,
+            "value": 409.82331778919996
+          },
+          {
+            "sand": 6,
+            "value": 337.708784574
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 3,
+            "value": 409.82331778919996
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          409.82331778919996,
+          337.708784574
+        ],
+        "AStar": [
+          409.82331778919996,
+          337.708784574
+        ]
+      }
+    }
+  },
+  "enemy": {
+    "panels": [
+      {
+        "hp": 14241,
+        "atk": 1080.4879999999998,
+        "def": 601,
+        "elemental_mastery": 0,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      },
+      {
+        "hp": 14241,
+        "atk": 890.36,
+        "def": 601,
+        "elemental_mastery": 187,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      }
+    ],
+    "hits": [
+      {
+        "critical": 451.0123140923077,
+        "non_critical": 300.67487606153844,
+        "expectation": 354.9466911906461,
+        "is_heal": false,
+        "is_shield": false
+      },
+      {
+        "critical": 371.6499618461539,
+        "non_critical": 247.76664123076924,
+        "expectation": 292.48851997292303,
+        "is_heal": false,
+        "is_shield": false
+      }
+    ],
+    "objective": {
+      "source": "dmg h = Amber.Normal1\nresult = h.normal.e",
+      "scores": [
+        354.9466911906461,
+        292.48851997292303
+      ],
+      "stat": "atk_percentage",
+      "firstGain": [
+        0.021901215006552482,
+        0.026578013387842984
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 3,
+            "value": 354.9466911906461
+          },
+          {
+            "sand": 6,
+            "value": 292.48851997292303
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 3,
+            "value": 354.9466911906461
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          354.9466911906461,
+          292.48851997292303
+        ],
+        "AStar": [
+          354.9466911906461,
+          292.48851997292303
+        ]
+      }
+    }
+  },
+  "multiplier": {
+    "panels": [
+      {
+        "hp": 14241,
+        "atk": 1080.4879999999998,
+        "def": 601,
+        "elemental_mastery": 0,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      },
+      {
+        "hp": 14241,
+        "atk": 890.36,
+        "def": 601,
+        "elemental_mastery": 187,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      }
+    ],
+    "hits": [
+      {
+        "critical": 1342.33414488,
+        "non_critical": 894.88942992,
+        "expectation": 1056.41697202056,
+        "is_heal": false,
+        "is_shield": false
+      },
+      {
+        "critical": 1177.3962036000003,
+        "non_critical": 784.9308024000002,
+        "expectation": 926.6108122332001,
+        "is_heal": false,
+        "is_shield": false
+      }
+    ],
+    "objective": {
+      "source": "dmg h = Amber.Normal1\nresult = h.normal.e",
+      "scores": [
+        1056.41697202056,
+        926.6108122331999
+      ],
+      "stat": "atk_percentage",
+      "firstGain": [
+        0.015293328206170995,
+        0.017435725185142782
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 3,
+            "value": 1056.41697202056
+          },
+          {
+            "sand": 6,
+            "value": 926.6108122331999
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 3,
+            "value": 1056.41697202056
+          },
+          {
+            "sand": 6,
+            "value": 926.6108122331999
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          1056.41697202056,
+          926.6108122331999
+        ],
+        "AStar": [
+          1056.41697202056,
+          926.6108122331999
+        ]
+      }
+    }
+  },
+  "citlali": {
+    "panels": [
+      {
+        "hp": 16414,
+        "atk": 824.552,
+        "def": 763,
+        "elemental_mastery": 115,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      },
+      {
+        "hp": 16414,
+        "atk": 679.16,
+        "def": 763,
+        "elemental_mastery": 302,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      }
+    ],
+    "hits": [
+      {
+        "critical": 0,
+        "non_critical": 0,
+        "expectation": 4243.24,
+        "is_heal": false,
+        "is_shield": true
+      },
+      {
+        "critical": 0,
+        "non_critical": 0,
+        "expectation": 6182.0560000000005,
+        "is_heal": false,
+        "is_shield": true
+      }
+    ],
+    "objective": {
+      "source": "state bare = { buffs: [] }\ndmg h = Citlali.EShield @bare\nprop a = Citlali.atk\nresult = h.normal.e + 0.1 * a",
+      "scores": [
+        4325.6952,
+        6249.972000000001
+      ],
+      "stat": "elemental_mastery",
+      "firstGain": [
+        0.0551273238114419,
+        0.03815441093176096
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 6,
+            "value": 6249.972000000001
+          },
+          {
+            "sand": 3,
+            "value": 4325.6952
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 6,
+            "value": 6249.972000000001
+          },
+          {
+            "sand": 3,
+            "value": 4325.6952
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          4325.6952,
+          6249.972000000001
+        ],
+        "AStar": [
+          4325.6952,
+          6249.972000000001
+        ]
+      }
+    },
+    "traditional": {
+      "source": "dmg h = Citlali.EShield\nprop a = Citlali.atk\nresult = h.normal.e + 0.1 * a",
+      "scores": [
+        3133.3752,
+        3118.8360000000002
+      ],
+      "stat": "elemental_mastery",
+      "firstGain": [
+        null,
+        null
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 3,
+            "value": 3133.3752
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 3,
+            "value": 3133.3752
+          },
+          {
+            "sand": 6,
+            "value": 3118.8360000000002
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          3133.3752,
+          3118.8360000000002
+        ],
+        "AStar": [
+          3133.3752,
+          3118.8360000000002
+        ]
+      }
+    }
+  },
+  "shield": {
+    "panels": [
+      {
+        "hp": 16414,
+        "atk": 824.552,
+        "def": 763,
+        "elemental_mastery": 115,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      },
+      {
+        "hp": 16414,
+        "atk": 679.16,
+        "def": 763,
+        "elemental_mastery": 302,
+        "recharge": 1,
+        "critical": 0.361,
+        "critical_damage": 0.5
+      }
+    ],
+    "hits": [
+      {
+        "critical": 0,
+        "non_critical": 0,
+        "expectation": 4243.24,
+        "is_heal": false,
+        "is_shield": true
+      },
+      {
+        "critical": 0,
+        "non_critical": 0,
+        "expectation": 6182.0560000000005,
+        "is_heal": false,
+        "is_shield": true
+      }
+    ],
+    "objective": {
+      "source": "state bare = { buffs: [] }\ndmg h = Citlali.EShield @bare\nresult = h.normal.e",
+      "scores": [
+        4243.24,
+        6182.0560000000005
+      ],
+      "stat": "elemental_mastery",
+      "firstGain": [
+        0.056198565247311004,
+        0.0385735748754136
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 6,
+            "value": 6182.0560000000005
+          },
+          {
+            "sand": 3,
+            "value": 4243.24
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 6,
+            "value": 6182.0560000000005
+          },
+          {
+            "sand": 3,
+            "value": 4243.24
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          4243.24,
+          6182.0560000000005
+        ],
+        "AStar": [
+          4243.24,
+          6182.0560000000005
+        ]
+      }
+    },
+    "traditional": {
+      "source": "dmg h = Citlali.EShield\nresult = h.normal.e",
+      "scores": [
+        3050.92,
+        3050.92
+      ],
+      "stat": "elemental_mastery",
+      "firstGain": [
+        null,
+        null
+      ],
+      "ranks": {
+        "Naive": [
+          {
+            "sand": 3,
+            "value": 3050.92
+          }
+        ],
+        "AStar": [
+          {
+            "sand": 3,
+            "value": 3050.92
+          }
+        ]
+      },
+      "soloScores": {
+        "Naive": [
+          3050.92,
+          3050.92
+        ],
+        "AStar": [
+          3050.92,
+          3050.92
+        ]
+      }
+    }
+  },
+  "branches": [
+    {
+      "character": {
+        "name": "Ifa",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Ifa": {
+            "p3_active": false,
+            "c4_active": false,
+            "rescue_essentials": 0
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 8,
+        "config": "NoConfig"
+      },
+      "token": "EHeal",
+      "reaction": "normal",
+      "source": "dmg hit1 = Ifa.EHeal\nresult = hit1.normal.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Ifa.EHeal @bare\nresult = hit1.normal.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 96,
+          "hit": 140.7684,
+          "traditional": 105.93,
+          "segmented": 140.7684
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 283,
+          "hit": 208.6307,
+          "traditional": 105.93,
+          "segmented": 208.6307
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "YumemizukiMizuki",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "YumemizukiMizuki": {
+            "talent2_rate": 0,
+            "enhanced_state": true,
+            "c1_reaction_active": true
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 12,
+        "config": "NoConfig"
+      },
+      "token": "QHeal",
+      "reaction": "normal",
+      "source": "dmg hit1 = YumemizukiMizuki.QHeal\nresult = hit1.normal.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = YumemizukiMizuki.QHeal @bare\nresult = hit1.normal.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 126.5,
+          "hit": 989.39765,
+          "traditional": 692.11,
+          "segmented": 989.39765
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 332.2,
+          "hit": 1472.81322,
+          "traditional": 692.11,
+          "segmented": 1472.81322
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "YumemizukiMizuki",
+        "level": 90,
+        "ascend": false,
+        "constellation": 6,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "YumemizukiMizuki": {
+            "talent2_rate": 0,
+            "enhanced_state": true,
+            "c1_reaction_active": true
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 13,
+        "config": "NoConfig"
+      },
+      "token": "C4ExtraHeal",
+      "reaction": "normal",
+      "source": "dmg hit1 = YumemizukiMizuki.C4ExtraHeal\nresult = hit1.normal.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = YumemizukiMizuki.C4ExtraHeal @bare\nresult = hit1.normal.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 126.5,
+          "hit": 336.49,
+          "traditional": 0,
+          "segmented": 336.49
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 332.2,
+          "hit": 883.652,
+          "traditional": 0,
+          "segmented": 883.652
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Aino",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Aino": {
+            "c6_enable": false,
+            "full_moon": false
+          }
+        }
+      },
+      "weapon": {
+        "name": "WasterGreatsword",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 8,
+        "config": "NoConfig"
+      },
+      "token": "E1",
+      "reaction": "vaporize",
+      "source": "dmg hit1 = Aino.E1\nresult = hit1.vaporize.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Aino.E1 @bare\nresult = hit1.vaporize.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 0,
+          "hit": 1400.4716735491197,
+          "traditional": 1400.47167354912,
+          "segmented": 1400.47167354912
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 187,
+          "hit": 1150.8406042464,
+          "traditional": 1527.5247619760028,
+          "segmented": 1150.8406042464
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Aino",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Aino": {
+            "c6_enable": false,
+            "full_moon": false
+          }
+        }
+      },
+      "weapon": {
+        "name": "WasterGreatsword",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 9,
+        "config": "NoConfig"
+      },
+      "token": "E2",
+      "reaction": "vaporize",
+      "source": "dmg hit1 = Aino.E2\nresult = hit1.vaporize.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Aino.E2 @bare\nresult = hit1.vaporize.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 0,
+          "hit": 4030.6257921657602,
+          "traditional": 4030.6257921657602,
+          "segmented": 4030.62579216576
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 187,
+          "hit": 3312.1753975871998,
+          "traditional": 4396.290778369959,
+          "segmented": 3312.1753975871993
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Aino",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Aino": {
+            "c6_enable": false,
+            "full_moon": false
+          }
+        }
+      },
+      "weapon": {
+        "name": "WasterGreatsword",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 10,
+        "config": "NoConfig"
+      },
+      "token": "Q1",
+      "reaction": "vaporize",
+      "source": "dmg hit1 = Aino.Q1\nresult = hit1.vaporize.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Aino.Q1 @bare\nresult = hit1.vaporize.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 0,
+          "hit": 429.3451438217999,
+          "traditional": 429.3451438218,
+          "segmented": 429.3451438218
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 187,
+          "hit": 352.815293646,
+          "traditional": 468.296039833429,
+          "segmented": 352.81529364599993
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Lauma",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Lauma": {
+            "talent1_active": true,
+            "talent2_mode": 2,
+            "skill_res_minus_active": true,
+            "pale_hymn_active": true,
+            "grass_count": 1
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 9,
+        "config": {
+          "Lauma": {
+            "grass_count": 1
+          }
+        }
+      },
+      "token": "SkillHold2",
+      "reaction": "direct_moonbloom",
+      "source": "dmg hit1 = Lauma.SkillHold2({ grass_count: 1 })\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Lauma.SkillHold2({ grass_count: 1 }) @bare\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 315,
+          "hit": 4140.365730900662,
+          "traditional": 2348.6342111144113,
+          "segmented": 4140.365730900662
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 502,
+          "hit": 7537.466494035788,
+          "traditional": 4682.072135519288,
+          "segmented": 7537.466494035788
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Lauma",
+        "level": 90,
+        "ascend": false,
+        "constellation": 6,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Lauma": {
+            "talent1_active": true,
+            "talent2_mode": 2,
+            "skill_res_minus_active": true,
+            "pale_hymn_active": true,
+            "grass_count": 1
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 9,
+        "config": {
+          "Lauma": {
+            "grass_count": 1
+          }
+        }
+      },
+      "token": "SkillHold2",
+      "reaction": "direct_moonbloom",
+      "source": "dmg hit1 = Lauma.SkillHold2({ grass_count: 1 })\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Lauma.SkillHold2({ grass_count: 1 }) @bare\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 315,
+          "hit": 6772.416466911222,
+          "traditional": 3189.087797124973,
+          "segmented": 6772.416466911222
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 502,
+          "hit": 11773.57778295037,
+          "traditional": 6063.003204433872,
+          "segmented": 11773.57778295037
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Lauma",
+        "level": 90,
+        "ascend": false,
+        "constellation": 6,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Lauma": {
+            "talent1_active": true,
+            "talent2_mode": 2,
+            "skill_res_minus_active": true,
+            "pale_hymn_active": true,
+            "grass_count": 1
+          }
+        }
+      },
+      "weapon": {
+        "name": "ApprenticesNotes",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 10,
+        "config": {
+          "Lauma": {
+            "grass_count": 1
+          }
+        }
+      },
+      "token": "C6Sanctuary",
+      "reaction": "direct_moonbloom",
+      "source": "dmg hit1 = Lauma.C6Sanctuary({ grass_count: 1 })\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Lauma.C6Sanctuary({ grass_count: 1 }) @bare\nresult = hit1.direct_moonbloom.e * 1 * 1",
+      "results": [
+        {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "em": 315,
+          "hit": 5739.692860093704,
+          "traditional": 2156.364190307456,
+          "segmented": 5739.692860093704
+        },
+        {
+          "ids": [
+            1,
+            2,
+            6,
+            4,
+            5
+          ],
+          "em": 502,
+          "hit": 9810.192973327416,
+          "traditional": 4099.618394810915,
+          "segmented": 9810.192973327416
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Sandrone",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Sandrone": {
+            "stellar_base_active": true,
+            "em_conversion_active": true,
+            "c1_team_stellar": true,
+            "c6_elevate_active": true
+          }
+        }
+      },
+      "weapon": {
+        "name": "WasterGreatsword",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 5,
+        "config": {
+          "Sandrone": {
+            "c2_ray_stacks": 0,
+            "prism_overcharge": false,
+            "burst_tactics_stacks": 0
+          }
+        }
+      },
+      "token": "ChargedRayStellar",
+      "reaction": "direct_stellarconduct",
+      "source": "dmg hit1 = Sandrone.ChargedRayStellar({ c2_ray_stacks: 0, prism_overcharge: false, burst_tactics_stacks: 0 })\nresult = hit1.direct_stellarconduct.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Sandrone.ChargedRayStellar({ c2_ray_stacks: 0, prism_overcharge: false, burst_tactics_stacks: 0 }) @bare\nresult = hit1.direct_stellarconduct.e * 1 * 1",
+      "results": [
+        {
+          "ids": [],
+          "em": 42.1624,
+          "hit": 1000.7091071552156,
+          "traditional": 1000.7091071552156,
+          "segmented": 1000.7091071552156
+        }
+      ]
+    },
+    {
+      "character": {
+        "name": "Sandrone",
+        "level": 90,
+        "ascend": false,
+        "constellation": 0,
+        "skill1": 9,
+        "skill2": 9,
+        "skill3": 9,
+        "params": {
+          "Sandrone": {
+            "stellar_base_active": true,
+            "em_conversion_active": true,
+            "c1_team_stellar": true,
+            "c6_elevate_active": true
+          }
+        }
+      },
+      "weapon": {
+        "name": "WasterGreatsword",
+        "level": 90,
+        "ascend": false,
+        "refine": 1,
+        "params": "NoConfig"
+      },
+      "artifact_config": null,
+      "enemy": null,
+      "buffs": [],
+      "skill": {
+        "index": 18,
+        "config": {
+          "Sandrone": {
+            "c2_ray_stacks": 0,
+            "prism_overcharge": false,
+            "burst_tactics_stacks": 0
+          }
+        }
+      },
+      "token": "ChargedRayStellar",
+      "reaction": "direct_stellarswirl",
+      "source": "dmg hit1 = Sandrone.ChargedRayStellar({ c2_ray_stacks: 0, prism_overcharge: false, burst_tactics_stacks: 0 })\nresult = hit1.direct_stellarswirl.e * 1 * 1",
+      "stateSource": "state bare = { buffs: [] }\ndmg hit1 = Sandrone.ChargedRayStellar({ c2_ray_stacks: 0, prism_overcharge: false, burst_tactics_stacks: 0 }) @bare\nresult = hit1.direct_stellarswirl.e * 1 * 1",
+      "results": [
+        {
+          "ids": [],
+          "em": 42.1624,
+          "hit": 1501.0636607328236,
+          "traditional": 1501.0636607328233,
+          "segmented": {
+            "error": "逐段 DSL 执行表达式（第 3 行，第 1 列）：Runtime Error: DamageNotFound, damage direct_stellarswirl not exist"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1679 @@
+{
+  "input": {
+    "character": {
+      "name": "Mavuika",
+      "level": 90,
+      "ascend": false,
+      "constellation": 0,
+      "skill1": 9,
+      "skill2": 9,
+      "skill3": 9,
+      "params": {
+        "Mavuika": {
+          "talent1_rate": 1,
+          "talent2_rate": 1,
+          "fighting_spirit": 200,
+          "c1_rate": 1,
+          "c2_rate": 1,
+          "c2_def_minus_rate": 0,
+          "c6_def_minus_rate": 1
+        }
+      }
+    },
+    "weapon": {
+      "name": "WasterGreatsword",
+      "level": 90,
+      "ascend": false,
+      "refine": 1,
+      "params": "NoConfig"
+    },
+    "constraint": {
+      "set_mode": "Any",
+      "hp_min": 0,
+      "atk_min": 0,
+      "def_min": 0,
+      "em_min": 0,
+      "recharge_min": 1,
+      "crit_min": 0,
+      "crit_dmg_min": 0
+    },
+    "enemy": null,
+    "buffs": [],
+    "artifact_config": null
+  },
+  "skill": {
+    "index": 19,
+    "config": "NoConfig"
+  },
+  "inventory": [
+    {
+      "id": 1,
+      "slot": "Flower",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HPFixed",
+        4780
+      ],
+      "sub_stats": [
+        [
+          "CriticalDamage",
+          0.062
+        ],
+        [
+          "CriticalRate",
+          0.031
+        ],
+        [
+          "ATKPercentage",
+          0.047
+        ],
+        [
+          "ElementalMastery",
+          19
+        ]
+      ]
+    },
+    {
+      "id": 2,
+      "slot": "Flower",
+      "set_name": "EmblemOfSeveredFate",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HPFixed",
+        4780
+      ],
+      "sub_stats": [
+        [
+          "CriticalRate",
+          0.062
+        ],
+        [
+          "ATKPercentage",
+          0.094
+        ],
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "Recharge",
+          0.104
+        ]
+      ]
+    },
+    {
+      "id": 3,
+      "slot": "Flower",
+      "set_name": "WanderersTroupe",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HPFixed",
+        4780
+      ],
+      "sub_stats": [
+        [
+          "ATKPercentage",
+          0.14100000000000001
+        ],
+        [
+          "ElementalMastery",
+          19
+        ],
+        [
+          "Recharge",
+          0.156
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ]
+      ]
+    },
+    {
+      "id": 4,
+      "slot": "Flower",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HPFixed",
+        4780
+      ],
+      "sub_stats": [
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "Recharge",
+          0.208
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.047
+        ]
+      ]
+    },
+    {
+      "id": 5,
+      "slot": "Feather",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKFixed",
+        311
+      ],
+      "sub_stats": [
+        [
+          "Recharge",
+          0.052
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.094
+        ],
+        [
+          "CriticalDamage",
+          0.062
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "slot": "Feather",
+      "set_name": "EmblemOfSeveredFate",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKFixed",
+        311
+      ],
+      "sub_stats": [
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.14100000000000001
+        ],
+        [
+          "CriticalDamage",
+          0.124
+        ],
+        [
+          "CriticalRate",
+          0.093
+        ]
+      ]
+    },
+    {
+      "id": 7,
+      "slot": "Feather",
+      "set_name": "WanderersTroupe",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKFixed",
+        311
+      ],
+      "sub_stats": [
+        [
+          "HPPercentage",
+          0.047
+        ],
+        [
+          "CriticalDamage",
+          0.186
+        ],
+        [
+          "CriticalRate",
+          0.031
+        ],
+        [
+          "ATKPercentage",
+          0.047
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "slot": "Feather",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKFixed",
+        311
+      ],
+      "sub_stats": [
+        [
+          "CriticalDamage",
+          0.248
+        ],
+        [
+          "CriticalRate",
+          0.062
+        ],
+        [
+          "ATKPercentage",
+          0.094
+        ],
+        [
+          "ElementalMastery",
+          38
+        ]
+      ]
+    },
+    {
+      "id": 9,
+      "slot": "Sand",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKPercentage",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "ElementalMastery",
+          19
+        ],
+        [
+          "Recharge",
+          0.052
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.14100000000000001
+        ]
+      ]
+    },
+    {
+      "id": 10,
+      "slot": "Sand",
+      "set_name": "EmblemOfSeveredFate",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "Recharge",
+        0.518
+      ],
+      "sub_stats": [
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.047
+        ],
+        [
+          "CriticalDamage",
+          0.124
+        ]
+      ]
+    },
+    {
+      "id": 11,
+      "slot": "Sand",
+      "set_name": "WanderersTroupe",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ElementalMastery",
+        187
+      ],
+      "sub_stats": [
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.094
+        ],
+        [
+          "CriticalDamage",
+          0.186
+        ],
+        [
+          "CriticalRate",
+          0.062
+        ]
+      ]
+    },
+    {
+      "id": 12,
+      "slot": "Sand",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKPercentage",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "HPPercentage",
+          0.14100000000000001
+        ],
+        [
+          "CriticalDamage",
+          0.248
+        ],
+        [
+          "CriticalRate",
+          0.093
+        ],
+        [
+          "ElementalMastery",
+          38
+        ]
+      ]
+    },
+    {
+      "id": 13,
+      "slot": "Goblet",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HydroBonus",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.047
+        ],
+        [
+          "CriticalDamage",
+          0.062
+        ],
+        [
+          "CriticalRate",
+          0.031
+        ]
+      ]
+    },
+    {
+      "id": 14,
+      "slot": "Goblet",
+      "set_name": "EmblemOfSeveredFate",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HPPercentage",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "CriticalRate",
+          0.062
+        ],
+        [
+          "ATKPercentage",
+          0.094
+        ],
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "Recharge",
+          0.104
+        ]
+      ]
+    },
+    {
+      "id": 15,
+      "slot": "Goblet",
+      "set_name": "WanderersTroupe",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "ATKPercentage",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "ElementalMastery",
+          19
+        ],
+        [
+          "Recharge",
+          0.156
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.14100000000000001
+        ]
+      ]
+    },
+    {
+      "id": 16,
+      "slot": "Goblet",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HydroBonus",
+        0.466
+      ],
+      "sub_stats": [
+        [
+          "CriticalRate",
+          0.031
+        ],
+        [
+          "ATKPercentage",
+          0.047
+        ],
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "Recharge",
+          0.208
+        ]
+      ]
+    },
+    {
+      "id": 17,
+      "slot": "Head",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "CriticalRate",
+        0.311
+      ],
+      "sub_stats": [
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.094
+        ],
+        [
+          "CriticalDamage",
+          0.062
+        ],
+        [
+          "ATKPercentage",
+          0.094
+        ]
+      ]
+    },
+    {
+      "id": 18,
+      "slot": "Head",
+      "set_name": "EmblemOfSeveredFate",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "CriticalDamage",
+        0.622
+      ],
+      "sub_stats": [
+        [
+          "HPPercentage",
+          0.14100000000000001
+        ],
+        [
+          "CriticalRate",
+          0.093
+        ],
+        [
+          "ATKPercentage",
+          0.14100000000000001
+        ],
+        [
+          "ElementalMastery",
+          38
+        ]
+      ]
+    },
+    {
+      "id": 19,
+      "slot": "Head",
+      "set_name": "WanderersTroupe",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "HealingBonus",
+        0.359
+      ],
+      "sub_stats": [
+        [
+          "Recharge",
+          0.156
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ],
+        [
+          "HPPercentage",
+          0.047
+        ],
+        [
+          "CriticalDamage",
+          0.186
+        ]
+      ]
+    },
+    {
+      "id": 20,
+      "slot": "Head",
+      "set_name": "GladiatorsFinale",
+      "star": 5,
+      "level": 20,
+      "main_stat": [
+        "CriticalRate",
+        0.311
+      ],
+      "sub_stats": [
+        [
+          "ATKPercentage",
+          0.094
+        ],
+        [
+          "ElementalMastery",
+          38
+        ],
+        [
+          "Recharge",
+          0.208
+        ],
+        [
+          "DEFPercentage",
+          0.058
+        ]
+      ]
+    }
+  ],
+  "targets": {
+    "ordinary": "dmg h = Mavuika.Q1\nresult = h.normal.e",
+    "bare": "state bare = { buffs: [] }\ndmg h = Mavuika.Q1 @bare\nresult = h.normal.e",
+    "repeated": "state bare = { buffs: [] }\ndmg h = Mavuika.Q1 @bare\ndmg g = Mavuika.Q1 @bare\ndmg j = Mavuika.Q1 @bare\nresult = (h.normal.e + g.normal.e + j.normal.e)/3",
+    "separate": "state one = { buffs: [] }\nstate two = { buffs: [] }\nstate three = { buffs: [] }\ndmg h = Mavuika.Q1 @one\ndmg g = Mavuika.Q1 @two\ndmg j = Mavuika.Q1 @three\nresult = (h.normal.e + g.normal.e + j.normal.e)/3"
+  },
+  "referenceMs": 131.92650000000003,
+  "enumerated": 1024,
+  "complete": true,
+  "columns": [
+    "expectation",
+    "Flower",
+    "Feather",
+    "Sand",
+    "Goblet",
+    "Head"
+  ],
+  "top": [
+    [
+      16947.261330096553,
+      2,
+      6,
+      12,
+      14,
+      18
+    ],
+    [
+      16429.603216477797,
+      2,
+      8,
+      12,
+      15,
+      17
+    ],
+    [
+      16108.480245211358,
+      2,
+      8,
+      12,
+      15,
+      20
+    ],
+    [
+      16097.868544834879,
+      1,
+      8,
+      12,
+      15,
+      17
+    ],
+    [
+      15853.388175021553,
+      3,
+      8,
+      12,
+      15,
+      17
+    ],
+    [
+      15798.342178375271,
+      1,
+      8,
+      12,
+      15,
+      20
+    ],
+    [
+      15688.51837666767,
+      2,
+      6,
+      12,
+      15,
+      17
+    ],
+    [
+      15641.121525099357,
+      2,
+      8,
+      12,
+      15,
+      18
+    ],
+    [
+      15562.585046197,
+      3,
+      8,
+      12,
+      15,
+      20
+    ],
+    [
+      15498.815811915661,
+      2,
+      7,
+      12,
+      15,
+      17
+    ],
+    [
+      15412.977948197007,
+      1,
+      6,
+      12,
+      15,
+      17
+    ],
+    [
+      15359.911529201967,
+      2,
+      6,
+      12,
+      15,
+      20
+    ],
+    [
+      15267.962872366203,
+      2,
+      8,
+      12,
+      14,
+      17
+    ],
+    [
+      15199.289445456056,
+      2,
+      7,
+      12,
+      15,
+      20
+    ],
+    [
+      15199.289445456056,
+      3,
+      6,
+      12,
+      15,
+      17
+    ],
+    [
+      15178.611199565717,
+      1,
+      7,
+      12,
+      15,
+      17
+    ],
+    [
+      15178.611199565717,
+      4,
+      8,
+      12,
+      15,
+      17
+    ],
+    [
+      15105.719833250974,
+      1,
+      6,
+      12,
+      15,
+      20
+    ],
+    [
+      15045.860353910464,
+      1,
+      8,
+      12,
+      15,
+      18
+    ],
+    [
+      14965.736206134066,
+      1,
+      8,
+      12,
+      14,
+      17
+    ],
+    [
+      14958.43777026063,
+      3,
+      7,
+      12,
+      15,
+      17
+    ],
+    [
+      14952.897570956082,
+      2,
+      8,
+      12,
+      14,
+      20
+    ],
+    [
+      14900.18569333862,
+      1,
+      7,
+      12,
+      15,
+      20
+    ],
+    [
+      14900.18569333862,
+      4,
+      8,
+      12,
+      15,
+      20
+    ],
+    [
+      14899.763078996446,
+      3,
+      6,
+      12,
+      15,
+      20
+    ],
+    [
+      14886.266834239652,
+      2,
+      8,
+      12,
+      14,
+      18
+    ],
+    [
+      14794.537082904777,
+      3,
+      8,
+      12,
+      14,
+      17
+    ],
+    [
+      14781.129025259515,
+      1,
+      6,
+      12,
+      15,
+      18
+    ],
+    [
+      14718.75676768027,
+      3,
+      8,
+      12,
+      15,
+      18
+    ],
+    [
+      14718.645967648701,
+      2,
+      8,
+      12,
+      13,
+      17
+    ],
+    [
+      14688.983373955754,
+      3,
+      7,
+      12,
+      15,
+      20
+    ],
+    [
+      14670.801371321626,
+      1,
+      8,
+      12,
+      14,
+      20
+    ],
+    [
+      14670.801371321626,
+      2,
+      8,
+      12,
+      16,
+      17
+    ],
+    [
+      14638.221774942798,
+      2,
+      6,
+      9,
+      14,
+      18
+    ],
+    [
+      14545.98146377032,
+      2,
+      6,
+      10,
+      15,
+      18
+    ],
+    [
+      14533.459859978615,
+      4,
+      6,
+      12,
+      15,
+      17
+    ],
+    [
+      14505.372113795294,
+      3,
+      8,
+      12,
+      14,
+      20
+    ],
+    [
+      14476.210401196036,
+      2,
+      6,
+      12,
+      14,
+      17
+    ],
+    [
+      14460.623566584261,
+      2,
+      6,
+      12,
+      15,
+      18
+    ],
+    [
+      14428.580623896889,
+      2,
+      8,
+      12,
+      13,
+      20
+    ],
+    [
+      14390.071199822998,
+      1,
+      8,
+      12,
+      13,
+      17
+    ],
+    [
+      14375.866536509182,
+      2,
+      7,
+      12,
+      14,
+      17
+    ],
+    [
+      14375.866536509182,
+      2,
+      8,
+      12,
+      16,
+      20
+    ],
+    [
+      14360.470042359104,
+      1,
+      8,
+      12,
+      16,
+      17
+    ],
+    [
+      14348.0484177248,
+      1,
+      8,
+      12,
+      14,
+      18
+    ],
+    [
+      14343.334680884425,
+      2,
+      5,
+      12,
+      15,
+      17
+    ],
+    [
+      14312.589889480241,
+      4,
+      7,
+      12,
+      15,
+      17
+    ],
+    [
+      14247.054732977933,
+      4,
+      6,
+      12,
+      15,
+      20
+    ],
+    [
+      14237.358551687577,
+      3,
+      8,
+      12,
+      13,
+      17
+    ],
+    [
+      14224.29232978575,
+      1,
+      6,
+      12,
+      14,
+      17
+    ],
+    [
+      14203.140611506687,
+      3,
+      8,
+      12,
+      16,
+      17
+    ],
+    [
+      14156.614595518748,
+      2,
+      6,
+      12,
+      14,
+      20
+    ],
+    [
+      14155.563210144555,
+      2,
+      8,
+      12,
+      16,
+      18
+    ],
+    [
+      14150.074581345989,
+      2,
+      8,
+      9,
+      15,
+      17
+    ],
+    [
+      14119.392705807384,
+      1,
+      8,
+      12,
+      13,
+      20
+    ],
+    [
+      14115.004103557323,
+      2,
+      8,
+      12,
+      13,
+      18
+    ],
+    [
+      14106.609484929882,
+      3,
+      8,
+      12,
+      14,
+      18
+    ],
+    [
+      14101.037877688987,
+      1,
+      7,
+      12,
+      15,
+      18
+    ],
+    [
+      14101.037877688987,
+      4,
+      8,
+      12,
+      15,
+      18
+    ],
+    [
+      14085.169929570025,
+      4,
+      8,
+      12,
+      14,
+      17
+    ],
+    [
+      14085.169929570022,
+      1,
+      7,
+      12,
+      14,
+      17
+    ],
+    [
+      14085.169929570022,
+      1,
+      8,
+      12,
+      16,
+      20
+    ],
+    [
+      14080.931701696742,
+      2,
+      7,
+      12,
+      14,
+      20
+    ],
+    [
+      14080.931701696742,
+      3,
+      6,
+      12,
+      14,
+      17
+    ],
+    [
+      14064.909174657329,
+      2,
+      5,
+      12,
+      15,
+      20
+    ],
+    [
+      14054.76949891134,
+      1,
+      5,
+      12,
+      15,
+      17
+    ],
+    [
+      14054.769498911339,
+      4,
+      7,
+      12,
+      15,
+      20
+    ],
+    [
+      13981.423916062313,
+      2,
+      6,
+      12,
+      13,
+      17
+    ],
+    [
+      13972.449923374925,
+      3,
+      8,
+      12,
+      13,
+      20
+    ],
+    [
+      13971.503770712248,
+      1,
+      6,
+      12,
+      14,
+      18
+    ],
+    [
+      13933.858236707725,
+      3,
+      7,
+      12,
+      14,
+      17
+    ],
+    [
+      13933.858236707725,
+      3,
+      8,
+      12,
+      16,
+      20
+    ],
+    [
+      13924.579118418987,
+      1,
+      6,
+      12,
+      14,
+      20
+    ],
+    [
+      13924.579118418987,
+      2,
+      6,
+      12,
+      16,
+      17
+    ],
+    [
+      13880.62018504111,
+      2,
+      8,
+      9,
+      15,
+      20
+    ],
+    [
+      13871.56011727927,
+      4,
+      6,
+      12,
+      15,
+      18
+    ],
+    [
+      13871.13565682138,
+      2,
+      7,
+      12,
+      15,
+      18
+    ],
+    [
+      13868.121992323866,
+      1,
+      8,
+      9,
+      15,
+      17
+    ],
+    [
+      13868.121992323866,
+      3,
+      5,
+      12,
+      15,
+      17
+    ],
+    [
+      13848.714211791772,
+      2,
+      7,
+      12,
+      13,
+      17
+    ],
+    [
+      13809.869816780942,
+      1,
+      7,
+      12,
+      14,
+      20
+    ],
+    [
+      13809.869816780942,
+      2,
+      7,
+      12,
+      16,
+      17
+    ],
+    [
+      13809.869816780942,
+      4,
+      8,
+      12,
+      14,
+      20
+    ],
+    [
+      13796.949108342436,
+      1,
+      5,
+      12,
+      15,
+      20
+    ],
+    [
+      13785.9968668843,
+      3,
+      6,
+      12,
+      14,
+      20
+    ],
+    [
+      13770.506110509841,
+      2,
+      6,
+      12,
+      16,
+      18
+    ],
+    [
+      13736.95623106136,
+      2,
+      6,
+      12,
+      13,
+      18
+    ],
+    [
+      13701.918381622667,
+      1,
+      6,
+      12,
+      13,
+      17
+    ],
+    [
+      13698.425937284896,
+      3,
+      6,
+      12,
+      15,
+      18
+    ],
+    [
+      13690.478892828987,
+      2,
+      8,
+      10,
+      14,
+      18
+    ],
+    [
+      13686.828068043329,
+      2,
+      6,
+      12,
+      13,
+      20
+    ],
+    [
+      13680.818288163728,
+      3,
+      8,
+      9,
+      15,
+      17
+    ],
+    [
+      13664.575861908766,
+      3,
+      7,
+      12,
+      14,
+      20
+    ],
+    [
+      13663.812767416843,
+      1,
+      6,
+      12,
+      16,
+      17
+    ],
+    [
+      13624.865907052217,
+      2,
+      6,
+      12,
+      16,
+      20
+    ],
+    [
+      13619.520583964339,
+      3,
+      5,
+      12,
+      15,
+      20
+    ],
+    [
+      13619.520583964337,
+      1,
+      8,
+      9,
+      15,
+      20
+    ],
+    [
+      13615.213053431808,
+      1,
+      8,
+      12,
+      16,
+      18
+    ],
+    [
+      13611.501183694672,
+      2,
+      5,
+      12,
+      15,
+      18
+    ],
+    [
+      13578.035717776158,
+      2,
+      7,
+      12,
+      13,
+      20
+    ]
+  ],
+  "measurements": [
+    {
+      "target": "ordinary",
+      "algorithm": "Naive",
+      "evaluated": 1158,
+      "returned": 100,
+      "firstMs": 13.512200000000007,
+      "batchMs": [
+        12.101300000000037,
+        5.120900000000006,
+        9.721699999999942
+      ],
+      "prepared": null,
+      "top100Matches": false,
+      "best": [
+        16947.261330096553,
+        2,
+        6,
+        12,
+        14,
+        18
+      ],
+      "firstDifference": {
+        "rank": 23,
+        "actual": [
+          14900.18569333862,
+          4,
+          8,
+          12,
+          15,
+          20
+        ],
+        "reference": [
+          14900.18569333862,
+          1,
+          7,
+          12,
+          15,
+          20
+        ]
+      }
+    },
+    {
+      "target": "ordinary",
+      "algorithm": "AStar",
+      "evaluated": 1577,
+      "returned": 100,
+      "firstMs": 13.844299999999976,
+      "batchMs": [
+        12.247299999999996,
+        12.60080000000005,
+        13.768499999999904
+      ],
+      "prepared": null,
+      "top100Matches": false,
+      "best": [
+        16947.261330096553,
+        2,
+        6,
+        12,
+        14,
+        18
+      ],
+      "firstDifference": {
+        "rank": 58,
+        "actual": [
+          14101.037877688985,
+          4,
+          8,
+          12,
+          15,
+          18
+        ],
+        "reference": [
+          14101.037877688987,
+          1,
+          7,
+          12,
+          15,
+          18
+        ]
+      }
+    },
+    {
+      "target": "bare",
+      "algorithm": "AStar",
+      "evaluated": 1024,
+      "returned": 100,
+      "firstMs": 238.71699999999998,
+      "batchMs": [
+        216.92269999999996,
+        217.9375,
+        208.36930000000007
+      ],
+      "prepared": {
+        "prepareMs": 0.11200000000008004,
+        "batchMs": 120.81780000000003,
+        "evaluated": 1024,
+        "firstDifference": null
+      },
+      "top100Matches": false,
+      "best": [
+        16947.261330096553,
+        2,
+        6,
+        12,
+        14,
+        18
+      ],
+      "firstDifference": {
+        "rank": 16,
+        "actual": [
+          15178.611199565721,
+          4,
+          8,
+          12,
+          15,
+          17
+        ],
+        "reference": [
+          15178.611199565717,
+          1,
+          7,
+          12,
+          15,
+          17
+        ]
+      }
+    },
+    {
+      "target": "repeated",
+      "algorithm": "AStar",
+      "evaluated": 1024,
+      "returned": 100,
+      "firstMs": 239.22669999999994,
+      "batchMs": [
+        239.55060000000003,
+        238.7811999999999,
+        234.1014
+      ],
+      "prepared": {
+        "prepareMs": 0.2056999999999789,
+        "batchMs": 153.01520000000028,
+        "evaluated": 1024,
+        "firstDifference": null
+      },
+      "top100Matches": false,
+      "best": [
+        16947.261330096553,
+        2,
+        6,
+        12,
+        14,
+        18
+      ],
+      "firstDifference": {
+        "rank": 60,
+        "actual": [
+          14085.169929570025,
+          1,
+          7,
+          12,
+          14,
+          17
+        ],
+        "reference": [
+          14085.169929570025,
+          4,
+          8,
+          12,
+          14,
+          17
+        ]
+      }
+    },
+    {
+      "target": "separate",
+      "algorithm": "AStar",
+      "evaluated": 1024,
+      "returned": 100,
+      "firstMs": 457.40830000000005,
+      "batchMs": [
+        447.5155999999997,
+        464.4404999999997,
+        461.3056000000006
+      ],
+      "prepared": {
+        "prepareMs": 0.16309999999975844,
+        "batchMs": 364.3029000000006,
+        "evaluated": 1024,
+        "firstDifference": null
+      },
+      "top100Matches": false,
+      "best": [
+        16947.261330096553,
+        2,
+        6,
+        12,
+        14,
+        18
+      ],
+      "firstDifference": {
+        "rank": 60,
+        "actual": [
+          14085.169929570025,
+          1,
+          7,
+          12,
+          14,
+          17
+        ],
+        "reference": [
+          14085.169929570025,
+          4,
+          8,
+          12,
+          14,
+          17
+        ]
+      }
+    }
+  ],
+  "environment": {
+    "node": "v24.19.0",
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpu": "Intel(R) Core(TM) Ultra 7 265K",
+    "startupMs": 86.8296
+  }
+}
