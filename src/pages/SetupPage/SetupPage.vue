@@ -159,7 +159,7 @@ async function exportAccounts() {
     try {
         await settlePlayerData()
         const pack = await backend.exportBackup(process.env.MONA_VERSION, { locale: locale.value, colorMode: colorMode.value })
-        await downloadString(JSON.stringify(pack), 'application/json', 'mona-backup-' + pack.exportedAt.slice(0, 10) + '.json')
+        await downloadString(JSON.stringify(pack), 'application/json', '霜月工坊-backup-' + pack.exportedAt.slice(0, 10) + '.json')
     } catch (error) { showCalculationNotice('error', '导出失败：' + String(error)) }
     finally { transferring.value = false }
 }

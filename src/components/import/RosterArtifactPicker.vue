@@ -78,9 +78,16 @@
         </UiHoverPreview>
         <p v-if="!filtered.length">仓库里没有符合条件的{{ t('misc', position) }}</p>
         <button v-if="filtered.length > limit" type="button" @click="limit += 24">显示更多</button>
+        <UiDialog v-if="teamEquipment" v-model="confirmOpen" title="更换圣遗物" width="min(420px, 94vw)">
+            <p>该圣遗物已被{{ otherOwners.map(row => row.label).join('、') }}装备，是否替换？</p>
+            <template #footer>
+                <UiButton @click="confirmOpen = false">取消</UiButton>
+                <UiButton variant="primary" :disabled="!candidate" @click="apply(candidate)">替换</UiButton>
+            </template>
+        </UiDialog>
         <template #footer>
             <button v-if="current?.item" type="button" @click="apply(null)">卸下</button>
-            <button class="confirm" type="button" :disabled="!candidate || current?.item?.id === selected" @click="apply(candidate)">
+            <button class="confirm" type="button" :disabled="!candidate || current?.item?.id === selected" @click="chooseCandidate">
                 {{ otherOwners.length ? '从' + otherOwners.map(row => row.label).join('、') + '身上换过来' : '穿戴' }}
             </button>
         </template>
@@ -106,7 +113,7 @@ import { rosterArtifactOwners } from '@/import/roster-equipment.mjs'
 import { defaultArtifactSortFunction } from '@/utils/artifacts'
 import { artifactTags } from '@/constants/artifact'
 
-const props = defineProps(['modelValue', 'entry', 'roster', 'position', 'slots', 'highlightTags', 'pieceIcon', 'returnFocus'])
+const props = defineProps(['modelValue', 'entry', 'roster', 'position', 'slots', 'highlightTags', 'pieceIcon', 'returnFocus', 'teamEquipment', 'availableSet'])
 const emit = defineEmits(['update:modelValue', 'equip'])
 const { t, ta } = useI18n()
 const inventory = useArtifactStore(), presets = usePresetStore(), { data } = useMiyousheStore()
@@ -172,8 +179,11 @@ function applyFilters() {
 }
 const current = computed(() => props.slots.find(slot => slot.position === props.position))
 const pool = computed(() => selectUidInventory(props.entry.uid, data.value, presets.presets.value, inventory.artifacts.value)
-    .filter(item => item.position === props.position).sort(defaultArtifactSortFunction))
-const owners = computed(() => rosterArtifactOwners(data.value.entries, presets.presets.value, props.entry.uid, props.position))
+    .filter(item => item.position === props.position && (!props.availableSet || props.availableSet(item.setName)))
+    .sort(defaultArtifactSortFunction))
+const owners = computed(() => props.teamEquipment
+    ? rosterArtifactOwners(props.roster, {}, props.entry.uid, props.position)
+    : rosterArtifactOwners(data.value.entries, presets.presets.value, props.entry.uid, props.position))
 const rosterByKey = computed(() => new Map(props.roster.map(row => [row.key, row])))
 const groups = computed(() => {
     const sets = new Map(), main = new Map(), subs = new Map()
@@ -201,7 +211,13 @@ const filtered = computed(() => {
 })
 const candidate = computed(() => filtered.value.find(item => item.id === selected.value))
 const otherOwners = computed(() => props.entry.characterVariant ? [] : (owners.value.get(selected.value) || []).filter(row => row.key !== props.entry.key))
+const confirmOpen = ref(false)
+function chooseCandidate() {
+    if (props.teamEquipment && otherOwners.value.length) confirmOpen.value = true
+    else apply(candidate.value)
+}
 watch(() => props.modelValue, open => {
+    confirmOpen.value = false
     if (open) { selected.value = null; active.value = emptyFilters(); limit.value = 24 }
 }, { immediate: true })
 

@@ -5,11 +5,11 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.mona.artifact.local"
-        manifestPlaceholders = [monaAppName: '莫娜占卜铺']
+        manifestPlaceholders = [monaAppName: '霜月工坊']
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 70211
-        versionName "7.2.07"
+        versionCode 70212
+        versionName "1.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

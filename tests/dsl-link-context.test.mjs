@@ -87,7 +87,7 @@ function createGateway(platform, events, operation) {
     return { ...cloudFor(events), changeServiceFromOutside, changeFromAnotherWindow, changeOnlineUser, reached, remote, delivery }
 }
 
-async function fixture(t, platform = 'windows', operation = 'link', nativeRequest = null) {
+async function fixture(t, platform = 'windows', operation = 'link', nativeRequest = async () => true) {
     const legacy = { loads:0, sources:[] }
     const events = new EventTarget()
     const gateway = createGateway(platform, events, operation)
@@ -159,26 +159,24 @@ function sourceFile(source) {
     return {text:async () => exportDslDocument({...document, source})}
 }
 
-test('file import uses syntax only on native and keeps the legacy validator when disabled', async t => {
-    for (const enabled of [true, false]) {
-        const source = 'dmg h = Amber.Test\nresult = h.normal.e'
-        const calls = []
-        const validate = async (request, {signal}) => {
-            assert.equal(signal.aborted, false)
-            calls.push(structuredClone(request))
-            return true
-        }
-        const f = await fixture(t, 'windows', false, enabled ? validate : null)
-        f.allowCheck.resolve()
-        f.beforeWrite.resolve()
-        f.finishMirror.resolve()
-        await f.vm.importFile(sourceFile(source))
-        assert.equal(f.vm.error, '')
-        assert.equal(f.rows.get(1)[1].source, source)
-        assert.deepEqual(calls, enabled ? [{operation:'validate_dsl', source}] : [])
-        assert.deepEqual(f.legacy.sources, enabled ? [] : [source])
-        if (enabled) assert.equal(f.legacy.loads, 0)
+test('file import always validates syntax on native', async t => {
+    const source = 'dmg h = Amber.Test\nresult = h.normal.e'
+    const calls = []
+    const validate = async (request, {signal}) => {
+        assert.equal(signal.aborted, false)
+        calls.push(structuredClone(request))
+        return true
     }
+    const f = await fixture(t, 'windows', false, validate)
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    await f.vm.importFile(sourceFile(source))
+    assert.equal(f.vm.error, '')
+    assert.equal(f.rows.get(1)[1].source, source)
+    assert.deepEqual(calls, [{operation:'validate_dsl', source}])
+    assert.deepEqual(f.legacy.sources, [])
+    assert.equal(f.legacy.loads, 0)
 })
 
 test('native DSL errors retain source positions and never write or try the legacy validator', async t => {

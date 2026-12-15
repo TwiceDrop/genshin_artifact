@@ -46,10 +46,7 @@ import {defaultTeamCharacter} from '../../../beta-data/team-dps-character-rules.
 import {usesPrimaryTime} from '../../../beta-data/team-engine/action-timing.mjs'
 import {TEAM_ACTION_CATALOG as catalog,actionAxisTimeline} from '../../../beta-data/team-engine/action-config.mjs'
 import {TIMELINE_SCALE as scale,TIMELINE_LABEL_WIDTH as labelWidth,pointerTime,edgeVelocity,stackBlocks,findTimelineSnap,nudgeActionTime,actionBlockWidth} from './timeline-layout.mjs'
-import {createTeamPreviewSession} from './team-preview-session.mjs'
-import {previewActionCasts} from '../../../beta-data/team-engine/action-cast-preview.mjs'
 import {useNativePreview} from './native-preview.mjs'
-import {hasSelections} from './native-axis.mjs'
 const props=defineProps({axis:{type:Object,required:true},characters:Array,disabled:Boolean,nativeAxis:Boolean})
 const emit=defineEmits(['update:timeline','copy','reactions','duration'])
 const viewport=ref(null),selectedId=ref(''),drag=ref(null),preview=shallowRef(null),previewError=ref(''),previewBusy=ref(false),extraSeconds=ref(0)
@@ -67,16 +64,11 @@ const selectedIndex=computed(()=>props.axis.timeline.findIndex(row=>row.id===sel
 const visibleRows=computed(()=>actionAxisTimeline(props.axis,timelineProfiles.value))
 const selected=computed(()=>visibleRows.value.find(row=>row.id===selectedId.value))
 const parameters=computed(()=>selected.value?.kind==='action'?catalog[props.axis.members.find(m=>m.slot===selected.value.actor).character].find(a=>a.id===selected.value.action).parameters||[]:[])
-const castInput=computed(()=>JSON.parse(JSON.stringify({axis:props.axis,characters:props.characters})))
-const castTimings=computed(()=>hasSelections(props.axis)?preview.value?.casts??[]:previewActionCasts(castInput.value.axis,castInput.value.characters))
+const castTimings=computed(()=>preview.value?.casts??[])
 const timedRows=computed(()=>visibleRows.value.map(row=>{const durationMs=castTimings.value.find(c=>c.id===row.id)?.durationMs;return {...row,durationMs,width:actionBlockWidth(durationMs)}}))
 const dragWidth=computed(()=>{
  const d=drag.value;if(!d)return undefined
- if(hasSelections(props.axis))return actionBlockWidth(castTimings.value.find(c=>c.id===d.row.id)?.durationMs)
- const row=JSON.parse(JSON.stringify({...d.row,timeMs:d.timeMs})),input=castInput.value
- const timeline=d.isNew?[...input.axis.timeline,row]:input.axis.timeline.map(a=>a.id===row.id?editedRow(a,row):a)
- const timing=previewActionCasts({...input.axis,timeline},input.characters).find(c=>c.id===row.id)
- return actionBlockWidth(timing?.durationMs)
+ return actionBlockWidth(castTimings.value.find(c=>c.id===d.row.id)?.durationMs)
 })
 const tracks=computed(()=>props.axis.members.map(m=>stackBlocks(timedRows.value.filter(row=>row.actor===m.slot),row=>row.width)))
 const blockAreaHeight=r=>Math.max(52,...tracks.value[r].map(b=>b.level*42+52))
@@ -139,28 +131,16 @@ function drop(e){if(e.pointerId!==drag.value?.pointerId)return;move(e);locate();
 function escape(e){if(e.key==='Escape')cancel()}
 function cancel(){cancelAnimationFrame(frame);drag.value=null;window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',drop);window.removeEventListener('pointercancel',cancel);window.removeEventListener('keydown',escape);window.removeEventListener('blur',cancel)}
 function wheel(e){if(e.ctrlKey)return;const delta=e.deltaX||(e.shiftKey?e.deltaY:0);if(!delta)return;e.preventDefault();viewport.value.scrollLeft+=delta*(e.deltaMode===1?16:e.deltaMode===2?viewport.value.clientWidth:1)}
-const previewSession=createTeamPreviewSession({
- createWorker:()=>new Worker(new URL('@worker/team_multiplier_preview.js',import.meta.url)),
- onResult:result=>{preview.value=result;previewBusy.value=false},
- onError:(message,detail)=>{console.error(detail||message);previewError.value=message;previewBusy.value=false},
-})
 const native=useNativePreview(()=>[props.axis,props.characters,buffConstellations.value])
 watch(()=>[native.preview.value,native.error.value],([result,error])=>{
- if(!hasSelections(props.axis))return
  emit('duration',result?.duration??0)
  preview.value=result;previewError.value=error;previewBusy.value=!result&&!error
 },{immediate:true})
 watch(()=>[props.axis,props.characters,buffConstellations.value],()=>{
- preview.value=null;previewError.value='';previewBusy.value=true;hoverBuff.value=null;cancel()
- if(hasSelections(props.axis)){
-  previewSession.dispose()
-  preview.value=native.preview.value;previewError.value=native.error.value;previewBusy.value=!preview.value&&!previewError.value
-  return
- }
- previewSession.update({axis:props.axis,characters:props.characters,includeEffects:true,buffConstellations:buffConstellations.value})
+ hoverBuff.value=null;cancel()
 },{deep:true,immediate:true})
 watch(()=>props.disabled,value=>{if(value)cancel()})
-onBeforeUnmount(()=>{cancel();previewSession.dispose()})
+onBeforeUnmount(cancel)
 </script>
 <style scoped>
 /* 积木轴（夜空风格）：放在多人优化页的 cx-scope 里，颜色读 src/styles/content-theme.css 的 --cx-*。

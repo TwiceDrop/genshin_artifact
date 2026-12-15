@@ -63,7 +63,7 @@ const routes = [
     {
         path: "/dsl-management",
         component: () => import("@page/DslManagementPage.vue"),
-        meta: { title: "DSL管理" },
+        meta: { title: "kuutar_dsl 管理" },
     },
     { path: '/feedback', component: () => import(/* webpackChunkName: "feedback-page" */ '@page/FeedbackPage.vue'), meta: { title: '反馈' } },
     {
@@ -122,7 +122,7 @@ const routes = [
         beforeEnter: loadCalculationAccount,
         meta: {
             keepAlive: true,
-            title: "莫娜计算器",
+            title: "霜月工坊计算器",
         }
     },
     {

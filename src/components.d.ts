@@ -99,6 +99,7 @@ declare module '@vue/runtime-core' {
     MiyousheImport: typeof import('./components/import/MiyousheImport.vue')['default']
     MiyousheVerification: typeof import('./components/import/MiyousheVerification.vue')['default']
     MonaPortrait: typeof import('./components/misc/MonaPortrait.vue')['default']
+    MoonlightMode: typeof import('./components/display/MoonlightMode.vue')['default']
     OnlineLegalDialog: typeof import('./components/misc/OnlineLegalDialog.vue')['default']
     OptimalStatGainCurve: typeof import('./components/display/OptimalStatGainCurve.vue')['default']
     PortraitThumbnail: typeof import('./components/display/PortraitThumbnail.vue')['default']

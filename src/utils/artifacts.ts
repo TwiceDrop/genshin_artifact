@@ -3,7 +3,6 @@ import {artifactEff, artifactTags} from "@/constants/artifact"
 import objectHash from "object-hash"
 import {artifactsData} from "@/assets/artifacts"
 import { toSnakeCase, deepCopy } from "@/utils/common"
-import { wasmGetArtifactsRankByCharacter } from "@/wasm"
 import {convertArtifact, convertArtifactStatName, convertArtifactStatNameBack} from "@/utils/converter"
 import { artifactUpgradeHits } from '@/algorithms/artifact-upgrade-hits.mjs'
 import type {

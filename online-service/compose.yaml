@@ -1,7 +1,7 @@
 name: mona-online
 
 x-app: &app
-  image: mona-online-service:7.2.06.04
+  image: mona-online-service:1.1.0
   build:
     context: ..
     dockerfile: online-service/Dockerfile

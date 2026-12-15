@@ -10,7 +10,7 @@ import {PatchStore} from '../server/patch-store.mjs'
 import {PatchUpdater} from '../server/patch-updater.mjs'
 import {createLocalServer} from '../server/local.mjs'
 import {createUsageStatsRecorder} from '../src/usage-stats/recorder.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 import {testKeyPair, makeSignedPackage} from './helpers/patch-signing.mjs'
 
 const reply = (body, ok = true, status = 200) => async () => ({ok, status, json: async () => body})

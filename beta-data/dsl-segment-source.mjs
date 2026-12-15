@@ -46,7 +46,7 @@ function containsSegmentSyntax(tokens) {
 
 export function segmentDslError(phase, position, reason, cause) {
     const error = new Error(
-        '逐段 DSL ' + phase + '（第 ' + position.line + ' 行，第 ' + position.column + ' 列）：' + reason,
+        '逐段 kuutar_dsl ' + phase + '（第 ' + position.line + ' 行，第 ' + position.column + ' 列）：' + reason,
         {cause},
     );
     error.phase = phase;

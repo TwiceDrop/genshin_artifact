@@ -167,7 +167,7 @@ fn main() {
                 // Warehouse imports use HTML file drops. Tauri's native handler disables them in WebView2.
                 .disable_drag_drop_handler()
                 .initialization_script("window.__MONA_TAURI__ = true;")
-                .title(format!("霜月工坊 {} · Tauri 2", env!("MONA_DISPLAY_VERSION")))
+                .title(format!("霜月工坊 {}", env!("MONA_DISPLAY_VERSION")))
                 .inner_size(1440.0, 960.0)
                 .min_inner_size(960.0, 640.0)
                 .data_directory(data.join("webview"))

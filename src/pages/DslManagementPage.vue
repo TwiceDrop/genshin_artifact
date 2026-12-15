@@ -61,8 +61,9 @@
       </header>
       <div class="cx-panel-body dsl-item-main">
         <div v-if="vm.defaultFunction.description" class="dsl-item-desc" v-html="vm.defaultFunction.description"></div>
+        <p v-if="preview.error" class="dsl-error" role="alert">{{ preview.error }}</p>
         <DslEntryPreview :title="vm.defaultFunction.title" :hits="vm.defaultFunction.hits"
-          :source="vm.defaultFunction.source" :language="vm.defaultFunction.language" />
+          :source="preview.value ?? ''" language="kuutar_dsl" />
       </div>
     </section>
 
@@ -189,7 +190,7 @@
                     :disabled="vm.busy"
                     @change="vm.setEditorMode('source')"
                   />
-                  <span>MONA-DSL</span>
+                  <span>kuutar_dsl</span>
                 </label>
                 <label class="dsl-radio">
                   <input
@@ -200,7 +201,7 @@
                     :disabled="vm.busy"
                     @change="vm.setEditorMode('generator')"
                   />
-                  <span>DSL 生成器</span>
+                  <span>kuutar_dsl 生成器</span>
                 </label>
               </div>
             </fieldset>
@@ -216,7 +217,7 @@
 
         <div v-if="vm.draft.mode === 'source'" class="cx-panel">
           <div class="cx-panel-heading">
-            <label class="cx-panel-title" for="dsl-draft-source">MONA-DSL</label>
+            <label class="cx-panel-title" for="dsl-draft-source">kuutar_dsl</label>
           </div>
           <div class="cx-panel-body">
             <textarea
@@ -232,9 +233,7 @@
 
         <div v-else class="dsl-generator-wrap">
           <DslGenerator
-            v-if="vm.native || vm.mona"
             v-model="vm.draft.generator"
-            :mona="vm.mona"
             :input="vm.generatorInput"
             :available-buffs="vm.availableBuffs"
             :wide="vm.wide"
@@ -299,11 +298,13 @@ import DslGenerator from './NewArtifactPlanPage/DslGenerator.vue'
 import CharacterAvatarPicker from '@/components/select/CharacterAvatarPicker.vue'
 import DslInputs from './dsl-management/DslInputs.vue'
 import DslEntryPreview from './dsl-management/DslEntryPreview.vue'
+import { useNativeResult } from '@/native/use-result.mjs'
 import { useDslManagement } from './dsl-management/useDslManagement'
 import PageGuideButton from '@/onboarding/PageGuideButton.vue'
 
 const { t } = useI18n()
 const vm = useDslManagement()
+const preview = useNativeResult(vm.defaultSource)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const pageRoot = ref<HTMLElement | null>(null)
 const pageActive = ref(true)

@@ -1,4 +1,4 @@
-import { nativeEnabled, nativeDevices, nativeRequest } from '../../src/native/client.mjs'
+import { nativeDevices, nativeRequest } from '../../src/native/client.mjs'
 import { nativePotential, nativeArtifactRank, nativeTheoreticalSet } from '../../src/native/artifacts.mjs'
 import { marksCase } from './marks.mjs'
 import { rosterCase } from './roster.mjs'
@@ -34,7 +34,6 @@ async function rejects(request, options, stage, field) {
 }
 
 async function run() {
-    check(nativeEnabled(), 'native client disabled')
     check(typeof WebAssembly === 'undefined', 'probe requires isolated native execution')
     const started = performance.now()
     const devices = await nativeDevices()
@@ -96,7 +95,7 @@ async function run() {
             for (const key of ['referenceMs','totalMs']) { delete expected.timing[key]; delete result.timing[key] }
         }
         if (name === 'ascension_hp') {
-            const infer = await prepareAscensionInference(() => { throw new Error('legacy ascension lookup') })
+            const infer = await prepareAscensionInference()
             const role = {name:'Illuga', level:80}
             check(infer(role,null,10602) === false && infer(role,null,11134) === true, 'ascension decision')
         }

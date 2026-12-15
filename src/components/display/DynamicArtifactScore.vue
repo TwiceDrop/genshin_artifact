@@ -16,7 +16,7 @@
     <header><h3>动态伤害评分</h3><button type="button" @click="emit('close')">返回喵喵评分</button></header>
     <div class="controls">
       <label>评价基准<select v-model="basis" aria-label="动态评分基准"><option value="A">A · 固定主词条与套装</option><option value="B">B · 主词条与套装可变</option></select></label>
-      <label>伤害目标<select v-model="target" aria-label="动态评分目标"><option v-for="item in reactions" :key="item.key" :value="item.key">{{ item.label }} · 当前技能期望</option><option v-if="input.target_function?.use_dsl" value="dsl">MONA-DSL · result</option></select></label>
+      <label>伤害目标<select v-model="target" aria-label="动态评分目标"><option v-for="item in reactions" :key="item.key" :value="item.key">{{ item.label }} · 当前技能期望</option><option v-if="input.target_function?.use_dsl" value="dsl">kuutar_dsl · result</option></select></label>
     </div>
     <div class="controls"><button v-if="!running" type="button" :disabled="!target" @click="start">{{ result ? '重新计算评分' : '计算动态评分' }}</button><button v-else type="button" @click="cancel">取消评分</button></div>
     <p class="status" role="status">{{ status }}</p><pre v-if="error" class="error" role="alert">{{ error }}</pre>
@@ -26,7 +26,7 @@
 <script setup>
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
 import {createScoreWorkerClient} from '@/algorithms/artifact-score/worker-client.mjs'
-import {nativeEnabled,nativeRequest} from '@/native/client.mjs'
+import {nativeRequest} from '@/native/client.mjs'
 import {nativeScoringTask} from '@/native/scoring.mjs'
 import {recordUsage} from '@/usage-stats/index.mjs'
 import {damageReactionOptions,defaultDamageReaction} from '@/algorithms/reaction-labels.mjs'
@@ -46,12 +46,10 @@ const basisOptions = [
 ]
 const targetOptions = computed(() => {
   const options = reactions.value.map(item => ({ value: item.key, label: `${item.label} · 当前技能期望` }))
-  if (props.input.target_function?.use_dsl) options.push({ value: 'dsl', label: 'MONA-DSL · result' })
+  if (props.input.target_function?.use_dsl) options.push({ value: 'dsl', label: 'kuutar_dsl · result' })
   return options
 })
-const client=createScoreWorkerClient(()=>nativeEnabled()
-    ? nativeScoringTask(nativeRequest, 'dynamic_score')
-    : new Worker(new URL('../../workers/dynamic_score.worker.js',import.meta.url)))
+const client=createScoreWorkerClient(()=>nativeScoringTask(nativeRequest, 'dynamic_score'))
 const scoreRequest=computed(()=>JSON.parse(JSON.stringify({input:props.input,basis:basis.value,objective:target.value==='dsl'?{kind:'dsl'}:{kind:'skill',reaction:target.value,infusion:props.infusion},constraints:props.constraints,
     sets:Object.values(sets).filter(s=>s.maxStar===5&&['flower','feather','sand','cup','head'].every(k=>s[k])).map(s=>s.name2)})))
 let generation=0

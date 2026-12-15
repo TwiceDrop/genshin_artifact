@@ -5,8 +5,6 @@
 <script setup>
 import {computed} from 'vue'
 import {useI18n} from '@/i18n/i18n'
-import {weaponBaseStats} from '@/algorithms/roster-attributes.mjs'
-import { nativeEnabled } from '@/native/client.mjs'
 import { nativeWeaponStats } from '@/native/roster.mjs'
 import { latest } from '@/native/use-result.mjs'
 
@@ -22,9 +20,7 @@ const secondaryLabels = {
     FIGHT_PROP_CHARGE_EFFICIENCY: 'recharge',
     FIGHT_PROP_ELEMENT_MASTERY: 'elementalMastery',
 }
-const values = nativeEnabled()
-    ? latest(async signal => (await nativeWeaponStats([props.weapon], {signal}))[0])
-    : computed(() => weaponBaseStats(props.weapon))
+const values = latest(async signal => (await nativeWeaponStats([props.weapon], {signal}))[0])
 const stats = computed(() => {
     if (!values.value) return []
     const {FIGHT_PROP_BASE_ATTACK: attack, ...secondary} = values.value

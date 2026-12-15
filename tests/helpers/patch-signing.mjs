@@ -1,6 +1,6 @@
 // 测试用的补丁签名夹具：每次现生成一对测试密钥，私钥只存在于内存里，不是任何真实发布用的密钥。
 // 真实的打包和签名在任务 07 的工具里做，这里只给测试造合成补丁包用。
-import {PATCHABLE_DATA} from '../../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../../server/patchable-data.mjs'
 import {sha256Hex} from '../../server/patch-package.mjs'
 
 const subtle = globalThis.crypto.subtle

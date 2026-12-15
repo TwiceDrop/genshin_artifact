@@ -17,15 +17,15 @@ const entryId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 export const DSL_CATALOG_BODY_LIMIT = 524288
 
 function requireRole(character) {
-    if (!supportedRoles.has(character)) throw invalid('DSL 条目的角色无法识别')
+    if (!supportedRoles.has(character)) throw invalid('kuutar_dsl 条目的角色无法识别')
 }
 
 export function createDslCatalog({ pool, config, clock = () => new Date() }) {
     function authorize(authorization) {
         const expected = config.dslAdminToken
         const token = authorization?.match(/^Bearer (\S+)$/i)?.[1]
-        if (!expected) throw new ApiError(503, 'DSL_ADMIN_DISABLED', '未配置 DSL 管理口令')
-        if (!token || !sameSecret(token, expected)) throw new ApiError(401, 'UNAUTHORIZED', 'DSL 管理口令不正确')
+        if (!expected) throw new ApiError(503, 'DSL_ADMIN_DISABLED', '未配置 kuutar_dsl 管理口令')
+        if (!token || !sameSecret(token, expected)) throw new ApiError(401, 'UNAUTHORIZED', 'kuutar_dsl 管理口令不正确')
     }
 
     return {
@@ -47,12 +47,12 @@ export function createDslCatalog({ pool, config, clock = () => new Date() }) {
         async publish(character, { revision, entries }) {
             requireRole(character)
             if (!Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647 || !Array.isArray(entries)) {
-                throw invalid('DSL 发布版本或条目列表无效')
+                throw invalid('kuutar_dsl 发布版本或条目列表无效')
             }
             const ids = new Set()
             const documents = entries.map(entry => {
                 if (typeof entry?.id !== 'string' || !entryId.test(entry.id) || ids.has(entry.id) || entry.document?.character !== character) {
-                    throw invalid('DSL 条目标识、角色或重复项无效')
+                    throw invalid('kuutar_dsl 条目标识、角色或重复项无效')
                 }
                 ids.add(entry.id)
                 try { return { id: entry.id, document: validateDslDocument(entry.document, catalog) } }

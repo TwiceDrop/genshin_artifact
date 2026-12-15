@@ -32,9 +32,9 @@ internal sealed class LocalApp : ApplicationContext {
     bool stopping;
     public LocalApp() {
         var root = AppDomain.CurrentDomain.BaseDirectory;
-        tray = new NotifyIcon { Text = "莫娜占卜铺 V7.1.07", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Visible = true };
+        tray = new NotifyIcon { Text = "霜月工坊 V7.1.07", Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Visible = true };
         var menu = new ContextMenuStrip();
-        menu.Items.Add("打开莫娜占卜铺", null, (s,e) => Launcher.Open());
+        menu.Items.Add("打开霜月工坊", null, (s,e) => Launcher.Open());
         menu.Items.Add("退出", null, (s,e) => ExitThread());
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (s,e) => Launcher.Open();
@@ -45,13 +45,13 @@ internal sealed class LocalApp : ApplicationContext {
         start.EnvironmentVariables["MONA_PORT"] = "4174";
         start.EnvironmentVariables["MONA_DATA_DIR"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MonaArtifact","data");
         server = new Process { StartInfo = start };
-        server.OutputDataReceived += (s,e) => { if (e.Data != null && (e.Data.Contains("莫娜已启动") || e.Data.Contains("莫娜已在运行"))) ready = true; };
+        server.OutputDataReceived += (s,e) => { if (e.Data != null && (e.Data.Contains("霜月工坊已启动") || e.Data.Contains("霜月工坊已在运行"))) ready = true; };
         server.ErrorDataReceived += (s,e) => { if (e.Data != null) error += e.Data + Environment.NewLine; };
         timer = new System.Windows.Forms.Timer { Interval = 200 };
         timer.Tick += (s,e) => {
             if (ready) { ready = false; Launcher.Open(); }
             if (server.HasExited) {
-                if (server.ExitCode != 0) MessageBox.Show(string.IsNullOrWhiteSpace(error) ? "本地服务启动失败。请确认 4174 端口没有被其他版本占用。" : error, "莫娜占卜铺");
+                if (server.ExitCode != 0) MessageBox.Show(string.IsNullOrWhiteSpace(error) ? "本地服务启动失败。请确认 4174 端口没有被其他版本占用。" : error, "霜月工坊");
                 ExitThread();
             }
         };

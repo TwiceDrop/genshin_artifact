@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { mockIPC } from '@tauri-apps/api/mocks'
 import { ref } from 'vue'
-import { wasmSingleOptimize } from '../../src/wasm/single_optimize.js'
-import { wasmPanelOptimize } from '../../src/wasm/panel_optimize.js'
+import { nativeSingleOptimize, nativePanelOptimize } from '../../src/native/optimize.mjs'
 import { buildIds } from '../../src/algorithms/calculation-history.mjs'
 import { singleCalculatorInputs } from '../../tests/helpers/single-calculator-inputs.mjs'
 import { PANEL_STATS, newPanelSearchOptions, optimizePanel } from '../../beta-data/panel-search.mjs'
@@ -37,7 +36,7 @@ mockIPC((command, { request }) => {
 })
 
 async function run(config, inventory) {
-    const execute = config.panel_search ? wasmPanelOptimize : wasmSingleOptimize
+    const execute = config.panel_search ? nativePanelOptimize : nativeSingleOptimize
     const progress = [], events = []
     const rows = await execute(config, inventory, { onProgress: p => progress.push(p), onDebug: e => events.push(e) })
     const last = progress.at(-1)

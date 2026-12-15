@@ -195,6 +195,40 @@ fn role_filters_locks_and_pre_command_panels_are_enforced_before_ranking() {
 }
 
 #[test]
+fn live_dps_tracks_the_selected_metric_before_search_finishes() {
+    for metric in ["expectation", "critical", "non_critical"] {
+        let mut q = six();
+        q["metric"] = json!(metric);
+        q["objective"] = json!("dps");
+        q["threads"] = json!(2);
+        let updates = Mutex::new(Vec::new());
+        let result = execute_json_with_control(
+            &q.to_string(),
+            &SearchControl {
+                cancelled: &AtomicBool::new(false),
+                progress: &|p| updates.lock().unwrap().push(json!(p)),
+            },
+        )
+        .unwrap();
+        let trace = updates.into_inner().unwrap();
+        assert!(trace[0]["best_dps"].is_null());
+        assert!(trace
+            .iter()
+            .any(|p| p["complete"] == false && p["best_dps"].is_number()));
+        let values: Vec<_> = trace
+            .iter()
+            .filter(|p| p["matched"] != 0)
+            .map(|p| p["best_dps"].as_f64().unwrap())
+            .collect();
+        assert!(values.windows(2).all(|pair| pair[0] <= pair[1]));
+        close(
+            &trace.last().unwrap()["best_dps"],
+            &result["results"][0]["value"],
+        );
+    }
+}
+
+#[test]
 fn count_and_time_budgets_or_cancellation_never_claim_an_unproven_optimum() {
     let mut q = basic();
     q["max_evaluations"] = json!(3);

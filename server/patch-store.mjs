@@ -1,5 +1,6 @@
 import {randomBytes} from 'node:crypto'
-import {mkdir, readFile, readdir, rename, rm, stat, writeFile} from 'node:fs/promises'
+import {mkdir, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises'
+import {renameUpdate} from './rename-update.mjs'
 import path from 'node:path'
 import {PATCH_KEY_BY_PATH, checkBaseVersion, checkFiles, checkManifest, isPatchFailure, parseManifest, patchFailure} from './patch-package.mjs'
 
@@ -26,7 +27,7 @@ export class PatchStore {
         for (const slot of ['pending', 'current']) {
             const olds = names.filter(name => name.startsWith(`.old-${slot}-`))
             if (!olds.length) continue
-            if (!await exists(this.#at(slot))) await rename(this.#at(olds[0]), this.#at(slot)), olds.shift()
+            if (!await exists(this.#at(slot))) await renameUpdate(this.#at(olds[0]), this.#at(slot)), olds.shift()
             for (const old of olds) await rm(this.#at(old), {recursive: true, force: true})
         }
     }
@@ -34,8 +35,8 @@ export class PatchStore {
     // 用 source 目录整体换掉 slot：先把旧的改名，再把新的改名过去，最后删旧的。
     async #replace(slot, source) {
         const old = this.#at(`.old-${slot}-${randomBytes(4).toString('hex')}`), had = await exists(this.#at(slot))
-        if (had) await rename(this.#at(slot), old)
-        await rename(source, this.#at(slot))
+        if (had) await renameUpdate(this.#at(slot), old)
+        await renameUpdate(source, this.#at(slot))
         if (had) await rm(old, {recursive: true, force: true})
     }
 

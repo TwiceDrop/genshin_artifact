@@ -267,7 +267,7 @@ test('4. real update component compiles and runs source selection, download prog
         setInterval: () => {throw Error('development should not schedule release checks')},
         window: {addEventListener(event, listener) {assert.equal(event, 'test'); devManualCheck = listener}},
         createReleaseCheckCoordinator: version => async () => {
-            assert.equal(version, '7.3.00')
+            assert.equal(version, updateVersion)
             developmentChecks++
             return describeRelease(manifest, version)
         },
@@ -280,7 +280,7 @@ test('4. real update component compiles and runs source selection, download prog
     await devManualCheck()
     assert.equal(developmentChecks, 1)
     assert.equal(dev.updateVisible.value, false)
-    assert.deepEqual(devNotices, [['success', '当前已是最新版本（7.3.00）']])
+    assert.deepEqual(devNotices, [['success', '当前已是最新版本（'+displayVersion+'）']])
 
     const nextRelease = describeRelease(manifest, '7.2.06.04')
     for (const [kind, canInstall, release, shouldPrompt] of [

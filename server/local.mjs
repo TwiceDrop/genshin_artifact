@@ -268,5 +268,5 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const port = Number(process.env.MONA_PORT || 4183)
-    createLocalServer().listen(port, '127.0.0.1', () => console.log(`莫娜本地版：http://127.0.0.1:${port}/#/`))
+    createLocalServer().listen(port, '127.0.0.1', () => console.log(`霜月工坊本地版：http://127.0.0.1:${port}/#/`))
 }

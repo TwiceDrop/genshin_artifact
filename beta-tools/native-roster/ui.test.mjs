@@ -137,15 +137,6 @@ test('loadout totals come from the export panel and changing equipment cannot mi
     const items = gear.artifacts.map((a,i) => ({ ...a, position:['flower','feather','sand','cup','head'][i],
         setName:a.set_name, mainTag:convert(a.main_stat), normalTags:a.sub_stats.map(convert) }))
     const input = { ...gear, name:'Kaeya', items, setLabel:v=>v }
-    const prev = process.env.VUE_APP_KUUTAR_NATIVE
-    let expected
-    try {
-        process.env.VUE_APP_KUUTAR_NATIVE = '0'
-        expected = createArtifactLoadout(input)
-    } finally {
-        if (prev === undefined) delete process.env.VUE_APP_KUUTAR_NATIVE
-        else process.env.VUE_APP_KUUTAR_NATIVE = prev
-    }
     host(t, ({kind,equipment}) => {
         assert.equal(kind, 'export')
         assert.equal(equipment.artifacts[0].main_stat[1],4780)
@@ -156,7 +147,12 @@ test('loadout totals come from the export panel and changing equipment cannot mi
     const actual = createArtifactLoadout(input)
     items[0].mainTag.value = 0
     gear.artifacts[0].main_stat[1] = 0
-    assert.deepEqual(await actual, expected)
+    const [row] = (await actual).characters
+    assert.equal(row.artifacts.length, 5)
+    assert.equal(row.artifacts[0].mainStat.value, '4780')
+    assert.equal(row.artifactTotals['火元素伤害加成'], '46.6%')
+    // Several roll histories display 11.7%. Preserve that value for all five pieces.
+    assert.equal(row.artifactTotals['暴击率'], '58.5%')
 })
 
 test('OCR waits for the asynchronous panel result and notices cancellation during comparison', async () => {

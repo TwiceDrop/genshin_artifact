@@ -48,6 +48,10 @@ enum Request {
         input: Input,
         source: String,
     },
+    TargetSource {
+        input: Input,
+        goal: Value,
+    },
     ValidateDsl {
         source: String,
     },
@@ -206,6 +210,7 @@ pub fn execute_json_with_control(body: &str, control: &SearchControl<'_>) -> Res
             step,
             count,
         } => crate::search::gain(input, source.as_deref(), goal.as_ref(), stat, *step, *count),
+        Request::TargetSource { input, goal } => crate::targets::source(input, goal).map(Value::String),
         Request::ValidateDsl { source } => {
             crate::dsl::validate_syntax(source)?;
             Ok(json!(true))

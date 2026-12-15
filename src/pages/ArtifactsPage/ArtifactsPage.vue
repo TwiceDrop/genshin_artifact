@@ -467,7 +467,7 @@ function getArtifactString(): string {
 
 async function handleOutputJsonClicked() {
     try {
-        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', 'mona-artifacts.good.json'), 'action.data-export')
+        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', '霜月工坊-artifacts.good.json'), 'action.data-export')
     } catch (e) {
         showError(e)
     }

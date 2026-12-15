@@ -75,7 +75,6 @@ import { slotLabels } from '@/import/artifact-screenshot.mjs'
 import { readArtifactScreenshot } from '@/import/local-artifact-ocr'
 import { readRoleHeader } from '@/import/battle-record-role-share'
 import { compareRolePanel, reviewedRole, rosterChoices, promotionLevels } from '@/import/roster-screenshot'
-import { nativeEnabled } from '@/native/client.mjs'
 import { latest } from '@/native/use-result.mjs'
 
 const props = defineProps({files:{type:Array, required:true}, save:Function, returnFocus:Function})
@@ -97,12 +96,10 @@ function panelCheck(r, signal = job.signal) {
     const failure=e=>({error:e.message,summary:e.message})
     try {
         const result = compareRolePanel(reviewedRole(r), r.role.stats, {signal})
-        return nativeEnabled() ? result.then(show, failure) : show(result)
+        return result.then(show, failure)
     } catch(e) {return failure(e)}
 }
-const checks=nativeEnabled()
-    ? latest(async signal=>Object.fromEntries(await Promise.all(rows.value.filter(r=>r.role).map(async r=>[r.id,await panelCheck(r,signal)]))),{})
-    : computed(()=>Object.fromEntries(rows.value.filter(r=>r.role).map(r=>[r.id,panelCheck(r)])))
+const checks=latest(async signal=>Object.fromEntries(await Promise.all(rows.value.filter(r=>r.role).map(async r=>[r.id,await panelCheck(r,signal)]))),{})
 async function recognizeFiles(files) {
     reading.value=true
     error.value=''

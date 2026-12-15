@@ -121,7 +121,9 @@ impl Objective {
             Self::Dsl(plan) if plan.supports_damage_bound() && plan.base().supports_damage_bounds() => {
                 Some(Rank::Monotone(plan))
             }
-            Self::Dsl(plan) if !plan.supports_ranges() => None,
+            // Both DSL entry points carry the same compiled operations. The
+            // interval proof checks every state and every eager expression.
+            Self::Dsl(plan) => plan.supports_ranges(built_in).then_some(Rank::Interval(self)),
             Self::Panel(base, _) if base.supports_panel_bounds() => None,
             _ if built_in && self.base().supports_interval_bounds() => Some(Rank::Interval(self)),
             _ => None,

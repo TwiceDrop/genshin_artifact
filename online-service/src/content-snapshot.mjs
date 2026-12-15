@@ -33,10 +33,10 @@ export function contentSnapshot(kind, input) {
     if (kind === 'dsl') {
         const { description } = input
         if (description !== undefined) {
-            if (typeof description !== 'string') throw invalid('DSL 条目描述必须是文本')
+            if (typeof description !== 'string') throw invalid('kuutar_dsl 条目描述必须是文本')
             // PostgreSQL JSONB rejects NUL and unpaired UTF-16 surrogate code units.
             if (description.includes('\0') || !description.isWellFormed()) {
-                throw invalid('DSL 手法描述含有无法发布的字符，请编辑描述后重试。')
+                throw invalid('kuutar_dsl 手法描述含有无法发布的字符，请编辑描述后重试。')
             }
         }
         return { ...base, source:string(input.source), ...(description === undefined ? {} : { description }) }

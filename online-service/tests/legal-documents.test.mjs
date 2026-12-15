@@ -13,6 +13,8 @@ test('the public GET returns editable legal text and only the DSL admin can save
     assert.equal(publicResponse.headers.get('cache-control'), 'no-store')
     const initial = await publicResponse.json()
     assert.match(initial.terms, /草稿，待开发者审定/)
+    assert.match(initial.terms, /欢迎使用霜月工坊/)
+    assert.match(initial.privacy, /本政策说明霜月工坊/)
     assert.match(initial.privacy, /在线服务保存的信息/)
     assert.deepEqual(Object.keys(initial).sort(), ['privacy', 'terms'])
 

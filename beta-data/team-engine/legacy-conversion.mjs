@@ -4,7 +4,7 @@ import {TEAM_ACTION_RULES_VERSION,validateActionAxis} from './action-config.mjs'
 // modules own summons, constellation hits and buff windows in the new format.
 export function legacyActionAxis(axis){
  axis=JSON.parse(JSON.stringify(axis));
- const timeline=[],rifts=new Map(),carry=axis.members.find(m=>m.character==='Skirk').slot;
+ const timeline=[],rifts=new Map(),unsupported=[],carry=axis.members.find(m=>m.character==='Skirk').slot;
  for(const event of axis.timeline){
   const {id,kind,actor,action,timeMs,when}=event;
   if(kind==='hit'&&action==='skirk.c1'){
@@ -18,13 +18,17 @@ export function legacyActionAxis(axis){
    else if(/\.(normal\.\d|charged|plunge)$/.test(action))command={id,kind:'action',actor,action:action.slice(action.indexOf('.')+1),timeMs};
    else continue;
   }else if(kind==='heal'||kind==='state'&&['frozen','cryo_aura'].includes(event.state))continue;
-  else throw Error('尚不能转换的轴事件：'+id+'（'+kind+'）');
+  else {
+   unsupported.push(id+'（'+kind+'）');
+   continue;
+  }
   if(when)command.when=structuredClone(when);
   for(let i=0;i<(event.repeat?.count??1);i++){
    const time=timeMs+i*(event.repeat?.intervalMs??0);if(time>axis.durationMs)break;
    timeline.push({...command,id:i?id+'/'+i:id,timeMs:time});
   }
  }
+ if(unsupported.length)throw Error('尚不能转换的轴事件：'+unsupported.join('、'));
  for(const [time,count]of rifts){
   const command=timeline.find(e=>e.actor===carry&&e.timeMs===time&&['burst','charged'].includes(e.action));
   if(!command)throw Error('找不到裂隙吸收对应动作：'+time/1000+'秒');

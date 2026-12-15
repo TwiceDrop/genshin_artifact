@@ -4,7 +4,7 @@ import characters from "./_gen_character.js"
 Object.freeze(generatedTargets)
 
 // New presets take the first target for their character. Keep the original
-// key, schema and recipe intact for saved combos and the published kernel.
+// key, schema and recipe intact for saved combos.
 const bolt = characters.Cyno.skillMap2.find(skill => skill.index === 11)
 const cynoStellarConduct = {
     ...generatedTargets.CynoDefault,
@@ -19,8 +19,7 @@ for (const [key, target] of Object.entries(generatedTargets)) {
     nativeTargets[key] = target
 }
 export const nativeTargetFunctionData = Object.freeze(nativeTargets)
-export const targetFunctionData = process.env.VUE_APP_KUUTAR_NATIVE === '1'
-    ? nativeTargetFunctionData : generatedTargets
+export const targetFunctionData = nativeTargetFunctionData
 
 let _tfByCharacterName = {}
 

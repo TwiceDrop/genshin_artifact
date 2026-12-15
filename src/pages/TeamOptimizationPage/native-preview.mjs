@@ -1,6 +1,6 @@
 import { shallowRef, watch } from 'vue'
-import { nativeRequest, nativeEnabled } from '../../native/client.mjs'
-import { nativeRotation } from '../../wasm/native-team.mjs'
+import { nativeRequest } from '../../native/client.mjs'
+import { nativeRotation } from '../../native/native-team.mjs'
 import { characterPackages } from '../../../beta-data/team-engine/character-packages.mjs'
 import { defaultTeamCharacter } from '../../../beta-data/team-dps-character-rules.mjs'
 import { hasSelections } from './native-axis.mjs'
@@ -28,10 +28,6 @@ export function useNativePreview(read) {
         preview.value=null
         error.value=''
         if (!hasSelections(axis)) return
-        if (!nativeEnabled()) {
-            error.value = '[native] team_dps.axis.selections requires the native kernel'
-            return
-        }
         const task = new AbortController()
         const timer = setTimeout(async () => {
             try {

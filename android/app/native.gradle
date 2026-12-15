@@ -1,9 +1,3 @@
-// Keep the existing APK and toolchain unchanged outside the isolated build.
-def enabled = providers.environmentVariable('VUE_APP_KUUTAR_NATIVE').orNull == '1'
-android.buildFeatures.buildConfig = true
-android.defaultConfig.buildConfigField 'boolean', 'KUUTAR_NATIVE', enabled.toString()
-if (!enabled) return
-
 android.ndkVersion = '28.2.13676358'
 def os = System.getProperty('os.name')
 def host = os.startsWith('Windows') ? 'windows' : (os.startsWith('Mac') ? 'darwin' : 'linux')

@@ -29,7 +29,7 @@ export function presetPreview(preset,title,items,statName) {
     const panel = preset.panelSearch ?? newPanelSearchOptions()
     const target = preset.optimizationMode === 'panel' ? '面板 · '+(PANEL_STATS.find(s=>s.key===panel.metric)?.label || panel.metric)+'（'+(panel.direction==='asc'?'最低':'最高')+'）' :
         preset.targetMode === 'dsl' || preset.targetMode === 'generator' || preset.useDSL || targetFunction.use_dsl
-            ? 'MONA-DSL' : label(targets,targetFunction.name)
+            ? 'kuutar_dsl' : label(targets,targetFunction.name)
     const defaults = newEnemyConfig()
     const content = {
         title, character:character.name, level:character.level, constellation:character.constellation ?? 0,

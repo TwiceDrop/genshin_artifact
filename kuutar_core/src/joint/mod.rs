@@ -120,26 +120,24 @@ impl JointRequest {
         }
     }
 
-    fn value(&self, summary: &Summary) -> Result<f64> {
+    fn objective_and_dps(&self, summary: &Summary) -> Result<(f64, f64)> {
         let score = match self.metric {
             Metric::Expectation => summary.damage,
             Metric::Critical => summary.critical.iter().sum(),
             Metric::NonCritical => summary.non_critical.iter().sum(),
         };
-        crate::error::finite(
-            "joint",
-            "objective",
-            match self.objective {
-                Objective::Damage => score,
-                Objective::Dps => score / summary.duration,
-            },
-        )
+        let dps = crate::error::finite("joint", "dps", score / summary.duration)?;
+        let objective = match self.objective {
+            Objective::Damage => score,
+            Objective::Dps => dps,
+        };
+        Ok((objective, dps))
     }
 
     fn row(&self, ids: &TeamIds, summary: &Summary, paths: Vec<WeightedReport>) -> Result<Value> {
         let mut row = json!(summary);
         row["ids"] = json!(ids);
-        row["value"] = json!(self.value(summary)?);
+        row["value"] = json!(self.objective_and_dps(summary)?.0);
         if self.detail {
             row["paths"] = json!(paths);
         }

@@ -17,17 +17,17 @@ export function renderContent(kind, c, role, portrait, escape) {
     return `<main class="dsl-reader">
         <div class="dsl-heading"><div><h1>${escape(c.title)}</h1>
             <div class="dsl-role">${portrait}<span>${escape(role.name)} · ${escape(elements[role.element] || role.element)} · ${lines.length} 行</span></div></div>
-            <button type="button" class="download" id="copy-code" data-source="${escape(JSON.stringify(c.source))}">一键复制 DSL 源码</button>
+            <button type="button" class="download" id="copy-code" data-source="${escape(JSON.stringify(c.source))}">一键复制 kuutar_dsl 源码</button>
         </div>
         <p role="status" id="copy-status"></p>
         <section class="source-card">
-            <div class="code-tools"><strong>MONA-DSL · ${lines.length} 行</strong><div>
+            <div class="code-tools"><strong>kuutar_dsl · ${lines.length} 行</strong><div>
                 <button type="button" id="wrap-code" aria-controls="dsl-source">自动换行</button>
                 <button type="button" id="copy-code-small">复制</button>
             </div></div>
-            <div class="source-body"><pre id="dsl-source" tabindex="0" aria-label="MONA-DSL"><code>${code}</code></pre></div>
+            <div class="source-body"><pre id="dsl-source" tabindex="0" aria-label="kuutar_dsl"><code>${code}</code></pre></div>
         </section>
-        <p class="dsl-help">复制后，在霜月工坊「配装计算 → 目标函数」中选择「MONA-DSL」粘贴。</p>
+        <p class="dsl-help">复制后，在霜月工坊「配装计算 → 目标函数」中选择「kuutar_dsl」粘贴。</p>
     </main>`
 }
 

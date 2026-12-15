@@ -31,7 +31,7 @@ export function assertDirectReactionDsl(source){
   if(t.value==='['&&(previous?.type==='id'||[']',')'].includes(previous?.value))){
    const key=tokens[i+1],close=tokens[i+2];
    if((damageBindings.has(previous?.value)||previous?.value===')')&&(!key||close?.value!==']'||!['string','number'].includes(key.type)))
-    throw Error('DSL 属性索引请使用固定字段名称或数字；伤害类型建议写成 hit.normal.e 或 hit.direct_stellarswirl.e。');
+    throw Error('kuutar_dsl 属性索引请使用固定字段名称或数字；伤害类型建议写成 hit.normal.e 或 hit.direct_stellarswirl.e。');
    if(key?.type==='string'&&close?.value===']'&&removed.has(JSON.parse(key.value)))throw removedError(JSON.parse(key.value));
   }
  }

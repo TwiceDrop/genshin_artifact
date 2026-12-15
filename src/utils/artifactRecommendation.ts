@@ -2,7 +2,7 @@ import type {IArtifact} from "@/types/artifact"
 import {convertArtifact} from "@/utils/converter"
 import {useArtifactStore} from "@/store/pinia/artifact"
 import {usePresetStore} from "@/store/pinia/preset"
-import {wasmGetArtifactsRankByCharacter} from "@/wasm"
+import {nativeArtifactRank} from '@/native/artifacts.mjs'
 
 const artifactStore = useArtifactStore()
 const presetStore = usePresetStore()
@@ -25,7 +25,7 @@ export async function getArtifactsRecommendation(): Promise<{ scores: [number, n
 
         let result
         try {
-            result = await wasmGetArtifactsRankByCharacter(characterInterface, weaponInterface, tfInterface, artifactsWasm)
+            result = await nativeArtifactRank(characterInterface, weaponInterface, tfInterface, artifactsWasm)
         } catch (error: any) {
             skipped.push(`${characterInterface.name} / ${tfInterface.name}：${error.message || String(error)}`)
             continue

@@ -28,7 +28,7 @@ fn skirk(width: usize) -> Value {
         "inventory":inventory, "limit":100, "verify":false, "auto_threads":true})
 }
 
-fn check_parallel(q: &Value, workers: usize) {
+fn check_parallel(q: &Value, workers: usize) -> Value {
     let run = |request: &Value| execute_json(&request.to_string()).unwrap();
     let actual = run(q);
     let mut reference = q.clone();
@@ -42,6 +42,23 @@ fn check_parallel(q: &Value, workers: usize) {
     assert_eq!(actual["rechecked"], 100);
     assert_eq!(actual["covered"], expected["candidates"]);
     assert_eq!(actual["rows"], expected["rows"]);
+    actual
+}
+
+#[test]
+fn custom_formula_bounds_keep_the_exhaustive_top_hundred() {
+    let mut q = skirk(8);
+    let workers = std::thread::available_parallelism().unwrap().get().min(4);
+    q["threads"] = json!(workers);
+    for source in [
+        "prop a = Skirk.atk result = a",
+        "dmg h = Skirk.Skill1 prop a = Skirk.atk result = h.normal.e - a",
+        "buff b = ATKFixed({value:121}) state s = {buffs:[b]} dmg h = Skirk.Skill1 @s result = h.n.e",
+    ] {
+        q["goal"] = json!({"use_dsl":true,"dsl_source":source});
+        let actual = check_parallel(&q, workers);
+        assert!(actual["pruned_by_rank"].as_u64().unwrap() > 0, "{source}");
+    }
 }
 
 #[test]

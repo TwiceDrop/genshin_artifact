@@ -143,8 +143,6 @@ import { useI18n } from '@/i18n/i18n'
 import { BREAKS, POSITIONS, createMysConverter } from '@/import/miyoushe.mjs'
 import { characterLevelLabel, highCharacterLevels } from '@/utils/character-level.mjs'
 import { convertArtifact } from '@/utils/converter'
-import { rosterAttributes } from '@/algorithms/roster-attributes.mjs'
-import { nativeEnabled } from '@/native/client.mjs'
 import { nativeRoster } from '@/native/roster.mjs'
 import { latest } from '@/native/use-result.mjs'
 import { displayedTagParts } from '@/utils/artifacts'
@@ -323,11 +321,10 @@ function readPanel(signal) {
             })
         })
         const gear = { character: preset.character, weapon: preset.weapon, artifacts: items.map(convertArtifact) }
-        if (nativeEnabled()) return nativeRoster(gear, {sources, signal}).then(value => ({value}), e => ({error: e.message}))
-        return { value: rosterAttributes(gear, (index, line) => sources[index][line]) }
+        return nativeRoster(gear, {sources, signal}).then(value => ({value}), e => ({error: e.message}))
     } catch (e) { return { error: e.message } }
 }
-const panel = nativeEnabled() ? latest(readPanel, {}) : computed(readPanel)
+const panel = latest(readPanel, {})
 const highlightedStats = computed(() => panelHighlights[props.entry.characterName])
 function sharePreset(title) {
     const {content,equipment} = presetPreview(displayEntry.value.preset,title,equippedItems.value,name=>t('stat',name))

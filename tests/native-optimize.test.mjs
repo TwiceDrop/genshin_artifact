@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
-import { wasmSingleOptimize } from '../src/wasm/single_optimize.js'
-import { wasmPanelOptimize } from '../src/wasm/panel_optimize.js'
+import { nativeSingleOptimize, nativePanelOptimize } from '../src/native/optimize.mjs'
 
 const baseline = JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/search.json', import.meta.url)))
 const { input, inventory, targets } = baseline
@@ -51,7 +50,7 @@ test('single search passes the saved target, inventory and constraints to Rust a
             { ids: [1, 7, 10, 15, 17], value: 30 },
         ] }
     })
-    assert.deepEqual(await wasmSingleOptimize(config, inventory), [
+    assert.deepEqual(await nativeSingleOptimize(config, inventory), [
         { flower: 2, feather: 6, sand: 12, goblet: 14, head: 18, value: 40, ratio: 1 },
         { flower: 1, feather: 7, sand: 10, goblet: 15, head: 17, value: 30, ratio: 0.75 },
     ])
@@ -81,7 +80,7 @@ test('ordinary searches retain missing slots and teammate effects without changi
     ]) {
         const config = { ...damage, algorithm: 'Naive', target_function: goal, buffs: [buff], team_context }
         const before = structuredClone(config)
-        assert.deepEqual(await wasmSingleOptimize(config, partial), [
+        assert.deepEqual(await nativeSingleOptimize(config, partial), [
             { flower: null, feather: 5, sand: 9, goblet: 13, head: 17, value: -1, ratio: null },
         ])
         assert.deepEqual(config, before)
@@ -103,7 +102,7 @@ test('panel search moves the limit outside the goal and returns only the seven s
             { ids: [1, 5, 10, 13, 17], value: 220, panel },
         ] }
     })
-    assert.deepEqual(await wasmPanelOptimize(panelConfig, inventory), [
+    assert.deepEqual(await nativePanelOptimize(panelConfig, inventory), [
         { flower: 1, feather: 5, sand: 9, goblet: 13, head: 17, panel, value: 220 },
         { flower: 1, feather: 5, sand: 10, goblet: 13, head: 17, panel, value: 220 },
     ])
@@ -121,12 +120,12 @@ test('cancellation discards partial rows, a concurrent success and late progress
         return new Promise(resolve => { finish = resolve })
     })
     const options = { onDebug: e => events.push(e), onProgress: p => progress.push(p) }
-    await assert.rejects(wasmSingleOptimize(damage, inventory, { ...options, signal: AbortSignal.abort() }),
+    await assert.rejects(nativeSingleOptimize(damage, inventory, { ...options, signal: AbortSignal.abort() }),
         { name: 'AbortError', message: '计算已取消' })
     assert.equal(active, undefined)
     for (const cancelled of [true, false]) {
         const controller = new AbortController()
-        const job = wasmPanelOptimize(panelConfig, inventory, { ...options, signal: controller.signal })
+        const job = nativePanelOptimize(panelConfig, inventory, { ...options, signal: controller.signal })
         await Promise.resolve()
         const { id, progress: channel } = active
         const count = progress.length
@@ -154,7 +153,7 @@ test('progress counts pruned builds as covered and reports completion once, afte
         channel.onmessage({ id, progress: end })
         return { ...end, matched_is_exact: false, rechecked: 1, rows: [{ ids: [1, 5, 9, 13, 17], value: 0 }] }
     })
-    const rows = await wasmSingleOptimize(damage, inventory, {
+    const rows = await nativeSingleOptimize(damage, inventory, {
         onProgress: p => progress.push(p), onDebug: e => events.push(e),
     })
     assert.deepEqual(progress.map(p => [p.candidateSpace, p.evaluated, p.remainingGroups, p.percent, p.etaMs]), [
@@ -173,7 +172,7 @@ test('Rust errors keep their stage, field and reason in Debug and never start a 
     const detail = { stage: 'dsl', field: 'source[3:7]', reason: 'unknown name' }
     const events = []
     host(t, () => { throw detail })
-    await assert.rejects(wasmSingleOptimize(damage, inventory, {
+    await assert.rejects(nativeSingleOptimize(damage, inventory, {
         onDebug(event) {
             events.push(event)
             if (event.phase === 'optimization-started') throw Error('broken diagnostic listener')
@@ -186,7 +185,7 @@ test('Rust errors keep their stage, field and reason in Debug and never start a 
     assert.match(error.stack, /unknown name/)
     assert.equal(events.at(-1).phase, 'failed')
     delete globalThis.isTauri
-    await assert.rejects(wasmPanelOptimize(panelConfig, inventory), { stage: 'ipc', field: 'platform' })
+    await assert.rejects(nativePanelOptimize(panelConfig, inventory), { stage: 'ipc', field: 'platform' })
 })
 
 test('only a complete Rust result can be recorded as a successful search', async t => {
@@ -197,32 +196,24 @@ test('only a complete Rust result can be recorded as a successful search', async
     host(t, () => responses.shift())
     for (const field of ['timed_out', 'rows']) {
         const events = []
-        await assert.rejects(wasmSingleOptimize(damage, inventory, { onDebug: e => events.push(e) }),
+        await assert.rejects(nativeSingleOptimize(damage, inventory, { onDebug: e => events.push(e) }),
             { stage: 'search', field })
         assert.equal(events.at(-1).phase, 'failed')
     }
 })
 
-test('without native opt-in both entry points still use their own Worker and release it', async t => {
-    host(t, () => assert.fail('unexpected native request'))
-    process.env.VUE_APP_KUUTAR_NATIVE = '0'
-    const released = []
-    globalThis.Worker = class {
-        constructor(url) {
-            this.entry = url.pathname.split('/').at(-1)
-            queueMicrotask(() => this.onmessage({ data: { type: 'ready' } }))
-        }
-        postMessage({ optimizeConfig, artifacts }) {
-            assert.equal(artifacts, inventory)
-            assert.equal(optimizeConfig, this.entry === 'panel_optimization.js' ? panelConfig : damage)
-            this.onmessage({ data: { type: 'results', data: { results: [] } } })
-        }
-        terminate() { released.push(this.entry) }
-    }
-    t.after(() => { delete globalThis.Worker })
-    assert.deepEqual(await wasmSingleOptimize(damage, inventory), [])
-    assert.deepEqual(await wasmPanelOptimize(panelConfig, inventory), [])
-    assert.deepEqual(released, ['optimize_artifact.js', 'panel_optimization.js'])
+test('the release default uses the same native entry for damage and panel searches', async t => {
+    const goals = []
+    host(t, (command, {request}) => {
+        assert.equal(command, 'kuutar_calculate')
+        goals.push(request.goal)
+        return {complete:true, rows:[]}
+    })
+    delete process.env.VUE_APP_KUUTAR_NATIVE
+    assert.deepEqual(await nativeSingleOptimize(damage, inventory), [])
+    assert.deepEqual(await nativePanelOptimize(panelConfig, inventory), [])
+    assert.equal(goals[0].use_dsl, true)
+    assert.equal(goals[1].kind, 'panel')
 })
 
 test('native Cyno opens the enhanced stellar bolt and keeps the previous combo selectable', async t => {
@@ -239,13 +230,13 @@ test('native Cyno opens the enhanced stellar bolt and keeps the previous combo s
     assert.equal(saved.name, 'CynoDefault')
     assert(saved.config.some(c => c.name === 'aggravate_rate'))
     goal = { name: first.name, params: 'NoConfig', use_dsl: false, dsl_source: '' }
-    await wasmSingleOptimize({ ...damage, character: { ...input.character, name: 'Cyno' }, target_function: goal }, [])
+    await nativeSingleOptimize({ ...damage, character: { ...input.character, name: 'Cyno' }, target_function: goal }, [])
 })
 
-test('original kernel keeps its supported Cyno target', async t => {
+test('the release default preserves the saved Cyno combo alongside the new goal', async t => {
     const previous = process.env.VUE_APP_KUUTAR_NATIVE
     delete process.env.VUE_APP_KUUTAR_NATIVE
     t.after(() => { if (previous !== undefined) process.env.VUE_APP_KUUTAR_NATIVE = previous })
     const { targetFunctionByCharacterName } = await import('../src/assets/target_function.js?cyno-release')
-    assert.deepEqual(targetFunctionByCharacterName.Cyno.map(t => t.name), ['CynoDefault'])
+    assert.deepEqual(targetFunctionByCharacterName.Cyno.map(t => t.name), ['CynoStellarConduct','CynoDefault'])
 })

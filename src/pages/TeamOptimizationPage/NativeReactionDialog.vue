@@ -35,7 +35,7 @@ import SimpleLoading from '@/components/loading/SimpleLoading.vue'
 import { characterData } from '@/assets/character'
 import locale from '@/i18n/generated/zh-cn.json'
 import { nativeRequest } from '../../native/client.mjs'
-import { nativeRotation } from '../../wasm/native-team.mjs'
+import { nativeRotation } from '../../native/native-team.mjs'
 import { colors, choiceKey, reactionLabel, reactionParts, updateReaction } from './native-axis.mjs'
 
 const props = defineProps({axis:Object, characters:Array, action:String, freezable:Array})

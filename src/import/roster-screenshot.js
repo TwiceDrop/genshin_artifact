@@ -5,8 +5,6 @@ import locale from '@/i18n/generated/zh-cn.json'
 import { artifactTags, mainStatMap, subStats } from '@/constants/artifact'
 import { avatars } from './enka-catalog.mjs'
 import { snapshotRelic, snapshotWeapon } from './miyoushe.mjs'
-import { comparePanelRolls } from '@/algorithms/roster-panel-rolls.mjs'
-import { nativeEnabled } from '@/native/client.mjs'
 import { nativeCompareRolls } from '@/native/roster.mjs'
 import { convertArtifact } from '@/utils/converter'
 import { slotLabels } from './artifact-screenshot.mjs'
@@ -71,6 +69,5 @@ export function compareRolePanel(review, measured, options) {
     const targets = Object.fromEntries(entries.map(([label,key]) => [key, measured[label]]))
     const equipment = {character:review.character, weapon:review.weapon, artifacts:review.pieces.map(convertArtifact)}
     const named = panel => Object.fromEntries(entries.map(([label,key]) => [label, panel[key]]))
-    if (nativeEnabled()) return nativeCompareRolls(equipment, targets, options).then(named)
-    return named(comparePanelRolls(equipment, targets))
+    return nativeCompareRolls(equipment, targets, options).then(named)
 }

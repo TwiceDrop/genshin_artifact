@@ -5,9 +5,7 @@
 </template>
 
 <script setup>
-// 莫娜祈愿立绘（UI_Gacha_AvatarImg_Mona，2048×1024）中 (870, 120) 起 320×320 的脸部特写。
-// 欢迎页和侧栏共用；开发者提供正式图标后替换这张图即可。
-import portrait from "@/images/misc/mona-portrait.png"
+import portrait from "@/images/misc/app-icon.png"
 </script>
 
 <style lang="scss" scoped>

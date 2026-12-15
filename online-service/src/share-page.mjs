@@ -15,7 +15,7 @@ function portrait(member) {
     return `<span class="portrait ${escape(role.element)}"><span>${escape(role.name.slice(0,1))}</span>${image}</span>`
 }
 function page(title, main, type = '四人轴分享') {
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${escape(title)} · 霜月工坊</title><link rel="stylesheet" href="/share-assets/share.css"><script src="/share-assets/share.js" defer></script></head><body><header><img src="/share-assets/mona.png" alt=""><b>霜月工坊</b><span>${escape(type)}</span></header>${main}</body></html>`
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${escape(title)} · 霜月工坊</title><link rel="icon" href="/share-assets/app-icon.png"><link rel="stylesheet" href="/share-assets/share.css"><script src="/share-assets/share.js" defer></script></head><body><header><img src="/share-assets/app-icon.png" alt=""><b>霜月工坊</b><span>${escape(type)}</span></header>${main}</body></html>`
 }
 function describeEvent(row, member, members, legacy) {
     const action = metadata[member.character].actions.find(item => item.id === row.action)
@@ -54,7 +54,7 @@ export function renderShare(published, id) {
     if (published.kind === 'dsl' || published.kind === 'preset') {
         const { kind, content } = published
         const role = roles[content.character]
-        return page(content.title, renderContent(kind, content, role, portrait(content), escape), kind === 'dsl' ? 'MONA-DSL' : '角色预设')
+        return page(content.title, renderContent(kind, content, role, portrait(content), escape), kind === 'dsl' ? 'kuutar_dsl' : '角色预设')
     }
     const { axis, publishedAt } = published
     const legacy = axis.format === 'mona-team-axis'
@@ -113,7 +113,7 @@ export function renderShareError(code) {
 export const shareHeaders = { 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'" }
 export async function shareAsset(name) {
-    const fixed = { 'mona.png':'image/png', 'share.css':'text/css', 'share.js':'text/javascript', 'brand.woff2':'font/woff2' }
+    const fixed = { 'app-icon.png':'image/png', 'mona.png':'image/png', 'share.css':'text/css', 'share.js':'text/javascript', 'brand.woff2':'font/woff2' }
     if (['slot-flower.png','slot-feather.png','slot-sand.png','slot-cup.png','slot-head.png'].includes(name)) {
         return { type:'image/png', body:await readFile(new URL('../static/'+name,import.meta.url)) }
     }

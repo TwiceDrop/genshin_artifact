@@ -64,9 +64,7 @@
   <div class="controls optimization-fields">
    <label>优化目标 <UiSelect v-model="objective" label="优化目标" :disabled="busy" :options="[{value:'damage',label:'总伤最高'},{value:'dps',label:'总DPS最高'}]"/></label>
    <label>伤害 <UiSelect v-model="metric" label="伤害" :disabled="busy" :options="damageOptions"/></label>
-   <label v-if="!nativeAxis">搜索算法 <UiSelect v-model="searchAlgorithm" label="搜索算法" :disabled="busy" :options="[{value:'auto',label:'自动搜索'},{value:'branch_bound',label:'分支搜索·属性剪枝'}]"/></label>
-   <label v-if="!nativeAxis">计算方式 <UiSelect v-model="computeBackend" label="计算方式" :disabled="busy" :options="[{value:'gpu',label:'CPU＋GPU'},{value:'cpu',label:'CPU 多线程'}]"/></label>
-   <label v-else-if="!unavailableAxis">计算方式 <UiSelect v-model="computeBackend" label="计算方式" :disabled="busy" :options="nativeBackends"/></label>
+   <label>计算方式 <UiSelect v-model="computeBackend" label="计算方式" :disabled="busy" :options="nativeBackends"/></label>
    <label>结果套数 <TeamNumberInput v-model="count" :min="1" :disabled="busy" aria-label="结果套数"/></label>
    <TeamSearchIntensity v-model="searchIntensity" class="optimization-intensity" :levels="searchLevels" :disabled="busy"/>
    <label>最低圣遗物等级 <TeamNumberInput v-model="minLevel" :min="0" :max="20" :disabled="busy" aria-label="最低圣遗物等级"/></label>
@@ -74,8 +72,8 @@
    <UiCheckbox v-if="members.some(p=>p.weapon.name==='SwordOfNarzissenkreuz')" v-model="narzissenkreuzEnabled" :disabled="busy">计算水仙十字追加</UiCheckbox>
   </div>
   <div class="actions">
-   <UiButton variant="primary" :disabled="unavailableAxis" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
-   <UiButton :disabled="busy||unavailableAxis||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
+   <UiButton variant="primary" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
+   <UiButton :disabled="busy||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
    <UiButton v-if="canRestoreEquipment" :disabled="busy" @click="restoreEquipment">恢复原装备</UiButton>
    <UiCheckbox v-model="debug">Debug</UiCheckbox><UiButton v-if="debug&&lastInput" @click="exportDebug">导出Debug</UiButton>
   </div>
@@ -86,21 +84,23 @@
   <template v-if="output">
    <section class="dps-card result-card">
    <header class="card-heading"><h3><i-ep-data-analysis/>计算结果</h3><UiButton @click="showResults=true">查看搭配结果</UiButton></header>
-   <div class="summary"><div class="metric-total"><span>总伤害</span><strong>{{ number(selected[sortMetric]) }}</strong></div><div class="metric-dps"><span>DPS</span><strong>{{ number(selected[sortMetric]/selected.duration) }}</strong></div><div class="metric-time"><span>轴长</span><strong>{{ number(selected.duration) }}<small>s</small></strong></div></div>
-   <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" :precision="0" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
-   <div class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支</span><span v-if="output.search_stop_reason==='stopped'">已停止并保留结果</span><span v-else-if="output.search_stop_reason==='time_limit'">搜索时间已到</span><span v-else-if="output.search_stats">{{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina && selected.fanfare!=null">最高气氛 {{ number(selected.fanfare) }}</span></div>
-   <div class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
+   <div v-if="selected" class="summary"><div class="metric-total"><span>总伤害</span><strong>{{ number(selected[sortMetric]) }}</strong></div><div class="metric-dps"><span>DPS</span><strong>{{ number(selected[sortMetric]/selected.duration) }}</strong></div><div class="metric-time"><span>轴长</span><strong>{{ number(selected.duration) }}<small>s</small></strong></div></div>
+   <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label v-if="!output.manual" class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" :precision="0" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
+   <div v-if="!output.manual" class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支</span><span v-if="output.search_stop_reason==='stopped'">已停止并保留结果</span><span v-else-if="output.search_stop_reason==='time_limit'">搜索时间已到</span><span v-else-if="output.search_stats">{{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina && selected.fanfare!=null">最高气氛 {{ number(selected.fanfare) }}</span></div>
+   <div v-if="selected" class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
    </section>
    <section class="dps-card builds-card"><header class="card-heading"><h3><i-ep-box/>四人装备</h3></header>
    <section v-for="(role,r) in roles" :key="role" class="result-member">
-    <h3>{{ labels[r] }} <span class="damage">期望 {{ number(selected.character_damage[r].expectation) }} · 暴击 {{ number(selected.character_damage[r].critical) }} · 非暴击 {{ number(selected.character_damage[r].non_critical) }}</span></h3>
-    <div v-if="selected.panels" class="build-panel"><span>攻击力 {{ number(panelSum(selected.panels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(selected.panels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(selected.panels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(selected.panels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(selected.panels[r].recharge)*100) }}%</span></div>
-    <div class="gear"><artifact-display v-for="a in selectedItems[r]" :key="a.id" :item="a" :character-name="role" :buttons="false" two-column short-recharge/></div>
+    <h3>{{ labels[r] }} <span v-if="selected" class="damage">期望 {{ number(selected.character_damage[r].expectation) }} · 暴击 {{ number(selected.character_damage[r].critical) }} · 非暴击 {{ number(selected.character_damage[r].non_critical) }}</span></h3>
+    <div v-if="selected?.panels" class="build-panel"><span>攻击力 {{ number(panelSum(selected.panels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(selected.panels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(selected.panels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(selected.panels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(selected.panels[r].recharge)*100) }}%</span></div>
+    <TeamArtifactGear :key="equipmentRoster[r].uid" :entry="equipmentRoster[r]" :roster="equipmentRoster" :items="equipmentItems"
+     :available-set="availableArtifactSet" :disabled="busy||detailBusy"
+     @equip="(slot,item)=>equipPiece(r,slot,item)"/>
    </section>
    </section>
    <p v-if="detailBusy" role="status">正在计算明细…</p>
    <team-dps-events v-if="selectedTrace" :trace="selectedTrace" :labels="labels" @hit-selected="openEventHit"/>
-   <template v-else>
+   <template v-else-if="selected">
    <TeamDisclosure class="dps-card detail-card" title="逐段伤害">
     <div class="team-table-scroll detail-table-scroll">
      <table class="team-data-table hit-table" aria-label="逐段伤害">
@@ -194,7 +194,7 @@
    </div></template>
   </TeamDialog>
   <TeamResultsDialog v-model:visible="showResults" v-model:sort-metric="sortMetric"
-    :damage-modes="damageModes" :results="sortedResults" :selected-index="selectedIndex"
+    :damage-modes="damageModes" :results="sortedResults" :selected-index="output?.manual ? 0 : selectedIndex"
     :roles="roles" :labels="labels" :items="resultContext?.items" :element-colors="elementColors"
     @select="selectResult" />
  </div>
@@ -223,15 +223,15 @@ import {AUTO_WEAPON_FIELDS,AUTO_ARTIFACT_SETS} from '../../../beta-data/equipmen
 import {teamDpsWeaponAvailable,teamDpsArtifactAvailable,INCOMPLETE_ARTIFACT_SETS} from '../../../beta-data/team-dps-equipment-support.mjs'
 import {MANUAL_WEAPON_OPTIONS,defaultWeaponOptions,WIDSITH_THEMES} from '../../../beta-data/team-dps-weapon-options.mjs'
 import {convertArtifact,convertArtifactName} from '@/utils/converter'
-import {teamDps} from '@/wasm/team_dps'
-import {nativeDevices,nativeEnabled} from '../../native/client.mjs'
+import {teamDps} from '@/native/team_dps'
+import {nativeDevices} from '../../native/client.mjs'
 import {nativeAnalysis} from '../../native/analysis.mjs'
-import {hasSelections,traceLabels,teamDevices,sessionBackend} from './native-axis.mjs'
+import {traceLabels,teamDevices,sessionBackend} from './native-axis.mjs'
 import {useNativePreview} from './native-preview.mjs'
 import {changeTeamConstellation,defaultTeamCharacter} from '../../../beta-data/team-dps-character-rules.mjs'
 import {teamDpsObjectiveValue} from '../../../beta-data/team-dps-numeric-rules.mjs'
 import {TEAM_DPS_RESULT_VERSION,canRestoreTeamDpsResult,createTeamDpsResultPacker,unpackTeamDpsResult,teamDamageAnalysis,teamProbabilityText} from '../../../beta-data/team-dps-result-view.mjs'
-import {exportTeamDpsResult} from '../../wasm/team-dps-result-export.mjs'
+import {exportTeamDpsResult} from '../../native/team-dps-result-export.mjs'
 import {usageStatsDebugInfo, recordUsage, recordCharacterUsage} from '../../usage-stats/index.mjs'
 import {patchDebugInfo} from '../../platform/patch-info.mjs'
 import {normalizeEnemy} from '../../../beta-data/enemy-interface.mjs'
@@ -242,7 +242,7 @@ import EnemyConfig from '@/pages/NewArtifactPlanPage/EnemyConfig.vue'
 import ArtifactConfig from '@/pages/NewArtifactPlanPage/ArtifactConfig.vue'
 import {upgradeArtifactConfig} from '@/utils/artifacts'
 import CalcErrorDialog from '@/components/CalcErrorDialog.vue'
-import ArtifactDisplay from '@/components/display/ArtifactDisplay.vue'
+import TeamArtifactGear from './TeamArtifactGear.vue'
 import DamageAnalysis from '@/components/display/DamageAnalysis'
 import SelectWeaponLevel from '@/components/select/SelectWeaponLevel.vue'
 import CharacterWeaponPicker from '@/components/select/CharacterWeaponPicker.vue'
@@ -258,16 +258,14 @@ import {characterData} from '@/assets/character'
 import {weaponData,weaponByType} from '@/assets/weapon'
 import {artifactsData} from '@/assets/artifacts'
 import locale from '@/i18n/generated/zh-cn.json'
-import {actionAxisDurationMs,TEAM_ACTION_RULES_VERSION} from '../../../beta-data/team-engine/action-config.mjs'
+import {TEAM_ACTION_RULES_VERSION} from '../../../beta-data/team-engine/action-config.mjs'
 import {characterPackages} from '../../../beta-data/team-engine/character-packages.mjs'
 import {calculationHistory,calculationState,showCalculationNotice} from '@/store/calculation-history'
 import {historyMembers,buildIds} from '@/algorithms/calculation-history.mjs'
 import {formatComputeTime} from '@/algorithms/optimization-results.mjs'
-import {teamDpsProgressText,teamDpsProgressValue,teamDpsSearchActive,teamDpsCanStop,teamDpsSearchRemaining,teamDpsDisplayProgress} from '../../../beta-data/team-dps-progress.mjs'
+import {teamDpsProgressText,teamDpsProgressValue,teamDpsSearchActive,teamDpsSearchRemaining,teamDpsDisplayProgress} from '../../../beta-data/team-dps-progress.mjs'
 const props=defineProps<{configuration:any,taskKey:number,tasks:Record<string,any>,axisFileName:string,historyDetail?:any}>()
-const nativeAxis=hasSelections(props.configuration)
-const unavailableAxis=nativeAxis&&!nativeEnabled()
-const axisDurationMs=computed(()=>nativeAxis?(nativePreview.preview.value?.duration??0)*1000:props.configuration.format==='mona-action-axis'?actionAxisDurationMs(props.configuration,members.value):props.configuration.durationMs)
+const axisDurationMs=computed(()=>(nativePreview.preview.value?.duration??0)*1000)
 const engineRulesVersion=TEAM_ACTION_RULES_VERSION
 const emit=defineEmits(['save-task'])
 const roles=props.configuration.members.map((m:any)=>m.character),labels=roles.map((role:string)=>locale[characterData[role].nameLocale])
@@ -314,15 +312,12 @@ const searchLevels=[{label:'即时',time:'5 秒',ms:5000},{label:'低',time:'10 
  {label:'高',time:'1 分钟',ms:60000},{label:'极高',time:'2 分钟',ms:120000},{label:'Ultra',time:'无上限',ms:null}] as const
 const defaultSearchIntensity=2
 const objective=ref('damage'),metric=ref('expectation'),sortMetric=ref<(typeof damageModes)[number][0]>('expectation'),count=ref(100),searchIntensity=ref(defaultSearchIntensity),minLevel=ref(0),initialHp=ref([100,100,100,100]),healthBranch=ref(0)
-const searchAlgorithm=ref('auto')
-const computeBackend=ref(nativeAxis?'cpu':'gpu')
+const computeBackend=ref('cpu')
 const nativeBackends=ref(teamDevices([]))
-if(nativeAxis && !unavailableAxis){
- nativeDevices().then(({gpu,gpu_error})=>{
-  if(gpu_error)console.error(gpu_error)
-  nativeBackends.value=teamDevices(gpu)
- }).catch(reason=>{console.error(reason);error.value=reason.message})
-}
+nativeDevices().then(({gpu,gpu_error})=>{
+ if(gpu_error)console.error(gpu_error)
+ nativeBackends.value=teamDevices(gpu)
+}).catch(reason=>{console.error(reason);error.value=reason.message})
 const errorDialog=ref(false)
 const busy=ref(false),detailBusy=ref(false),error=ref(''),debug=ref(false),output=shallowRef<any>(null),selectedIndex=ref(1),showResults=ref(false)
 const showProgress=ref(false)
@@ -350,12 +345,12 @@ let restoringTask=false,taskRestored=false
 watch(error,message=>{if(message)errorDialog.value=true})
 // An adapter index is local to this machine. Keep it out of portable task
 // settings. The request stored with a completed result still records its device.
-const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,searchIntensity,minLevel,initialHp,searchAlgorithm,...(nativeAxis?{}:{computeBackend}),selectedIndex,healthBranch,debug}
+const taskFields={names,members,editingRole,enemyConfig,frozen,enemyIsSlime,enemyCount,damageScope,narzissenkreuzEnabled,weaponConditions,widsithMode,objective,metric,sortMetric,count,searchIntensity,minLevel,initialHp,selectedIndex,healthBranch,debug}
 const clone=(value:any)=>JSON.parse(JSON.stringify(value))
 const readTaskFields=()=>JSON.stringify(Object.fromEntries(Object.entries(taskFields).map(([key,value])=>[key,value.value])))
 const taskDefaults=readTaskFields()
 function applyTaskFields(fields:any){
- if(nativeAxis)computeBackend.value='cpu'
+ computeBackend.value='cpu'
  for(const [key,value]of Object.entries(taskFields))value.value=key==='searchIntensity'&&!(key in fields)?defaultSearchIntensity:fields[key];
 }
 const packResult=createTeamDpsResultPacker()
@@ -390,7 +385,7 @@ function restoreTask(uid:string){
   if(!Number.isInteger(selectedIndex.value)||selectedIndex.value<1||selectedIndex.value>(results?.length||1)){
    selectedIndex.value=1;
    healthBranch.value=0;
-   if(results?.length)applyResultBuilds(results[0]);
+   if(results?.length)applyEquipment(results[0].artifacts.map(buildIds));
   }
  }
  rememberTask(readTaskFields());
@@ -432,22 +427,33 @@ function autoLoad(){
  }
 }
 const canEvaluate=computed(()=>members.value.every(p=>{
- if(!nativeAxis && p.artifactIds?.length!==5)return false
  return (p.artifactIds??[]).every((id:number|null)=>{
-  if(id==null || id===-1)return nativeAxis
+  if(id==null || id===-1)return true
   const item=artifactStore.artifacts.value.get(id)
   return item && availableArtifactSet(item.setName)
  })
 }))
-const selected=computed(()=>output.value?.results[selectedIndex.value-1])
+const selected=computed(()=>output.value?.manual ? output.value.manual.result : output.value?.results[selectedIndex.value-1])
 const selectedTrace=computed(()=>{
  const trace=selected.value?.eventTrace
- return nativeAxis&&trace?traceLabels(props.configuration,trace):trace
+ return trace?traceLabels(props.configuration,trace):trace
 })
 const selectedHealth=computed(()=>selected.value?.health_branches?selected.value.health_branches[healthBranch.value].health:selected.value?.health||[])
-const selectedItems=computed(()=>selected.value?selected.value.artifacts.map((b:any)=>buildIds(b)
- .filter((id:number|null)=>!nativeAxis||id!=null&&id!==-1)
- .map((id:number)=>resultContext.value.items.get(id))):[])
+const equipmentIds=computed(()=>output.value?.manual?.ids ?? selected.value?.artifacts.map(buildIds))
+const equipmentRoster=computed(()=>roles.map((role:string,r:number)=>({
+ key:role,characterName:role,avatar:characterData[role].avatar,label:labels[r],
+ uid:mys.selectedUid.value,artifactIds:equipmentIds.value[r],
+})))
+const equipmentItems=computed(()=>{
+ const manual=output.value?.manual
+ if(!manual)return resultContext.value.items
+ const items=new Map(resultContext.value.items)
+ for(const piece of manual.pieces)items.set(piece.id,piece)
+ return items
+})
+const selectedItems=computed(()=>equipmentIds.value?.map((ids:any[])=>ids
+ .filter(id=>id!=null&&id!==-1)
+ .map(id=>equipmentItems.value.get(id)))??[])
 function resultSetLabel(r:number){const counts=new Map<string,number>();for(const a of selectedItems.value[r])counts.set(a.setName,(counts.get(a.setName)||0)+1);return [...counts].map(([name,n])=>`${locale[artifactsData[name].nameLocale]} ×${n}`).join(' / ')}
 const sortedResults=computed(()=>{const rows=(output.value?.results||[]).map((result:any,index:number)=>({result,index})),target=output.value?.objective??resultContext.value?.input?.team_dps?.objective??'damage';rows.sort((a:any,b:any)=>teamDpsObjectiveValue(b.result,target,sortMetric.value)-teamDpsObjectiveValue(a.result,target,sortMetric.value));return rows.map((row:any,i:number)=>({...row,rank:i+1}))})
 const panelSum=(values:any)=>Object.values(values||{}).reduce((n:number,v:any)=>n+v,0)
@@ -458,7 +464,7 @@ const searchClock=computed(()=>performance.timeOrigin+clock.value)
 const stopping=computed(()=>busy.value&&calculationState.active?.stopping===true)
 const displayProgress=computed(()=>teamDpsDisplayProgress(progress.value,searchClock.value,stopping.value))
 const searchActive=computed(()=>teamDpsSearchActive(displayProgress.value))
-const canStopSearch=computed(()=>nativeAxis ? searchActive.value && progress.value.feasible_teams>0 : teamDpsCanStop(displayProgress.value))
+const canStopSearch=computed(()=>searchActive.value && progress.value.feasible_teams>0)
 const progressPercent=computed(()=>teamDpsProgressValue(displayProgress.value,searchClock.value))
 const searchTimeText=computed(()=>{
  if(!searchActive.value)return undefined;
@@ -483,40 +489,67 @@ function restoreEquipment(){
   delete member.originalEquipment;
  }
 }
-function applyResultBuilds(row:any){
- const ids=row.artifacts.map(buildIds);
+function applyEquipment(ids:any[]){
  for(const [r,member] of members.value.entries()){
   if(sameEquipment(member.artifactIds,ids[r]))continue;
   // The snapshot belongs to this member of this task, across candidate changes and recalculations.
   member.originalEquipment ??= {artifactIds:member.artifactIds};
-  member.artifactIds=[...ids[r]];
+  member.artifactIds=ids[r]==null?ids[r]:ids[r].slice();
   if(sameEquipment(member.originalEquipment.artifactIds,ids[r]))delete member.originalEquipment;
  }
- return ids;
 }
 async function selectResult(index:number){
  selectedIndex.value=index+1;healthBranch.value=0;showResults.value=false;showHitAnalysis.value=false;activeHit.value=null;
+ const manual=output.value.manual
+ if(manual)output.value={...output.value,manual:undefined}
  const batch=output.value,snapshot=resultContext.value,row=batch.results[index];
  // An evaluation can have empty slots. Preserve the task's own slot list
  // and the explicit -1/null markers when there is no new build to apply.
- const ids=nativeAxis&&!batch.search_stats?snapshot.input.team_dps.initial_ids:applyResultBuilds(row);
+ const fixedNative=!batch.search_stats
+ const ids=fixedNative?snapshot.input.team_dps.initial_ids:row.artifacts.map(buildIds)
+ if(!fixedNative||manual)applyEquipment(ids)
  detailController?.abort();detailController=null;detailBusy.value=false;
  if(row.eventTrace||row.hits)return;
+ const detail=await evaluateDetail(ids,snapshot.artifacts)
+ if(detail&&output.value===batch)output.value={...batch,results:batch.results.map((row:any,i:number)=>i===index?detail:row)}
+}
+async function evaluateDetail(ids:any[],artifacts:any[]){
+ const batch=output.value,snapshot=resultContext.value
  const task=new AbortController();detailController=task;
  detailBusy.value=true;
  const input={...snapshot.input,team_dps:{...snapshot.input.team_dps,initial_ids:ids}};
  try{
-  const out:any=await teamDps(input,snapshot.artifacts,{mode:'evaluate',signal:task.signal});
-  if(!task.signal.aborted&&output.value===batch&&resultContext.value===snapshot)output.value={...batch,results:batch.results.map((row:any,i:number)=>i===index?out.results[0]:row)};
+  const out:any=await teamDps(input,artifacts,{mode:'evaluate',signal:task.signal});
+  if(!task.signal.aborted&&output.value===batch&&resultContext.value===snapshot)return out.results[0]
  }catch(e:any){if(e.name!=='AbortError'){console.error(e);if(output.value===batch)error.value=e.message}}
  finally{if(detailController===task){detailController=null;detailBusy.value=false}}
+}
+async function equipPiece(role:number,slot:number,item:any){
+ const batch=output.value
+ const ids=equipmentIds.value.map((row:any[])=>row.slice())
+ // Transfer the piece within this task only. Keep the original ranked rows intact.
+ if(item){
+  for(const row of ids)if(row[slot]===item.id)row[slot]=-1
+ }
+ ids[role][slot]=item?.id??-1
+ const equipped=new Set(ids.flat())
+ const pieces=(batch.manual?.pieces??[]).filter((a:any)=>a.id!==item?.id&&equipped.has(a.id))
+ if(item)pieces.push(clone(item))
+ const artifacts=resultContext.value.artifacts.filter((a:any)=>equipped.has(a.id)&&!pieces.some((piece:any)=>piece.id===a.id))
+ const result=await evaluateDetail(ids,artifacts.concat(allArtifacts(pieces)))
+ if(!result||output.value!==batch)return
+ applyEquipment(ids)
+ healthBranch.value=0
+ showHitAnalysis.value=false
+ activeHit.value=null
+ output.value={...batch,manual:{ids,pieces,result}}
 }
 function allArtifacts(items:any[]=[...artifactStore.artifacts.value.values()]){return items.map(a=>({...convertArtifact(a),omit:a.omit}))}
 async function run(mode:string){
  if(calculationState.active){showCalculationNotice('info', '当前有计算线程正在进行');return}
  detailController?.abort();showHitAnalysis.value=false;activeHit.value=null;
  const level=mode==='optimize'?searchLevels[searchIntensity.value]:null;
- const input=JSON.parse(JSON.stringify({single_interfaces:members.value.map(convertPresetToWasmInterface),team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:nativeAxis?'auto':searchAlgorithm.value,...(nativeAxis?sessionBackend(computeBackend.value):{compute_backend:computeBackend.value}),result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
+ const input=JSON.parse(JSON.stringify({single_interfaces:members.value.map(convertPresetToWasmInterface),team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:'auto',...sessionBackend(computeBackend.value),result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
  const items:any[]=JSON.parse(JSON.stringify([...artifactStore.artifacts.value.values()])),artifacts=allArtifacts(items);
  const snapshot={input,artifacts,items:new Map(items.map(a=>[a.id,a]))};
  lastInput=input;activeSearchLevel.value=level;busy.value=true;error.value='';started.value=clock.value=performance.now();progress.value={phase:'initialize',evaluated_teams:0,eta_ms:null};const taskTimer=setInterval(()=>clock.value=performance.now(),100);timer=taskTimer

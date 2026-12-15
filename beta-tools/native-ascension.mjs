@@ -13,7 +13,7 @@ const locale = JSON.parse(readFileSync('src/i18n/generated/zh-cn.json'))
 let calls = 0
 let table
 process.env.VUE_APP_KUUTAR_NATIVE = '1'
-const inferAscend = await prepareAscensionInference(() => assert.fail('legacy kernel loaded'), async request => {
+const inferAscend = await prepareAscensionInference(async request => {
     calls++
     assert.deepEqual(request, {operation: 'ascension_hp'})
     table = JSON.parse(execFileSync(exe, [], { input: JSON.stringify(request), encoding: 'utf8' }))

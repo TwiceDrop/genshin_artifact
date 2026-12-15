@@ -98,7 +98,6 @@ await new Promise((done, reject) => {
         devtool: false,
         entry: resolve('beta-tools/native-transport/probe.mjs'),
         output: { path: resolve(output), filename: 'probe.js' },
-        plugins: [new webpack.DefinePlugin({ 'process.env.VUE_APP_KUUTAR_NATIVE': JSON.stringify('1') })],
     }, (error, stats) => {
         if (error) return reject(error)
         if (stats.hasErrors()) return reject(new Error(stats.toString({ all: false, errors: true })))

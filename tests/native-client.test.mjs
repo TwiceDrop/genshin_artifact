@@ -1,9 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createNativeClient, nativeEnabled, nativeRequest } from '../src/native/client.mjs'
+import { createNativeClient, nativeRequest } from '../src/native/client.mjs'
 
-test('the default build does not opt into a native host', async () => {
-    assert.equal(nativeEnabled(), process.env.VUE_APP_KUUTAR_NATIVE === '1')
+test('a missing native host fails without a legacy fallback', async () => {
     await assert.rejects(nativeRequest({ operation: 'panel' }), { stage: 'ipc', field: 'platform' })
 })
 

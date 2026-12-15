@@ -32,21 +32,21 @@ async function main() {
         if (!response?.ok || await response.text() !== index) {
             throw new Error(`端口 ${port} 被其他服务占用，请关闭占用程序后重试。`)
         }
-        console.log(`莫娜已在运行，打开现有页面：${url}`)
+        console.log(`霜月工坊已在运行，打开现有页面：${url}`)
         openPage()
         return
     }
-    console.log(`莫娜已启动：${url}`)
+    console.log(`霜月工坊已启动：${url}`)
     if (trayMode) {
         const control = createInterface({ input: process.stdin })
         let stopping = false
         const shutdown = () => {
             if (stopping) return
             stopping = true
-            console.log('正在关闭莫娜本地服务。')
+            console.log('正在关闭霜月工坊本地服务。')
             control.close()
             process.stdin.pause()
-            server.close(() => console.log('莫娜本地服务已关闭。'))
+            server.close(() => console.log('霜月工坊本地服务已关闭。'))
             server.closeAllConnections()
         }
         control.on('line', line => { if (line === 'shutdown') shutdown() })

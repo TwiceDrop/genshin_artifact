@@ -24,6 +24,7 @@ fixed += [
     "beta-data/character-elements.mjs",
     "beta-data/direct-reaction-scope.mjs",
     "beta-data/dsl-segment-source.mjs",
+    "beta-data/dsl-segment-state.mjs",
     "beta-data/dsl-segment-target.mjs",
     "beta-data/dsl-tokens.mjs",
     "beta-data/effect-rule-engine.mjs",
@@ -47,7 +48,7 @@ for path in files:
         raise RuntimeError(f"Missing or linked package source: {path}")
 if not any(path.parent == service / "src" for path in files):
     raise RuntimeError("Backend source is missing")
-root_name = "mona-online-service-7.2.06.04"
+root_name = "mona-online-service-1.1.0"
 name = f"{root_name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.zip"
 archive = output / name
 manifest = [{"path": path.relative_to(source).as_posix(), "bytes": path.stat().st_size} for path in files]

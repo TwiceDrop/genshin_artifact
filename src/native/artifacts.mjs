@@ -1,6 +1,10 @@
 import { nativeRequest } from './client.mjs'
 import { nativeArtifact, nativeInput } from './input.mjs'
 
+export function nativeBonusPerStat(input) {
+    return nativeRequest({ operation: 'bonus_per_stat', input: nativeInput(input), goal: input.tf })
+}
+
 // The existing callers already supply converted artifact and target interfaces.
 export function nativePotential(inventory, pf, options) {
     return nativeRequest({ operation: 'potential', inventory: inventory.map(nativeArtifact), pf }, options)

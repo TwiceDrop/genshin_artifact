@@ -8,7 +8,7 @@ import {PatchStore} from '../server/patch-store.mjs'
 import {PatchUpdater} from '../server/patch-updater.mjs'
 import {createLocalServer} from '../server/local.mjs'
 import {createPatchChecker, startPatchChecks, isAutomaticPatchEnabled, setAutomaticPatchEnabled} from '../src/platform/patch-update.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 import {testKeyPair, makeSignedPackage} from './helpers/patch-signing.mjs'
 
 const WEAPONS = PATCHABLE_DATA.weapons
@@ -57,7 +57,7 @@ test('nothing published yet is not a failure and nothing is installed', () => wi
 test('a published patch is downloaded, verified and installed for the next start, not for this run', () => withSetup(async ({updater, input, store, publish}) => {
     publish(await pack({[WEAPONS]: {weapons: [{name: 'Patched'}]}}))
     const result = await updater.check(input())
-    assert.deepEqual({status: result.status, patch: result.patch, checkedAt: result.checkedAt}, {status: 'installed', patch: '7.2.05EA.01', checkedAt: '2026-11-20T08:00:00.000Z'})
+    assert.deepEqual({status: result.status, patch: result.patch, checkedAt: result.checkedAt}, {status: 'installed', patch: '7.2.05EA.01', checkedAt: '2026-11-20T08:00:00.000Z'}, result.stage + ': ' + result.reason)
     assert.equal(await store.latestPatch(), '7.2.05EA.01')
     assert.deepEqual(await store.load('7.2.05EA'), {status: 'none'}, 'the running app keeps its data until the next start')
     await store.activatePending()
@@ -90,7 +90,7 @@ test('a damaged installed patch does not count as installed, so the same patch n
     assert.equal((await store.load('7.2.05EA')).stage, '哈希')
     assert.equal(await store.latestPatch(), null, 'a damaged patch is not an installed patch')
     const again = await updater.check(input())
-    assert.deepEqual([again.status, again.patch], ['installed', '7.2.05EA.01'], 'the same patch number is repaired by downloading it again')
+    assert.deepEqual([again.status, again.patch], ['installed', '7.2.05EA.01'], 'the same patch number is repaired by downloading it again: ' + again.stage + ': ' + again.reason)
     assert.equal(await store.pendingPatch(), '7.2.05EA.01')
     await store.activatePending()
     assert.equal((await store.load('7.2.05EA')).status, 'applied')

@@ -45,7 +45,7 @@ import { showCalculationNotice } from '@/store/calculation-history'
 import { cloudApi } from '@/platform/cloud.mjs'
 const props=defineProps({userId:String,serviceUrl:String})
 const items=ref([]), busy=ref(false), error=ref(''), confirmId=ref('')
-const types={axis:'四人轴',dsl:'MONA-DSL',preset:'角色预设'}
+const types={axis:'四人轴',dsl:'kuutar_dsl',preset:'角色预设'}
 const manualId=ref('')
 const shareUrl=id=>props.serviceUrl+'/s/'+id
 async function copyLink(id){

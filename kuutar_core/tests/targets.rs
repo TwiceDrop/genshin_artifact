@@ -26,6 +26,22 @@ fn near(a: f64, b: f64) {
 }
 
 #[test]
+fn preview_source_scores_the_same_as_the_saved_goal() {
+    let input = fixture(
+        "Cyno",
+        "BeginnersProtector",
+        json!({"Cyno":{"c2_stack":4,"after_q":true,"stellar_conduct_state":true}}),
+    );
+    let goal = json!({"name":"CynoStellarConduct","params":"NoConfig"});
+    let source = run(json!({"operation":"target_source","input":input,"goal":goal}));
+    let explicit = run(json!({"operation":"score","input":input,"source":source}));
+    assert_eq!(
+        explicit["value"],
+        run(json!({"operation":"score","input":input,"goal":goal}))["value"]
+    );
+}
+
+#[test]
 fn cyno_default_bolt_uses_the_direct_stellar_expectation() {
     let x = fixture(
         "Cyno",

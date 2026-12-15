@@ -28,6 +28,9 @@ pub struct SearchProgress {
     pub covered: usize,
     pub evaluated: usize,
     pub matched: usize,
+    /// Highest feasible team DPS under the selected critical-hit metric.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub best_dps: Option<f64>,
     pub pruned_by_set: usize,
     pub pruned_by_stats: usize,
     pub pruned_by_rank: usize,

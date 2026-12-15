@@ -2,9 +2,9 @@
 
 [返回重构清单](spec.md)
 
-[kuutar_core](../../../kuutar_core) 使用独立的 Rust stable 工具链。Windows 的实验性 Tauri 封装和 Android 的 [kuutar_android](../../../kuutar_android) 调用同一份代码。Windows 还可显式选择 [kuutar_gpu](../../../kuutar_gpu) 参与联合计算。默认使用 CPU。
+[kuutar_core](../../../kuutar_core) 使用 Rust stable。Vue 页面经[客户端](../../../src/native/client.mjs)调用 Windows Tauri IPC 或 Android Capacitor 与 [kuutar_android](../../../kuutar_android) 的 JNI 接口。缺少宿主时保留 IPC 错误。已移除旧计算开关。普通浏览器只用于前端开发和注入测试桥的验证。
 
-只有设置 `VUE_APP_KUUTAR_NATIVE=1` 的隔离构建才选用原生入口。新计算请求由页面经[客户端](../../../src/native/client.mjs)交给宿主，宿主缺失或返回错误时保留错误信息。正式入口、原始发布物和玩家存储位置均未切换。Windows 两种封装的存储位置差异见 [ADR 0002](../../adr/0002-tauri-shell-stays-experimental.md)。
+CPU 是两端的默认后端。Windows 还可显式选择支持双精度的 [kuutar_gpu](../../../kuutar_gpu) 设备参与联合计算。[Android GPU](android-gpu.md) 暂缓。
 
 ## 运行合成示例
 
@@ -30,15 +30,15 @@ Get-Content -Raw -LiteralPath kuutar_core/examples/rotation.json | & "$env:CARGO
 | --- | --- | --- |
 | 角色成长、名册、队友效果 | `ascension_hp`、`roster`、`support` | [基础成长](baseline/growth.md)、[名册](baseline/roster.md)、[队友](baseline/support.md) |
 | 面板和技能明细 | `panel`、`attributes`、`analysis`、`character_preview`、`hit`、`transformative` | [技能](baseline/skills.md)、[反应分支](baseline/branches.md)、[特殊反应](baseline/special.md) |
-| 手法及目标 | `validate_dsl`、`dsl`、`score` | [导入和生成器](baseline/dsl-import.md)、[目标函数](baseline/targets.md) |
+| 手法及目标 | `validate_dsl`、`dsl`、`target_source`、`score` | [导入和生成器](baseline/dsl-import.md)、[目标函数](baseline/targets.md) |
 | 单人配装、预览、评分和收益 | `search`、`build_previews`、`gain`、`curve`、`dynamic_score`、`bonus_per_stat` | [搜索](baseline/search.md)、[评分](baseline/scoring.md)、[完整页面](baseline/optimization-ui.md) |
 | 潜力和库存 | `potential`、`artifact_marks`、`artifact_rank`、`theoretical_set` | [潜力与理论配装](baseline/potential.md) |
 | 事件、反应选项和动作展开 | `replay`、`reaction_options`、`score_batch`、`rotation` | [反应归属](baseline/team.md)、[动作](baseline/rotation.md) |
 | 队伍复算、概率与倍率 | `team`、`team_expectation`、`team_result`、`team_preview` | [队伍计分](baseline/team-score.md)、[装备时序](baseline/equipment-axis.md) |
 | 联合配装 | `joint_batch`、`joint` | [联合搜索](baseline/joint.md)、[显卡核对](baseline/gpu.md) |
 
-## 旧轴与撤回
+## 旧轴与历史对照
 
-保存的轴缺少 `selections` 时，仍由旧入口回放，允许加载旧 Worker 与 WASM。另存为新轴时保留原件，普通反应按动作与伤害段手动选择。`selections: []` 表示已使用新格式且未选普通反应。冻结、月结晶和星反应由 Rust 自动计算。手动事件不耗用自动机制的元素余量，蒸发和融化互斥，同类星／月事件优先。[页面实测](baseline/team-page.md)列出了导入、编辑、复算、刷新与旧事件轴的覆盖边界。
+没有 `selections` 的旧轴保留原件，不能直接发起计算。另存副本后，逐段设置普通反应或点「确认无手动反应」才能保存、用于计算。冻结、月结晶和星反应仍由 Rust 自动计算。手动事件不耗用自动机制的元素余量，蒸发和融化互斥，同类星／月事件优先。
 
-撤回时关闭原生构建开关，按原入口重新构建，保留原预设和旧轴。旧入口不会把新轴当作旧轴计算。[双端实测与复现](baseline/windows.md)记录了 Windows WebView2、Android 15 x86_64 模拟器的 38 组请求和实际页面操作。Android ARM64 已编译和打包，尚未验证真机、正式签名覆盖升级或浏览器与 WebView2 之间的存档迁移。
+历史测试从 Git 版本 `216935f` 单独运行，见[构建与测试](../../dev/build-and-test.md)。[先前双端实测](baseline/windows.md)记录的是切换前的验证范围。

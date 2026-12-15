@@ -137,12 +137,10 @@ test('native preview never reuses a preceding character, propagates errors and c
     assert.equal(calls[3].signal.aborted, true)
 })
 
-test('legacy generator keeps per-skill preview and never contacts native transport', async t => {
-    const {view, calls, old} = fixture(t, {native:false})
+test('an obsolete injected calculator cannot bypass native preview', async t => {
+    const {calls, old} = fixture(t, {native:false})
     await tick()
-    assert.equal(view.rows.value[0].options[0].key, 'direct_moonbloom')
-    assert.equal(view.rows.value[1].error, 'legacy error')
-    assert.deepEqual(old.map(x => x.input.skill.index), [0,1])
-    assert.equal(old[0].infusion, null)
-    assert.equal(calls.length, 0)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].request.operation, 'character_preview')
+    assert.equal(old.length, 0)
 })

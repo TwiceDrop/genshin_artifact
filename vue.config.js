@@ -136,10 +136,7 @@ module.exports = {
                 "@worker": path.resolve(__dirname, "src/workers"),
                 "@const": path.resolve(__dirname, "src/constants"),
                 "@enemy": path.resolve(__dirname, "src/enemies"),
-                "mona": path.resolve(__dirname, "mona_wasm/pkg"),
-                // "monaBg": path.resolve(__dirname, "sub/mona_wasm/pkg")
 
-                "@wasm": path.resolve(__dirname, "src/wasm"),
                 "@character": path.resolve(__dirname, "src/assets/character"),
                 "@weapon": path.resolve(__dirname, "src/assets/weapon"),
                 "@targetFunction": path.resolve(__dirname, "src/assets/target_function"),
@@ -156,13 +153,6 @@ module.exports = {
         },
     },
     chainWebpack: config => {
-        // Let the browser parse the newer release WASM (the old webpack parser
-        // cannot read its data-count section). Keep ordinary Rust builds intact.
-        config.module.rule('release-wasm-asset').resourceQuery(/raw-wasm/).type('asset/resource')
-        config.module.rule('target-rust-source')
-            .test(/\.rs$/)
-            .include.add(path.resolve(__dirname, 'mona_core/src/target_functions/target_functions')).end()
-            .type('asset/source')
         // use custom i18n loader
         config.module.rule("i18n-js")
             .test(/\.i18n$/)

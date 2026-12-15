@@ -1,9 +1,7 @@
-// Only the isolated native build opts in. A missing host in that build is a
-// visible transport error. This module imports no calculator or legacy kernel.
+// Both supported clients require a native transport.
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import windows from './desktop.cjs'
 
-export const nativeEnabled = () => process.env.VUE_APP_KUUTAR_NATIVE === '1'
 const android = registerPlugin('KuutarCore')
 
 const mobile = {

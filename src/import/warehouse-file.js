@@ -25,7 +25,7 @@ export function isWarehouseFile(file) {
 export async function importWarehouseFile(file, removeUnseen, backup, dialogs) {
     const session = uidImportSession(useAccountStore().currentAccountId.value, undefined, dialogs)
     if (file?.format !== 'GOOD') {
-        return session.run('', 'Mona JSON', async draft => {
+        return session.run('', '霜月工坊 JSON', async draft => {
             const tasks = await loadTeamDpsTasks(backend, draft.targetId)
             const kumi = draft.editGroups()
             return mergeMonaWarehouse(file, removeUnseen, backup, draft.inventory, kumi, () =>

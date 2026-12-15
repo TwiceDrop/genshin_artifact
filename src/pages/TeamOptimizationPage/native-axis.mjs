@@ -6,7 +6,7 @@ export const hasSelections = axis => !!axis && Object.hasOwn(axis, 'selections')
 
 export function teamDevices(gpu) {
     return [
-        {value:'cpu',label:'CPU 多线程'},
+        {value:'cpu',label:'CPU'},
         ...gpu
             .filter(d => !d.unavailable && !d.software && d.double_precision && d.extended_doubles)
             .map(d => ({value:'gpu/'+d.index,label:'CPU＋GPU · '+d.name})),

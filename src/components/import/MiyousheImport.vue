@@ -111,7 +111,7 @@
                 <UiButton variant="primary" type="submit" :disabled="busy || !enkaUid || webLoginPending">导入展柜角色</UiButton>
             </form>
             <section v-if="panel === panels.records" class="mys-card mys-records" aria-label="导入记录">
-                <div class="mys-section-title"><span>保存在当前莫娜账号 · {{ importRecords.length }} 条</span></div>
+                <div class="mys-section-title"><span>保存在当前霜月工坊账号 · {{ importRecords.length }} 条</span></div>
                 <p v-if="undoResult" class="mys-result">{{ undoResult }}</p>
                 <p v-if="!importRecords.length" class="mys-empty">暂无导入记录</p>
                 <div v-else class="mys-import-history">
@@ -234,7 +234,7 @@ let generation = 0, timer, clock, progressTimer, disposed = false
 const api = mysApi
 function stopTimers() { clearTimeout(timer); clearInterval(clock); clearInterval(progressTimer) }
 async function saveQr() {
-    try { await MonaLocal.saveFile({ base64: qrImage.value.split(',')[1], mimeType: 'image/png', filename: 'mona-login-qr.png' }) }
+    try { await MonaLocal.saveFile({ base64: qrImage.value.split(',')[1], mimeType: 'image/png', filename: '霜月工坊-login-qr.png' }) }
     catch (e) { error.value = e.message }
 }
 async function loadAccounts() {
@@ -348,7 +348,7 @@ async function save(snapshot, accountId, source = snapshot.source === 'hoyolab' 
     const run = generation
     if (panel.value === panels.enka || panel.value === panels.account) panelOpen.value = false
     const checkActive = () => {
-        if (disposed || run !== generation || accounts.currentAccountId.value !== accountId) throw new Error('同步已取消或莫娜账号已切换，数据未写入')
+        if (disposed || run !== generation || accounts.currentAccountId.value !== accountId) throw new Error('同步已取消或霜月工坊账号已切换，数据未写入')
     }
     const session = uidImportSession(accountId, checkActive, importPrompt.value)
     result.value = await saveGameSnapshot(snapshot, source, session, preserveEquipped)

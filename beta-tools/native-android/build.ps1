@@ -4,7 +4,6 @@ $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $cache = Join-Path $repo '.cache/test/native-transport'
 if (!$Sdk) { $Sdk = Join-Path $env:USERPROFILE 'AppData/Local/Android/Sdk' }
 if (!$env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
-$env:VUE_APP_KUUTAR_NATIVE = '1'
 $env:ANDROID_HOME = $Sdk
 $env:ANDROID_SDK_ROOT = $Sdk
 $env:CAPACITOR_DISABLE_TELEMETRY = '1'

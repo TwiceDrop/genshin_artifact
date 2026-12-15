@@ -9,9 +9,7 @@
             "@page": ["src/pages"],
             "@worker": ["src/workers"],
             "@const": ["src/constants"],
-            "mona": ["mona_wasm/pkg"],
 
-            "@wasm": ["src/wasm"],
             "@image": ["src/images"],
             "@artifact": ["src/assets/artifacts"]
         }

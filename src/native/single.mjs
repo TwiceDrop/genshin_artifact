@@ -15,12 +15,12 @@ export function createSingleCalculator(transport) {
                 infusion:nativeInfusion(infusion),
             }, {signal})
             const hits = new Map()
-            for (const [i, item] of result.analyses.entries()) {
-                hits.set(skills[i].index, item.error
-                    ? {value:null,error:message(item.error)}
-                    : {value:nativeAnalysis(item),error:''})
-            }
-            return {hits, attributes:result.attributes, transformative:result.transformative}
+            // Preserve request order for callers comparing several settings of one hit.
+            const rows = result.analyses.map(item => item.error
+                ? {value:null,error:message(item.error)}
+                : {value:nativeAnalysis(item),error:''})
+            rows.forEach((row, i) => hits.set(skills[i].index, row))
+            return {hits, rows, attributes:result.attributes, transformative:result.transformative}
         },
         async analysis(input, infusion, signal) {
             return nativeAnalysis(await run({operation:'analysis', input:nativeInput(input),

@@ -1,7 +1,4 @@
 import { goodArtifactSlots, goodArtifactStats } from '../import/data/good-artifact-keys.mjs'
-import { rosterAttributes } from './roster-attributes.mjs'
-import { uniqueArtifactSubstatValue } from './roster-panel-rolls.mjs'
-import { nativeEnabled } from '../native/client.mjs'
 import { nativeExportPanel } from '../native/roster.mjs'
 
 const slots = Object.fromEntries(Object.entries(goodArtifactSlots).map(([key, slot]) => [slot, key]))
@@ -62,13 +59,5 @@ export function createArtifactLoadout({ character, name, weapon, items, artifact
         }
         return loadout
     }
-    if (nativeEnabled()) return nativeExportPanel({character, weapon, artifacts}).then(finish)
-    const panel = rosterAttributes({
-        character, weapon,
-        artifacts: artifacts.map(item => ({
-            ...item,
-            sub_stats: item.sub_stats.map(([key, value]) => [key, uniqueArtifactSubstatValue(item.star, item.level, key, value)]),
-        })),
-    }, () => source)
-    return finish(panel)
+    return nativeExportPanel({character, weapon, artifacts}).then(finish)
 }

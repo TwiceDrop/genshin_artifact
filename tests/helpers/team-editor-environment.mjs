@@ -7,7 +7,7 @@ import * as axisEditor from '../../src/pages/TeamOptimizationPage/native-axis.mj
 // Editor tests run the Vue setup in a VM with imports stripped. Supply the
 // navigation and sharing collaborators for tests that only exercise local edits.
 export const teamEditorEnvironment = {
-    ...axisEditor, nativeEnabled: () => false, useNativePreview,
+    ...axisEditor, useNativePreview,
     shallowRef, usesPrimaryTime, defaultTeamCharacter,
     navigator: { userAgent: '' },
     useRouter: () => ({}),

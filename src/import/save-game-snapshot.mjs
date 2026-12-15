@@ -7,7 +7,6 @@ import { createMysConverter } from '@/import/miyoushe.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { mergeUidWarehouse } from './uid-warehouse.mjs'
 import { wornArtifactIds } from './roster-equipment.mjs'
-import { useMona } from '@/wasm/mona'
 import { prepareAscensionInference } from '@/native/ascension.mjs'
 
 export function saveGameSnapshot(snapshot, source, session, preserveEquipped = false) {
@@ -15,7 +14,7 @@ export function saveGameSnapshot(snapshot, source, session, preserveEquipped = f
 }
 
 export async function savePreparedSnapshot(uid, build, source, session, preserveEquipped = false, warehouse = []) {
-    const inferAscend = await prepareAscensionInference(useMona)
+    const inferAscend = await prepareAscensionInference()
     session.check()
     const converter = createMysConverter({ characters, weapons, artifacts, targets, locale, inferAscend })
     return session.run(uid, source, async draft => {

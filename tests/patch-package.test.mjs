@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {verifyPatchPackage, checkBaseVersion, sha256Hex, isPatchFailure} from '../server/patch-package.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 import {testKeyPair, makeSignedPackage, signBytes} from './helpers/patch-signing.mjs'
 
 const WEAPONS = PATCHABLE_DATA.weapons, SIGNATURE = PATCHABLE_DATA.signatureWeapons

@@ -1,6 +1,4 @@
 import { matchOcrName, normalizeName } from './ocr-name-match.mjs'
-import { weaponBaseStats } from '@/algorithms/roster-attributes.mjs'
-import { nativeEnabled } from '@/native/client.mjs'
 import { nativeWeaponStats } from '@/native/roster.mjs'
 import rosterCatalog from '../../beta-data/roster-attributes.mjs'
 
@@ -82,8 +80,7 @@ export async function readRoleHeader(canvas, reader, signal, catalog, layout) {
             ? weaponChoices.filter(w => w.label.includes(visibleName)) : weaponMatches
         const known=pool.filter(w=>rosterCatalog.weapons[w.key])
         const variants=known.flatMap(w=>[false,true].map(ascend=>({name:w.key,level:Number(form.weaponLevel),ascend})))
-        const values=nativeEnabled() && variants.length
-            ? await nativeWeaponStats(variants,{signal}) : variants.map(weaponBaseStats)
+        const values=variants.length ? await nativeWeaponStats(variants,{signal}) : []
         const matches=known.filter((_,i)=>[values[2*i],values[2*i+1]]
             .some(row=>Math.round(row.FIGHT_PROP_BASE_ATTACK)===Number(base)))
         if(matches.length===1) form.weapon=matches[0].key

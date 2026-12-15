@@ -2,7 +2,7 @@ import { nativeRequest } from './client.mjs'
 import { nativeInput, panelTotals } from './input.mjs'
 import {
     invalidOptimizationResult, optimizationAbortError, optimizationErrorMessage, optimizationTrace,
-} from '../wasm/single-optimize-task.mjs'
+} from './single-optimize-task.mjs'
 
 const algorithms = new Map([['AStar', 'bounded'], ['Naive', 'exhaustive']])
 

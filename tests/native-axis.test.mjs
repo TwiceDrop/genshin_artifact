@@ -23,8 +23,8 @@ import {
 import { previewRequest, useNativePreview } from '../src/pages/TeamOptimizationPage/native-preview.mjs'
 import desktop from '../src/native/desktop.cjs'
 import { nativeAnalysis, nativeDetailRows } from '../src/native/analysis.mjs'
-import { nativeRotation, runNativeTeam, teamRequest, teamResponse } from '../src/wasm/native-team.mjs'
-import { teamDps } from '../src/wasm/team_dps.js'
+import { nativeRotation, runNativeTeam, teamRequest, teamResponse } from '../src/native/native-team.mjs'
+import { teamDps } from '../src/native/team_dps.js'
 
 function fixture() {
     const path = new URL('../docs/specs/native-rust-kernel/baseline/team-lunar-input.json', import.meta.url)
@@ -41,6 +41,16 @@ function fixture() {
         inventory:team.profiles.flatMap(p => p.artifacts), settings,
     }
 }
+
+test('legacy conversion reports every unsupported event without modifying the original', () => {
+    const axis={members:[{character:'Skirk',slot:'a'}],timeline:[
+        {id:'move',kind:'sprint',actor:'a',timeMs:1},
+        {id:'damage',kind:'hp_change',actor:'a',timeMs:2,change:'damage'},
+    ]}
+    const saved=structuredClone(axis)
+    assert.throws(()=>legacyActionAxis(axis),/move（sprint）.*damage（hp_change）/)
+    assert.deepEqual(axis,saved)
+})
 
 test('old library entries remain unchanged when a new axis is copied, edited, exported and restored', () => {
     const { axis } = fixture()
@@ -75,7 +85,7 @@ test('old library entries remain unchanged when a new axis is copied, edited, ex
 test('the editor saves a fresh key for either old format and keeps the original selected until use', async t=>{
     const source=readFileSync(new URL('../src/pages/TeamOptimizationPage/TeamOptimizationWrapper.vue',import.meta.url),'utf8')
     const setup=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'')
-    const code=ts.transpileModule(setup+'\nglobalThis.ui={draft,openManager,copyNativeDraft,library,edit,saveDraft,applyReactions,autoSaveDraft,editingKey,createDraft,toggleMember,confirmMembers};',{
+    const code=ts.transpileModule(setup+'\nglobalThis.ui={draft,openManager,copyNativeDraft,confirmNoReactions,library,edit,saveDraft,applyReactions,autoSaveDraft,editingKey,createDraft,toggleMember,confirmMembers};',{
         compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
     }).outputText
     const {axis}=fixture()
@@ -101,8 +111,16 @@ test('the editor saves a fresh key for either old format and keeps the original 
     const ui=env.ui
     ui.openManager()
     for(const [index,original] of old.entries.entries()) {
+        const beforeCopy=structuredClone(data.get(key).entries)
         ui.edit(ui.library.value.entries[index])
+        await ui.saveDraft(true)
+        assert.deepEqual(data.get(key).entries,beforeCopy)
         ui.copyNativeDraft()
+        await ui.autoSaveDraft()
+        await ui.saveDraft(true)
+        assert.equal(ui.editingKey.value,null)
+        assert.deepEqual(data.get(key).entries,beforeCopy)
+        if(index===0)ui.confirmNoReactions()
         assert.equal(ui.editingKey.value,null)
         assert.equal(ui.draft.value.format,'mona-action-axis')
         assert.equal(ui.draft.value.selections.length,0)
@@ -181,35 +199,14 @@ test('reaction choices follow only eligible Rust segments and retain their origi
     assert.deepEqual(reactionParts({segments:[]},action,selection)[0].options,[{Crystallize:'Hydro'}])
 })
 
-test('legacy/native routing switches both ways and a missing host cannot dispatch a legacy worker', async t => {
-    const { input,settings,inventory,axis } = fixture()
-    const env = process.env.VUE_APP_KUUTAR_NATIVE
-    const worker = globalThis.Worker
-    t.after(() => {
-        if (env === undefined) delete process.env.VUE_APP_KUUTAR_NATIVE
-        else process.env.VUE_APP_KUUTAR_NATIVE=env
-        if (worker === undefined) delete globalThis.Worker
-        else globalThis.Worker=worker
-    })
-    let calls=0
-    globalThis.Worker=class {
-        constructor(url) {
-            calls++
-            assert.match(url.pathname,/team_dps\.js$/)
-            throw Error('legacy worker')
-        }
-    }
-    const run = () => teamDps(input,inventory,{ mode:'evaluate' })
+test('an unconverted axis cannot dispatch a calculator or a legacy worker', async () => {
+    const {input,inventory,settings,axis}=fixture()
     const next=settings.axis
-    for (const enabled of ['0','1','0']) {
-        process.env.VUE_APP_KUUTAR_NATIVE=enabled
-        settings.axis=axis
-        assert.throws(run,/legacy worker/)
-        settings.axis=next
-        if (enabled==='0') assert.throws(run,/selections requires the native kernel/)
-        else await assert.rejects(run(),{stage:'ipc',field:'platform'})
-    }
-    assert.equal(calls,3)
+    settings.axis=axis
+    await assert.rejects(teamDps(input,inventory,{mode:'evaluate'}),/旧轴已保留/)
+    assert.throws(()=>teamRequest(input,inventory,'optimize'),/旧轴已保留/)
+    settings.axis=next
+    await assert.rejects(teamDps(input,inventory,{mode:'evaluate'}),{stage:'ipc',field:'platform'})
 })
 
 test('team requests support empty equipped slots without accepting unknown inventory IDs', async () => {
@@ -244,6 +241,7 @@ function summary() {
 
 test('joint search uses the selected adapter and retains stopped rows without treating cancel as stop', async () => {
     const {input,inventory,settings}=fixture()
+    settings.search_duration_ms=10000
     settings.compute_backend='gpu'
     settings.adapter=7
     const progress=[]
@@ -255,7 +253,14 @@ test('joint search uses the selected adapter and retains stopped rows without tr
         assert.equal(request.threads,2)
         assert.equal(options.backend,'gpu')
         assert.equal(options.adapter,7)
-        options.onProgress({evaluated:5,matched:3,candidates:0,candidate_space_known:false})
+        await new Promise(resolve=>setTimeout(resolve,15))
+        const ready=performance.timeOrigin+performance.now()
+        options.onProgress({evaluated:5,matched:3,best_dps:247286.12,candidates:0,candidate_space_known:false})
+        const first=progress.at(-1)
+        assert.ok(first.search_started_ms>=ready)
+        assert.equal(first.search_deadline_ms,first.search_started_ms+10000)
+        options.onProgress({evaluated:6,matched:3})
+        assert.equal(progress.at(-1).search_deadline_ms,first.search_deadline_ms)
         controller.abort()
         assert.equal(options.signal.aborted,true)
         return {results:[{...summary(),ids:request.initial_ids}],cancelled:true}
@@ -267,6 +272,7 @@ test('joint search uses the selected adapter and retains stopped rows without tr
     assert.equal(progress[0].total_teams,null)
     assert.equal(progress[0].evaluated_teams,5)
     assert.equal(progress[0].feasible_teams,3)
+    assert.equal(progress[0].best_dps,247286.12)
     assert.ok(Number.isFinite(progress[0].search_started_ms))
     await assert.rejects(run('signal',new AbortController()),{name:'AbortError'})
 })

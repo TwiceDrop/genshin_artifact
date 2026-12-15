@@ -22,8 +22,8 @@ import characterData from '../src/assets/_gen_character.js'
 import weaponData from '../src/assets/_gen_weapon.js'
 import artifactsData from '../src/assets/_gen_artifact.js'
 import desktop from '../src/native/desktop.cjs'
-import { nativeEnabled, nativeDevices } from '../src/native/client.mjs'
-import { teamDps } from '../src/wasm/team_dps.js'
+import { nativeDevices } from '../src/native/client.mjs'
+import { teamDps } from '../src/native/team_dps.js'
 
 const read = name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const binary = process.env.KUUTAR_NATIVE_BIN
@@ -37,6 +37,7 @@ function setupScript() {
     const preset = read('src/utils/preset.js').split('export function artifactSetNamesToConstraintSetMode')[1]
     const code = [converter,upgrade,snake,'function artifactSetNamesToConstraintSetMode'+preset,page,
         'globalThis.ui={run,selected,selectedItems,selectedTrace,canEvaluate,computeBackend,nativeBackends,members,error,saveTask,readTaskFields,restoreTask,count,restoreEquipment,canRestoreEquipment,axisDurationMs};',
+        'Object.assign(globalThis.ui,{equipPiece,selectResult,clearResults,output});',
     ].join('\n').replace(/^import .*$/mg,'').replace(/^export /mg,'')
     return ts.transpileModule(code,{
         compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
@@ -84,17 +85,18 @@ test('native team page evaluates empty slots, scores and reopens a real candidat
     const { team }=JSON.parse(read('docs/specs/native-rust-kernel/baseline/team-lunar-input.json'))
     const configuration={...team.rotation.axis,selections:[{action:'columbina-e',part:'skill.cycle',reactions:['Vaporize']}]}
     const tasks={},uid='synthetic',account={currentAccountId:ref(1),applyingCloud:ref(false)}
+    const presets=ref({}), savedPresets=JSON.stringify(presets.value)
     const context={
         ...teamDpsHistoryStandIns(),...results,...options,...equipment,
         teamDps,teamDpsObjectiveValue,TEAM_ACTION_RULES_VERSION,characterPackages,
-        changeTeamConstellation,defaultTeamCharacter,nativeEnabled,nativeDevices,normalizeEnemy,
+        changeTeamConstellation,defaultTeamCharacter,nativeDevices,normalizeEnemy,
         AUTO_WEAPON_FIELDS,AUTO_ARTIFACT_SETS,characterData,weaponData,artifactsData,
         locale:JSON.parse(read('src/i18n/generated/zh-cn.json')),
         ref,shallowRef,watch,computed,nextTick,AbortController,DOMException,performance,setInterval,clearInterval,console,
         onBeforeUnmount:fn=>cleanup.push(fn),onActivated:()=>{},onDeactivated:()=>{},
         defineProps:()=>({configuration,tasks,taskKey:8,axisFileName:'synthetic.json'}),
         defineEmits:()=>((_,value)=>{tasks[value.uid]={...tasks[value.uid],...value.state}}),
-        usePresetStore:()=>({presets:ref({}),allFlat:ref([])}),
+        usePresetStore:()=>({presets,allFlat:ref([])}),
         useAccountStore:()=>account,useArtifactStore:()=>({artifacts:ref(inventory())}),
         useMiyousheStore:()=>({selectedUid:ref(uid),data:ref({entries:[]})}),
         useEnemy:()=>({enemyConfig:ref({level:100})}),
@@ -126,6 +128,33 @@ test('native team page evaluates empty slots, scores and reopens a real candidat
     assert.deepEqual(requests.map(j=>j.backend),['cpu','gpu','cpu'])
     assert.equal(requests[1].adapter,3)
     assert.equal(page.selectedItems.value.flat().length,20)
+    const initial=page.selected.value.expectation
+    const ranked=JSON.stringify(page.output.value.results)
+    const piece=page.selectedItems.value[1][0]
+    const hp=page.selected.value.panels[1].hp.compiled
+    await page.equipPiece(1,0,null)
+    assert.equal(page.error.value,'')
+    assert.equal(page.selectedItems.value[1].length,4)
+    assert.equal(page.members.value[1].artifactIds[0],-1)
+    assert.ok(Math.abs(hp-page.selected.value.panels[1].hp.compiled-4780)<1e-6)
+    assert.notEqual(page.selected.value.expectation,initial)
+    const edited=page.selected.value.expectation
+    assert.equal(JSON.stringify(page.output.value.results),ranked)
+    page.saveTask()
+    page.clearResults()
+    page.restoreTask(uid)
+    assert.equal(page.selected.value.expectation,edited)
+    assert.equal(page.members.value[1].artifactIds[0],-1)
+    assert.equal(JSON.stringify(presets.value),savedPresets)
+    await page.equipPiece(1,0,piece)
+    assert.equal(page.selected.value.expectation,initial)
+    await page.equipPiece(2,0,piece)
+    assert.equal(page.members.value[1].artifactIds[0],-1)
+    assert.equal(page.members.value[2].artifactIds[0],piece.id)
+    assert.equal(new Set(page.selectedItems.value.flat().map(a=>a.id)).size,19)
+    await page.selectResult(0)
+    assert.equal(page.selected.value.expectation,initial)
+    assert.equal(page.selectedItems.value[1][0].id,piece.id)
     assert.equal(new Set(page.selectedItems.value.flat().map(a=>a.id)).size,20)
     assert.equal(page.canRestoreEquipment.value,true)
     page.saveTask()

@@ -1,4 +1,4 @@
-//! Bounds for built-in targets that cannot be evaluated at just one
+//! Bounds for compiled targets that cannot be evaluated at just one
 //! optimistic panel. Every node, including an unselected arm of select,
 //! must be safe because the evaluator is eager.
 use super::*;
@@ -74,12 +74,16 @@ impl Plan {
         self.paired = paired;
     }
 
-    pub(crate) fn supports_ranges(&self) -> bool {
+    pub(crate) fn supports_ranges(&self, built_in: bool) -> bool {
         self.states.iter().all(Loadout::supports_interval_bounds)
-            && self
-                .nodes
-                .iter()
-                .all(|n| !matches!(n.op, Op::Unary(Unary::Neg, _)))
+            && self.nodes.iter().all(|n| match n.op {
+                Op::Unary(Unary::Neg, _) => false,
+                // Retain full traversal for custom variable denominators.
+                Op::Binary(Binary::Div, _, d) if !built_in => {
+                    matches!(self.nodes[d].op, Op::Constant(_))
+                }
+                _ => true,
+            })
     }
 
     pub(crate) fn range_upper(

@@ -9,7 +9,7 @@ const pool = createPool(config)
 const mail = nodemailer.createTransport(config.smtp)
 const server = createApi({ pool, config, vault: createVault(config.vaultKey),
     sendCode: async ({ email, code }) => {
-        await mail.sendMail({ from: config.mailFrom, to: email, subject: '莫娜占卜铺登录验证码',
+        await mail.sendMail({ from: config.mailFrom, to: email, subject: '霜月工坊登录验证码',
             text: `你的登录验证码是：${code}\n有效期 ${Math.ceil(config.otpTtlSeconds / 60)} 分钟。请勿将验证码提供给他人。\n如果不是你本人操作，请忽略此邮件。`,
             disableFileAccess: true, disableUrlAccess: true })
     },

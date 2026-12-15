@@ -1,5 +1,5 @@
 <template>
-    <UiDialog v-if="visible" :model-value="true" :title="isPreset ? '角色预设分享' : 'MONA-DSL分享'"
+    <UiDialog v-if="visible" :model-value="true" :title="isPreset ? '角色预设分享' : 'kuutar_dsl 分享'"
         :width="isPreset ? 'min(500px, 94vw)' : 'min(460px, 94vw)'"
         :top="draft.shadcn ? undefined : '10vh'" :max-height="draft.shadcn ? undefined : '80vh'"
         :max-width="draft.shadcn ? undefined : '94vw'" :focus-container="!draft.shadcn" prevent-outside :hide-close="busy"

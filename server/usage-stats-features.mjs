@@ -12,7 +12,7 @@ const PAGES = [
     ['page.account', '账号', '/account'],
     ['page.uid-data', 'UID 数据', '/uid-data'],
     ['page.calculation-history', '历史记录', '/calculation-history'],
-    ['page.dsl-management', 'DSL管理', '/dsl-management'],
+    ['page.dsl-management', 'kuutar_dsl 管理', '/dsl-management'],
     ['page.export-tools-help', '导出工具帮助', '/help/export-tools'],
     ['page.copyright', '版权与免责声明', '/copyright'],
     ['page.setup', '设置', '/setup'],

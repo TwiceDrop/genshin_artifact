@@ -45,8 +45,8 @@
  </TeamDialog>
 </template>
 <script setup lang="ts">
-import {ref,watch,onMounted,onBeforeUnmount} from 'vue'
-import {hasSelections,previewLabels} from './native-axis.mjs'
+import {ref,watch} from 'vue'
+import {previewLabels} from './native-axis.mjs'
 import {useNativePreview} from './native-preview.mjs'
 import TeamDialog from './TeamDialog.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -65,23 +65,10 @@ const stats:Record<string,string>={atk:'攻击力',hp:'生命值上限',def:'防
 const elements:Record<string,string>={Physical:'物理',Cryo:'冰',Hydro:'水',Pyro:'火',Electro:'雷',Anemo:'风',Geo:'岩',Dendro:'草'}
 const number=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const ratios=(values:Record<string,number>)=>Object.entries(values).filter(([,v])=>v!==0).map(([key,v])=>`${number(v*100)}%${stats[key]}`).join(' + ')||'0'
-let worker:Worker|null=null
-function fail(message:string,stack?:string){console.error(stack||message);error.value=message;worker?.terminate();worker=null}
 const native=useNativePreview(()=>[props.axis,props.characters])
 watch([native.preview,native.error],([result,message])=>{
- if(hasSelections(props.axis)){preview.value=result&&previewLabels(props.axis,result);error.value=message}
+ preview.value=result&&previewLabels(props.axis,result);error.value=message
 },{immediate:true})
-onMounted(()=>{
- if(hasSelections(props.axis))return
- worker=new Worker(new URL('@worker/team_multiplier_preview.js',import.meta.url))
- worker.onerror=e=>fail(e.message)
- worker.onmessage=({data})=>{
-  if(data.type==='ready')worker!.postMessage(JSON.parse(JSON.stringify({axis:props.axis,characters:props.characters})))
-  else if(data.type==='error')fail(data.message,data.stack)
-  else if(data.type==='result'){preview.value=data.result;worker?.terminate();worker=null}
- }
-})
-onBeforeUnmount(()=>{worker?.terminate();worker=null})
 </script>
 <style scoped>
 .preview-description,.preview-context{color:var(--cx-dim);font-size:13px;line-height:1.7;margin:0 0 16px}.preview-context{margin:14px 0 0}.preview-overview{display:flex;align-items:center;gap:20px;margin-bottom:18px;color:var(--cx-dim)}.preview-overview strong{font-size:24px;color:var(--cx-gold)}.preview-character{display:flex;align-items:center;gap:12px}.preview-character img{width:42px;height:42px;border-radius:50%;background:var(--cx-step)}.preview-character small{display:block;color:var(--cx-dim);margin-top:4px}.multiplier-summary > table{min-width:758px;line-height:1.7}.multiplier-hits{margin:6px 0 12px;max-height:450px}.multiplier-hits > table{min-width:890px}.team-data-table td.multiplier-expanded{padding:12px 18px;background:var(--cx-step)}

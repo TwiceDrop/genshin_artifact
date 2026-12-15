@@ -7,9 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {PatchStore} from '../server/patch-store.mjs'
 import {createLocalServer} from '../server/local.mjs'
 import {loadPatchOverlay} from '../src/platform/patch-overlay.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
-import {composeKernelApi} from '../beta-data/compose-kernel-api.mjs'
-import {rawOriginal, core, extension, data, api} from '../beta-tools/runtime.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 
 // 临时目录放在被忽略的 .cache/test 下，每个测试用完删除
 const base = fileURLToPath(new URL('../.cache/test/patch-store/', import.meta.url))
@@ -156,13 +154,10 @@ test('the page loader returns the patch, and reports why it runs on the packaged
     assert.deepEqual(failed, {status: 'unavailable', reason: '服务出错'})
 })
 
-test('a patch stored on disk reaches the calculation: install, activate, load and compose', () => withStore(async store => {
-    const patched = structuredClone(data.signatureWeapons)
+test('a stored patch preserves the supplied weapon data through activation', () => withStore(async store => {
+    const patched = JSON.parse(await readFile(new URL('../' + SIGNATURE, import.meta.url), 'utf8'))
     patched.weapons.find(w => w.name === 'BeyondTheChrysalis').levels.find(r => r.level === 90 && !r.ascend).subStat += 0.1
     await activated(store, makePatch({[SIGNATURE]: patched}))
     const {overlay} = await store.load('7.2.05EA')
-    const crit = kernel => Object.values(kernel.CommonInterface.get_attribute({character: {name: 'Kaeya', level: 90, ascend: false, constellation: 0, skill1: 9, skill2: 9, skill3: 9, params: 'NoConfig'},
-        weapon: {name: 'BeyondTheChrysalis', level: 90, ascend: false, refine: 1, params: {BeyondTheChrysalis: {loyal_wind: false, rebel_wind: false, on_field: true}}}, artifacts: [], artifact_config: null, buffs: []}).critical_damage).reduce((a, b) => a + b, 0)
-    const result = composeKernelApi({rawOriginal, core, extension, data, overlay}).api
-    assert.ok(Math.abs(crit(result) - (crit(api) + 0.1)) < 1e-9)
+    assert.deepEqual(overlay.signatureWeapons, patched)
 }))

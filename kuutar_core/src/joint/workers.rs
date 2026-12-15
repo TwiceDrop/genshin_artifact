@@ -103,16 +103,21 @@ impl<'a> Job<'a> {
         Some(ids)
     }
 
-    fn record(&self, scored: Option<(&TeamIds, f64)>) {
+    fn record(&self, scored: Option<(&TeamIds, f64, f64)>) {
         let mut state = self.state.lock().expect("joint search state");
         state.progress.evaluated += 1;
-        if let Some((ids, value)) = scored {
+        if let Some((ids, value, dps)) = scored {
+            let best = state.progress.best_dps;
+            state.progress.best_dps = Some(best.map_or(dps, |old| old.max(dps)));
             state.progress.matched += 1;
             state.next.scored(ids, value);
         }
         state.progress.pruned_by_set = state.next.pruned;
         state.progress.covered = state.progress.evaluated + state.next.pruned;
-        if state.progress.evaluated <= 4 || state.last.elapsed() >= Duration::from_millis(100) {
+        if state.progress.evaluated <= 4
+            || (scored.is_some() && state.progress.matched == 1)
+            || state.last.elapsed() >= Duration::from_millis(100)
+        {
             let snapshot = state.progress.clone();
             if self.batch_size <= 1 {
                 (self.control.progress)(snapshot);
@@ -135,9 +140,9 @@ impl<'a> Job<'a> {
     }
 
     fn accept(&self, rows: &mut BinaryHeap<Row>, ids: TeamIds, summary: Summary) -> Result<()> {
-        let value = self
+        let (value, dps) = self
             .request
-            .value(&summary)
+            .objective_and_dps(&summary)
             .map_err(|e| e.at(format!("candidate{ids:?}")))?;
         offer(
             rows,
@@ -148,7 +153,7 @@ impl<'a> Job<'a> {
             },
             self.request.limit.get(),
         );
-        self.record(Some((&ids, value)));
+        self.record(Some((&ids, value, dps)));
         Ok(())
     }
 
