@@ -1,3 +1,4 @@
+import {mergeNilouC2} from './classic-effect-rule-book.mjs';
 import {EXTENSION_BUFF_REGISTRY} from './extension-buffs.mjs';
 import {prepareLunarEquipmentBuffs} from './lunar-equipment-rules.mjs';
 import {normalizeBuffParameters} from './buff-rule-registry.mjs';
@@ -12,7 +13,7 @@ const native=new Set(NATIVE_EFFECT_ATTRIBUTES),repeatable=new Set([...CUSTOM_REA
 export function singleHitBuffs(buffs,character,recipientOnField,panel){
  const context={character,buffs,panel,team_effects:{recipient_on_field:recipientOnField}};
  const compiled=[],seen=new Set();
- for(const b of prepareLunarEquipmentBuffs(buffs||[],context)){
+ for(const b of prepareLunarEquipmentBuffs(mergeNilouC2(buffs||[]),context)){
   const name=b.source_buff||b.name;if(b.lock||b.config?.[b.name]?.active===false)continue;
   if(!repeatable.has(name)&&seen.has(name))continue;seen.add(name);
   if(b.name==='ExtensionEffect'){compiled.push(b);continue;}

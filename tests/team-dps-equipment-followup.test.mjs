@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
+import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
 import {api} from '../beta-tools/runtime.mjs';
 import {fixture,weapon} from '../beta-tools/interface-audit-7108.mjs';
 import {TEAM_DPS_ROLES} from '../beta-data/team-dps-config.mjs';
 import {createTeamDpsEvaluator,sum} from '../beta-data/team-dps-evaluator.mjs';
-import {optimizeTeamDps,evaluateTeamDps} from '../beta-data/team-dps-optimizer.mjs';
+
 import {procProbabilities} from '../beta-data/equipment-damage-events.mjs';
 import {compileTeamDpsAxis} from '../beta-data/team-dps-rotation.mjs';
 import {createEquipmentAxisRules} from '../beta-data/equipment-axis-rules.mjs';
@@ -91,10 +90,9 @@ test('V3 conditions: no UI parameters, refreshed stacks, cast windows and candid
 });
 
 test('V4 production Worker: reaction equipment completes with the common theory rules',async()=>{
- const messages=[],self={postMessage:m=>messages.push(m)},source=fs.readFileSync('src/workers/team_dps.js','utf8').replace(/^import .*$/mg,'').replace("import('mona')",'Promise.resolve(api)');
- vm.runInNewContext(source,{self,api,optimizeTeamDps,evaluateTeamDps,Promise});await Promise.resolve();
- assert.equal(messages[0].type,'ready');const x=sample();x.single_interfaces[3].weapon=weapon('HymnOfTheMaelstrom');
- const before=JSON.stringify(x);self.onmessage({data:{input:x,artifacts:builds(x).flat(),mode:'optimize'}});
- assert.equal(messages.at(-1).type,'result');assert.ok(messages.at(-1).data.results[0].expectation>0);
- assert.equal(messages.some(m=>m.type==='error'),false);assert.equal(JSON.stringify(x),before);
+ const x=sample();x.single_interfaces[3].weapon=weapon('HymnOfTheMaelstrom');
+ const before=JSON.stringify(x);
+ const worker=await nodeTeamDps(x,builds(x).flat(),{threads:1});
+ assert.ok(worker.results[0].expectation>0);
+ assert.equal(JSON.stringify(x),before);
 });

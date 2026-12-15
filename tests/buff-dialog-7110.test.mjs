@@ -77,11 +77,30 @@ const radix = {
     } },
 }
 
+const useBuff = evaluate(read('src/composables/buff.ts'), {
+    '@buff': { buffData }, '@/utils/idProvider': { RandomIDProvider: class { next = 1; generateId() { return this.next++ } } },
+    '@/algorithms/polestar-field.mjs': polestar, '@/algorithms/buff-groups/index.mjs': groups,
+}).useBuff
+
+test('猎者之准的旧关闭状态由整项开关接管，重新启用保留层数', () => {
+    const name = 'AlyoshaHunterPrecision'
+    const params = { effect_active: false, stacks: 2, c6: true, recipient_on_field: true }
+    const saved = { [name]: params }
+    for (const lock of [false, true]) {
+        const state = useBuff()
+        state.buffs.value = [{ id: 1, name, lock, config: saved }]
+        const entry = state.buffs.value[0]
+        assert.equal(groups.isBuffEnabled(entry), false)
+        state.toggleBuff(1)
+        assert.equal(groups.isBuffEnabled(entry), true)
+        assert.deepEqual(plain(state.buffsInterface.value[0].config[name]), { ...params, effect_active: true })
+        assert.equal(params.effect_active, false)
+        state.toggleBuff(1)
+        assert.equal(state.buffsInterface.value.length, 0)
+    }
+})
+
 test('the calculator BUFF picker stays open through consecutive additions in every genre', async () => {
-    const useBuff = evaluate(read('src/composables/buff.ts'), {
-        '@buff': { buffData }, '@/utils/idProvider': { RandomIDProvider: class { next = 1; generateId() { return this.next++ } } },
-        '@/algorithms/polestar-field.mjs': polestar,
-    }).useBuff
     const state = useBuff(), showSelectBuffDialog = vue.ref(true)
     const page = 'NewArtifactPlanPage'
     const { descriptor } = parse(read(`src/pages/${page}/${page}.vue`))
@@ -105,7 +124,8 @@ test('the calculator BUFF picker stays open through consecutive additions in eve
     let childState, pickerState
     const character = component('src/components/select/CharacterBuffGroups.vue', {
         vue, 'radix-vue': radix,
-        '@/assets/buff': { buffData }, '@/assets/_gen_character': { default: { Mona: { element: 'Hydro', nameLocale: 'Mona' } } },
+        '@/assets/buff': { buffData, formatBuffDescription: (_name, description) => description },
+        '@/assets/_gen_character': { default: { Mona: { element: 'Hydro', nameLocale: 'Mona' } } },
         '@/assets/character': { characterByElement: { Hydro: [] } },
         '@/assets/element-icons': { default: { Hydro: 'hydro.png' } },
         '@/i18n/i18n': { useI18n: () => ({ t: x => x, ta: x => x }) },

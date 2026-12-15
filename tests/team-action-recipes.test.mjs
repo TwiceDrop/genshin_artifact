@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {defineActionRecipes} from '../beta-data/team-engine/action-recipes.mjs';
 import {characterPackages} from '../beta-data/team-engine/character-packages.mjs';
@@ -63,7 +64,7 @@ test('declarative actions and combat plugins share compiled scoring and preserve
  for(const name of ['ordinary','constellation','random']){
   const x=recipeInput(name),builds=x.single_interfaces.map(p=>p.artifacts),ev=createTeamDpsEvaluator(api,x),native=ev.evaluate(builds,true),compiled=(await nodeTeamDps(x,builds.flat(),{mode:'evaluate'})).results[0];
   for(const key of ['expectation','critical','non_critical','fanfare','duration'])near(compiled[key],native[key]);compareEventValues(compiled.eventTrace,nativeEventTrace(native));
-  if(name==='constellation')assert.equal(native.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')).length,6);
+  if(name==='constellation')hitsByContact(native.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')),6);
   const changed=structuredClone(builds);changed[2].forEach(a=>{a.id+=900000;a.sub_stats.push(['ATKPercentage',.2]);});changed[3].forEach(a=>{a.id+=900000;a.sub_stats.push(['HPPercentage',.2]);});assert.notEqual(ev.evaluate(changed).expectation,native.expectation);near(ev.evaluate(builds).expectation,native.expectation);
   if(name!=='ordinary')continue;
   function* permutations(a,p=[]){if(!a.length){yield p;return;}for(let i=0;i<a.length;i++)yield*permutations(a.filter((_,j)=>j!==i),[...p,a[i]]);}

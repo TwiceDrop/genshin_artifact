@@ -3,6 +3,7 @@ import { travelerModelName, LUMINE_CHARGED_SECOND, AETHER_CHARGED_FIRST, AETHER_
 
 const aliases = Object.fromEntries(['DendroDefault', 'CryoDefault', 'CryoTalent1', 'CryoC2', 'CryoC6'].map(suffix => ['Lumine' + suffix, 'Aether' + suffix]));
 const modelName = name => aliases[name] || travelerModelName(name);
+export { modelName as travelerEngineName };
 const female = character => travelerModelName(character?.name) !== character?.name;
 const fields = { e: 'expectation', expect: 'expectation', expectation: 'expectation', c: 'critical', crit: 'critical', critical: 'critical', n: 'non_critical', non_crit: 'non_critical', non_critical: 'non_critical' };
 const damageAliases = { n: 'normal', m: 'melt', v: 'vaporize' };

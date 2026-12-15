@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {api} from '../beta-tools/runtime.mjs';
 import {constrainedActionInput} from './helpers/team-action-configuration.mjs';
 import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
-import {compareNativeTeamResults} from './helpers/team-dps-result-comparison.mjs';
+import {compareNativeTeamResults,compareTeamResults} from './helpers/team-dps-result-comparison.mjs';
 import {createTeamDpsEvaluator,sum} from '../beta-data/team-dps-evaluator.mjs';
 import {optimizeTeamDps} from '../beta-data/team-dps-optimizer.mjs';
 
@@ -35,6 +35,9 @@ test('three effects preserve exact constrained search against independent enumer
   actual.results.forEach((row,i)=>assert.ok(Math.abs(row[metric]-expected[i][metric])<=1e-10*Math.abs(expected[i][metric])));
  }
  const serial=optimizeTeamDps(api,input,inventory),parallel=await nodeTeamDps(input,inventory,{threads:4});
+ const singleWorker=await nodeTeamDps(input,inventory,{threads:1});
+ compareTeamResults(parallel,singleWorker);
+ compareNativeTeamResults(singleWorker,serial);
  compareNativeTeamResults(parallel,serial);
  input.team_dps.metric=saved.input.team_dps.metric;
  if(saved.input.team_dps.objective===undefined)delete input.team_dps.objective;else input.team_dps.objective=saved.input.team_dps.objective;

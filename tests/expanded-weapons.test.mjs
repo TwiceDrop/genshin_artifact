@@ -12,9 +12,10 @@ import {
 
 const weapon=(name,params={},level=90,ascend=false,refine=1)=>({name,level,ascend,refine,params:{[name]:params}});
 
-test('all fifteen published sword and catalyst records cover legal level, promotion, and refinement states',()=>{
-  assert.equal(expandedWeaponCatalog.length,16);
-  assert.equal(new Set(expandedWeaponCatalog.map(w=>w.id)).size,16);
+test('all published sword and catalyst records cover legal level, promotion, and refinement states',()=>{
+  const names=[...data.weapons.map(w=>w.name),'SilverLight','Silverdawn','TorrentsOfSpring'];
+  assert.deepEqual(expandedWeaponCatalog.map(w=>w.name).sort(),names.sort());
+  assert.equal(new Set(expandedWeaponCatalog.map(w=>w.id)).size,names.length);
   assert.equal(data.weapons.filter(w=>w.weaponType==='Sword').length,7);
   assert.equal(data.weapons.filter(w=>w.weaponType==='Catalyst').length,8);
   for(const source of data.weapons){
@@ -52,7 +53,8 @@ test('legacy condition keys normalize without dropping average coverage or reson
   assert.deepEqual(normalizeExpandedWeapon(weapon('ExaiphanesBlade',{active:true,resonated_elements:7,rate:0.25})).params.ExaiphanesBlade,{hit_active:true,rate:0.25,resonated_elements:7});
   assert.deepEqual(normalizeExpandedWeapon(weapon('NocturnesCurtainCall',{sacred_wine_uptime:0.4})).params.NocturnesCurtainCall,{lunar_active:true,rate:0.4});
   assert.deepEqual(normalizeExpandedWeapon(weapon('MoonweaverDawn',{max_energy:60})).params.MoonweaverDawn,{energy_cost:60});
-  assert.deepEqual(normalizeExpandedWeapon(weapon('NightweaversLookingGlass',{northernmost_runo_active:true,crescent_verse_active:true,skill_rate:0.2,lunar_rate:0.7})).params.NightweaversLookingGlass,{skill_active:true,lunar_bloom_active:true,skill_rate:0.2,lunar_rate:0.7});
+  assert.throws(()=>normalizeExpandedWeapon(weapon('NightweaversLookingGlass',{northernmost_runo_active:true,crescent_verse_active:true,skill_rate:0.2,lunar_rate:0.7})),/同时生效比例/);
+  assert.deepEqual(normalizeExpandedWeapon(weapon('NightweaversLookingGlass',{northernmost_runo_active:true,crescent_verse_active:true,skill_rate:0.2,lunar_rate:0.7,overlap_rate:0.1})).params.NightweaversLookingGlass,{skill_active:true,lunar_bloom_active:true,skill_rate:0.2,lunar_rate:0.7,overlap_rate:0.1});
   assert.throws(()=>normalizeExpandedWeapon(weapon('WhitelakeFrostfeather',{stack:4})),/叠层/);
   assert.throws(()=>normalizeExpandedWeapon(weapon('ExaiphanesBlade',{resonated_elements:8})),/共鸣元素/);
   assert.throws(()=>normalizeExpandedWeapon(weapon('NocturnesCurtainCall',{sacred_wine_uptime:1.1})),/覆盖率/);
@@ -82,7 +84,7 @@ test('refinement passives use released parameters and do not show conditional di
   assert.equal(white.stellarReactionCriticalDamage,0.25);
   assert.equal(white.directEnergy.amount,4);
   assert.equal(expandedWeaponEffects(weapon('WhitelakeFrostfeather',{stack:0})).directEnergy,null);
-  const truth=expandedWeaponEffects(weapon('ReliquaryOfTruth',{false_secret_active:true,true_moon_active:true,skill_rate:0.8,lunar_rate:0.4}));
+  const truth=expandedWeaponEffects(weapon('ReliquaryOfTruth',{false_secret_active:true,true_moon_active:true,skill_rate:0.8,lunar_rate:0.4,overlap_rate:0.4}));
   assert.equal(truth.elementalMastery,80);
   assert.ok(Math.abs(truth.criticalDamage-0.144)<1e-12);
   assert.equal(truth.lunarReactionCriticalDamage,0);
@@ -104,7 +106,7 @@ test('attack-scaled team effect requires a source panel and retains its formula'
   assert.equal(panel.weapon_effects.teamEffects[0].amount,0.13);
 });
 
-test('facade routes native roles, blocks unverified old-role white values, and allows explicitly verified parity',()=>{
+test('facade routes native roles, uses the published bridge for legacy roles, and allows explicitly verified parity',()=>{
   const calls=[];
   const base={CommonInterface:{get_attribute(x){calls.push(['base',x]);return {atk:{base:1}};}}};
   const extension={CommonInterface:{get_attribute(x){calls.push(['extension',x]);return {atk:{base:2}};}}};
@@ -114,7 +116,11 @@ test('facade routes native roles, blocks unverified old-role white values, and a
   assert.equal(calls.at(-1)[0],'base');
   assert.deepEqual(calls.at(-1)[1].weapon.params.AthameArtis,{burst_hit:true,secret_rite:false,rate:1});
   assert.equal(result.weapon_precision.levelCurve,'exact');
-  assert.throws(()=>facade.CommonInterface.get_attribute({character:{name:'Kaeya'},weapon:weapon('AthameArtis')}),/一致性校验/);
+  const legacy=facade.CommonInterface.get_attribute({character:{name:'Kaeya'},weapon:weapon('AthameArtis')});
+  assert.equal(calls.at(-1)[0],'base');
+  assert.equal(legacy.atk.base,1);
+  assert.equal(calls.at(-1)[1].weapon.name,'AthameArtis');
+  assert.deepEqual(calls.at(-1)[1].weapon.params.AthameArtis,{rate:0,magus:false});
   const verified=createExpandedWeaponsFacade(base,base,extension,{verifiedOldRoles:['Kaeya']});
   assert.equal(verified.CommonInterface.get_attribute({character:{name:'Kaeya'},weapon:weapon('AthameArtis')}).atk.base,2);
 });

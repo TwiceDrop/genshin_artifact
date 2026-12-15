@@ -503,24 +503,12 @@
                     </div>
                 </div>
             </UiDialog>
-            <UiDialog v-model="buffDrawerOpen" title="BUFF" width="min(1560px, max(94vw, calc(100vw - 32px)))">
-                <template #toolbar>
-                    <div class="condition-settings-actions"><UiButton variant="primary" @click="handleClickAddBuff"><i-ep-plus aria-hidden="true" />添加BUFF</UiButton></div>
-                </template>
+            <UiDialog v-model="buffDrawerOpen" title="BUFF" width="min(1240px, calc(100vw - 32px))">
                 <div class="condition-settings-content" data-theme="mist">
-                    <div class="polestar-field-control">
-                        <label class="polestar-field-toggle" for="polestar-field-switch">
-                            <UiSwitch id="polestar-field-switch" v-model="polestarEnabled" />启用极星辉域
-                        </label>
-                        <div class="polestar-field-stacks">
-                            <span>极星辉域层数</span>
-                            <UiNumberField :model-value="polestarStacks" :min="0" :max="12" :disabled="!polestarEnabled"
-                                label="极星辉域层数" @update:model-value="$event !== null && (polestarStacks = $event)" />
-                        </div>
-                    </div>
-                    <selected-buff-groups shadcn compact-empty-columns v-model:collapsed-groups="collapsedBuffGroups" class="buffs" :buffs="otherBuffs">
-                        <template #default="{ buff }">
-                            <buff-item shadcn
+                    <selected-buff-groups :buffs="otherBuffs" v-model:collapsed-groups="collapsedBuffGroups"
+                        v-model:polestar-enabled="polestarEnabled" v-model:polestar-stacks="polestarStacks" @add="handleClickAddBuff">
+                        <template #default="{ buff, owner }">
+                            <buff-item :owner="owner"
                                 :key="buff.id"
                                 :buff="buff"
                                 v-model:buffConfig="buff.config"
@@ -2547,7 +2535,6 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 .artifact-diff td.down { color: var(--cx-down); font-weight: 600; }
 .condition-settings-content { container: buff-board / inline-size; }
 .condition-settings-content .config-weapon { border: 0; padding: 0; }
-.condition-settings-actions { display: flex; justify-content: flex-end; }
 .calculation-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .calculation-page-error { margin-bottom: 16px; }
 .optimization-result-summary { display: grid; justify-items: start; gap: 10px; margin-top: 16px; }
@@ -2564,19 +2551,6 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
 .kumi-folder-items [data-slot="button"] { justify-content: start; text-align: start; background: transparent; overflow-wrap: anywhere; }
 .kumi-folder-items [data-slot="button"]:hover { background: var(--cx-step); }
 .kumi-empty { margin: 0; padding: 16px 0; text-align: center; color: var(--cx-dim); font-size: 13px; }
-.polestar-field-control {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px;
-    margin-bottom: 12px;
-    border: 1px solid var(--cx-step-2);
-    border-radius: 10px;
-    .polestar-field-stacks, .polestar-field-toggle { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
-    .polestar-field-toggle { cursor: pointer; }
-}
 .target-function-detail {
     display: flex;
     //align-items: top;

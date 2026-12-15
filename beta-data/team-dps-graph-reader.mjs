@@ -1,5 +1,8 @@
 // Layouts calibrated against the published legacy bridge and extension binaries.
 // The instrumented copies expose graph reads; calculation binaries stay intact.
+// Extension ABI: MAX_ATTRIBUTE_ENTRY in complicated_attribute_graph.rs.
+// The edge table immediately follows this many 80-byte attribute nodes.
+const extensionNodeCount=228;
 let nativeMemory,extensionMemory,revision=0,lastRevision=-1,depth=0;
 let nativeSnapshot,extensionSnapshot;
 let lastBackend;
@@ -26,6 +29,6 @@ export const nativeGraphImports={
  read(ptr){lastBackend='legacy';if(lastRevision===revision)return;lastRevision=revision;nativeSnapshot=snapshot(nativeMemory(),ptr,300);},
 };
 export const extensionGraphImports={
- read(ptr){if(depth++===0){lastBackend='extension';extensionSnapshot=snapshot(extensionMemory(),ptr,215);}},
+ read(ptr){if(depth++===0){lastBackend='extension';extensionSnapshot=snapshot(extensionMemory(),ptr,extensionNodeCount);}},
  leave(){depth--;},
 };

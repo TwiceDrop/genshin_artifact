@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {artifactEffectFields} from '../src/assets/artifacts/effect-fields.mjs';
 import {ref,shallowRef,computed,watch,nextTick,effectScope} from 'vue';
 import {chars,weapons,sets,fixture} from '../beta-tools/interface-audit-7108.mjs';
 import {TEAM_DPS_ROLES} from '../beta-data/team-dps-axis.mjs';
@@ -122,7 +123,7 @@ test('repair 4: real page state, UID refresh, result snapshots, cancellation and
   for(const name of ['BraveHeart','BloodstainedChivalry'])assert.equal(AUTO_ARTIFACT_SETS.includes(name),false);
   for(const name of ['EchoesOfAnOffering','ShimenawasReminiscence','UnfinishedReverie'])assert.ok(AUTO_ARTIFACT_SETS.includes(name));
   const configCode=sourceText('../src/pages/NewArtifactPlanPage/ArtifactConfig.vue').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
-  const configEnv={artifactsData:sets,Fuse:{},DslParamFields:{},UiSearchInput:{},toSnakeCase:s=>s.replace(/([A-Z])/g,'_$1').slice(1).toLowerCase(),getArtifactThumbnail:()=>''};vm.runInNewContext(configCode,configEnv);
+  const configEnv={artifactsData:sets,artifactEffectFields,Fuse:{},DslParamFields:{},UiSearchInput:{},toSnakeCase:s=>s.replace(/([A-Z])/g,'_$1').slice(1).toLowerCase(),getArtifactThumbnail:()=>''};vm.runInNewContext(configCode,configEnv);
   const fields=configEnv.component.computed.data.call({excludeSets:[...AUTO_ARTIFACT_SETS,...Object.keys(INCOMPLETE_ARTIFACT_SETS)],ta:k=>k});
   assert.equal(fields.some(f=>f.name==='Berserker'),false);
   for(const name of ['BraveHeart','BloodstainedChivalry'])assert.ok(fields.find(f=>f.name===name).config4.some(c=>c.name==='rate'));

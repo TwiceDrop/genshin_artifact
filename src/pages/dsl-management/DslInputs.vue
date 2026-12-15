@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { useDslManagement } from './useDslManagement'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import MoonlightMode from '@/components/display/MoonlightMode.vue'
 import DslParamFields from '../NewArtifactPlanPage/DslParamFields.vue'
 
 const props = defineProps<{ vm: ReturnType<typeof useDslManagement> }>()
@@ -39,6 +40,7 @@ function onAddBuff() {
       </div>
     </div>
 
+    <MoonlightMode :buffs="vm.draft.buffs" />
     <div v-if="vm.draft.buffs.length" class="dsl-buff-list">
       <div
         v-for="(buff, index) in vm.draft.buffs"

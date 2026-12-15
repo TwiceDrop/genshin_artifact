@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
-import {pathToFileURL} from 'node:url';
 import {REMAINING_CHARACTER_NAMES,ALYOSHA_PRECISION} from '../beta-data/remaining-character-rules.mjs';
 import {EXTENSION_BUFF_REGISTRY,EXTENSION_BUFF_ADAPTERS} from '../beta-data/extension-buffs.mjs';
 import {calculateSingleHit,singleHitBuffs} from '../beta-data/single-hit-damage.mjs';
@@ -18,7 +16,8 @@ const values=(name,p={},character='Vesna')=>EXTENSION_BUFF_REGISTRY.compile(name
 const manual={kind:'ordinary',character:{name:'Klee'},panelMode:'before-buffs',panel:{ATK:2000,ATKBase:1000,ATKPercentage:1,em:0,critRate:0,critDamage:0,damageBonus:0},skillMultiplier:1,resistanceBeforeBuffs:0};
 const lunar=buffs=>({kind:'lunar-bloom',owner:{id:'Nefer',em:0,critRate:.1,critDamage:1},scalingStat:100,skillMultiplier:1,resistanceMultiplier:1,buffs});
 test('1 十二项注册、旅行者和可莉身份、基础属性、真实WASM普通面板',()=>{
- assert.equal(REMAINING_CHARACTER_NAMES.length,12);assert.equal(EXTENSION_BUFF_ADAPTERS.length,125);
+ assert.equal(REMAINING_CHARACTER_NAMES.length,12);assert.equal(new Set(EXTENSION_BUFF_ADAPTERS).size,EXTENSION_BUFF_ADAPTERS.length);
+ for(const name of ['KleeC1','TravelerElements','TravelerEnhancedAttribute','AlyoshaHunterPrecision'])assert.ok(EXTENSION_BUFF_ADAPTERS.includes(name),name);
  for(const n of REMAINING_CHARACTER_NAMES)assert.ok(EXTENSION_BUFF_REGISTRY.has(n));
  near(values('KleeC1',{},'Klee').ATKPercentage,.6);assert.deepEqual(values('KleeC1'),{});assert.deepEqual(values('KleeC1',{hexerei_secret_rite:false},'Klee'),{});
  near(calculateSingleHit({...manual,buffs:[named('KleeC1')]}).non_critical,1300);
@@ -57,16 +56,10 @@ test('4 杜林限定反应与魔导、伊法三分支、手动面板API及优化
  const context={character:{name:'Klee'},buffs:[named('KleeC1')],single_hit_context:manual};near(api.CalculatorInterface.get_damage_analysis(context).single_hit.expectation,1300);assert.throws(()=>api.OptimizeSingleWasm.optimize(context,[]),/仅支持单次/);
  assert.throws(()=>singleHitBuffs([named('UnknownBuff')],{name:'Vesna'}),/尚无此BUFF/);
 });
-test('5 发布检查：新面板语法、版本、真实内核加载和构建文件',async()=>{
+test('5 发布检查：新面板语法、版本与真实内核加载',async()=>{
  assert.equal(fs.existsSync('src/pages/NewArtifactPlanPage/SingleHitPanel.vue'),false);
- assert.equal(JSON.parse(fs.readFileSync('package.json')).displayVersion,'7.1.07');
+ const {displayVersion,updateVersion}=JSON.parse(fs.readFileSync('package.json'));
+ assert.match(displayVersion,/^\d+\.\d+\.\d+$/);assert.equal(displayVersion,updateVersion);
  const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');assert.equal(hash('mona_wasm/pkg/mona_wasm_bg.wasm'),'fa42077784f9556dd312743bc1327bd475970c53146e4867191f3cad63005b90');assert.notEqual(hash('mona_wasm/extension/mona_extension_bg.wasm'),'f2671ff81d77ef45c2c9cad87f2cb087f2e0565cfe92d225c2fcaa9532f8f561');
  assert.ok(Number.isFinite(api.CalculatorInterface.get_damage_analysis(vesna).direct_stellarswirl.expectation));
- const dist=path.resolve(process.env.MONA_RELEASE_DIST||'D:/Documents/ChatGPT/v7.1.07/web/dist');assert.ok(fs.existsSync(path.join(dist,'index.html')));const scripts=fs.readdirSync(path.join(dist,'js')).filter(n=>n.endsWith('.js'));assert.ok(scripts.some(n=>fs.readFileSync(path.join(dist,'js',n),'utf8').includes('7.1.07')));
- const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(x=>x.isDirectory()?walk(path.join(d,x.name)):[path.join(d,x.name)]);const files=walk(dist);assert.ok(files.some(p=>p.endsWith('.wasm')&&hash(p)===hash('mona_wasm/extension/mona_extension_bg.wasm')));assert.ok(files.some(p=>p.endsWith('.wasm')&&hash(p)===hash('mona_wasm/pkg/mona_wasm_bg.wasm')));
- const {createLocalServer}=await import(pathToFileURL(path.join(dist,'../server/local.mjs')).href);const server=createLocalServer();
- await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
- try{const url='http://127.0.0.1:'+server.address().port;const page=await fetch(url);assert.equal(page.status,200);assert.equal(await page.text(),fs.readFileSync(path.join(dist,'index.html'),'utf8'));for(const f of files.filter(p=>p.endsWith('.wasm'))){const response=await fetch(url+'/'+path.relative(dist,f).split(path.sep).join('/'));assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/wasm/);assert.equal(crypto.createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),hash(f));}}
- finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
-
 });

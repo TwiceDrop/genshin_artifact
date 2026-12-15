@@ -13,5 +13,5 @@ export const teamEditorEnvironment = {
     shareLoginReturn: { draft: null },
     useMiyousheStore: () => ({ selectedUid:ref('') }),
     showCalculationNotice() {},
-    onActivated() {}, setInterval: () => 1, clearInterval() {},
+    onActivated() {}, onDeactivated() {}, setInterval: () => 1, clearInterval() {},
 }

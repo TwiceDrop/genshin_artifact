@@ -22,7 +22,7 @@ test('beta1 模拟米游社快照导入沃雅妮莎，显示天赋不重复叠�
  const savedWeaponBuff={id:1,name:'VodyanitsaSignature',config:{VodyanitsaSignature:{hp:50000,refine:5,stacks:3,boosted:true}},lock:false}
  assert.deepEqual(groupSelectedBuffs([savedWeaponBuff],buffs,rules),{characters:[],other:[savedWeaponBuff]})
  const config=bindBuffConfig(buffs.VodyanitsaE,profile).VodyanitsaE
- assert.equal(config.e_level,13);assert.equal(config.constellation,3)
+ assert.equal(profile.constellation,3);assert.deepEqual(config,{e_level:13})
  assert.equal(characterBuffProfile('Vodyanitsa','987654321',[],{}).imported,false)
 })
 test('beta2 薇斯纳和蝶变可以由实际角色元数据导入，天赋按名称恢复',()=>{

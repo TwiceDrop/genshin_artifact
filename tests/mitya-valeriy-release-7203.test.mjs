@@ -7,7 +7,7 @@ import {createValeriyRuntime} from '../beta-data/team-engine/characters/valeriy-
 import {createEventScheduler} from '../beta-data/team-engine/scheduler.mjs';
 import {createIceElectroReactions} from '../beta-data/team-engine/ice-electro-reactions.mjs';
 import {createTeamDpsEvaluator} from '../beta-data/team-dps-evaluator.mjs';
-import {compileTeamDpsExpression} from '../beta-data/team-dps-program.mjs';
+import {compileTeamDpsExpression,compileTeamDpsProgram} from '../beta-data/team-dps-program.mjs';
 import {createTeamDpsComputation} from '../beta-data/team-dps-computation.mjs';
 import {capturedTeamGraph} from '../beta-data/team-dps-graph-reader.mjs';
 import {nativeEventTrace,compareEventValues} from './helpers/team-dps-result-comparison.mjs';
@@ -15,8 +15,6 @@ import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
 const {api}=await import('../beta-tools/runtime-team-dps-graph.mjs');
 const near=(a,b)=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),run=x=>createTeamDpsEvaluator(api,x).evaluate(x.single_interfaces.map(p=>p.artifacts),true);
-const output=new URL('../../.work/mitya-valeriy-release-20261104/',import.meta.url);
-fs.mkdirSync(output,{recursive:true});
 const root=(time,kind,action,extra={})=>({time,kind,action:action==='skill.hold'?'skill':action,actionId:action,role:0,rootOrder:0,id:action+'/'+time,...extra});
 function simulate(factory,roots,{constellation=0,until=12}={}){
  const scheduler=createEventScheduler(roots),hits=[],resources=[],completions=new Map();let active=0;
@@ -98,16 +96,46 @@ test('5: full C6 axis native/compiled A-B-A event values and the actual CPU Work
  const first=x.single_interfaces.map(p=>p.artifacts),second=structuredClone(first);second.flat().forEach(g=>g.id+=10000);second[0][0].sub_stats.push(['ElementalMastery',200]);
  const teams=[first,second,first],inventory=[...first.flat(),...second.flat()],read=n=>JSON.parse(fs.readFileSync(new URL('../beta-data/team-dps-native/'+n+'.json',import.meta.url)));
  const resources={capture:capturedTeamGraph,libraries:[read('native-functions'),read('extension-functions')],extensionSlots:read('extension-slots')};
- const native=[first,second].map(t=>createTeamDpsEvaluator(api,x).evaluate(t,true));
- assert.ok(native[0].character_damage.every(r=>r.expectation>0));
- const model=compileTeamDpsExpression(api,x,inventory,resources,undefined,{trace:true}),cpu=createTeamDpsComputation(model,inventory);
+ const ids=teams.map(t=>t.map(b=>b.map(g=>g.id)));
+ // Scalar execution replays the entire rotation for each random branch.
+ // Compare both refund extremes event by event, then score the full distribution.
+ async function score(factory){
+  const model=compileTeamDpsExpression(api,x,inventory,resources,factory,{trace:true}),cpu=createTeamDpsComputation(model,inventory);
+  try{
+   const {results}=await cpu.score(ids,{detail:true});
+   assert.deepEqual(results[0],results[2]);
+   return results;
+  }finally{cpu.dispose();}
+ }
+ const extremes=[];
+ for(const refund of [0,1]){
+  const fixed=(runtime,input,options={})=>createTeamDpsEvaluator(runtime,input,{...options,random:(id,p)=>{
+   assert.ok(id.includes('mitya.refund/'));
+   if(!refund)return 0;
+   return options.math?options.math.gt(p,0):Number(p>0);
+  }});
+  const native=[first,second].map(t=>fixed(api,x).evaluate(t,true));
+  assert.ok(native[0].character_damage.every(r=>r.expectation>0));
+  const results=await score(fixed);
+  for(const i of [0,1]){
+   near(results[i].expectation,native[i].expectation);
+   compareEventValues(results[i].eventTrace,nativeEventTrace(native[i]));
+  }
+  extremes.push(native[0].expectation);
+ }
+ const results=await score();
+ assert.ok(results[0].expectation>Math.min(...extremes)&&results[0].expectation<Math.max(...extremes));
+ // Independently eliminate random draws by conditioning the expression before
+ // scoring, then compare against the detailed stochastic state executor.
+ const expected=createTeamDpsComputation(compileTeamDpsProgram(api,x,inventory,resources),inventory);
  try{
-  const results=(await cpu.score(teams.map(t=>t.map(b=>b.map(g=>g.id))),{detail:true})).results;
-  for(const i of [0,1,2]){const reference=native[i===1?1:0];near(results[i].expectation,reference.expectation);compareEventValues(results[i].eventTrace,nativeEventTrace(reference));}
-  assert.deepEqual(results[0],results[2]);
-  x.team_dps.initial_ids=first.map(b=>b.map(g=>g.id));
-  const worker=(await nodeTeamDps(x,first.flat(),{mode:'evaluate'})).results[0];near(worker.expectation,native[0].expectation);compareEventValues(worker.eventTrace,results[0].eventTrace);
-  const report={passed:true,seconds:native[0].duration,damage:native.map(r=>r.expectation),workerDamage:worker.expectation,nodes:model.program.nodes.length,branches:native.map(r=>r.trace_outcomes.length),eventRows:results.map(r=>r.eventTrace.events.length)};
-  fs.writeFileSync(new URL('runtime-validation.json',output),JSON.stringify(report,null,2));console.log(report);
- }finally{cpu.dispose();}
+  const reference=await expected.score(ids);
+  for(const [i,row] of reference.results.entries()){
+   for(const key of ['expectation','critical','non_critical','duration','dps'])near(results[i][key],row[key]);
+   for(const [role,damage] of row.character_damage.entries())near(results[i].character_damage[role].expectation,damage.expectation);
+  }
+ }finally{expected.dispose();}
+ x.team_dps.initial_ids=ids[0];
+ const worker=(await nodeTeamDps(x,first.flat(),{mode:'evaluate'})).results[0];
+ near(worker.expectation,results[0].expectation);compareEventValues(worker.eventTrace,results[0].eventTrace);
 });

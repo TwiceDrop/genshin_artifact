@@ -1,6 +1,13 @@
-import _data from "./_gen_buff"
+import generated from "./_gen_buff"
+import {MOONLIGHT_SETS} from '../../beta-data/moonsign.mjs'
 import {mercyBurstBonusByLevel} from '../../beta-data/anastasya-talent-values.mjs'
 // import _data from "!../../loaders/meta_loader.js?type=buff!./meta"
+// The team owns the moon phase. Only the per-source trigger remains in the catalog.
+const _data = {...generated}
+for (const name of MOONLIGHT_SETS) {
+    const set = generated[name]
+    _data[name] = {...set, config: set.config.filter(field => field.name === 'effect_active')}
+}
 Object.freeze(_data)
 
 export const buffData = _data

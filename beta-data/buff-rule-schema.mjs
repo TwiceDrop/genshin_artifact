@@ -1465,6 +1465,21 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "NilouC2": {
+    "label": "妮露-「星天的花雨」",
+    "fields": [
+      {
+        "name": "hydro",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "dendro",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  },
   "CandaceQ": {
     "label": "坎蒂丝-「赤冕祝祷」",
     "fields": []

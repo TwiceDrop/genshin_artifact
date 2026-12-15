@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import {api} from '../beta-tools/runtime.mjs';
 import {builds} from '../beta-tools/team-dps-full-audit.mjs';
 import {createTeamDpsEvaluator,sum} from '../beta-data/team-dps-evaluator.mjs';
@@ -8,13 +7,13 @@ import {compileActionAxis} from '../beta-data/team-engine/index.mjs';
 import {actionAxisDurationMs} from '../beta-data/team-engine/action-config.mjs';
 import {parseTeamDpsConfiguration} from '../beta-data/team-dps-config.mjs';
 import {actionInput} from './helpers/team-action-configuration.mjs';
-import {eventKey} from '../beta-data/team-engine/event-order.mjs';
+const burstContacts=out=>[...new Map(out.hits.filter(h=>h.skirkBurst).map(h=>[h.hitEventId,h])).values()];
 const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-10*Math.max(1,Math.abs(b)),`${label}: ${a} != ${b}`);
 const row=(id,actor,action,timeMs,params)=>({id,actor,kind:'action',action,timeMs,...(params?{params}:{})});
 const fixture=(timeline,cons=0)=>{const x=actionInput();x.team_dps.axis.timeline=timeline;x.single_interfaces.forEach(p=>p.character.constellation=cons);return x;};
 const evaluate=x=>createTeamDpsEvaluator(api,x).evaluate(builds(x),true);
 const compile=x=>compileActionAxis(x.team_dps.axis,x.single_interfaces,x.team_dps);
-const spent=(out,hit)=>out.effects.find(e=>e.kind==='consume'&&e.effectId.startsWith('vodyanitsa.a4.')&&e.eventId===eventKey(hit));
+const spent=(out,hit)=>out.effects.find(e=>e.kind==='consume'&&e.effectId.startsWith('vodyanitsa.a4.')&&e.eventId===hit.hitEventId);
 
 test('V1: independent Salon clocks, recast replacement and automatic terminal hit',()=>{
  const x=fixture([row('e','hydro','skill',0),row('end','carry','normal.1',10000)]),base=compile(x);
@@ -63,12 +62,11 @@ test('V1: Vodyanitsa burst reads live Song coverage and candidate HP; C2 duratio
  const noSwitch=structuredClone(axis);noSwitch.team_dps.axis.timeline=noSwitch.team_dps.axis.timeline.filter(a=>a.kind!=='switch');const automatic=compile(noSwitch),automaticResult=evaluate(noSwitch);assert.ok(automaticResult.hits.filter(h=>h.skirkBurst).every(h=>h.onField&&spent(automaticResult,h)?.used>0));assert.ok(automatic.roots.some(h=>h.kind==='switch'&&h.implicit&&h.from===3&&h.role===0&&h.time===6));
  // The earlier Parfait at 4.5s precedes Vodyanitsa's E and cannot spend its
  // future pool. Only E itself has spent six uses when this burst begins.
- const multiple=structuredClone(noSwitch);multiple.team_dps.damage_scope='all';multiple.team_dps.enemy_count=6;const all=evaluate(multiple);assert.deepEqual(all.hits.filter(h=>h.skirkBurst).map(h=>spent(all,h)?.used??0),[6,6,6,1,0,0]);
+ const multiple=structuredClone(noSwitch);multiple.team_dps.damage_scope='all';multiple.team_dps.enemy_count=6;const all=evaluate(multiple);assert.deepEqual(burstContacts(all).map(h=>spent(all,h)?.used??0),[6,6,6,1,0,0]);
  // An explicit switch during an already-cast burst does put its later hits
  // off field. Rechant remains a shared ten-target pool and refreshes on E.
  const delayed=fixture([row('e','support','skill',0),row('hold','carry','skill.hold',500),row('q','carry','burst',1000),switchTo('leave','support',2830)]);delayed.team_dps.damage_scope='all';delayed.team_dps.enemy_count=3;
- const backResult=evaluate(delayed),back=backResult.hits.filter(h=>h.skirkBurst);assert.deepEqual(back.map(h=>spent(backResult,h)?.used??0),[3,3,3,3,1,0]);assert.deepEqual(back.map(h=>h.onField),[true,false,false,false,false,false]);
+ const backResult=evaluate(delayed),back=burstContacts(backResult);assert.deepEqual(back.map(h=>spent(backResult,h)?.used??0),[3,3,3,3,1,0]);assert.deepEqual(back.map(h=>h.onField),[true,false,false,false,false,false]);
  delayed.team_dps.axis.timeline.push(row('refresh','support','skill',3100));const refreshed=evaluate(delayed);assert.equal(spent(refreshed,refreshed.hits.find(h=>h.eventId==='q/burst/4')).used,3);
  const perm=[3,0,2,1],changed=structuredClone(yes);changed.single_interfaces=perm.map(r=>yes.single_interfaces[r]);changed.team_dps.axis.members=perm.map(r=>yes.team_dps.axis.members[r]);changed.team_dps.weapon_conditions=perm.map(r=>yes.team_dps.weapon_conditions[r]);near(evaluate(changed).expectation,out.expectation,'role order');
- const dir='.build-target/team-event-refactor-20261029';fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(dir+'/character-mechanics.json',JSON.stringify({plainBurst:plain.expectation,songBurst:boosted.expectation,axisSeconds:out.duration,reordered:true,automaticSwitches:automatic.switches,frontBurstUses:front.map(h=>spent(frontResult,h).used),delayedBurstBackground:back.map(h=>({time:h.time,onField:h.onField,...spent(backResult,h)}))},null,2));
 });

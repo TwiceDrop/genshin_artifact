@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -107,7 +108,13 @@ test('V3 weapon fixes: native Pike contract, converted ER channel, and one marke
  for(const refine of [1,5])for(const enemies of [1,3])for(const coverage of [.5,1])for(const scope of ['single','all']){
   const x=sample();x.single_interfaces[0].weapon=weapon('ToukabouShigure');x.single_interfaces[0].weapon.refine=refine;Object.assign(x.team_dps,{enemy_count:enemies,damage_scope:scope});
   x.team_dps.weapon_conditions[0].ToukabouShigure.rate=0;const a=run(x);x.team_dps.weapon_conditions[0].ToukabouShigure.rate=coverage;const b=run(x),targets=scope==='all'?enemies:1;
-  for(const ha of a.hits.filter(h=>h.role===0)){const hb=b.hits.find(h=>h.order===ha.order);for(const metric of ['expectation','critical','non_critical'])eq(hb[metric]-ha[metric],ha[metric]/(1+ha.bonus)*(.12+.04*refine)*coverage/targets);}
+  assert.equal(a.hits.length,b.hits.length);
+  for(const [i,ha] of a.hits.entries()){
+   if(ha.role!==0)continue;
+   const hb=b.hits[i];
+   assert.deepEqual([hb.eventId,hb.part,hb.targetIds],[ha.eventId,ha.part,ha.targetIds]);
+   for(const metric of ['expectation','critical','non_critical'])eq(hb[metric]-ha[metric],ha[metric]/(1+ha.bonus)*(.12+.04*refine)*coverage/targets);
+  }
   assert.deepEqual(inspect(b),[]);rows.push({parasol:refine,enemies,coverage,scope,gain:b.character_damage[0].expectation-a.character_damage[0].expectation});
  }
  record('V3',rows);
@@ -143,7 +150,7 @@ test('V4 joint search: converted ER eligibility, top K and selected-hit dialog c
  }
  x.team_dps.metric='expectation';assert.equal(JSON.stringify({x,inventory}),saved);
  const code=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
- const env={...stellar,damageReactionOptions,defaultDamageReaction,DamageAnalysisUtil:{},StellarDamageDetail:{},LEVEL_MULTIPLIER:[],console};vm.createContext(env);vm.runInContext(code,env);
+ const env={...stellar,damageReactionOptions,defaultDamageReaction,...damageAnalysisEnvironment,LEVEL_MULTIPLIER:[],console};vm.createContext(env);vm.runInContext(code,env);
  let details=0;
  for(const out of outputs){const best=out.results[0];assert.deepEqual(inspect(best),[]);
   for(const h of best.hits){const state={...env.component.data(),enemyConfig:best.enemy,characterLevel:best.profiles[h.role].character.level,characterName:best.profiles[h.role].character.name};for(const [k,f]of Object.entries(env.component.methods))state[k]=f.bind(state);for(const [k,f]of Object.entries(env.component.computed))Object.defineProperty(state,k,{get:()=>f.call(state)});state.setValue(h.analysis);for(const metric of ['expectation','critical','non_critical'])eq(state.selectedActualResult[metric],h[metric]);details++;}

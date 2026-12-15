@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {Worker} from 'node:worker_threads';
 import {api} from '../beta-tools/runtime.mjs';
 import {scalarMath} from '../beta-data/team-dps-numeric-rules.mjs';
@@ -21,7 +22,7 @@ test('candidate-valued resources reach native burst talent terms and choose form
  for(const mode of ['bonus','form','form-c2']){
   const {input,teams}=skirkRuntimeInput(mode),native=teams.map((team,i)=>gatedSkirkEvaluator(api,{...input,testCommandEnabled:i===0?1:0}).evaluate(team,true));
   if(mode==='bonus'){assert.equal(native[0].hits.find(h=>h.skirkBurst).cunning,98);assert.equal(native[1].hits.find(h=>h.skirkBurst).cunning,53);}
-  else{assert.equal(native[0].hits.filter(h=>h.skirkBurst).length,0);assert.equal(native[1].hits.filter(h=>h.skirkBurst).length,6);assert.ok(native[0].duration<native[1].duration);}
+  else{assert.equal(native[0].hits.filter(h=>h.skirkBurst).length,0);hitsByContact(native[1].hits.filter(h=>h.skirkBurst),6);assert.ok(native[0].duration<native[1].duration);}
   const worker=new Worker(new URL('./helpers/skirk-runtime-worker.mjs',import.meta.url));
   try{
    const output=await new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);worker.postMessage({input,teams});});assert.equal(output.error,undefined,output.error);

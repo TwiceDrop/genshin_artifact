@@ -18,7 +18,7 @@ export function auraObserverTeams(input){const teams=freezeTeams(input);teams[0]
 export function installAuraObserver(){
  const p=characterPackages.Mona,old={expand:p.expand,createCombat:p.createCombat,createTimeline:p.createTimeline};
  p.expand=ctx=>{
-  old.expand(ctx);
+  // The fixture owns the burst application. Production Mona also schedules it now.
   for(const a of ctx.actions.filter(e=>e.kind==='cast'&&e.action==='burst'))ctx.enqueue({kind:'application',role:ctx.role,eventId:a.id+'/application',time:actionTime(a.time+107/60),rootOrder:a.rootOrder+19,element:'Hydro',category:'burst',targetIds:[0,1],application:elementalApplication(),enabled:1});
  };
  p.createCombat=p.createTimeline=ctx=>{

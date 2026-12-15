@@ -42,7 +42,11 @@ test('applyDataOverlay rejects entries that are not registered or not data', () 
 })
 
 test('every registered key is an entry of the data the entries pass in', () => {
-    assert.deepEqual(Object.keys(PATCHABLE_DATA).sort(), Object.keys(data).sort())
+    // DSL names ship with the kernel. An overlay must never replace them.
+    const { skillNames, ...patchable } = data
+    assert.deepEqual(Object.keys(PATCHABLE_DATA).sort(), Object.keys(patchable).sort())
+    assert.ok(skillNames.Mitya)
+    assert.throws(() => applyDataOverlay(data, {skillNames: {}}), /不可替换的数据 skillNames/)
 })
 
 test('composeKernelApi without an overlay gives the same results as the entry', () => {

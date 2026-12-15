@@ -46,7 +46,7 @@ test('Eye of Perception keeps all actual bounces when the selected score changes
 
 test('Vodyanitsa C4 cannot read a later same-time heal from a completed history',()=>{
  const profiles=effectInput().single_interfaces;profiles[3].character.constellation=4;
- const rotation={model:'actions',heals:[{role:3,time:1,rootOrder:10,order:0}],lastCast:()=>0};
+ const rotation={model:'actions',heals:[{role:3,time:1,rootOrder:10,order:0,recipients:[0],hpRatiosBefore:[.4,1,1,1]}],lastCast:()=>0};
  const rule=vodyanitsa.create({role:3,profiles,rotation:()=>rotation,math:scalarMath});
  for(const [rootOrder,expected]of [[9,0],[11,1]]){const p=structuredClone(profiles[3]);vodyanitsa.normalize(p);rule.prepare(p,{time:1,rootOrder,order:0,onField:true});assert.equal(p.character.params.Vodyanitsa.c4_stacks,expected);}
 });

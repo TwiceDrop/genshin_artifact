@@ -1,3 +1,5 @@
+import {mergeNilouC2} from './classic-effect-rule-book.mjs';
+import {resolveMoonlight} from './lunar-equipment-rules.mjs';
 import {normalizeEnemy} from './enemy-interface.mjs';
 import {travelerResonanceEffect} from './traveler-model.mjs';
 import {expandMityaBuffs} from './preview-7201-buffs.mjs';
@@ -28,7 +30,7 @@ function normalizeInput(input){
  for(const key of ['target_function','tf'])if(input[key]?.name==='VodyanitsaMaxHP')
   input={...input,[key]:{...input[key],name:'MaxHP'}};
  if(input.character&&Array.isArray(input.buffs)){
-  const buffs=expandMityaBuffs(input.buffs).filter(buff=>buff.lock!==true&&buff.config?.[buff.name]?.active!==false);
+  const buffs=mergeNilouC2(expandMityaBuffs(input.buffs).filter(buff=>buff.lock!==true&&buff.config?.[buff.name]?.active!==false));
   if (input.character.name === 'Anastasya') buffs.push({name:'AnastasyaA4', config:'NoConfig'});
   const resonance=travelerResonanceEffect(input.character);
   if(resonance)buffs.push(resonance);
@@ -40,6 +42,7 @@ function normalizeInput(input){
    seen.add(buff.name);
    return EXTENSION_BUFF_REGISTRY.compile(buff,input);
   })};
+  input=resolveMoonlight(input);
  }
  if(input.character&&input.enemy!=null)input={...input,enemy:normalizeEnemy(input.enemy)};
  if(!input.character||input.artifact_config==null)return input;

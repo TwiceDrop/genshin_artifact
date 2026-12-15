@@ -45,14 +45,18 @@ test('3 星超导K为加法，月曜或普通独立倍率不泄漏，F不随K变
  near(r.non_critical-calculateDirectStellarConduct(input).non_critical,4000*.7*1.1);
  assert.throws(()=>calculateDirectStellarConduct({...input,buffs:[named('StellarConductBaseMultiplier',{value:-2})]}),/无效/);
 });
-test('5 七项直伤参数及两项共鸣注册到原生属性且通过实际适配接口，固定面板仍拒绝优化',()=>{
+test('5 所有直伤参数及两项共鸣注册到原生属性且通过实际适配接口，固定面板仍拒绝优化',()=>{
  const buffs=REACTION_PARAMETER_NAMES.map(name=>named(name,name==='ResonanceMoonOmen'?{element:'Hydro',value:30000}:name==='ResonancePolestarField'?{stacks:12}:name.endsWith('BaseMultiplier')?{value:.5}:{p:name==='MoonReactionDamageMultiplier'?150:25}));
  const input={character:{name:'owner'},buffs,direct_lunar_context:{...direct('lunar-bloom'),owner:{id:'owner',em:500,critRate:.2,critDamage:1}}};
  const compiled=prepareExtensionBuffs({...input,character:{name:'Vesna'}}).buffs;
- assert.equal(compiled.length,9);assert.ok(compiled.every(b=>b.name==='ExtensionEffect'));
+ assert.equal(compiled.length,REACTION_PARAMETER_NAMES.length);assert.ok(compiled.every(b=>b.name==='ExtensionEffect'));
  const raw=collectReactionParameters(buffs),native=collectReactionParameters(compiled);
- assert.deepEqual(raw,native);
- assert.deepEqual(collectReactionParameters([...buffs,...compiled]),raw);
+ // The compiled payload also carries zero-valued native aliases for stellar swirl.
+ const aliases={StellarSwirlBaseBonus:0,StellarSwirlBonus:0,StellarSwirlElevation:0};
+ assert.deepEqual(native,{...aliases,...raw});
+ // Custom reaction bases are repeatable. Only named, non-repeatable sources deduplicate.
+ const namedOnly=buffs.filter(b=>!['CustomStellarReactionBase','CustomMoonReactionBase'].includes(b.name));
+ assert.deepEqual(collectReactionParameters([...namedOnly,...compiled]),raw);
  const locked=buffs.map(b=>({...b,lock:true}));
  assert.deepEqual(collectReactionParameters(locked),{});
  assert.deepEqual(collectReactionParameters(compiled.map(b=>({...b,lock:true}))),{});
@@ -65,7 +69,9 @@ test('5 七项直伤参数及两项共鸣注册到原生属性且通过实际适
  assert.throws(()=>api.OptimizeSingleWasm.optimize(input,[]),/仅支持单次/);
  assert.throws(()=>api.DSLInterface.run('',input,[]),/仅支持单次/);
  const ssc={...input,direct_lunar_context:undefined,direct_stellar_context:{owner:{id:'owner',em:0,critRate:0,critDamage:0},scalingStat:100,skillMultiplier:1,baseMultiplier:1,element:'Electro',resistanceMultiplier:1}};
- near(api.CalculatorInterface.get_damage_analysis(ssc).direct_stellarconduct.expectation,250);
+ // 极星辉域和直伤系数之外，还有星超导基础提升、星反应增伤与擢升。
+ const coefficient=1+1+.5;
+ near(api.CalculatorInterface.get_damage_analysis(ssc).direct_stellarconduct.expectation,100*coefficient*1.25*1.25*1.25);
  assert.throws(()=>createDamageEvaluator(api,ssc,'direct_stellarconduct',null,[],0),/不能用于词条收益/);
  // The shared manual-panel UI was removed for every character.
  assert.equal(fs.existsSync(new URL('../src/pages/NewArtifactPlanPage/SingleHitPanel.vue',import.meta.url)),false);

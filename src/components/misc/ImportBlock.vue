@@ -1,34 +1,24 @@
 <template>
     <div>
-        <UiButton
-            class="root"
-            :class="{ over: isDragover }"
-            :disabled="disabled"
-            @dragenter="handleDragEnter"
-            @dragleave="handleDragLeave"
-            @dragover="handleDragover"
-            @drop="handleDrop"
-            @click="handleClick"
+        <label class="root" :class="{ over: isDragover, disabled }"
+            @dragenter.prevent="isDragover = !disabled"
+            @dragleave.prevent="isDragover = false"
+            @dragover.prevent
+            @drop.prevent="handleDrop"
         >
             <span class="center-div">
                 <i-fa6-solid-upload aria-hidden="true" />
                 <span>点击，或拖拽上传</span>
             </span>
-        </UiButton>
+            <input type="file" class="file-input" :accept="accept" :disabled="disabled"
+                @change="handleSelectFile" />
+        </label>
         <p v-if="file" class="filename">{{ file.name }}</p>
-
-        <input type="file" ref="fileInput" class="file-input"
-            @change="handleSelectFile"
-            :accept="props.accept"
-        />
     </div>
-
 </template>
 
 <script setup lang="ts">
-// drag drop
-import { computed, ref, type Ref } from "vue"
-import UiButton from "@/components/ui/UiButton.vue"
+import { ref } from "vue"
 
 const props = defineProps<{
     file: File | null
@@ -39,90 +29,23 @@ const emit = defineEmits<{ (event: 'update:file', value: File | null): void }>()
 
 const isDragover = ref(false)
 
-function handleDragEnter(e: DragEvent) {
-    e.preventDefault()
-
-    isDragover.value = true
+function handleSelectFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const selected = input.files?.[0]
+    // Keep the File in Vue only, so selecting the same path after a drop still fires change.
+    input.value = ""
+    if (selected) emit('update:file', selected)
 }
 
-function handleDragLeave(e: DragEvent) {
-    e.preventDefault()
-
+function handleDrop(event: DragEvent) {
     isDragover.value = false
-}
-
-function handleDragover(e: DragEvent) {
-    e.preventDefault()
-}
-
-
-// select or drop file
-const file = computed({
-    get: () => props.file,
-    set: value => emit('update:file', value),
-})
-const fileInput: Ref<null | HTMLInputElement> = ref(null)
-
-function handleClick() {
-    if (!fileInput.value) {
-        return
-    }
-
-    fileInput.value.click()
-}
-
-function handleSelectFile() {
-    if (!fileInput.value) {
-        return
-    }
-
-    if (fileInput.value.files) {
-        const files = Array.from(fileInput.value.files)
-        // console.log(files)
-        if (files.length > 0) {
-            file.value = files[0]
-        }
-    }
-}
-
-function handleDrop(ev: DragEvent) {
-    ev.preventDefault()
-
-    isDragover.value = false
-    if (props.disabled) return
-
-    let f: File | null = null
-
-    if (ev.dataTransfer) {
-        if (ev.dataTransfer.items) {
-            // Use DataTransferItemList interface to access the file(s)
-            for (let i = 0; i < ev.dataTransfer.items.length; i++) {
-                // If dropped items aren't files, reject them
-                if (ev.dataTransfer.items[i].kind === 'file') {
-                    f = ev.dataTransfer.items[i].getAsFile()
-                    break
-                    // console.log('... file[' + i + '].name = ' + file.name);
-                }
-            }
-        } else {
-            // Use DataTransfer interface to access the file(s)
-            f = ev.dataTransfer.files[0]
-        }
-    }
-
-
-    // if (!file) {
-    //     return
-    // }
-
-    // let fileReader = new FileReader()
-    file.value = f
-
+    const selected = event.dataTransfer?.files[0]
+    if (!props.disabled && selected) emit('update:file', selected)
 }
 
 function getReadPromise(): Promise<string> {
     return new Promise((resolve, reject) => {
-        if (!file.value) {
+        if (!props.file) {
             reject("未选择文件")
             return
         }
@@ -139,7 +62,7 @@ function getReadPromise(): Promise<string> {
                 reject(error)
             }
 
-            fileReader.readAsText(file.value as File)
+            fileReader.readAsText(props.file)
         } catch(e) {
             reject(e)
         }
@@ -153,17 +76,27 @@ defineExpose({
 
 <style scoped lang="scss">
 .root {
+    position: relative;
+    box-sizing: border-box;
     width: 100%;
     background: var(--cx-card);
     border: 1px dashed #d9d9d9;
     height: 180px;
     border-radius: 5px;
     display: flex;
-    //flex-direction: column;
     align-items: center;
     justify-content: center;
 
-    &:hover {
+    &.disabled {
+        opacity: .5;
+    }
+
+    &:focus-within {
+        outline: 2px solid var(--cx-gold);
+        outline-offset: 2px;
+    }
+
+    &:not(.disabled):hover {
         border: 1px dashed var(--cx-gold);
     }
 
@@ -203,6 +136,12 @@ defineExpose({
 }
 
 .file-input {
-    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    &:disabled { cursor: not-allowed; }
 }
 </style>

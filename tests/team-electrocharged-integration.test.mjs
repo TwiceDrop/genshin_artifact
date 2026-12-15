@@ -20,7 +20,8 @@ test('EC damage skips contact hooks, generic hit effects, finite pools and equip
  const ec={kind:'hit',time:1,rootOrder:1,role:0,eventId:'ec',hitTriggers:false,damageModel:'reaction.electroCharged'},contact={kind:'hit',time:2,rootOrder:2,role:0,eventId:'normal'};
  const hits=[],published=[],healthHits=[],before=[],health={events:[],rotation:{duration:3,endHit:'include'},resolve:()=>null,afterHit:e=>healthHits.push(e.eventId)};
  resolveCombatTimeline([ec,contact],health,{publish:e=>published.push(e.eventId)},{beforeHit:e=>before.push(e.eventId),hit:e=>{hits.push(e.eventId);return {expectation:10};}});
- assert.deepEqual(hits,['ec','normal']);for(const rows of [published,healthHits,before])assert.deepEqual(rows,['normal']);
+ assert.deepEqual(hits,['ec','normal']);assert.deepEqual(published,['ec','normal']); // Reaction-aware subscribers see both facts.
+ for(const rows of [healthHits,before])assert.deepEqual(rows,['normal']);
  const source={key:'test',role:0,actorId:'a',definition:{id:'test',label:'pool',target:'team',stage:'damage',duration:10,uses:2,reads:{},trigger:{kind:'cast'}}};
  const plan={sources:[source],rotation:{activeRole:()=>0},settings:{},schedule:[{kind:'cast',time:0,rootOrder:0,role:0,eventId:'cast'},ec,contact]};
  const state=createEffectState(plan,{math:scalarMath,enabled:()=>1,trace:true});assert.equal(state.changes.filter(e=>e.kind==='consume').length,1);assert.equal(state.changes.find(e=>e.kind==='consume').before,2);

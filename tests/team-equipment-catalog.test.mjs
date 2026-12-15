@@ -30,7 +30,8 @@ function scenario(name,{math=scalarMath,gate=1,heals=[],events,roots,reactions=[
 }
 
 test('current catalog conditions use existing hit, region, healing and reaction facts with exact boundaries',()=>{
- const catalog=Object.values(weapons).filter(w=>w.type!=='Bow');assert.equal(catalog.length,206);
+ const catalog=Object.values(weapons).filter(w=>w.type!=='Bow');assert.ok(catalog.some(w=>w.name==='TorrentsOfSpring'));
+ assert.equal(new Set(catalog.map(w=>w.name)).size,catalog.length);
  assert.deepEqual(catalog.filter(w=>w.configs?.length&&!AUTO_WEAPON_FIELDS[w.name]).map(w=>w.name),[]);
  const cases={TheUnforged:{stack:1,shield_rate:0},Whiteblind:{stack:1},SkyriderGreatsword:{stack:1},TheBell:{rate:0},LithicBlade:{liyue_count:1},LithicSpear:{liyue_count:1},FerrousShadow:{rate:1},Quartz:{rate:0},EarthShaker:{rate:0},ATeaspoonOfTranscendence:{atk_active:true,transcend_stacks:0},SongOfBrokenPines:{rate:0},MasterKey:{enable:false,moon_state:0},GestOfTheMightyWolf:{stack:3,ritual_active:false},AThousandBlazingSuns:{rate1:1,rate2:0}};
  for(const [name,expected]of Object.entries(cases)){

@@ -1,3 +1,4 @@
+import {normalizeBuffParameters} from './buff-rule-registry.mjs';
 import {R,E,P,V,op,mul,add,sub,min,max,eq,and,or,not,choose,at,includes,floor,elements,recipient,rate} from './rule-dsl.mjs';
 import tables from './classic-talent-tables.mjs';
 const talent=(table,parameter)=>at(tables[table],sub(P(parameter),1));
@@ -26,6 +27,7 @@ export const CLASSIC_EFFECT_RULE_BOOK={
  TighnariC4:R([E('ElementalMastery',choose(P('after_reaction'),120,60))]),DoriC4:R([E('IncomingHealingBonus',.5,P('hp_below50')),E('Recharge',.3,P('energy_below50'))]),
  FurinaQ:R([E('BonusBase',mul(P('fanfare_value'),talent('furina_q_bonus1','skill_level'))),E('HealingBonus',mul(P('fanfare_value'),talent('furina_q_bonus2','skill_level')))]),
  NilouTalent2:R([E('EnhanceBloom',min(mul(floor(op('div',sub(P('hp'),30000),1000)),.09),4))],{when:op('gte',P('hp'),31000)}),
+ NilouC2:R([E('ResMinusHydro',.35,P('hydro')),E('ResMinusDendro',.35,P('dendro'))]),
  CandaceTalent2:R([E('BonusNormalAndElemental',mul(floor(op('div',P('hp'),1000)),.005))]),
  NahidaTalent1:R([E('ElementalMasteryExtra',min(mul(P('max_em'),.25),250))]),
  FaruzanQ:R([E('ResMinusAnemo',mul(.3,P('rate_q1'))),E('BonusAnemo',mul(talent('faruzan_q_bonus','q_level'),P('rate_q2'))),E('ExtraDmgAnemo',mul(.32,P('base_atk'),P('rate_talent2'))),E('CriticalDamageAnemo',mul(.4,P('rate_q2')),P('enable_c6'))]),
@@ -48,3 +50,15 @@ export const CLASSIC_EFFECT_RULE_BOOK={
  YumemizukiMizukiC1:R([E('SwirlExtraDmg',mul(11,P('em')))]),
  YumemizukiMizukiC2:R(['BonusPyro','BonusHydro','BonusElectro','BonusCryo'].map(a=>E(a,mul(.0004,P('em'))))),
 };
+
+// Both debuffs refresh independently. Combine active copies before named-buff deduplication.
+export function mergeNilouC2(buffs) {
+ const active=b=>b.name==='NilouC2'&&!b.lock&&b.config?.NilouC2?.active!==false;
+ const copies=buffs.filter(active);
+ if(copies.length<2)return buffs;
+ const params=copies.map(b=>normalizeBuffParameters('NilouC2',b.config?.NilouC2));
+ const combined={hydro:params.some(p=>p.hydro),dendro:params.some(p=>p.dendro)};
+ const result=buffs.filter(b=>!active(b));
+ result.splice(buffs.indexOf(copies[0]),0,{...copies[0],config:{NilouC2:combined}});
+ return result;
+}

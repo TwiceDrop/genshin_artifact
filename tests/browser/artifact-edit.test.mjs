@@ -2,6 +2,8 @@
 // and Playwright on the Node module path. Each run uses a new offline profile.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -15,7 +17,7 @@ const good = {
     }],
 }
 
-async function importPieces(page, sample) {
+async function openImport(page) {
     const click = label => page.getByText(label, { exact: true }).first().click()
     await page.goto(warehouse, { waitUntil: 'domcontentloaded' })
     await click('关闭统计')
@@ -23,10 +25,45 @@ async function importPieces(page, sample) {
     await click('先自己逛逛')
     await page.goto(warehouse)
     await click('导入')
-    await page.locator('input[type=file]').first().setInputFiles({
+    return page.getByRole('dialog', {name: '导入', exact: true})
+}
+
+test('仓库点击选文件、拖入另一份 JSON 后仍可重新选回同一文件', async t => {
+    const root = path.resolve('.cache/test/warehouse-import')
+    await mkdir(root, {recursive: true})
+    const dir = await mkdtemp(path.join(root, 'picker-'))
+    t.after(() => rm(dir, {recursive: true, force: true}))
+    const file = path.join(dir, '圣遗物.json')
+    await writeFile(file, JSON.stringify(good))
+    const browser = await chromium.launch({channel: 'chrome', headless: true})
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(6000)
+    const dialog = await openImport(page)
+    const zone = dialog.locator('.root').filter({hasText: '点击，或拖拽上传'})
+    async function choose() {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), zone.click()])
+        await picker.setFiles(file)
+        assert.equal(await dialog.locator('.filename').innerText(), '圣遗物.json')
+    }
+    await choose()
+    const dataTransfer = await page.evaluateHandle(sample => {
+        const data = new DataTransfer()
+        data.items.add(new File([JSON.stringify(sample)], 'drop.json', {type: 'application/json'}))
+        return data
+    }, good)
+    await zone.dispatchEvent('dragover', {dataTransfer})
+    await zone.dispatchEvent('drop', {dataTransfer})
+    assert.equal(await dialog.locator('.filename').innerText(), 'drop.json')
+    await choose()
+})
+
+async function importPieces(page, sample) {
+    const dialog = await openImport(page)
+    await dialog.locator('input[type=file]').setInputFiles({
         name: 'GOOD.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sample)),
     })
-    await click('确定')
+    await dialog.getByRole('button', {name: '确定'}).click()
     await page.locator('[role=dialog] input:visible').last().fill('100000001')
     await page.getByText('确定', { exact: true }).last().click()
 }

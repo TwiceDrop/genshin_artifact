@@ -1,3 +1,4 @@
+import {TEAM_STAT_FIELDS} from '../../beta-data/team-engine/stat-contract.mjs';
 import assert from 'node:assert/strict';
 import {compileEventTrace,decodeEventTrace} from '../../beta-data/team-dps-event-trace.mjs';
 import {scalarMath} from '../../beta-data/team-dps-numeric-rules.mjs';
@@ -40,8 +41,14 @@ export function compareEventValues(actual,expected){
 // Compare their numerical contract explicitly; same-format comparisons above
 // remain full-tree checks, including every event field and its identity.
 export function compareNativeTeamResults(actual,expected){
- const row=value=>value===null?null:Object.fromEntries(['expectation','critical','non_critical','total_damage','fanfare','furina_overflow','duration','dps','character_damage','profiles','artifacts','panels'].filter(k=>Object.hasOwn(value,k)).map(k=>[k,k==='panels'?value.panels.map(panel=>Object.fromEntries(Object.entries(panel).map(([s,v])=>[s,sum(v)]))):value[k]]));
- const normalize=value=>{const out={...value,baseline:row(value.baseline),results:value.results.map(row)};delete out.compile_ms;delete out.compute_backend;return out;};
- compareTeamResults(normalize(actual),normalize(expected));
+ // Native constraint panels also contain internal conversion inputs.
+ // Check every public field and require the Worker to expose the exact schema.
+ const panelTotals=(panel,compiled)=>{
+  if(compiled)assert.deepEqual(Object.keys(panel).sort(),[...TEAM_STAT_FIELDS].sort());
+  return Object.fromEntries(TEAM_STAT_FIELDS.map(stat=>[stat,sum(panel[stat])]));
+ };
+ const row=(value,compiled)=>value===null?null:Object.fromEntries(['expectation','critical','non_critical','total_damage','fanfare','furina_overflow','duration','dps','character_damage','profiles','artifacts','panels'].filter(k=>Object.hasOwn(value,k)).map(k=>[k,k==='panels'?value.panels.map(panel=>panelTotals(panel,compiled)):value[k]]));
+ const normalize=(value,compiled)=>{const out={...value,baseline:row(value.baseline,compiled),results:value.results.map(r=>row(r,compiled))};delete out.compile_ms;delete out.compute_backend;return out;};
+ compareTeamResults(normalize(actual,true),normalize(expected,false));
  for(const [a,b]of [[actual.baseline,expected.baseline],...actual.results.map((v,i)=>[v,expected.results[i]])])if(b&&Object.hasOwn(b,'hits')){assert.ok(a.eventTrace,'compiled details required');compareEventValues(a.eventTrace,nativeEventTrace(b));}
 }

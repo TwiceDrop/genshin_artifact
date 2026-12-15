@@ -435,6 +435,10 @@
     "character": "Nilou",
     "minConstellation": 0
   },
+  "NilouC2": {
+    "character": "Nilou",
+    "minConstellation": 2
+  },
   "CandaceQ": {
     "character": "Candace",
     "minConstellation": 0

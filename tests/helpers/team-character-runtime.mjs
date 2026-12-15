@@ -21,6 +21,7 @@ export function characterTeams(input){
 }
 export const gatedCharacterAxis=gate=>(...args)=>{
  const rotation=compileActionAxis(...args);
- const first=rotation.events.find(e=>e.eventId==='p0/plunge'||e.eventId==='n0/normal.1');
+ // Skirk creates hits at runtime, so disable the source action before it runs.
+ const first=rotation.roots.find(e=>e.id==='n0')??rotation.events.find(e=>e.eventId==='p0/plunge');
  if(!first)throw Error('Missing synthetic gated contact');first.enabled=gate;return rotation;
 };

@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {originalCryoInput,originalCryoTeams,action as a,end} from './helpers/team-original-cryo-fixture.mjs';
 import {compileActionAxis} from '../beta-data/team-engine/timeline.mjs';
@@ -37,7 +38,7 @@ test('real original/new Cryo-Electro parties derive reactions in preview, scalar
   const input=originalCryoInput(stellar),p=plan(input),teams=originalCryoTeams(input);
   assert.ok(p.reactionFacts.length>0);assert.ok(p.reactionFacts.every(e=>e.reactionType===(stellar?'StellarConduct':'Superconduct')));
   const native=teams.map(t=>createTeamDpsEvaluator(api,input).evaluate(t,true));
-  const ordinary=native[0].hits.filter(e=>e.damageModel==='reaction.superconduct');assert.equal(ordinary.length,p.events.filter(e=>e.damageModel==='reaction.superconduct').length);
+  const ordinary=native[0].hits.filter(e=>e.damageModel==='reaction.superconduct');hitsByContact(ordinary,p.events.filter(e=>e.damageModel==='reaction.superconduct').length,[0,1]);
   assert.equal(ordinary.length>0,!stellar);
   if(stellar)assert.ok(p.reactionAt({time:7,rootOrder:Infinity}).coefficient>1);
   const perm=[2,0,3,1],other=structuredClone(input);other.single_interfaces=perm.map(i=>input.single_interfaces[i]);other.team_dps.axis.members=perm.map(i=>input.team_dps.axis.members[i]);

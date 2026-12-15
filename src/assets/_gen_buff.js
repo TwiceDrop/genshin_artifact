@@ -2190,6 +2190,27 @@ export default {
       }
     ]
   },
+  "NilouC2": {
+    "name": "NilouC2",
+    "nameLocale": 3941,
+    "description": 3942,
+    "badge": "https://upload-bbs.mihoyo.com/game_record/genshin/character_icon/UI_AvatarIcon_Nilou.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "hydro",
+        "title": 3943,
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "dendro",
+        "title": 3944,
+        "type": "bool",
+        "default": true
+      }
+    ]
+  },
   "CandaceQ": {
     "name": "CandaceQ",
     "nameLocale": 842,

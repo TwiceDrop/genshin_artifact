@@ -103,7 +103,7 @@ test('4 两套月辉：类型并集、相同类型不叠加、共享总数和初
  assert.deepEqual(prepareLunarEquipmentBuffs(both),both);
  near(total(prepareLunarEquipmentBuffs([named('SpinMoonSerenade',{effect_active:false,mode:2}),realm])).EnhanceMoonReaction,.1);
  for(const rate of [.15,.3,.4])assert.throws(()=>values('SpinMoonSerenade',{rate}),/无效|不同类型/);
- assert.throws(()=>prepareExtensionBuffs({character:{name:'Vesna'},artifact_config:{config_spin_moon_serenade:{moon_state:2}},buffs:[spin]}),/只在一处/);
+ assert.doesNotThrow(()=>prepareExtensionBuffs({character:{name:'Vesna'},artifact_config:{config_spin_moon_serenade:{moon_state:2}},buffs:[spin]}));
  assert.doesNotThrow(()=>prepareExtensionBuffs({character:{name:'Vesna'},artifact_config:{config_spin_moon_serenade:{moon_state:2,moon_reaction_bonus:1}},buffs:[named('SpinMoonSerenade',{effect_active:false})]}));
  const input={character:{name:'Vesna'},buffs:[spin,realm]};const prepared=prepareExtensionBuffs(input);near(total(prepared.buffs).EnhanceMoonReaction,.2);near(total(prepared.buffs).ElementalMastery,120);
  assert.deepEqual(collectReactionParameters(input.buffs),collectReactionParameters(prepared.buffs));

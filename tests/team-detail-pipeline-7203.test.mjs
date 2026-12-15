@@ -40,7 +40,16 @@ test('C6 20.5s actual Workers finish current/baseline/final/on-demand details, r
   finally{clearTimeout(timer);}
  };
  const current=await invoke('evaluate');assert.ok(current.result.compile_ms>0);assert.ok(current.result.results[0].eventTrace.events.length>200);
- near(current.result.results[0].expectation,4464750.673206209);
+ // The previous fixture used the old 41.3% HP substat. At level 90
+ // Thrilling Tales gives 35.2% (docs/specs/weapon-hp-substat/fix.md).
+ // An independent run with the old engine and -6.1% HP gives this total.
+ const support=current.result.results[0].panels[3];
+ near(support.hp.compiled,14818*(1+.352+.25)+4267.584+25495.564);
+ near(current.result.results[0].expectation,4436095.387512395);
+ const legacy=structuredClone(input);
+ legacy.single_interfaces[3].artifacts[0].sub_stats.push(['HPPercentage',.061]);
+ const restored=await nodeTeamDps(legacy,legacy.single_interfaces.flatMap(p=>p.artifacts),{mode:'evaluate',threads:1,signal:AbortSignal.timeout(60000)});
+ near(restored.results[0].expectation,4464750.673206209);
  assert.ok(current.updates.some(p=>p.phase==='detail'));
  const optimized=await invoke('optimize');
  for(const phase of ['compile','baseline','search','finalize','complete'])assert.ok(optimized.updates.some(p=>p.phase===phase),phase);
