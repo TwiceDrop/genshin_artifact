@@ -158,6 +158,10 @@ pub(super) fn index(token: &str) -> Option<usize> {
         .map(|&(id, _)| id)
 }
 
+pub(super) fn preview(index:usize)->Option<&'static str>{
+    STARS.iter().any(|&(i,_)|i==index).then_some(Conduct.branch())
+}
+
 pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {
     let c = &input.character;
     let s = active(c, skill)?;

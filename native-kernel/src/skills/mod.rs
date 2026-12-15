@@ -12,6 +12,11 @@ mod ordinary;
 mod pyro;
 mod tables;
 mod traveler;
+
+pub(crate) fn attack_ratio(c: &crate::input::Character, token: &str) -> crate::Result<f64> {
+    let data = tables::book(&c.name)?;
+    Ok(data.row(data.index(token)?)?.atk_ratio.at(c))
+}
 use crate::{
     characters::SkillDef,
     error::finite,
@@ -30,6 +35,10 @@ use tables::{book, Fields, Row};
 
 pub fn index(name: &str, token: &str) -> Result<usize> {
     book(name)?.index(token)
+}
+
+pub(crate) fn direct_branches(name:&str,index:usize)->Result<&'static [String]>{
+    Ok(&book(name)?.row(index)?.direct)
 }
 
 struct State<'a> {
@@ -342,6 +351,11 @@ pub fn prepare(
 }
 
 impl Prepared {
+    /// Talent coefficients after binding the actual segment and its share.
+    pub(crate) fn team_ratios(&self) -> [f64; 4] {
+        [self.hit.def.atk, self.hp, self.def, self.hit.def.em]
+    }
+
     fn terms(&self, p: &Panel) -> (Adjustment, f64) {
         let mut adj = self.adj;
         adj.scaling += self.hp * p[HP] + self.def * p[DEF];

@@ -20,6 +20,17 @@ pub enum Branch {
 }
 
 impl Branch {
+    pub(crate) fn allowed(self, element:Element, damage:bool)->bool{
+        use Element::*;
+        match self {
+            Self::Normal => true,
+            Self::Melt => damage && matches!(element, Pyro | Cryo),
+            Self::Vaporize => damage && matches!(element, Pyro | Hydro),
+            Self::Aggravate => damage && element == Electro,
+            Self::Spread => damage && element == Dendro,
+        }
+    }
+
     pub(crate) fn parse(key: &str) -> Result<Self> {
         Ok(match key {
             "normal" => Self::Normal,
@@ -73,15 +84,7 @@ pub struct Adjustment {
 
 impl Hit {
     pub fn prepare(input: &Input, def: SkillDef, branch: Branch) -> Result<Self> {
-        use Element::*;
-        let allowed = match branch {
-            Branch::Normal => true,
-            Branch::Melt => !def.shield && matches!(def.element, Pyro | Cryo),
-            Branch::Vaporize => !def.shield && matches!(def.element, Pyro | Hydro),
-            Branch::Aggravate => !def.shield && def.element == Electro,
-            Branch::Spread => !def.shield && def.element == Dendro,
-        };
-        if !allowed {
+        if !branch.allowed(def.element,!def.shield) {
             return Err(Failure::unsupported(
                 "skill.reaction",
                 format!("{}.{branch:?}", def.name),
@@ -243,13 +246,23 @@ impl Hit {
 
     pub fn evaluate_adjusted(self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
         let detail = self.factors(p, adj)?;
+        let damage = detail.damage(self.def.shield, self.def.name)?;
+        Ok((damage, detail))
+    }
+}
+
+impl Breakdown {
+    /// Ordinary skills and timed equipment damage use identical operations
+    /// so a numerical backend can replay their factors in the same order.
+    pub(crate) fn damage(self, shield: bool, label: &str) -> Result<Damage> {
+        let detail = self;
         let amount = (detail.scaling * detail.multiplier + detail.fixed)
             * (1. + detail.bonus)
             * detail.amplification
             * detail.defense
             * detail.resistance
             * detail.final_multiplier;
-        let damage = if self.def.shield {
+        let damage = if shield {
             Damage {
                 non_critical: 0.,
                 critical: 0.,
@@ -267,9 +280,9 @@ impl Hit {
             ("critical", damage.critical),
             ("non_critical", damage.non_critical),
         ] {
-            finite("hit", key, x).map_err(|e| e.at(self.def.name))?;
+            finite("hit", key, x).map_err(|e| e.at(label))?;
         }
-        Ok((damage, detail))
+        Ok(damage)
     }
 }
 
@@ -317,6 +330,15 @@ impl Bound {
     }
 
     pub fn describe(&self, p: &Panel, branch: &str, owner: &str) -> Result<serde_json::Value> {
+        Ok(self.describe_with_damage(p, branch, owner)?.1)
+    }
+
+    pub(crate) fn describe_with_damage(
+        &self,
+        p: &Panel,
+        branch: &str,
+        owner: &str,
+    ) -> Result<(Damage, serde_json::Value)> {
         use serde_json::json;
         let (name, element, kind, damage, detail) = match self {
             Self::Specific(hit) => {
@@ -328,9 +350,10 @@ impl Bound {
                 (hit.name, hit.element, hit.kind, d, v)
             }
         };
-        Ok(
+        Ok((
+            damage,
             json!({"skill":name,"kind":kind,"element":element,(branch):damage,
             "detail":detail,"panel":p.describe(owner)}),
-        )
+        ))
     }
 }

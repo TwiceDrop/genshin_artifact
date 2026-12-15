@@ -64,6 +64,7 @@ pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled,
             encounter.end = end;
             continue;
         }
+        resolve_hidden(rotation, &mut plan.actions)?;
         let manual = ManualAxis {
             encounter: encounter.clone(),
             actions: plan.actions,
@@ -73,7 +74,13 @@ pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled,
         };
         let mut compiled = Compiled {
             initial_active: encounter.initial_active,
-            replay: manual.apply_selections(trace)?,
+            // A direct stellar hit uses its dedicated formula. Its selected
+            // ordinary reaction is still observable by event subscribers.
+            replay: manual.apply_selections(trace, |hit| {
+                plan.segments
+                    .iter()
+                    .any(|s| s.action == hit.action && s.part == hit.part && s.model.is_none())
+            })?,
             segments: plan.segments,
             resources: plan.resources,
             windows: plan.windows,
@@ -91,6 +98,68 @@ pub(super) fn compile(rotation: &Rotation, refunds: &[bool]) -> Result<Compiled,
         }
         return Ok(compiled);
     }
+}
+
+/// An alternate constellation timing or an excluded last frame can hide a
+/// previously selected segment. Prove that the segment and its element exist
+/// with the same command declarations before keeping a dormant choice.
+fn resolve_hidden(rotation: &Rotation, actions: &mut Vec<Action>) -> Result<(), String> {
+    let missing: Vec<_> = rotation
+        .selections
+        .iter()
+        .filter(|selected| {
+            !actions
+                .iter()
+                .any(|a| a.id == selected.action && a.part == selected.part)
+        })
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let mut observed = rotation.clone();
+    observed.selections.clear();
+    observed.axis.end_hit = EndHit::Include;
+    for action in &mut observed.axis.timeline {
+        if missing.iter().any(|s| s.action == action.id) {
+            action.when = None;
+        }
+    }
+    let mut paths = vec![observed.compile()?];
+    if !paths[0].rolls.is_empty() {
+        // Each charged channel can trigger at most one roll per pulse.
+        let mut accepted = Vec::new();
+        loop {
+            accepted.resize(paths.last().unwrap().rolls.len(), true);
+            let branch = observed.compile_with_refunds(&accepted)?;
+            let complete = branch.rolls.len() <= accepted.len();
+            paths.push(branch);
+            if complete {
+                break;
+            }
+        }
+    }
+    for selected in missing {
+        if let Some(s) = paths
+            .iter()
+            .flat_map(|path| &path.segments)
+            .find(|s| s.action == selected.action && s.part == selected.part)
+        {
+            actions.push(Action {
+                id: s.action.clone(),
+                part: s.part.clone(),
+                at: s.at,
+                role: s.role,
+                targets: s.targets.clone(),
+                enabled: false,
+                kind: ActionKind::Hit {
+                    element: s.element,
+                    application: None,
+                    impulse: false,
+                },
+            });
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn app(gauge: f64) -> Application {

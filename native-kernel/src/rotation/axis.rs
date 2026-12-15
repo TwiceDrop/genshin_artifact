@@ -21,6 +21,7 @@ pub struct Package {
 #[serde(deny_unknown_fields)]
 pub struct ActionRule {
     pub offset: Time,
+    pub frames: Option<u64>,
     pub parameters: BTreeMap<String, Parameter>,
 }
 

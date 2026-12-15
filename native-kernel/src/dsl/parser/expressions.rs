@@ -170,6 +170,7 @@ impl<'s> Parser<'s> {
                     | "ceil"
                     | "round"
                     | "sqrt"
+                    | "ln"
             ) {
                 Function(name)
             } else {
@@ -249,12 +250,13 @@ impl<'s> Parser<'s> {
                 }
                 Ok(Number(n))
             }
-            ("abs" | "floor" | "ceil" | "sqrt" | "round", [t]) => {
+            ("abs" | "floor" | "ceil" | "sqrt" | "round" | "ln", [t]) => {
                 let op = match name {
                     "abs" => Unary::Abs,
                     "floor" => Unary::Floor,
                     "ceil" => Unary::Ceil,
                     "sqrt" => Unary::Sqrt,
+                    "ln" => Unary::Ln,
                     _ => Unary::Round,
                 };
                 Ok(Number(

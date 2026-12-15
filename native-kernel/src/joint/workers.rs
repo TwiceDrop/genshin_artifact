@@ -99,43 +99,63 @@ impl Job<'_> {
         state.progress.pruned_by_set = state.next.pruned;
         state.progress.covered = state.progress.evaluated + state.next.pruned;
         if state.progress.evaluated <= 4 || state.last.elapsed() >= Duration::from_millis(100) {
-            (self.control.progress)(state.progress);
+            (self.control.progress)(state.progress.clone());
             state.last = Instant::now();
         }
     }
 
-    fn accept(&self,rows:&mut BinaryHeap<Row>,ids:TeamIds,summary:Summary)->Result<()>{
-        let value=self.request.value(&summary).map_err(|e|e.at(format!("candidate{ids:?}")))?;
-        offer(rows,Row{ids,value,summary},self.request.limit.get());
+    fn accept(&self, rows: &mut BinaryHeap<Row>, ids: TeamIds, summary: Summary) -> Result<()> {
+        let value = self
+            .request
+            .value(&summary)
+            .map_err(|e| e.at(format!("candidate{ids:?}")))?;
+        offer(
+            rows,
+            Row {
+                ids,
+                value,
+                summary,
+            },
+            self.request.limit.get(),
+        );
         self.record(true);
         Ok(())
     }
 
-    #[cfg(feature="numeric")]
+    #[cfg(feature = "numeric")]
     fn dispatch(
         &self,
-        backend:&mut dyn crate::numeric::JointScorer,
-        pending:&mut Vec<crate::numeric::Candidate>,
-        rows:&mut BinaryHeap<Row>,
-    )->Result<()>{
-        let ids:Vec<_>=pending.iter().map(|row|row.ids).collect();
-        let summaries=backend.score_batch(std::mem::take(pending))?;
-        if ids.len()!=summaries.len(){
-            return Err(Failure::new("joint","batch",format!(
-                "received {} scores for {} candidates",summaries.len(),ids.len()
-            )));
+        backend: &mut dyn crate::numeric::JointScorer,
+        pending: &mut Vec<crate::numeric::Candidate>,
+        rows: &mut BinaryHeap<Row>,
+    ) -> Result<()> {
+        let ids: Vec<_> = pending.iter().map(|row| row.ids).collect();
+        let summaries = backend.score_batch(std::mem::take(pending))?;
+        if ids.len() != summaries.len() {
+            return Err(Failure::new(
+                "joint",
+                "batch",
+                format!(
+                    "received {} scores for {} candidates",
+                    summaries.len(),
+                    ids.len()
+                ),
+            ));
         }
-        for (ids,summary) in ids.into_iter().zip(summaries){
-            self.accept(rows,ids,summary)?;
+        for (ids, summary) in ids.into_iter().zip(summaries) {
+            self.accept(rows, ids, summary)?;
         }
         Ok(())
     }
 
-    fn worker(&self,#[cfg(feature="numeric")] mut backend:Option<&mut dyn crate::numeric::JointScorer>) -> Result<BinaryHeap<Row>> {
+    fn worker(
+        &self,
+        #[cfg(feature = "numeric")] mut backend: Option<&mut dyn crate::numeric::JointScorer>,
+    ) -> Result<BinaryHeap<Row>> {
         let mut evaluator = Evaluator::new(&self.request.team)?;
         let mut rows = BinaryHeap::new();
-        #[cfg(feature="numeric")]
-        let mut pending=Vec::new();
+        #[cfg(feature = "numeric")]
+        let mut pending = Vec::new();
         while let Some(ids) = self.issue() {
             let field = |e: Failure| e.at(format!("candidate{ids:?}"));
             let gear = self.catalog.select(&ids).map_err(field)?;
@@ -152,12 +172,17 @@ impl Job<'_> {
                     continue;
                 }
             }
-            #[cfg(feature="numeric")]
-            if let Some(device)=backend.as_deref_mut(){
-                let Some(row)=crate::numeric::candidate(&mut evaluator,&gear,ids,||self.stop()).map_err(field)? else{break;};
+            #[cfg(feature = "numeric")]
+            if let Some(device) = backend.as_deref_mut() {
+                let Some(row) =
+                    crate::numeric::candidate(&mut evaluator, &gear, ids, || self.stop())
+                        .map_err(field)?
+                else {
+                    break;
+                };
                 pending.push(row);
-                if pending.len()>=device.max_batch(){
-                    self.dispatch(device,&mut pending,&mut rows)?;
+                if pending.len() >= device.max_batch() {
+                    self.dispatch(device, &mut pending, &mut rows)?;
                 }
                 continue;
             }
@@ -167,28 +192,38 @@ impl Job<'_> {
             else {
                 break;
             };
-            self.accept(&mut rows,ids,summary)?;
+            self.accept(&mut rows, ids, summary)?;
         }
         // A cancelled probability tree contributes nothing. All fully
         // resolved candidates already in the batch remain eligible.
-        #[cfg(feature="numeric")]
-        if let Some(device)=backend{
-            if !pending.is_empty(){self.dispatch(device,&mut pending,&mut rows)?;}
+        #[cfg(feature = "numeric")]
+        if let Some(device) = backend {
+            if !pending.is_empty() {
+                self.dispatch(device, &mut pending, &mut rows)?;
+            }
         }
         Ok(rows)
     }
 
     fn run(&self, workers: usize) -> Result<Vec<Row>> {
         if workers == 1 {
-            return Ok(self.worker(#[cfg(feature="numeric")] None)?.into_sorted_vec());
+            return Ok(self
+                .worker(
+                    #[cfg(feature = "numeric")]
+                    None,
+                )?
+                .into_sorted_vec());
         }
         thread::scope(|scope| {
             let mut handles = Vec::new();
             for _ in 0..workers {
                 let handle = thread::Builder::new()
                     .spawn_scoped(scope, || {
-                        self.worker(#[cfg(feature="numeric")] None)
-                            .inspect_err(|_| self.failed.store(true, AtomicOrdering::Relaxed))
+                        self.worker(
+                            #[cfg(feature = "numeric")]
+                            None,
+                        )
+                        .inspect_err(|_| self.failed.store(true, AtomicOrdering::Relaxed))
                     })
                     .map_err(|e| {
                         self.failed.store(true, AtomicOrdering::Relaxed);
@@ -223,11 +258,11 @@ pub(super) fn search(
     catalog: &Catalog<'_>,
     space: &Space<'_>,
     control: &SearchControl<'_>,
-    #[cfg(feature="numeric")] backend:Option<&mut dyn crate::numeric::JointScorer>,
+    #[cfg(feature = "numeric")] backend: Option<&mut dyn crate::numeric::JointScorer>,
 ) -> Result<Outcome> {
     let requested = request.threads.map_or(1, |n| usize::from(n.get()));
-    #[cfg(feature="numeric")]
-    let requested=if backend.is_some(){1}else{requested};
+    #[cfg(feature = "numeric")]
+    let requested = if backend.is_some() { 1 } else { requested };
     let workers = requested
         .min(space.total.unwrap_or(requested))
         .min(request.max_evaluations.unwrap_or(requested))
@@ -237,7 +272,7 @@ pub(super) fn search(
         candidate_space_known: Some(space.total.is_some()),
         ..SearchProgress::default()
     };
-    (control.progress)(progress);
+    (control.progress)(progress.clone());
     let started = Instant::now();
     let job = Job {
         request,
@@ -257,12 +292,12 @@ pub(super) fn search(
             last: started,
         }),
     };
-    #[cfg(feature="numeric")]
-    let rows=match backend{
-        Some(device)=>job.worker(Some(device))?.into_sorted_vec(),
-        None=>job.run(workers)?,
+    #[cfg(feature = "numeric")]
+    let rows = match backend {
+        Some(device) => job.worker(Some(device))?.into_sorted_vec(),
+        None => job.run(workers)?,
     };
-    #[cfg(not(feature="numeric"))]
+    #[cfg(not(feature = "numeric"))]
     let rows = job.run(workers)?;
     let elapsed = started.elapsed();
     let state = job.state.into_inner().expect("joint search state");

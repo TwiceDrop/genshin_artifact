@@ -30,6 +30,7 @@ impl Reaction {
 pub(super) enum Independent {
     Fixed(f64),
     OdetteA4,
+    OdetteTeam,
 }
 
 /// A direct stellar skill uses the attacking character's own stat and element.
@@ -88,7 +89,8 @@ impl Strike {
         let cd = cd + self.extra_cd;
         let multiplier = match self.independent {
             Independent::Fixed(value) => value,
-            Independent::OdetteA4 => super::odette::independent(p),
+            Independent::OdetteA4 => super::odette::independent(p, false),
+            Independent::OdetteTeam => super::odette::independent(p, true),
         };
         let (kind, stats) = match self.reaction {
             Reaction::Swirl => (

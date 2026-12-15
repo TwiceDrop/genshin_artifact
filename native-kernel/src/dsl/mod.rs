@@ -101,12 +101,14 @@ enum Unary {
     Ceil,
     Sqrt,
     Round,
+    Ln,
 }
 
 #[derive(Clone, Copy)]
 enum Op {
     Constant(f64),
     Property(usize, Stat),
+    SetFour(usize, &'static str),
     Transform(usize, crate::transformative::Transform),
     Hit(usize, Component),
     Unary(Unary, Id),
@@ -124,6 +126,7 @@ impl Op {
         Ok(match self {
             Self::Constant(x) => x,
             Self::Property(state, key) => panels[state][key],
+            Self::SetFour(state, name) => f64::from(panels[state].has_four_piece(name)),
             Self::Transform(state, rule) => rule.calculate(&panels[state])?,
             Self::Hit(id, part) => part.get(hit(id)?),
             Self::Unary(op, id) => {
@@ -135,6 +138,7 @@ impl Op {
                     Unary::Ceil => v.ceil(),
                     Unary::Sqrt => v.sqrt(),
                     Unary::Round => v.round(),
+                    Unary::Ln => v.ln(),
                 }
             }
             Self::Binary(op, a, b) => op.eval(read(a), read(b)),
@@ -149,6 +153,7 @@ struct Node {
 }
 
 pub struct Plan {
+    pub(crate) segmented: bool,
     states: Vec<Loadout>,
     hits: Vec<(usize, Bound)>,
     nodes: Vec<Node>,

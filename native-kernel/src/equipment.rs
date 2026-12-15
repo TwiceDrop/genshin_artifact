@@ -1,7 +1,10 @@
 #[rustfmt::skip]
 mod fields;
+pub(crate) mod axis;
 mod sets;
 mod weapons;
+
+pub(crate) use sets::Equipped;
 
 use crate::{
     catalog,
@@ -26,9 +29,14 @@ pub struct Loadout {
 impl Loadout {
     /// Actions can resolve target-dependent effects at the actual hit.
     /// Keep the equipment inputs intact for the single-character views.
-    pub(crate) fn prepare_team(input: &Input) -> Result<Self> {
-        let mut loadout = Self::prepare(input, false)?;
+    pub(crate) fn prepare_team(input: &Input, hydro_resonance: bool) -> Result<Self> {
+        let mut loadout = Self::prepare_inner(input, false, true)?;
         loadout.sets.team = true;
+        loadout.weapon.defer_royal();
+        if hydro_resonance {
+            // HP conversions (e.g. Jade Cutter) read the party's actual HP.
+            loadout.base.add("Hydro resonance", HPPercentage, 0.25);
+        }
         Ok(loadout)
     }
 
@@ -45,6 +53,9 @@ impl Loadout {
     }
 
     pub fn prepare(input: &Input, trace: bool) -> Result<Self> {
+        Self::prepare_inner(input, trace, false)
+    }
+    fn prepare_inner(input: &Input, trace: bool, team: bool) -> Result<Self> {
         input.validate()?;
         let c = &input.character;
         let w = &input.weapon;
@@ -55,8 +66,22 @@ impl Loadout {
         } else {
             catalog::weapon
         };
-        let weapon = lookup(&w.name, w.level, w.ascend)
+        let mut weapon = lookup(&w.name, w.level, w.ascend)
             .ok_or_else(|| Failure::unsupported("weapon.name", &w.name))?;
+        if team
+            && catalog::uses_extension(&c.name)
+            && matches!(w.name.as_str(), "ClashOfKings" | "EchoesOfTheHeart")
+        {
+            // These action bindings retain the four-decimal secondary series
+            // from weapons-limited-71.json, including the pre-Lv5 bucket.
+            const VALUES: [f64; 19] = [
+                0.06, 0.0697, 0.0818, 0.0939, 0.106, 0.1181, 0.1303, 0.1424, 0.1545, 0.1666,
+                0.1787, 0.1909, 0.203, 0.2151, 0.2272, 0.2393, 0.2514, 0.2635, 0.2756,
+            ];
+            if let Some((_, value)) = &mut weapon.extra {
+                *value = VALUES[usize::from(w.level / 5)];
+            }
+        }
         if role.weapon != weapon.kind {
             return Err(Failure::new(
                 "input",
@@ -75,7 +100,11 @@ impl Loadout {
             }
         }
         crate::characters::passives(c, &mut p)?;
-        let passive = weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?;
+        let passive = if team && axis::timed(&w.name, &weapon.kind) {
+            weapons::Passive::timed()
+        } else {
+            weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?
+        };
         crate::buffs::apply(input, &mut p)?;
         let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
         Ok(Self {

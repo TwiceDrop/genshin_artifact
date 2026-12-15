@@ -4,8 +4,10 @@ mod freeze;
 mod glimmer;
 mod health;
 mod lunar;
+mod preview;
 mod resonance;
 mod stellar;
+pub(crate) mod trace;
 mod wind;
 
 pub use health::{Healing, Health};
@@ -32,6 +34,18 @@ pub struct Team {
     pub initial_hp: Option<[f64; 4]>,
     #[serde(default)]
     pub damage_scope: DamageScope,
+    #[serde(default)]
+    pub enemy_is_slime: bool,
+    #[serde(default = "narzissenkreuz_default")]
+    pub narzissenkreuz_enabled: bool,
+    #[serde(default)]
+    pub weapon_conditions: serde_json::Value,
+    pub widsith_mode: Option<[String; 4]>,
+}
+
+// The existing equipment rule enables the sword unless explicitly disabled.
+fn narzissenkreuz_default() -> bool {
+    true
 }
 
 /// The encounter always processes all targets, including their applications
@@ -60,6 +74,8 @@ pub struct Hit {
     pub element: Element,
     pub damage: Damage,
     pub health: Health,
+    #[serde(skip)]
+    pub(crate) analysis: serde_json::Value,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -78,6 +94,10 @@ pub struct Report {
     pub hp_drains: Vec<HpDrain>,
     pub manual_events: Vec<Event>,
     pub priority: Vec<Priority>,
+    #[serde(skip)]
+    pub(crate) samples: Vec<serde_json::Value>,
+    #[serde(skip)]
+    pub(crate) effects: Vec<(String, serde_json::Value)>,
 }
 
 enum Kind {
@@ -93,6 +113,7 @@ pub(crate) struct Plan<'a> {
     team: &'a Team,
     compiled: Compiled,
     loadouts: Vec<Loadout>,
+    equipment: crate::equipment::axis::Rules,
     contacts: Vec<Contact>,
     elements: [Element; 4],
     full_moon: bool,
@@ -103,13 +124,20 @@ pub(crate) struct Plan<'a> {
 
 impl Team {
     fn initial_health(&self) -> Health {
-        Health { ratios:self.initial_hp.unwrap_or([1.;4]), ..Health::default() }
+        Health {
+            ratios: self.initial_hp.unwrap_or([1.; 4]),
+            ..Health::default()
+        }
     }
     fn validate(&self) -> Result<()> {
         if let Some(ratios) = self.initial_hp {
             for (i, hp) in ratios.into_iter().enumerate() {
                 if !(0. ..=1.).contains(&hp) {
-                    return Err(Failure::new("input",format!("team.initial_hp[{i}]"),"expected a ratio from 0 to 1"));
+                    return Err(Failure::new(
+                        "input",
+                        format!("team.initial_hp[{i}]"),
+                        "expected a ratio from 0 to 1",
+                    ));
                 }
             }
         }
@@ -185,12 +213,16 @@ fn branch(input: &Team, s: &Segment) -> Result<&'static str> {
 
 impl<'a> Plan<'a> {
     pub(crate) fn prepare(team: &'a Team, refunds: &[bool]) -> Result<Self> {
+        Self::prepare_inner(team, refunds, true)
+    }
+
+    fn prepare_inner(team: &'a Team, refunds: &[bool], scoring: bool) -> Result<Self> {
         team.validate()?;
         let compiled = team
             .rotation
             .compile_with_refunds(refunds)
             .map_err(|e| Failure::new("rotation", "team.rotation", e))?;
-        if compiled.end == Time::default() {
+        if scoring && compiled.end == Time::default() {
             return Err(Failure::new(
                 "team",
                 "rotation.duration",
@@ -203,6 +235,7 @@ impl<'a> Plan<'a> {
             .each_ref()
             .map(|c| &catalog()[&c.name]);
         let elements = roles.map(|r| r.element);
+        let hydro_resonance = elements.iter().filter(|&&e| e == Element::Hydro).count() >= 2;
         let full_moon = roles.iter().filter(|r| r.moonsign).count() >= 2;
         let mut profiles = team.profiles.clone();
         let mut loadouts = Vec::with_capacity(4);
@@ -227,7 +260,7 @@ impl<'a> Plan<'a> {
                 profile.character.params["Mitya"]["beacons"] = json!(0);
             }
             loadouts.push(
-                Loadout::prepare_team(profile)
+                Loadout::prepare_team(profile, hydro_resonance)
                     .map_err(|e| e.at(format!("team.profiles[{role}]")))?,
             );
         }
@@ -361,7 +394,9 @@ impl<'a> Plan<'a> {
             contacts.push(Contact { event, kind });
         }
         let geo = resonance::Geo::new(&compiled, &elements);
+        let equipment = crate::equipment::axis::Rules::new(team, &compiled, elements);
         Ok(Self {
+            equipment,
             team,
             compiled,
             loadouts,
@@ -386,7 +421,18 @@ impl<'a> Plan<'a> {
         at: Position,
         hp: Health,
     ) -> Result<[Panel; 4]> {
+        self.before_share_at(base, at, hp, at)
+    }
+    fn before_share_at(
+        &self,
+        base: &[Panel; 4],
+        at: Position,
+        hp: Health,
+        gear_at: Position,
+    ) -> Result<[Panel; 4]> {
         let mut panels = base.clone();
+        self.equipment
+            .base(self.team, &self.compiled, &mut panels, gear_at, hp)?;
         self.geo.panels(&self.compiled, &mut panels, at);
         self.freeze_panels(&mut panels, at, hp);
         self.stellar_panels(&mut panels, at);
@@ -397,7 +443,16 @@ impl<'a> Plan<'a> {
         Ok(panels)
     }
     fn panels(&self, base: &[Panel; 4], at: Position, hp: Health) -> Result<[Panel; 4]> {
-        let mut panels = self.panels_before_share(base, at, hp)?;
+        self.panels_at(base, at, hp, at)
+    }
+    fn panels_at(
+        &self,
+        base: &[Panel; 4],
+        at: Position,
+        hp: Health,
+        gear_at: Position,
+    ) -> Result<[Panel; 4]> {
+        let mut panels = self.before_share_at(base, at, hp, gear_at)?;
         if self.role("Sucrose").is_some() {
             self.sucrose_share(base, &mut panels, at, hp)?;
         }
@@ -410,7 +465,6 @@ impl<'a> Plan<'a> {
         e: &Event,
         hit: &Impact,
         hp: &health::History,
-        blizzard: &[bool; 4],
         #[cfg(feature = "numeric")] output: Option<&mut crate::numeric::Path>,
     ) -> Result<Vec<crate::special::Contribution>> {
         let source = self.panels(base, hit.snapshot, hp.at(hit.snapshot))?;
@@ -418,13 +472,20 @@ impl<'a> Plan<'a> {
         for (j, &target) in e.targets.iter().enumerate() {
             let mut panels = source.clone();
             for (role, p) in panels.iter_mut().enumerate() {
-                if blizzard[role] {
-                    p.add(
-                        "BlizzardStrayer",
-                        CriticalAttacking,
-                        e.before[j].aura.blizzard_crit(),
-                    );
-                }
+                let model = if hit.kind == ImpactKind::Harmony {
+                    "reaction.lunarCrystallize"
+                } else {
+                    "reaction.stellarSwirl"
+                };
+                self.equipment.target(
+                    &source,
+                    p,
+                    role,
+                    e.at,
+                    &e.before[j],
+                    hit.element(),
+                    Some(model),
+                );
                 if hit.kind == ImpactKind::Harmony {
                     self.lunar_hit(
                         p,
@@ -439,6 +500,9 @@ impl<'a> Plan<'a> {
                     );
                 } else {
                     self.wind_reaction(p, &source, role, e, hit.kind, target);
+                    if let Some(royal) = self.equipment.royal(role) {
+                        p.add("Royal", CriticalAttacking, royal.shared_bonus(p));
+                    }
                 }
                 p.finish()?;
             }
@@ -485,16 +549,6 @@ impl<'a> Plan<'a> {
             base[i] = self.loadouts[i]
                 .equip(&refs, None)
                 .map_err(|e| e.at(format!("team.profiles[{i}]")))?;
-            if self
-                .elements
-                .iter()
-                .filter(|&&e| e == Element::Hydro)
-                .count()
-                >= 2
-            {
-                base[i].add("Hydro resonance", HPPercentage, 0.25);
-                base[i].finish()?;
-            }
         }
         Ok(base)
     }
@@ -523,6 +577,21 @@ impl<'a> Plan<'a> {
             artifacts,
             detail,
             bits,
+            false,
+            #[cfg(feature = "numeric")]
+            None,
+        )
+    }
+    pub(crate) fn score_for_view(
+        &self,
+        artifacts: &[Vec<Piece>; 4],
+        bits: &[bool],
+    ) -> Result<Report> {
+        self.score_impl(
+            artifacts,
+            true,
+            bits,
+            true,
             #[cfg(feature = "numeric")]
             None,
         )
@@ -534,7 +603,7 @@ impl<'a> Plan<'a> {
         bits: &[bool],
     ) -> Result<(crate::numeric::Path, Vec<Roll>)> {
         let mut out = crate::numeric::Path::default();
-        let result = self.score_impl(artifacts, false, bits, Some(&mut out))?;
+        let result = self.score_impl(artifacts, false, bits, false, Some(&mut out))?;
         out.duration = result.duration;
         Ok((out, result.rolls))
     }
@@ -543,13 +612,13 @@ impl<'a> Plan<'a> {
         artifacts: &[Vec<Piece>; 4],
         detail: bool,
         bits: &[bool],
+        view: bool,
         #[cfg(feature = "numeric")] mut output: Option<&mut crate::numeric::Path>,
     ) -> Result<Report> {
         let base = self.base(artifacts)?;
-        let blizzard = artifacts
-            .each_ref()
-            .map(|pieces| pieces.iter().filter(|a| a.set == "BlizzardStrayer").count() >= 4);
         let history = self.health(&base, detail, bits)?;
+        let mut song = history.recordings.song();
+        let mut royal: [_; 4] = std::array::from_fn(|i| self.equipment.royal(i));
         let mut hits = Vec::new();
         let mut contributions = [0.; 4];
         let mut critical = [0.; 4];
@@ -557,55 +626,67 @@ impl<'a> Plan<'a> {
         for contact in &self.contacts {
             let e = &self.compiled.replay.events[contact.event];
             let health = history.at(e.at);
-            let mut add = |role: usize, target, index, snapshot, element, damage: Damage| {
-                contributions[role] += damage.expectation;
-                critical[role] += damage.critical;
-                non_critical[role] += damage.non_critical;
-                if detail {
-                    let (category, model) = match &contact.kind {
-                        Kind::Character { segment, .. } => {
-                            let s = &self.compiled.segments[*segment];
-                            (s.category.clone(), s.model.clone())
-                        }
-                        Kind::Special => {
-                            let model = if element == Element::Geo {
-                                "reaction.lunarCrystallize"
-                            } else {
-                                "reaction.stellarSwirl"
-                            };
-                            ("reaction".into(), Some(model.into()))
-                        }
-                    };
-                    hits.push(Hit {
-                        event_id: e.id.clone(),
-                        active: e.active,
-                        action: e.action.clone(),
-                        part: e.part.clone(),
-                        category,
-                        model,
-                        at: e.at,
-                        snapshot,
-                        role,
-                        index,
-                        target,
-                        element,
-                        damage,
-                        health,
-                    });
-                }
-            };
+            let mut add =
+                |role: usize, target, index, snapshot, element, damage: Damage, analysis| {
+                    contributions[role] += damage.expectation;
+                    critical[role] += damage.critical;
+                    non_critical[role] += damage.non_critical;
+                    if detail {
+                        let (category, model) = match &contact.kind {
+                            Kind::Character { segment, .. } => {
+                                let s = &self.compiled.segments[*segment];
+                                (s.category.clone(), s.model.clone())
+                            }
+                            Kind::Special => {
+                                let model = if element == Element::Geo {
+                                    "reaction.lunarCrystallize"
+                                } else {
+                                    "reaction.stellarSwirl"
+                                };
+                                ("reaction".into(), Some(model.into()))
+                            }
+                        };
+                        hits.push(Hit {
+                            event_id: e.id.clone(),
+                            active: e.active,
+                            action: e.action.clone(),
+                            part: e.part.clone(),
+                            category,
+                            model,
+                            at: e.at,
+                            snapshot,
+                            role,
+                            index,
+                            target,
+                            element,
+                            damage,
+                            health,
+                            analysis,
+                        });
+                    }
+                };
             match &contact.kind {
                 Kind::Character { segment, bound } => {
                     let s = &self.compiled.segments[*segment];
+                    let (uses, flat) =
+                        song.use_hit(s.at, s.role == e.active, &s.category, e.targets.len());
                     let at = s.snapshot.unwrap_or(s.at);
-                    let source = self.panels(&base, at, history.at(at))?;
+                    let gear_at = s
+                        .snapshot
+                        .unwrap_or_else(|| self.equipment.time(s.at, contact.event));
+                    let source = self.panels_at(&base, at, history.at(at), gear_at)?;
                     let bound = if bound.len() == 1 {
                         &bound[0]
                     } else {
                         &bound[history.eligible(&s.action, &s.part)?]
                     };
+                    // All targets evaluate the same pre-contact state. A
+                    // shared attack advances the distribution once.
+                    let before = royal[s.role];
                     for (j, status) in e.before.iter().enumerate() {
-                        if self.team.damage_scope == DamageScope::Single && status.target != 0 {
+                        let scored =
+                            self.team.damage_scope != DamageScope::Single || status.target == 0;
+                        if !scored && (j != 0 || before.is_none()) {
                             continue;
                         }
                         let mut p = source[s.role].clone();
@@ -625,12 +706,34 @@ impl<'a> Plan<'a> {
                             s.model.as_deref() == Some("direct.lunarCrystallize"),
                         );
                         p.add("resonance", CriticalRate, status.resonance_crit);
-                        if blizzard[s.role] {
-                            p.add(
-                                "BlizzardStrayer",
-                                CriticalAttacking,
-                                status.aura.blizzard_crit(),
-                            );
+                        self.equipment.target(
+                            &source,
+                            &mut p,
+                            s.role,
+                            s.at,
+                            status,
+                            s.element,
+                            s.model.as_deref(),
+                        );
+                        self.equipment.echoes(contact.event, &mut p);
+                        if let Some(mut counter) = before {
+                            let gain = if let Some(&bonus) = history.royal.get(&(contact.event, j))
+                            {
+                                bonus
+                            } else {
+                                let bonus = counter.contact(&p, s);
+                                if j == 0 {
+                                    royal[s.role] = Some(counter);
+                                }
+                                bonus
+                            };
+                            p.add("Royal", CriticalAttacking, gain);
+                        }
+                        if !scored {
+                            continue;
+                        }
+                        if j < uses {
+                            p.add("SongOfDaysPast", ExtraDmgBase, flat);
                         }
                         p.add("omen", BonusBase, status.omen_bonus);
                         p.add("superconduct", ResMinusPhysical, status.physical_res_minus);
@@ -648,7 +751,20 @@ impl<'a> Plan<'a> {
                             path.hit(s.role, status.target, terms);
                             continue;
                         }
-                        let damage = bound.calculate(&p).map_err(|err| err.at(&e.id))?;
+                        let (damage, analysis) = if view {
+                            bound
+                                .describe_with_damage(
+                                    &p,
+                                    branch(self.team, s)?,
+                                    &self.team.rotation.characters[s.role].name,
+                                )
+                                .map_err(|err| err.at(&e.id))?
+                        } else {
+                            (
+                                bound.calculate(&p).map_err(|err| err.at(&e.id))?,
+                                serde_json::Value::Null,
+                            )
+                        };
                         add(
                             s.role,
                             status.target,
@@ -656,6 +772,7 @@ impl<'a> Plan<'a> {
                             s.snapshot,
                             s.element,
                             damage,
+                            analysis,
                         );
                     }
                 }
@@ -663,12 +780,16 @@ impl<'a> Plan<'a> {
                     let EventKind::Special(SpecialKind::Hit(hit)) = &e.kind else {
                         unreachable!()
                     };
+                    let source = if view {
+                        Some(self.panels(&base, hit.snapshot, history.at(hit.snapshot))?)
+                    } else {
+                        None
+                    };
                     for contribution in self.special(
                         &base,
                         e,
                         hit,
                         &history,
-                        &blizzard,
                         #[cfg(feature = "numeric")]
                         output.as_deref_mut(),
                     )? {
@@ -679,15 +800,118 @@ impl<'a> Plan<'a> {
                             Some(hit.snapshot),
                             hit.element(),
                             contribution.damage,
+                            source.as_ref().map_or(serde_json::Value::Null,|panels| {
+                                let role=contribution.role;
+                                let skill=match hit.kind {
+                                    ImpactKind::Harmony=>"月笼谐奏",
+                                    ImpactKind::Wind=>"星扩散·风伤",
+                                    ImpactKind::Vortex=>"星涡爆发",
+                                };
+                                json!({"skill":skill,"kind":"reaction","element":hit.element(),"normal":contribution.damage,
+                                    "detail":hit,"panel":panels[role].describe(&self.team.rotation.characters[role].name)})
+                            }),
                         );
                     }
                 }
             }
         }
+        let bubbles = history
+            .recordings
+            .bubbles
+            .iter()
+            .copied()
+            .map(crate::equipment::axis::Pulse::bubble);
+        for pulse in self.equipment.pulses.iter().copied().chain(bubbles) {
+            let role = pulse.role;
+            let at = pulse.at;
+            let time = at.time;
+            if time > self.compiled.end
+                || time == self.compiled.end
+                    && self.team.rotation.axis.end_hit == crate::timeline::EndHit::Exclude
+            {
+                continue;
+            }
+            let health = history.at(at);
+            let sampled = pulse.snapshot.unwrap_or(at);
+            let source = self.panels(&base, sampled, history.at(sampled))?;
+            let profile = &self.team.profiles[role];
+            for target in 0..self.compiled.replay.targets.len() {
+                if pulse.target.is_some_and(|j| j != target)
+                    || self.team.damage_scope == DamageScope::Single && target != 0
+                {
+                    continue;
+                }
+                let (factors, p) =
+                    self.equipment
+                        .factors(self.team, &self.compiled, &pulse, target, &source);
+                #[cfg(feature = "numeric")]
+                if let Some(path) = output.as_deref_mut() {
+                    path.hit(role, target, crate::numeric::Factors::Ordinary(factors));
+                    continue;
+                }
+                let damage = factors.damage(false, pulse.name)?;
+                contributions[role] += damage.expectation;
+                critical[role] += damage.critical;
+                non_critical[role] += damage.non_critical;
+                if detail {
+                    // The score already includes the probability. The event
+                    // view displays damage given a proc and weights its state.
+                    let (damage, analysis) = if view {
+                        let mut conditional = factors;
+                        conditional.final_multiplier = 1.;
+                        let amount = conditional.damage(false, pulse.name)?;
+                        let data = json!({
+                            "skill":pulse.label,"kind":"equipment","element":"Physical",
+                            "normal":amount,"detail":conditional,"event_probability":pulse.probability,
+                            "panel":p.describe(&profile.character.name)
+                        });
+                        (amount, data)
+                    } else {
+                        (damage, serde_json::Value::Null)
+                    };
+                    hits.push(Hit {
+                        event_id: format!(
+                            "equipment/{}/{role}/{}/{}",
+                            pulse.name,
+                            pulse.origin,
+                            time.ticks()
+                        ),
+                        active: self.compiled.active_at(at),
+                        action: pulse.name.into(),
+                        part: pulse.origin.to_string(),
+                        category: "equipment".into(),
+                        model: None,
+                        at,
+                        snapshot: pulse.snapshot,
+                        index: None,
+                        role,
+                        target,
+                        element: Element::Physical,
+                        damage,
+                        health,
+                        analysis,
+                    });
+                }
+            }
+        }
+        if detail && (!history.recordings.bubbles.is_empty() || !self.equipment.pulses.is_empty()) {
+            hits.sort_by_key(|h| h.at);
+        }
         let damage = finite("team", "damage", contributions.iter().sum())?;
         let duration = self.compiled.end.seconds();
         let dps = finite("team", "dps", damage / duration)?;
+        let samples = if view {
+            self.health_samples(&base, &history)?
+        } else {
+            Vec::new()
+        };
         Ok(Report {
+            samples,
+            effects: if view {
+                self.effect_samples()
+            } else {
+                Vec::new()
+            },
             damage,
             dps,
             duration,
@@ -740,4 +964,8 @@ pub fn evaluate(team: &Team, refunds: &[bool]) -> Result<Report> {
             pieces(&profile.artifacts).map_err(|e| e.at(format!("team.profiles[{i}]")))?;
     }
     plan.score(&artifacts, true)
+}
+
+pub(crate) fn preview(team: &Team) -> Result<serde_json::Value> {
+    preview::evaluate(team)
 }

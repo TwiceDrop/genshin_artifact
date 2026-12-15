@@ -163,6 +163,36 @@ pub(crate) fn reference(
     integrate(|path| team::evaluate(team, path), detail, stop)
 }
 
+/// Commit each path to the display trace before scoring the next one. A
+/// five-slot inventory is unnecessary when evaluating an existing loadout.
+pub(crate) fn integrated_trace(team:&Team, control:&SearchControl<'_>) -> Result<Value> {
+    let mut evaluator=Evaluator::new(team)?;
+    let mut gear=std::array::from_fn(|_|Vec::new());
+    for (i,profile) in team.profiles.iter().enumerate() {
+        gear[i]=crate::panel::pieces(&profile.artifacts)
+            .map_err(|e|e.at(format!("team.profiles[{i}]")))?;
+    }
+    let panels=evaluator.panels(&gear)?;
+    let panels:Vec<_>=panels.iter().enumerate()
+        .map(|(i,p)|p.describe(&team.profiles[i].character.name)).collect();
+    let mut summary=Summary::default();
+    let mut trace=team::trace::Trace::default();
+    let complete=probability::visit(
+        |bits|evaluator.plan(bits)?.score_for_view(&gear,bits),
+        |r|&r.rolls,
+        |weight, report|{
+            summary.add(weight,&report);
+            trace.record(weight,report);
+            Ok(())
+        },
+        ||control.cancelled.load(Ordering::Relaxed)
+    )?;
+    if !complete { return Ok(json!({"cancelled":true})); }
+    let mut response=json!({"summary":summary.finish()?,"panels":panels,"cancelled":false});
+    response["eventTrace"]=trace.finish();
+    Ok(response)
+}
+
 pub(super) fn compare(batch: &Summary, direct: &Summary, ids: &TeamIds) -> Result<()> {
     if batch != direct {
         return Err(Failure::new(
@@ -197,7 +227,7 @@ impl BatchRequest {
             candidates: self.candidates.len(),
             ..SearchProgress::default()
         };
-        (control.progress)(progress);
+        (control.progress)(progress.clone());
         let stop = || control.cancelled.load(Ordering::Acquire);
         let mut rows = Vec::new();
         for (index, ids) in self.candidates.iter().enumerate() {
@@ -238,12 +268,12 @@ impl BatchRequest {
             progress.covered += 1;
             progress.matched += 1;
             if progress.covered % 32 == 0 && progress.covered < progress.candidates {
-                (control.progress)(progress);
+                (control.progress)(progress.clone());
             }
         }
         progress.complete = progress.evaluated == progress.candidates;
         progress.cancelled = !progress.complete && stop();
-        (control.progress)(progress);
+        (control.progress)(progress.clone());
         let mut out = json!(progress);
         out["prepare_us"] = json!(prepared.as_micros());
         out["evaluate_us"] = json!(elapsed.as_micros());

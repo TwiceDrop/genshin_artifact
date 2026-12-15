@@ -14,7 +14,12 @@ for (const rule of Object.values(characterPackages)) {
     assert.ok(!Object.hasOwn(actions, entry.id))
     const parameters = Object.fromEntries((entry.parameters ?? []).map(p =>
       [p.key, {min:p.min, max:p.max, integer:!!p.integer}]))
-    actions[entry.id] = {offset: Math.round(ticks), parameters}
+    // Declared animation size with no preceding cast. Temporary stances,
+    // recasts and following-action transitions are resolved in Rust.
+    const frames = rule.castFrames?.({actionId:entry.id,time:0,role:0},
+      {covered:()=>false,characterState:()=>({})},{level:1,ascend:false})
+    if (frames !== undefined) assert.ok(Number.isInteger(frames) && frames > 0)
+    actions[entry.id] = {offset: Math.round(ticks), parameters, ...(frames===undefined?{}:{frames})}
   }
   rows[rule.id] = {
     element:rule.element, moonsign:!!rule.moonsign,

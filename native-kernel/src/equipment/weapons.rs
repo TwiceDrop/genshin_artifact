@@ -46,13 +46,29 @@ struct Rule<'a> {
     element: Element,
     tier: usize,
     config: Option<Config<'a>>,
+    axis: Option<&'a [(&'static str, f64)]>,
 }
 
 impl Rule<'_> {
     fn number(&self, key: &str) -> Result<f64> {
+        if let Some(fields) = self.axis {
+            return fields
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|v| v.1)
+                .ok_or_else(|| {
+                    Failure::unsupported(
+                        format!("equipment.{}.{}", self.name, key),
+                        "missing timed field",
+                    )
+                });
+        }
         self.config.as_ref().expect("configured weapon").number(key)
     }
     fn flag(&self, key: &str) -> Result<bool> {
+        if self.axis.is_some() {
+            return Ok(self.number(key)? != 0.);
+        }
         self.config.as_ref().expect("configured weapon").flag(key)
     }
     fn rate(&self) -> Result<f64> {
@@ -99,13 +115,31 @@ enum Scale {
 
 pub(super) struct Passive {
     name: String,
-    dependent: Vec<Scale>,
+    dependent: Conversions,
+}
+
+/// Weapons have at most two simultaneous panel conversions (the two
+/// mastery grants on the Key). Timed reads stay entirely on the stack.
+#[derive(Default)]
+pub(super) struct Conversions([Option<Scale>; 2]);
+impl Conversions {
+    fn push(&mut self, scale: Scale) {
+        let slot = self
+            .0
+            .iter_mut()
+            .find(|v| v.is_none())
+            .expect("weapon conversion capacity");
+        *slot = Some(scale);
+    }
+    pub(super) fn is_empty(&self) -> bool {
+        self.0[0].is_none()
+    }
 }
 
 struct Effects<'a> {
     source: &'a str,
     p: &'a mut Panel,
-    dependent: Vec<Scale>,
+    dependent: Conversions,
 }
 
 impl Effects<'_> {
@@ -143,7 +177,7 @@ impl Effects<'_> {
 // N unsuccessful hits have probability equal to the product of their miss
 // probabilities. The expected interval between crits is the sum of that tail,
 // with an infinite geometric series after the fifth stack.
-fn royal_rate(current: f64, increment: f64) -> f64 {
+pub(super) fn royal_rate(current: f64, increment: f64) -> f64 {
     let mut probability = 1.;
     let mut interval = 0.;
     for stacks in 0..5 {
@@ -158,15 +192,29 @@ fn royal_rate(current: f64, increment: f64) -> f64 {
 }
 
 impl Passive {
+    pub(super) fn defer_royal(&mut self) {
+        for effect in &mut self.dependent.0 {
+            if matches!(effect, Some(Scale::Royal(_))) {
+                *effect = None;
+            }
+        }
+    }
+
     pub(super) fn is_static(&self) -> bool {
         self.dependent.is_empty()
     }
 
     pub(super) fn apply(&self, p: &mut Panel) -> Result<()> {
-        if self.dependent.is_empty() {
+        self.dependent.apply(&self.name, p)
+    }
+}
+
+impl Conversions {
+    pub(super) fn apply(&self, name: &str, p: &mut Panel) -> Result<()> {
+        if self.is_empty() {
             return Ok(());
         }
-        for rule in &self.dependent {
+        for rule in self.0.iter().flatten() {
             match *rule {
                 Scale::From {
                     stat,
@@ -178,13 +226,13 @@ impl Passive {
                 } => {
                     let value = ((p[stat] - threshold).max(0.) * ratio).min(limit) * rate;
                     for &key in targets {
-                        p.add(&self.name, key, value)
+                        p.add(name, key, value)
                     }
                 }
                 Scale::Royal(step) => {
                     let base = p[CriticalRate];
                     p.add(
-                        &self.name,
+                        name,
                         CriticalAttacking,
                         royal_rate(base, step) - base.clamp(0., 1.),
                     );
@@ -197,10 +245,10 @@ impl Passive {
                 } => {
                     let value = ((p[HP] / 1000.).floor() * amount).min(limit) * rate;
                     if let Some(key) = target {
-                        p.add(&self.name, key, value)
+                        p.add(name, key, value)
                     } else {
                         for &key in ALL_TYPES {
-                            p.add(&self.name, key, value)
+                            p.add(name, key, value)
                         }
                     }
                 }
@@ -208,7 +256,37 @@ impl Passive {
         }
         p.finish()
     }
+}
 
+impl Passive {
+    pub(super) fn timed() -> Self {
+        Self {
+            name: String::new(),
+            dependent: Conversions::default(),
+        }
+    }
+
+    pub(super) fn resolve(
+        w: &Weapon,
+        kind: &str,
+        owner: &str,
+        element: Element,
+        p: &mut Panel,
+        axis: &[(&'static str, f64)],
+    ) -> Result<Conversions> {
+        Self::effects(
+            Rule {
+                name: &w.name,
+                owner,
+                element,
+                tier: (w.refine - 1) as usize,
+                config: None,
+                axis: Some(axis),
+            },
+            kind,
+            p,
+        )
+    }
     pub(super) fn prepare(
         w: &Weapon,
         kind: &str,
@@ -233,11 +311,20 @@ impl Passive {
             element,
             tier: (w.refine - 1) as usize,
             config,
+            axis: None,
         };
+        Ok(Self {
+            name: w.name.clone(),
+            dependent: Self::effects(r, kind, p)?,
+        })
+    }
+
+    fn effects(r: Rule<'_>, kind: &str, p: &mut Panel) -> Result<Conversions> {
+        let name = r.name;
         let mut e = Effects {
             source: name,
             p,
-            dependent: vec![],
+            dependent: Conversions::default(),
         };
         if let Some((key, values)) = fields::permanent(name) {
             e.add(key, values[r.tier])
@@ -311,9 +398,6 @@ impl Passive {
                 _ => return Err(Failure::unsupported("weapon.kind", kind)),
             },
         }
-        Ok(Self {
-            name: w.name.clone(),
-            dependent: e.dependent,
-        })
+        Ok(e.dependent)
     }
 }

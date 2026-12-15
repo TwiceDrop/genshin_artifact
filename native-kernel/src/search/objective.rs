@@ -8,12 +8,21 @@ use crate::{
 };
 use serde_json::Value;
 
-pub(super) enum Objective {
+pub(crate) enum Objective {
     Dsl(Box<Plan>),
     Panel(Box<Loadout>, PanelGoal),
+    Common(Box<Loadout>, crate::targets::Common),
 }
 
 impl Objective {
+    pub(super) fn allows_partial_gear(&self) -> bool {
+        match self {
+            Self::Dsl(plan) => !plan.segmented,
+            Self::Common(..) => true,
+            Self::Panel(..) => false,
+        }
+    }
+
     pub fn compile(input: &Input, source: Option<&str>, goal: Option<&Value>) -> Result<Self> {
         let named;
         let source = match (source, goal) {
@@ -27,6 +36,12 @@ impl Objective {
                 ));
             }
             (None, Some(g)) => {
+                if let Some(common) = crate::targets::Common::bind(input, g)? {
+                    return Ok(Self::Common(
+                        Box::new(Loadout::prepare(input, false)?),
+                        common,
+                    ));
+                }
                 named = crate::targets::source(input, g)?;
                 &named
             }
@@ -46,7 +61,7 @@ impl Objective {
     pub fn panel_goal(&self) -> Option<&PanelGoal> {
         match self {
             Self::Panel(_, g) => Some(g),
-            Self::Dsl(_) => None,
+            Self::Dsl(_) | Self::Common(..) => None,
         }
     }
 
@@ -58,7 +73,7 @@ impl Objective {
     pub fn base(&self) -> &Loadout {
         match self {
             Self::Dsl(plan) => plan.base(),
-            Self::Panel(base, _) => base,
+            Self::Panel(base, _) | Self::Common(base, _) => base,
         }
     }
 
@@ -72,6 +87,7 @@ impl Objective {
         match self {
             Self::Dsl(plan) => plan.score_prepared(gear, panel, verify, scratch),
             Self::Panel(_, g) => Ok(g.metric.read(&panel)),
+            Self::Common(_, g) => g.score(&panel),
         }
     }
 
@@ -86,6 +102,7 @@ impl Objective {
         match self {
             Self::Dsl(plan) => plan.score(gear, bonus, true, scratch),
             Self::Panel(base, g) => Ok(g.metric.read(&base.equip(gear, bonus)?)),
+            Self::Common(base, g) => g.score(&base.equip(gear, bonus)?),
         }
     }
 }

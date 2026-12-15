@@ -175,6 +175,7 @@ pub enum Stat {
     StellarConductCritDamageElectro,
     StellarConductCritDamageCryo,
     StellarConductElevation,
+    NicoleGrant,
     EnhanceMelt,
     EnhanceVaporize,
 }
@@ -230,6 +231,7 @@ pub struct Contribution {
 pub struct Panel {
     values: [f64; EnhanceVaporize as usize + 1],
     moon: [f64; 3],
+    pub(crate) sets: crate::equipment::Equipped,
     pub sources: Option<Vec<Contribution>>,
 }
 
@@ -241,6 +243,10 @@ impl Index<Stat> for Panel {
 }
 
 impl Panel {
+    pub(crate) fn has_four_piece(&self, name: &str) -> bool {
+        !name.is_empty() && self.sets.full() == name
+    }
+
     /// The caller combines skill or reaction crit before clamping the rate.
     pub fn attack_crit(&self, element: Element) -> (f64, f64) {
         let (cr, cd) = match element {
@@ -263,6 +269,7 @@ impl Panel {
         let mut p = Self {
             values: [0.; EnhanceVaporize as usize + 1],
             moon: [0.; 3],
+            sets: Default::default(),
             sources: trace.then(Vec::new),
         };
         p.add("base", CriticalRate, 0.05);

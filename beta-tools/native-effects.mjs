@@ -3,13 +3,16 @@
 import {writeFileSync} from 'node:fs'
 import {CHARACTER_EFFECT_RULES} from '../beta-data/character-effect-rules.mjs'
 import {BUFF_RULE_SCHEMA} from '../beta-data/buff-rule-schema.mjs'
+import {buffSourceCharacters} from '../beta-data/moonsign.mjs'
 
 const rows = []
 const keys = new Set([...Object.keys(BUFF_RULE_SCHEMA), ...Object.keys(CHARACTER_EFFECT_RULES)])
 for (const name of [...keys].sort()) {
   const fields = BUFF_RULE_SCHEMA[name]?.fields ?? []
   const rule = CHARACTER_EFFECT_RULES[name.replace(/^LumineCryo/, 'AetherCryo')]
-  const row = {fields}
+  // Only character entries with an identified owner supply a party element.
+  const [owner] = buffSourceCharacters([{name}])
+  const row = {fields, owner}
   if (typeof rule === 'function') {
     if (name !== 'AnastasyaA4') throw Error('Needs a native rule for ' + name)
   } else if (rule) {

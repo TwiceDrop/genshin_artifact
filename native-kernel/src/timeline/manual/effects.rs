@@ -32,10 +32,14 @@ impl ManualAxis {
                 .replay_with_resources(&self.actions, resources)?,
             None => self.encounter.replay(&self.actions)?,
         };
-        self.apply_selections(trace)
+        self.apply_selections(trace, |_| true)
     }
 
-    pub(crate) fn apply_selections(&self, mut trace: Replay) -> Result<Replay, String> {
+    pub(crate) fn apply_selections(
+        &self,
+        mut trace: Replay,
+        can_amplify: impl Fn(&Event) -> bool,
+    ) -> Result<Replay, String> {
         let mut choices = HashMap::new();
         for s in &self.selections {
             self.check_selection(&s.action, &s.part, &s.reactions)?;
@@ -89,7 +93,10 @@ impl ManualAxis {
                         });
                         continue;
                     }
-                    let effect = effect(reaction, at.time, chevreuse);
+                    let effect = match effect(reaction, at.time, chevreuse) {
+                        ManualEffect::Amplify if !can_amplify(hit) => ManualEffect::Notify,
+                        effect => effect,
+                    };
                     manual.push(hit.child(
                         &format!("manual/{i}"),
                         at,

@@ -3,7 +3,7 @@ use crate::panel::{Piece, Stat};
 use std::collections::HashMap;
 
 /// A domain contains alternatives for one slot. Bounds are only evaluated
-/// after the five set names are fixed, including their exact order.
+/// after the occupied slots' set names are fixed in their exact order.
 pub(super) struct Domain<'a> {
     pub pieces: Vec<&'a Piece>,
     pub mask: u8,
@@ -68,8 +68,12 @@ impl<'a> Layout<'a> {
         grouped: bool,
         bounds: bool,
     ) -> Self {
-        let widths = std::array::from_fn(|i| pools[i].len());
+        // A missing slot has one way to leave it empty and no set bits.
+        let widths = std::array::from_fn(|i| pools[i].len().max(1));
         let domains = pools.each_mut().map(|pool| {
+            if pool.is_empty() {
+                return Vec::new();
+            }
             if !grouped {
                 return vec![Domain::new(pool, mode, false)];
             }
@@ -100,7 +104,7 @@ pub(super) fn partitions<'a>(
 ) -> Vec<Layout<'a>> {
     let slot = (0..5).max_by_key(|&i| pools[i].len()).unwrap();
     let width = pools[slot].len();
-    let workers = threads.min(width);
+    let workers = threads.min(width.max(1));
     (0..workers)
         .map(|n| {
             let local = std::array::from_fn(|i| {

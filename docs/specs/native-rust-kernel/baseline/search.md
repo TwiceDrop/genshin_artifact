@@ -6,7 +6,7 @@
 
 `operation: "search"` 保留 `input`、`inventory`、`limit`、`verify`。`input` 采用原生面板输入，含 `artifacts`，搜索时以候选装备替换。将旧优化器的 `constraint` 和 `filter` 提到请求顶层。合成库存与 `search.json` 一致。每件圣遗物可附加 `omit`、`owner` 或其别名 `equipped_by`。比例用小数。
 
-- 目标传 `source` 字符串或 `goal` 对象，两者选一。`{"kind":"skill","skill":"Q1","branch":"normal","component":"e"}` 与显式伤害 DSL 走同一条计算图。`{"kind":"panel","metric":"elemental_mastery","direction":"asc","minArtifactLevel":16,"bounds":{"elemental_mastery":{"min":340,"max":527}}}` 按面板总精通升序。`gain` 同样接受这两种目标。角色默认目标的可用范围随 06 的目标注册表更新。
+- 目标传 `source` 字符串或 `goal` 对象，两者选一。`{"kind":"skill","skill":"Q1","branch":"normal","component":"e"}` 与显式伤害 DSL 走同一条计算图。`{"kind":"panel","metric":"elemental_mastery","direction":"asc","minArtifactLevel":16,"bounds":{"elemental_mastery":{"min":340,"max":527}}}` 按面板总精通升序。`gain` 同样接受这两种目标。预设的 147 个命名目标也可直接传入，见[目标对照](targets.md)。
 - `filter` 可指定 `sand_main_stat`、`goblet_main_stat`、`head_main_stat` 数组，空列表不限。`min_artifact_level`、`min_star` 限制等级和星级。`excluded_ids`、`reserved_ids`、`excluded_sets` 排除指定编号或套装。`exclude_equipped` 排除其他角色已穿戴的装备，`excluded_owners` 可只排除指定的其他角色。`omit: true` 一直生效。
 - `constraint.set_mode` 支持 `"Any"`、`{"Set2":"GladiatorsFinale"}`、`{"Set4":"GladiatorsFinale"}`、`{"Set22":["GladiatorsFinale","WanderersTroupe"]}`。双二件中的相同套装需四件。搜索用的七个下限是 `hp_min`、`atk_min`、`def_min`、`em_min`、`recharge_min`、`crit_min`、`crit_dmg_min`。`panel_max` 和面板目标的 `bounds` 均使用 `hp`、`atk`、`def`、`elemental_mastery`、`recharge`、`critical`、`critical_damage` 七个键。上下限包含端点。
 - `em_min` 只算可转换精通。茜特菈莉攻击沙与精通沙分别有 115、302 精通，纳西妲另给 225 反应精通。面板总精通为 340、527，`em_min: 300` 仅精通沙合格。`crit_min` 使用截到 0 至 1 的暴击率，面板上下限取面板原值。

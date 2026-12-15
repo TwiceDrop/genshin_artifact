@@ -13,6 +13,7 @@ use std::{collections::HashMap, sync::OnceLock};
 struct Entry {
     fields: Vec<Field>,
     rule: Option<Rule>,
+    owner: Option<String>,
 }
 #[derive(Deserialize)]
 struct Field {
@@ -51,6 +52,10 @@ fn entry(name: &str) -> Option<&'static Entry> {
         serde_json::from_str(include_str!("effects.json")).expect("bundled effect rule data")
     })
     .get(name)
+}
+
+pub(crate) fn owner(name: &str) -> Option<&'static str> {
+    entry(name)?.owner.as_deref()
 }
 
 impl Field {
@@ -107,6 +112,19 @@ pub fn parameters(b: &Buff) -> Result<Value> {
                 serde_json::from_value::<crate::timeline::Element>(v.clone()).is_ok()
             }
             "scope" if name == "IndependentDamageMultiplier" => v == 0 || v == "ordinary",
+            // Linked presets carry the same five donor fields on every
+            // Vodyanitsa effect. Use the original field schemas for the
+            // fields that this particular effect does not consume.
+            "hp" | "constellation" | "e_level" | "on_field" | "ordinary_mode"
+                if name.starts_with("Vodyanitsa") =>
+            {
+                ["VodyanitsaE", "VodyanitsaA4", "VodyanitsaC1"]
+                    .into_iter()
+                    .filter_map(entry)
+                    .flat_map(|effect| &effect.fields)
+                    .find(|f| f.name == *k)
+                    .is_some_and(|f| f.accepts(v))
+            }
             _ => false,
         };
         if !accepted {

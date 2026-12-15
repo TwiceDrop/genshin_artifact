@@ -1,0 +1,827 @@
+{
+  "MaxATK": {
+    "owner": "common",
+    "fields": {}
+  },
+  "MaxDEF": {
+    "owner": "common",
+    "fields": {}
+  },
+  "MaxHP": {
+    "owner": "common",
+    "fields": {}
+  },
+  "MaxEM": {
+    "owner": "common",
+    "fields": {}
+  },
+  "MaxRecharge": {
+    "owner": "common",
+    "fields": {}
+  },
+  "PyroDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "CryoDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "HydroDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "ElectroDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "AnemoDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "DendroDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "GeoDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "PhysicalDamage": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "MaxVaporize": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "MaxMelt": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "ExpectVaporize": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "ExpectMelt": {
+    "owner": "common",
+    "fields": {
+      "t": 2,
+      "skill": 5,
+      "method": 3
+    }
+  },
+  "AlbedoDefault": {
+    "owner": "Albedo",
+    "fields": {}
+  },
+  "AloyDefault": {
+    "owner": "Aloy",
+    "fields": {}
+  },
+  "AmberDefault": {
+    "owner": "Amber",
+    "fields": {}
+  },
+  "AratakiIttoDefault": {
+    "owner": "AratakiItto",
+    "fields": {}
+  },
+  "BarbaraDefault": {
+    "owner": "Barbara",
+    "fields": {}
+  },
+  "BeidouDefault": {
+    "owner": "Beidou",
+    "fields": {
+      "aggravate_rate": "float"
+    }
+  },
+  "BennettDamage": {
+    "owner": "Bennett",
+    "fields": {
+      "recharge_demand": "float",
+      "other_dmg_ratio": "float"
+    }
+  },
+  "BennettDefault": {
+    "owner": "Bennett",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "ChongyunDefault": {
+    "owner": "Chongyun",
+    "fields": {}
+  },
+  "DilucDefault": {
+    "owner": "Diluc",
+    "fields": {
+      "melt_rate": "float",
+      "vaporize_rate": "float"
+    }
+  },
+  "DionaDefault": {
+    "owner": "Diona",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "EulaDefault": {
+    "owner": "Eula",
+    "fields": {}
+  },
+  "EscoffierDefault": {
+    "owner": "Escoffier",
+    "fields": {}
+  },
+  "FischlDefault": {
+    "owner": "Fischl",
+    "fields": {
+      "aggravate_rate": "float",
+      "hyperbloom_rate": "float"
+    }
+  },
+  "GanyuDefault": {
+    "owner": "Ganyu",
+    "fields": {
+      "melt_rate": "float"
+    }
+  },
+  "GamingDefault": {
+    "owner": "Gaming",
+    "fields": {
+      "melt_rate": "float",
+      "vaporize_rate": "float"
+    }
+  },
+  "GorouDefault": {
+    "owner": "Gorou",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "HuTaoDefault": {
+    "owner": "HuTao",
+    "fields": {
+      "vaporize_rate": "float",
+      "melt_rate": "float"
+    }
+  },
+  "JeanDefault": {
+    "owner": "Jean",
+    "fields": {
+      "damage_weight": "float",
+      "recharge_demand": "float"
+    }
+  },
+  "KaedeharaKazuhaDamage": {
+    "owner": "KaedeharaKazuha",
+    "fields": {
+      "recharge_demand": "float",
+      "swirl_rate": "float",
+      "other_dmg_ratio": "float"
+    }
+  },
+  "KaedeharaKazuhaDefault": {
+    "owner": "KaedeharaKazuha",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "KaeyaDefault": {
+    "owner": "Kaeya",
+    "fields": {
+      "melt_rate": "float"
+    }
+  },
+  "KamisatoAyakaDefault": {
+    "owner": "KamisatoAyaka",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "KamisatoAyakaDps": {
+    "owner": "KamisatoAyaka",
+    "fields": {}
+  },
+  "KamisatoAyatoDefault": {
+    "owner": "KamisatoAyato",
+    "fields": {}
+  },
+  "KeqingDefault": {
+    "owner": "Keqing",
+    "fields": {
+      "aggravate_rate": "float"
+    }
+  },
+  "KleeDefault": {
+    "owner": "Klee",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "KujouSaraDamage": {
+    "owner": "KujouSara",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "KujouSaraDefault": {
+    "owner": "KujouSara",
+    "fields": {}
+  },
+  "LisaDefault": {
+    "owner": "Lisa",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "MonaDefault": {
+    "owner": "Mona",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "NingguangDefault": {
+    "owner": "Ningguang",
+    "fields": {}
+  },
+  "NoelleDefault": {
+    "owner": "Noelle",
+    "fields": {}
+  },
+  "QiqiDefault": {
+    "owner": "Qiqi",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "RaidenShogunDefault": {
+    "owner": "RaidenShogun",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "RazorDefault": {
+    "owner": "Razor",
+    "fields": {}
+  },
+  "RosariaDefault": {
+    "owner": "Rosaria",
+    "fields": {
+      "melt_rate": "float"
+    }
+  },
+  "SangonomiyaKokomiDefault": {
+    "owner": "SangonomiyaKokomi",
+    "fields": {}
+  },
+  "SayuDefault": {
+    "owner": "Sayu",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "ShenheDefault": {
+    "owner": "Shenhe",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "SkirkDefault": {
+    "owner": "Skirk",
+    "fields": {}
+  },
+  "SucroseDefault": {
+    "owner": "Sucrose",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "TartagliaDefault": {
+    "owner": "Tartaglia",
+    "fields": {}
+  },
+  "ThomaDefault": {
+    "owner": "Thoma",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "VentiDefault": {
+    "owner": "Venti",
+    "fields": {
+      "swirl_rate": "float"
+    }
+  },
+  "XianglingDefault": {
+    "owner": "Xiangling",
+    "fields": {
+      "recharge_demand": "float",
+      "melt_rate": "float",
+      "vaporize_rate": "float",
+      "overload_rate": "float"
+    }
+  },
+  "XiaoDefault": {
+    "owner": "Xiao",
+    "fields": {}
+  },
+  "XingqiuDefault": {
+    "owner": "Xingqiu",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "XinyanDamage": {
+    "owner": "Xinyan",
+    "fields": {}
+  },
+  "XinyanDefault": {
+    "owner": "Xinyan",
+    "fields": {
+      "recharge_demand": "float",
+      "damage_demand": "float"
+    }
+  },
+  "YaeMikoDefault": {
+    "owner": "YaeMiko",
+    "fields": {
+      "recharge_requirement": "float",
+      "combo": 2,
+      "aggravate_rate": "float",
+      "hyperbloom_rate": "float"
+    }
+  },
+  "YanfeiDefault": {
+    "owner": "Yanfei",
+    "fields": {}
+  },
+  "YelanDefault": {
+    "owner": "Yelan",
+    "fields": {
+      "recharge_demand": "float",
+      "vaporize_rate": "float"
+    }
+  },
+  "YoimiyaDefault": {
+    "owner": "Yoimiya",
+    "fields": {
+      "vaporize_rate": "float",
+      "melt_rate": "float"
+    }
+  },
+  "YunjinDefault": {
+    "owner": "Yunjin",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "ZhongliDefault": {
+    "owner": "Zhongli",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "KukiShinobuDefault": {
+    "owner": "KukiShinobu",
+    "fields": {
+      "e_ratio": "float"
+    }
+  },
+  "ShikanoinHeizouDefault": {
+    "owner": "ShikanoinHeizou",
+    "fields": {}
+  },
+  "TighnariDefault": {
+    "owner": "Tighnari",
+    "fields": {
+      "spread_rate": "float"
+    }
+  },
+  "CynoDefault": {
+    "owner": "Cyno",
+    "fields": {
+      "recharge_requirement": "float",
+      "combo": 2,
+      "until_expire": "bool",
+      "aggravate_rate": "float",
+      "elecharged_rate": "float",
+      "overload_rate": "float",
+      "hyperbloom_rate": "float"
+    }
+  },
+  "NilouDefault": {
+    "owner": "Nilou",
+    "fields": {
+      "e_ratio": "float",
+      "q_ratio": "float",
+      "bloom_ratio": "float",
+      "other_em": "float",
+      "other_bloom_ratio": "float"
+    }
+  },
+  "NahidaDefault": {
+    "owner": "Nahida",
+    "fields": {
+      "em_requirement": "int",
+      "spread_rate": "float",
+      "bloom_count": "float",
+      "burn_duration": "float",
+      "pryo_teammate_count": "int"
+    }
+  },
+  "WandererDefault": {
+    "owner": "Wanderer",
+    "fields": {
+      "e_hydro": "bool",
+      "e_pyro": "bool",
+      "e_cryo": "bool",
+      "spd_extra": "float",
+      "spd_comp": "float",
+      "dash_count": "int",
+      "q_count": "int",
+      "swirl_count": "int"
+    }
+  },
+  "FaruzanDamage": {
+    "owner": "Faruzan",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "AlhaithamDefault": {
+    "owner": "Alhaitham",
+    "fields": {
+      "charged_ratio": "float",
+      "e_ratio": "float",
+      "q_ratio": "float",
+      "spread_ratio": "float"
+    }
+  },
+  "DehyaDefault": {
+    "owner": "Dehya",
+    "fields": {
+      "melt_rate": "float",
+      "vaporize_rate": "float",
+      "e_count": "int"
+    }
+  },
+  "MikaDefault": {
+    "owner": "Mika",
+    "fields": {
+      "recharge_demand": "float",
+      "crit_demand": "float"
+    }
+  },
+  "FreminetDefault": {
+    "owner": "Freminet",
+    "fields": {}
+  },
+  "LyneyDefault": {
+    "owner": "Lyney",
+    "fields": {}
+  },
+  "NeuvilletteDefault": {
+    "owner": "Neuvillette",
+    "fields": {}
+  },
+  "WriothesleyDefault": {
+    "owner": "Wriothesley",
+    "fields": {
+      "punch_ratio": "float",
+      "melt_rate": "float"
+    }
+  },
+  "WriothesleyStellarConductCombo": {
+    "owner": "Wriothesley",
+    "fields": {}
+  },
+  "FurinaDefault": {
+    "owner": "Furina",
+    "fields": {}
+  },
+  "NaviaDefault": {
+    "owner": "Navia",
+    "fields": {}
+  },
+  "XianyunDefault": {
+    "owner": "Xianyun",
+    "fields": {}
+  },
+  "ChioriDefault": {
+    "owner": "Chiori",
+    "fields": {}
+  },
+  "ArlecchinoDefault": {
+    "owner": "Arlecchino",
+    "fields": {
+      "vaporize_rate": "float",
+      "melt_rate": "float"
+    }
+  },
+  "ClorindeDefault": {
+    "owner": "Clorinde",
+    "fields": {}
+  },
+  "SigewinneDefault": {
+    "owner": "Sigewinne",
+    "fields": {}
+  },
+  "SethosDefault": {
+    "owner": "Sethos",
+    "fields": {}
+  },
+  "EmilieDefault": {
+    "owner": "Emilie",
+    "fields": {}
+  },
+  "MualaniDefault": {
+    "owner": "Mualani",
+    "fields": {
+      "vaporize_rate": "float"
+    }
+  },
+  "KinichDefault": {
+    "owner": "Kinich",
+    "fields": {}
+  },
+  "XilonenDefault": {
+    "owner": "Xilonen",
+    "fields": {}
+  },
+  "ChascaDefault": {
+    "owner": "Chasca",
+    "fields": {
+      "pyro_vaporize_rate": "float",
+      "pyro_melt_rate": "float",
+      "hydro_vaporize_rate": "float",
+      "cryo_melt_rate": "float",
+      "electro_overload_rate": "float",
+      "shadowhunt_shell_count": "float"
+    }
+  },
+  "ChascaSimple": {
+    "owner": "Chasca",
+    "fields": {}
+  },
+  "LanyanDefault": {
+    "owner": "Lanyan",
+    "fields": {}
+  },
+  "MavuikaDefault": {
+    "owner": "Mavuika",
+    "fields": {}
+  },
+  "CitlaliDefault": {
+    "owner": "Citlali",
+    "fields": {}
+  },
+  "YumemizukiMizukiStellarSwirl": {
+    "owner": "YumemizukiMizuki",
+    "fields": {
+      "mode": 2
+    }
+  },
+  "YumemizukiMizukiDefault": {
+    "owner": "YumemizukiMizuki",
+    "fields": {}
+  },
+  "VaresaDefault": {
+    "owner": "Varesa",
+    "fields": {}
+  },
+  "IneffaDefault": {
+    "owner": "Ineffa",
+    "fields": {}
+  },
+  "FlinsDefault": {
+    "owner": "Flins",
+    "fields": {
+      "full_moon": "bool"
+    }
+  },
+  "NeferDefault": {
+    "owner": "Nefer",
+    "fields": {
+      "full_moon": "bool"
+    }
+  },
+  "LaumaDefault": {
+    "owner": "Lauma",
+    "fields": {}
+  },
+  "AinoDefault": {
+    "owner": "Aino",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "DurinDefault": {
+    "owner": "Durin",
+    "fields": {
+      "vaporize_rate": "float",
+      "melt_rate": "float"
+    }
+  },
+  "ColumbinaDefault": {
+    "owner": "Columbina",
+    "fields": {
+      "recharge_demand": "float",
+      "moonelectro_ratio": "float",
+      "moonbloom_ratio": "float",
+      "mooncrystallize_ratio": "float"
+    }
+  },
+  "ManekinaAnemoDefault": {
+    "owner": "ManekinaAnemo",
+    "fields": {}
+  },
+  "ManekinaCryoDefault": {
+    "owner": "ManekinaCryo",
+    "fields": {}
+  },
+  "ManekinaDendroDefault": {
+    "owner": "ManekinaDendro",
+    "fields": {}
+  },
+  "ManekinaElectroDefault": {
+    "owner": "ManekinaElectro",
+    "fields": {}
+  },
+  "ManekinaGeoDefault": {
+    "owner": "ManekinaGeo",
+    "fields": {}
+  },
+  "ManekinaHydroDefault": {
+    "owner": "ManekinaHydro",
+    "fields": {}
+  },
+  "ManekinaPyroDefault": {
+    "owner": "ManekinaPyro",
+    "fields": {}
+  },
+  "ZibaiDefault": {
+    "owner": "Zibai",
+    "fields": {}
+  },
+  "LinneaDefault": {
+    "owner": "Linnea",
+    "fields": {}
+  },
+  "IllugaDefault": {
+    "owner": "Illuga",
+    "fields": {
+      "recharge_requirement": "float"
+    }
+  },
+  "OroronDefault": {
+    "owner": "Ororon",
+    "fields": {}
+  },
+  "VarkaDefault": {
+    "owner": "Varka",
+    "fields": {
+      "recharge_demand": "float"
+    }
+  },
+  "PruneDefault": {
+    "owner": "Prune",
+    "fields": {}
+  },
+  "LohenDefault": {
+    "owner": "Lohen",
+    "fields": {}
+  },
+  "NicoleDefault": {
+    "owner": "Nicole",
+    "fields": {
+      "recharge_demand": "float",
+      "field_atk": "float",
+      "field_crit": "float",
+      "field_crit_dmg": "float",
+      "field_bonus": "float",
+      "enemy_def_minus": "float",
+      "enemy_def_pen": "float",
+      "enemy_res_minus": "float"
+    }
+  },
+  "AetherDendroDefault": {
+    "owner": "AetherDendro",
+    "fields": {
+      "spread_rate": "float"
+    }
+  },
+  "AetherCryoDefault": {
+    "owner": "AetherCryo",
+    "fields": {}
+  },
+  "SandroneDefault": {
+    "owner": "Sandrone",
+    "fields": {}
+  },
+  "AlyoshaDefault": {
+    "owner": "Alyosha",
+    "fields": {}
+  },
+  "OdetteDefault": {
+    "owner": "Odette",
+    "fields": {}
+  },
+  "YaeMikoSakuraStellar": {
+    "owner": "YaeMiko",
+    "fields": {}
+  },
+  "VodyanitsaMaxHP": {
+    "owner": "Vodyanitsa",
+    "fields": {}
+  },
+  "VodyanitsaDefault": {
+    "owner": "Vodyanitsa",
+    "fields": {}
+  },
+  "VesnaDefault": {
+    "owner": "Vesna",
+    "fields": {}
+  },
+  "SandroneStellarSwirl": {
+    "owner": "Sandrone",
+    "fields": {
+      "mode": 5,
+      "c2_ray_stacks": "int",
+      "prism_overcharge": "bool",
+      "burst_tactics_stacks": "int"
+    }
+  },
+  "LumineDendroDefault": {
+    "owner": "LumineDendro",
+    "fields": {
+      "spread_rate": "float"
+    }
+  },
+  "LumineCryoDefault": {
+    "owner": "LumineCryo",
+    "fields": {}
+  },
+  "MityaDefault": {
+    "owner": "Mitya",
+    "fields": {}
+  },
+  "ValeriyDefault": {
+    "owner": "Valeriy",
+    "fields": {}
+  },
+  "AnastasyaDefault": {
+    "owner": "Anastasya",
+    "fields": {}
+  },
+  "DanicaDefault": {
+    "owner": "Danica",
+    "fields": {}
+  }
+}

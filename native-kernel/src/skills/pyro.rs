@@ -96,12 +96,12 @@ pub(super) fn conversion(s: &State<'_>, conv: &mut Conversion) {
                 let rate = 0.0825
                     + 0.0075 * c.skill2.min(9) as f64
                     + 0.009 * c.skill2.saturating_sub(9) as f64;
-                conv.add(
-                    ATKFromSecondaryConversion,
-                    Scale::from(ATK, rate).cap(4000. * rate),
-                );
+                let grant = Scale::from(ATK, rate).cap(4000. * rate);
+                conv.add(NicoleGrant, grant.clone());
+                conv.add(ATKFromSecondaryConversion, grant);
             }
             conv.add(ATKFixed, Scale::from(ATK, 0.).plus(flat));
+            conv.add(NicoleGrant, Scale::from(ATK, 0.).plus(flat));
         }
         _ => (),
     }

@@ -117,12 +117,20 @@ fn manual_selections_modify_only_the_chosen_segment_and_its_following_window() {
     assert_eq!(selected.manual_events.len(), 4);
     // One superconduct notification calls Diona's real follow-up at +10,
     // +11 and +12 frames. It does not add a superconduct damage row.
-    let follow = selected.hits.iter().filter(|h|h.index==Some(15))
-        .map(|h| (h.role,h.at.time.ticks())).collect::<Vec<_>>();
-    assert_eq!(follow,[(0,2550),(0,2600),(0,2650)]);
-    assert_eq!(selected.hits.len(), original.hits.len()+3);
+    let follow = selected
+        .hits
+        .iter()
+        .filter(|h| h.index == Some(15))
+        .map(|h| (h.role, h.at.time.ticks()))
+        .collect::<Vec<_>>();
+    assert_eq!(follow, [(0, 2550), (0, 2600), (0, 2650)]);
+    assert_eq!(selected.hits.len(), original.hits.len() + 3);
     for a in &original.hits {
-        let b=selected.hits.iter().find(|b|b.event_id==a.event_id).unwrap();
+        let b = selected
+            .hits
+            .iter()
+            .find(|b| b.event_id == a.event_id)
+            .unwrap();
         let expected = match b.part.as_str() {
             "claw/0" => 1.5 * em,
             "normal.1" => 1.15 / 0.9,

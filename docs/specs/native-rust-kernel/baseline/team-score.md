@@ -2,14 +2,14 @@
 
 ## 输入和复核
 
-[最短月结晶示例](team-lunar-input.json)可直接交给 `mona-native`。`operation` 取 `team`，`team.rotation` 为[角色动作轴](rotation.md)，`team.profiles` 按队伍顺序传入四份角色、武器、圣遗物和敌人配置。两处的角色、等级、突破、命座和天赋必须一致。手填 `buffs` 留空，队伍自行判定增益。现有存档仍走原生产入口。
+[月结晶示例](team-lunar-input.json)可直接交给 `mona-native`。`operation` 取 `team`，`team.rotation` 为[角色动作轴](rotation.md)，`team.profiles` 按队伍顺序传入四份角色、武器、圣遗物和敌人配置。两处的角色、等级、突破、命座和天赋必须一致。手填 `buffs` 留空，队伍自行判定增益。已有旧轴仍走原生产入口。
 
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-team'
 Get-Content -Raw -Encoding utf8 docs/specs/native-rust-kernel/baseline/team-lunar-input.json |
   cargo +stable run --quiet --locked --manifest-path native-kernel/Cargo.toml --bin mona-native
 node --no-warnings beta-tools/native-team-baseline/score.mjs
-cargo +stable test --locked --manifest-path native-kernel/Cargo.toml --test team_actions --test team_lunar --test team_freeze --test team_stellar
+cargo +stable test --locked --manifest-path native-kernel/Cargo.toml --test team_actions --test team_lunar --test team_freeze --test team_stellar --test team_interface
 ```
 
 `score.mjs` 在旧公开入口运行合成轴，逐项比对当前存档。带 `--write` 才更新参考文件。Rust 执行时只读请求，测试从参考文件读取预期。所有轴均用角色等级 90、各自对应的白板武器、无套装、花生命 4780、羽攻击 311、沙杯冠各 46.6% 攻击和等级 100 的单个可冻结目标。初始满能，无循环充能判定，无敌方来伤。时序使用既有角色包的帧数和事件条件，未进行游戏实测。
@@ -19,6 +19,45 @@ cargo +stable test --locked --manifest-path native-kernel/Cargo.toml --test team
 - 冻结样例 `health` 每行依次为该命中的气氛值、溢出值和四人的生命比例。`heals` 每行依次为时刻、治疗者、原始治疗量和有效治疗量。护盾、减抗、附魔、伤害快照、治疗与扣血依据各自的事件时间生效。
 - `team` 返回总伤害 `damage`、`dps`、四人的 `contributions`、`non_critical`、`critical` 和逐条 `hits`、`heals`。相同动作在装备 A、B、A 之间切换时，最后一份 A 的逐条结果与第一份完全相同。冰套四件以当前候选的实际套件数及当前目标受冰、冻结状态分别判断，忽略单人面板预填的暴击加成。
 - `rolls` 中每行记录一次独立随机判定的键、概率与本路径结果。米提亚六命先在动作展开中读取，爱可菲四命、七七天赋等在生命状态推进中读取。单次 `team` 按指定路径预览，未指定的布尔位为假。精确期望由联合求值器逐个实际出现的键拆分后加权，避免让多目标、多次伤害重复抽取同一个判定。莉奈娅额外弹与后续图鉴次数在反应内部联合计算。
+
+## 编辑器和联合搜索
+
+| 请求 | 实际用途 |
+| --- | --- |
+| `rotation` | 按当前命座、动作、资源与实际附魔展开，`segments[].options` 供逐段编辑。 |
+| `team_preview` | 读取同一技能绑定的基础与角色修正倍率、施放帧数和时间窗口。使用角色包声明的预览武器和空圣遗物槽，按单目标预览。正式计分再结算装备和耗血增幅。 |
+| `team_expectation` | 返回组合期望 `summary` 和带各自权重的完整路径 `paths`，用于逐分支对照。 |
+| `team_result` | 当前配装和搜索返回候选的正式复算。相同事件的相同状态合并概率，保留不同状态的面板、伤害、治疗、生命变化、反应和资源记录。 |
+| `joint` | 以同一轴计算每个实际候选。可用字段及搜索边界见[联合搜索](joint.md)。 |
+
+在隔离原生模式中新建动作轴会显式写入 `selections: []`。两种旧格式在原入口回放。点击“另存为新轴”后，编辑器保留旧条目和原任务参数，把动作轴副本按新键保存。空数组表示没有选择任何普通反应。关闭原生模式后带选择字段的轴会报告缺少原生内核，禁止转交旧计算器。
+
+选择绑定动作实例 `action` 和稳定段标识 `part`。改变时间或顺序保留选择，复制动作同时复制选择。删除动作、改角色位或改技能会移除该动作原有选择。命座或轴尾条件使合法段暂时不出现时，该段不发事件，保存的选择不丢失。未知段由原生入口报告具体标识。火伤蒸发与融化互斥，其他组合按实际元素开放。自动星超导只覆盖同段同目标的普通超导，星扩散只覆盖冰扩散，月结晶只覆盖水结晶。保留的自动事件在 `priority` 中标记所覆盖的选择。
+
+当前按特殊直伤专属公式处理冰属性直接星超导、直接星扩散等段。手选融化会记录 `Notify`，专属伤害不再乘普通增幅。该边界独立于普通冰伤融化，仍待开发者最终确认。合成冰旅行者 `traveler-q/javelin/0` 选择前后期望同为 2180.83197376435。莉奈娅 `linnea-refresh/pummeler/0/0` 同选水、火结晶时，3 秒同一目标只有月结晶和普通火结晶。
+
+Windows 和 Android 的新轴初始使用 CPU。仅显示主机枚举出的可用双精度 GPU，使用设备实际索引。选择只在本次会话内有效，任务字段不携带该索引，历史请求保留当时的计算方式。已有预设的空槽 `-1`、`null` 和空列表可直接计算当前配装，联合搜索返回四人各五件互斥装备。停止搜索保留已找到的候选，取消任务丢弃本次返回。
+
+### 本地接口复核
+
+在 Windows 上构建调试程序后，将路径传给 Node 测试。未指定路径时会跳过真实 CLI 的用例。
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-team'
+cargo +stable build --locked --manifest-path native-kernel/Cargo.toml --bin mona-native
+$env:MONA_NATIVE_BIN = Join-Path $env:CARGO_TARGET_DIR 'debug/mona-native.exe'
+node --test tests/native-axis.test.mjs tests/native-axis-page.test.mjs
+node --no-warnings beta-tools/native-team-baseline/preview.mjs
+```
+
+- 20.5 秒月结晶轴有 102 条伤害贡献，期望总和 467560.46777315927。逐段期望相加、当前配置结果、同一组圣遗物的联合搜索首个候选三处一致。另验哥伦比娅首击同选蒸发与感电后，只有蒸发改变该段伤害。
+- 预设四人零圣遗物且爱可菲四命时，1.5 秒短轴出现权重 0.758 与 0.242 的两条路径。第一次爆发命中合并成一个状态，后续治疗保留两种互为两倍的原始治疗量。
+- 迪奥娜长按战技第十级每枚猫爪基础攻击倍率 0.7546。二命只增加 15% 战技增伤，在原有 24% 冰伤时五枚猫爪的非暴击伤害比均为 `1.39 / 1.24`。
+- 倍率预览单独核对丝柯克第 7.75 秒的七相普攻，基础倍率为 2.8109，万流归寂按三名队友的命中生效后为 4.77853。八重神子第 178 帧杀生樱由 1.7064 加到 2.5064。沃雅妮莎十级爆发基础生命倍率为 0.822182，遥久之歌在第 15999 毫秒乘 1.864，第 16000 毫秒不再加成。
+- `preview.mjs` 对照 17 条合成配置的 224 个施放动作，帧数、轴长、各队员四类属性基础与修正倍率总和均一致。新轴未选普通水扩散，保留水附着带来三处无技能倍率的派生反应行数变化。高命 `swirl` 中薇斯纳 62 行、珐露珊 15 行，旧值 59、16 行。零命 `vortex` 的薇斯纳 56 行，旧值 57 行。
+- 精一吃虎鱼刀在冷却时间内连续两次尝试，第二次只可能由第一次未触发的路径产生。事件各显示 50% 和 25% 的发生概率，单次触发的非暴击伤害均为 `2401 × 2.4 × 190 / 390 × 0.9`，全部状态按概率相加与队伍总伤一致。
+- 沃雅妮莎携带合成 50000 固定生命花，前台与后台资源池分别消耗 25 次和 10 次。首次及末次消耗分别在第 16950 至 55050 刻、15750 至 38250 刻。前台末次覆盖与下一次相同技能的非暴击伤害相差 `6500 × 1.275 = 8287.5`。
+- 在内存中运行 Vue 页面的编辑、任务、预设和历史逻辑，通过本地 CLI 完成空槽计分、联合搜索、首选结果复算和恢复原装备。GPU 枚举、进度与取消使用测试替身，算法数值由 CPU 执行。这组测试没有使用玩家存储、真实窗口或手机宿主。
 
 ## 20 条合成轴
 

@@ -123,11 +123,11 @@ enum PanelKind {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PanelGoal {
+pub(crate) struct PanelGoal {
     #[serde(rename = "kind")]
     _kind: PanelKind,
-    pub metric: Metric,
-    pub direction: Direction,
+    pub(super) metric: Metric,
+    pub(super) direction: Direction,
     #[serde(rename = "minArtifactLevel", alias = "min_artifact_level")]
     pub min_level: Option<u8>,
     #[serde(default)]
@@ -143,7 +143,7 @@ impl PanelGoal {
     }
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Default, Deserialize, serde::Serialize)]
 pub(crate) enum SetMode {
     #[default]
     Any,
@@ -191,6 +191,31 @@ pub(crate) struct Constraints {
 }
 
 impl Constraints {
+    /// Dynamic scoring ranks otherwise infeasible builds by the summed
+    /// relative gaps on the seven displayed stats. This is distinct from
+    /// the hard mastery and critical-rate tests used in damage searches.
+    pub(crate) fn score_violation(&self, panel: &Panel) -> f64 {
+        use Metric::*;
+        let mut sum = 0.;
+        for (metric, min) in [
+            (Hp, self.hp_min), (Atk, self.atk_min), (Def, self.def_min),
+            (ElementalMastery, self.em_min), (Recharge, self.recharge_min),
+            (Critical, self.crit_min), (CriticalDamage, self.crit_dmg_min),
+        ] {
+            let v = metric.read(panel);
+            let max = self.panel_max.as_ref().and_then(|m| m.get(&metric)).copied().flatten();
+            let gap = if let Some(lower) = min.filter(|n| *n > 0. && v < *n) {
+                (lower - v) / lower
+            } else if let Some(upper) = max.filter(|n| v > *n) {
+                (v - upper) / if upper == 0. { 1. } else { upper.abs() }
+            } else {
+                0.
+            };
+            if gap > 32. * f64::EPSILON { sum += gap; }
+        }
+        sum
+    }
+
     pub(crate) fn has_panel_limits(&self) -> bool {
         self.hp_min.is_some()
             || self.atk_min.is_some()

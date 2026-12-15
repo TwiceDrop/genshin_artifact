@@ -18,6 +18,7 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
         defs: HashMap::new(),
         variables: HashMap::new(),
         plan: Plan {
+            segmented: false,
             states: vec![Loadout::prepare(input, false)?],
             hits: Vec::new(),
             nodes: Vec::new(),
@@ -37,6 +38,7 @@ pub(super) fn compile(input: &Input, source: &str) -> Result<Plan> {
             }
         }
     }
+    p.plan.segmented = !spans.is_empty();
     p.cursor = 0;
     while !p.peek().is_empty() {
         if let Some(end) = spans.get(&p.cursor) {
@@ -282,7 +284,27 @@ impl<'s> Parser<'s> {
                     self.defs.insert(name, (state, key, config, infusion));
                 } else {
                     use Stat::*;
+                    if let Some(set) = match key {
+                        "clam_four" => Some("OceanHuedClam"),
+                        "noblesse_four" => Some("NoblesseOblige"),
+                        "viridescent_four" => Some("ViridescentVenerer"),
+                        "fury_four" => Some("ThunderingFury"),
+                        "pavilion_four" => Some("DesertPavilionChronicle"),
+                        _ => None,
+                    } {
+                        let id = self.push(Op::SetFour(state, set), pos);
+                        self.variables.insert(name, Term::Number(id));
+                        return Ok(());
+                    }
                     let stat = match key {
+                        "base_atk" => ATKBase,
+                        "crit_attacking" => CriticalAttacking,
+                        "crit_pyro" => CriticalPyro,
+                        "crit_charged" => CriticalChargedAttack,
+                        "crit_burst" => CriticalElementalBurst,
+                        "extra_geo" => ExtraDmgGeo,
+                        "extra_lunar_crystallize" => ExtraDmgDirectMoonCrystallize,
+                        "nicole_grant" => NicoleGrant,
                         "atk" => ATK,
                         "hp" => HP,
                         "def" => DEF,

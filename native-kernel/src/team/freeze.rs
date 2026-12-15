@@ -11,6 +11,21 @@ fn cold(element: Element) -> bool {
 }
 
 impl Plan<'_> {
+    pub(super) fn skirk_bonus(&self, s: &Segment) -> f64 {
+        if !self.team.rotation.characters[s.role].talent2() {
+            return 0.;
+        }
+        let n = self.crossing(s.role, s.at);
+        if s.state["skirkBurst"] == true {
+            [0., 0.05, 0.15, 0.6][n]
+        } else if s.category == "normal" && (s.state["sevenPhase"] == true || s.state["c6"] == true)
+        {
+            [0., 0.1, 0.2, 0.7][n]
+        } else {
+            0.
+        }
+    }
+
     pub(super) fn song_reduction(&self, role: usize) -> f64 {
         const REDUCTION: [f64; 15] = [
             0.165, 0.18, 0.195, 0.21, 0.225, 0.24, 0.255, 0.27, 0.285, 0.3, 0.318, 0.336, 0.354,
@@ -153,19 +168,7 @@ impl Plan<'_> {
         }
         let c = &party[s.role];
         if c.name == "Skirk" {
-            if c.talent2() {
-                let n = self.crossing(s.role, s.at);
-                let bonus = if s.state["skirkBurst"] == true {
-                    [0., 0.05, 0.15, 0.6][n]
-                } else if s.category == "normal"
-                    && (s.state["sevenPhase"] == true || s.state["c6"] == true)
-                {
-                    [0., 0.1, 0.2, 0.7][n]
-                } else {
-                    0.
-                };
-                p.add("Skirk", IndependentBaseMultiplier, bonus);
-            }
+            p.add("Skirk", IndependentBaseMultiplier, self.skirk_bonus(s));
             if s.state["qBonus"] == true {
                 let level = (c.skill3 + 1) as f64;
                 let tiers = [

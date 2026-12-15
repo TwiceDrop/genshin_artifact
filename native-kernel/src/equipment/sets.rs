@@ -17,6 +17,40 @@ pub(super) enum Field {
 type Fields = [(&'static str, Field)];
 pub(super) type SetSpec = (&'static str, &'static str, &'static Fields);
 
+/// Five slots can activate two distinct two-piece effects or one four-piece
+/// effect. Store one-based table indices so every snapshot keeps the exact
+/// build it belongs to, without a map or strings per candidate.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Equipped {
+    pair: [u8; 2],
+    full: u8,
+}
+
+impl Equipped {
+    fn insert(&mut self, index: usize, count: usize) {
+        const {
+            assert!(SETS.len() <= u8::MAX as usize);
+        }
+        let code = (index + 1) as u8;
+        self.pair[usize::from(self.pair[0] != 0)] = code;
+        if count >= 4 {
+            self.full = code;
+        }
+    }
+    pub(super) fn pair(self, set: &str) -> bool {
+        self.pair
+            .iter()
+            .any(|&i| i != 0 && SETS[i as usize - 1].0 == set)
+    }
+    pub(crate) fn full(self) -> &'static str {
+        if self.full == 0 {
+            ""
+        } else {
+            SETS[self.full as usize - 1].0
+        }
+    }
+}
+
 /// The public entry point populates the metadata defaults only for an explicit
 /// object (including {}). A missing config has separate combat defaults.
 pub(super) struct Sets {
@@ -92,8 +126,19 @@ impl Sets {
         if count < 2 {
             return Ok(false);
         }
+        p.sets.insert(index, count);
         let fields = SETS[index].2;
         let field = |key: &str| {
+            // Automatic action rules replace manual coverage, even when the
+            // four pieces were selected only by the current search candidate.
+            if self.team && super::axis::automatic(name) {
+                let kind = fields.iter().find(|(k, _)| *k == key).unwrap().1;
+                return match kind {
+                    Field::Number(_) => Field::Number(0.),
+                    Field::Flag(_) => Field::Flag(false),
+                    _ => kind,
+                };
+            }
             if let Some((_, _, v)) = self
                 .overrides
                 .iter()
@@ -322,7 +367,11 @@ impl Sets {
             "VermillionHereafter" => add(ATKPercentage, n("rate_q") * (0.08 + 0.1 * n("stack"))),
             "ViridescentVenerer" => {
                 add(EnhanceSwirl, 0.6);
-                add(StellarSwirlBonus, 0.2);
+                // The combination kernel's action evaluator exports only
+                // the ordinary swirl bonus, independently of the shred.
+                if !self.team {
+                    add(StellarSwirlBonus, 0.2);
+                }
                 add(chosen().1, 0.4 * rate());
             }
             "VourukashasGlow" => {

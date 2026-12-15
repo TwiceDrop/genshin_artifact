@@ -256,7 +256,13 @@ fn saved_id_lists_prefer_current_items_and_missing_presets_leave_the_search_usab
     let first = run(&q);
     assert_eq!(first["baseline"]["ids"], json!(saved));
     assert_eq!(first["results"][0]["ids"], json!(saved));
-    for missing in [Value::Null, json!([]), json!([999, 998, 997, 996, 995])] {
+    for missing in [
+        Value::Null,
+        json!([]),
+        json!([999, 998, 997, 996, 995]),
+        json!([-1, -1, -1, -1, -1]),
+        json!([1, 2, null, 4, 5]),
+    ] {
         q["initial_ids"][0] = missing;
         let r = run(&q);
         assert!(r["baseline"].is_null());
@@ -265,6 +271,23 @@ fn saved_id_lists_prefer_current_items_and_missing_presets_leave_the_search_usab
     q["minimum_artifact_level"] = json!(21);
     let e = execute_json(&q.to_string()).unwrap_err();
     assert!(e.reason.contains("excluded"), "{e}");
+}
+
+#[test]
+fn a_partial_saved_build_locks_only_its_real_ids() {
+    let mut q = six();
+    q["initial_ids"] = json!(CURRENT);
+    q["initial_ids"][0][2] = json!(-1);
+    q["initial_ids"][1][2] = Value::Null;
+    q["roles"][0] = json!({"lock_current":true});
+    q["roles"][1] = json!({"lock_current":true});
+    let result = run(&q);
+    assert_eq!(result["candidates"], 6);
+    assert_eq!(result["rechecked"], 6);
+    assert_eq!(result["baseline"], Value::Null);
+    assert_eq!(result["results"], run(&six())["results"]);
+    q["initial_ids"][0][2] = json!(-2);
+    assert_eq!(execute_json(&q.to_string()).unwrap_err().stage, "decode");
 }
 
 #[test]

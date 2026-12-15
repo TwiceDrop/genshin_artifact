@@ -42,8 +42,12 @@ pub(super) fn convert(p: &mut Panel, mode: u8) {
     p.add("Odette.radiance_mode", key, (atk * 0.00007).min(0.14));
 }
 
-pub(super) fn independent(p: &Panel) -> f64 {
-    let atk = p[ATK] - p[ATKFromSecondaryConversion];
+pub(super) fn independent(p: &Panel, team: bool) -> f64 {
+    let atk = if team {
+        p[ATK]
+    } else {
+        p[ATK] - p[ATKFromSecondaryConversion]
+    };
     1. + ((atk - 1000.) * 0.00015).clamp(0., 0.30)
 }
 
@@ -106,6 +110,10 @@ pub(super) fn index(token: &str, branch: &str) -> Option<usize> {
         .iter()
         .find(|row| row.0 == token && row.2.branch() == branch)
         .map(|row| row.1)
+}
+
+pub(super) fn preview(index:usize)->Option<&'static str>{
+    SKILLS.iter().find(|r|r.1==index).map(|r|r.2.branch())
 }
 
 pub(super) fn prepare(input: &Input, skill: &Skill, branch: &str) -> Result<Prepared> {

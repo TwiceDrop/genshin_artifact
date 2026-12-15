@@ -12,7 +12,7 @@ use crate::{
     Failure, Result,
 };
 use filters::{Constraints, Filter, InventoryItem, SetMode};
-use objective::Objective;
+pub(crate) use objective::Objective;
 pub use progress::{SearchControl, SearchProgress};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -41,6 +41,8 @@ pub(crate) struct SearchRequest {
     limit: usize,
     verify: bool,
     #[serde(default)]
+    allow_partial: bool,
+    #[serde(default)]
     constraint: Constraints,
     filter: Option<Filter>,
     #[serde(default)]
@@ -51,10 +53,15 @@ pub(crate) struct SearchRequest {
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 struct Row {
-    ids: [u64; 5],
+    ids: [Option<u64>; 5],
     value: f64,
     #[serde(skip)]
     ascending: bool,
+}
+
+fn candidate_path(ids: &[Option<u64>; 5]) -> String {
+    let labels = ids.map(|id| id.map_or_else(|| "null".to_owned(), |n| n.to_string()));
+    format!("candidate[{}]", labels.join(", "))
 }
 
 // The greatest row in the heap is the first one to evict. Equal scores are
@@ -136,8 +143,12 @@ impl SearchRequest {
         for item in &gear {
             pools[item.slot as usize].push(item);
         }
+        // Only an empty slot is omitted. Real alternatives never compete
+        // against an unequipped choice, even if their score would be lower.
+        let partial = self.allow_partial && objective.allows_partial_gear();
         let total = pools
             .iter()
+            .filter(|pool| !partial || !pool.is_empty())
             .try_fold(1usize, |total, pool| total.checked_mul(pool.len()))
             .ok_or_else(|| Failure::new("search", "inventory", "candidate count overflow"))?;
         let threads = self.threads.map_or(1, |n| usize::from(n.get()));
@@ -170,14 +181,14 @@ impl SearchRequest {
         let mut scratch = Scratch::default();
         let mut results = Vec::with_capacity(rows.len());
         for row in rows {
-            let selected = row.ids.map(|id| by_id[&id]);
+            let selected: Vec<_> = row.ids.iter().flatten().map(|id| by_id[id]).collect();
             let exact = objective
                 .exact(&selected, None, &mut scratch)
-                .map_err(|e| e.at(format!("candidate{:?}", row.ids)))?;
+                .map_err(|e| e.at(candidate_path(&row.ids)))?;
             if exact != row.value {
                 return Err(Failure::new(
                     "compare",
-                    format!("candidate{:?}", row.ids),
+                    candidate_path(&row.ids),
                     format!("search {} differs from detail {exact}", row.value),
                 ));
             }
@@ -203,6 +214,17 @@ impl SearchRequest {
         out["return_us"] = json!(returning.elapsed().as_micros());
         Ok(out)
     }
+}
+
+pub fn score(input: &Input, source: Option<&str>, goal: Option<&Value>) -> Result<Value> {
+    let objective = Objective::compile(input, source, goal)?;
+    let gear = pieces(&input.artifacts)?;
+    let value = objective.exact(
+        &gear.iter().collect::<Vec<_>>(),
+        None,
+        &mut Scratch::default(),
+    )?;
+    Ok(json!({"value":value}))
 }
 
 pub fn gain(

@@ -325,6 +325,28 @@ enum Formula {
     Stellar(stellar::Strike),
 }
 
+/// Decide the active branch from the same role data used for binding.
+/// A disabled hit will still return its original condition error on bind.
+pub(crate) fn preview(c:&Character,index:usize)->Result<Option<&'static str>>{
+    use stellar::Reaction::{Conduct,Swirl};
+    Ok(match (c.name.as_str(),index){
+        ("YumemizukiMizuki",14|15)=>Some(Swirl.branch()),
+        ("Lauma",9|10)=>Some("direct_moonbloom"),
+        ("Sandrone",i)=>sandrone::preview(i),
+        ("Odette",i)=>odette::preview(i),
+        ("AetherCryo"|"LumineCryo",13)=>Some(Conduct.branch()),
+        ("AetherCryo"|"LumineCryo",14)=>Some(Swirl.branch()),
+        ("AetherCryo"|"LumineCryo",15|16)=>match traveler::mode(c)?{
+            1=>Some(Conduct.branch()),2=>Some(Swirl.branch()),_=>None,
+        },
+        ("Qiqi",19)|("Mitya",8|12|13|15)|("YaeMiko",14|16)=>Some(Conduct.branch()),
+        ("Vesna",i)=>vesna::preview(c,i)?,
+        ("Anastasya",i)=>anastasya::preview(c,i)?,
+        ("Danica",i)=>danica::preview(i),
+        _=>None,
+    })
+}
+
 pub(crate) fn prepare(
     input: &Input,
     skill: &Skill,
@@ -389,6 +411,18 @@ impl Prepared {
         }
     }
 
+    /// Talent coefficients without the live field's independent multiplier.
+    pub(crate) fn team_ratios(&self) -> [f64; 4] {
+        match &self.formula {
+            Formula::Ordinary { hit, .. } => [hit.def.atk, 0., 0., hit.def.em],
+            Formula::Stellar(s) if s.stat == crate::panel::Stat::ReactionMastery => {
+                [0., 0., 0., s.ratio]
+            }
+            Formula::Stellar(s) => [s.ratio, 0., 0., 0.],
+            _ => unreachable!("for_team rejects non-damage contacts"),
+        }
+    }
+
     /// Rebind this copy to one resolved contact. Split only talent scaling.
     /// Per-hit additions remain intact, including reaction and support flats.
     pub(crate) fn for_team(
@@ -410,6 +444,9 @@ impl Prepared {
                 *hit = crate::hit::Hit::prepare(input, def, crate::hit::Branch::parse(branch)?)?;
             }
             Formula::Stellar(strike) => {
+                if strike.independent == stellar::Independent::OdetteA4 {
+                    strike.independent = stellar::Independent::OdetteTeam;
+                }
                 if branch != strike.reaction.branch() {
                     return Err(Failure::unsupported(
                         "skill.branch",

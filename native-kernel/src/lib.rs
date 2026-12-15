@@ -1,4 +1,5 @@
 //! Native calculation engine. No runtime dependency on the web application.
+mod analysis;
 mod api;
 mod branches;
 mod buffs;
@@ -10,12 +11,17 @@ mod equipment;
 mod error;
 mod hit;
 mod input;
+pub mod jobs;
 mod joint;
 #[cfg(feature="numeric")]
 pub mod numeric;
 mod panel;
+mod potential;
+mod roster;
+mod scoring;
 mod search;
 mod skills;
+mod support;
 mod targets;
 mod transformative;
 

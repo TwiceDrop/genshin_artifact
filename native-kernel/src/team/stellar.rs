@@ -7,6 +7,10 @@ use crate::{
     Result,
 };
 
+pub(super) fn yae_bonus(s: &Segment) -> Option<f64> {
+    (s.state["yaeEnhanced"] == true).then_some(0.8)
+}
+
 const PRECISION: [f64; 15] = [
     0.1166, 0.1272, 0.1378, 0.1484, 0.159, 0.1696, 0.1802, 0.1908, 0.2014, 0.212, 0.2247, 0.2374,
     0.2502, 0.2629, 0.2756,
@@ -335,8 +339,8 @@ impl Plan<'_> {
                 p.add("Qiqi", BonusBase, 0.15);
             }
         }
-        if s.state["yaeEnhanced"] == true {
-            p.add("YaeMiko", ExtraDmgBase, 0.8 * source[s.role][ATK]);
+        if let Some(extra) = yae_bonus(s) {
+            p.add("YaeMiko", ExtraDmgBase, extra * source[s.role][ATK]);
         }
         if let Some(i) = self.role("Valeriy") {
             let c = &party[i];

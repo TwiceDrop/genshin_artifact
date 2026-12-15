@@ -23,6 +23,27 @@ use std::{
 /// sands, goblet and circlet, using the exact inventory identifiers.
 pub(crate) type TeamIds = [[u64; 5]; 4];
 
+/// Saved presets use either -1 or null for an unequipped slot. This type
+/// applies only at the preset boundary; candidate IDs remain unsigned.
+#[derive(Deserialize)]
+#[serde(try_from = "Option<serde_json::Number>")]
+struct SavedId(Option<u64>);
+
+impl TryFrom<Option<serde_json::Number>> for SavedId {
+    type Error = &'static str;
+
+    fn try_from(raw: Option<serde_json::Number>) -> std::result::Result<Self, Self::Error> {
+        match raw {
+            None => Ok(Self(None)),
+            Some(id) if id.as_i64() == Some(-1) => Ok(Self(None)),
+            Some(id) => id
+                .as_u64()
+                .map(|n| Self(Some(n)))
+                .ok_or("invalid initial_ids slot"),
+        }
+    }
+}
+
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Role {
@@ -69,7 +90,7 @@ pub(crate) struct JointRequest {
     #[serde(alias = "result_count")]
     limit: NonZeroUsize,
     minimum_artifact_level: Option<u8>,
-    initial_ids: Option<[Option<Vec<u64>>; 4]>,
+    initial_ids: Option<[Option<Vec<SavedId>>; 4]>,
     max_evaluations: Option<usize>,
     #[serde(alias = "search_duration_ms")]
     time_limit_ms: Option<u64>,
@@ -81,7 +102,7 @@ pub(crate) struct JointRequest {
 impl JointRequest {
     fn current(&self, role: usize, slot: usize) -> Option<u64> {
         match &self.initial_ids {
-            Some(rows) => rows[role].as_ref()?.get(slot).copied(),
+            Some(rows) => rows[role].as_ref()?.get(slot)?.0,
             None => self.team.profiles[role]
                 .artifacts
                 .iter()
@@ -147,27 +168,40 @@ impl JointRequest {
     }
 
     pub fn run(&self, control: &SearchControl<'_>) -> Result<Value> {
-        self.execute(control,#[cfg(feature="numeric")] None)
+        self.execute(
+            control,
+            #[cfg(feature = "numeric")]
+            None,
+        )
     }
 
-    #[cfg(feature="numeric")]
+    #[cfg(feature = "numeric")]
     pub(crate) fn run_with_backend(
-        &self,control:&SearchControl<'_>,backend:&mut dyn crate::numeric::JointScorer
-    )->Result<Value>{
-        self.execute(control,Some(backend))
+        &self,
+        control: &SearchControl<'_>,
+        backend: &mut dyn crate::numeric::JointScorer,
+    ) -> Result<Value> {
+        self.execute(control, Some(backend))
     }
 
     fn execute(
-        &self,control:&SearchControl<'_>,
-        #[cfg(feature="numeric")] backend:Option<&mut dyn crate::numeric::JointScorer>
-    )->Result<Value>{
+        &self,
+        control: &SearchControl<'_>,
+        #[cfg(feature = "numeric")] backend: Option<&mut dyn crate::numeric::JointScorer>,
+    ) -> Result<Value> {
         let start = Instant::now();
         let catalog = Catalog::new(&self.inventory)?;
         let space = space::Space::new(self, &catalog)?;
         let baseline = self.baseline(&catalog, control)?;
         let prepared = start.elapsed();
-        let outcome = workers::search(self, &catalog, &space, control,
-            #[cfg(feature="numeric")] backend)?;
+        let outcome = workers::search(
+            self,
+            &catalog,
+            &space,
+            control,
+            #[cfg(feature = "numeric")]
+            backend,
+        )?;
         let returning = Instant::now();
         let mut results = Vec::with_capacity(outcome.rows.len());
         for row in outcome.rows {

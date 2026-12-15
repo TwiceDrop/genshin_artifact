@@ -24,7 +24,7 @@ pub(super) struct Mitya {
     core: usize,
     channel: Option<usize>,
     consumed: u8,
-    serial: usize,
+    serial: std::collections::HashMap<(usize, &'static str), usize>,
 }
 
 pub(super) fn seed(p: &mut Plan<'_>, i: usize) {
@@ -88,13 +88,16 @@ impl Mitya {
             p.completions[i] = p.completions[i].min(at.time);
         }
     }
-    fn star(&mut self, p: &mut Plan<'_>, i: usize, at: Position, kind: &str, n: u8) {
+    fn star(&mut self, p: &mut Plan<'_>, i: usize, at: Position, kind: &'static str, n: u8) {
         if n == 0 {
             return;
         }
         let role = p.role("Mitya").unwrap();
         let c = &p.rotation.characters[role];
-        self.serial += 1;
+        // Refund-dependent shots from another action must never renumber
+        // the selected segment in this one.
+        let serial = self.serial.entry((i, kind)).or_default();
+        *serial += 1;
         let category = match kind {
             "gradient" => "charged",
             "c4" => "other",
@@ -102,7 +105,7 @@ impl Mitya {
         };
         let mut h = Attack::new(
             &p.roots[i],
-            format!("mitya/{kind}/{}", self.serial),
+            format!("mitya/{kind}/{serial}"),
             Time::default(),
             8,
             category,

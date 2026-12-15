@@ -180,7 +180,11 @@ impl Plan<'_> {
             }
         }
         if s.is_some_and(|s| s.state["faruzanGuard"] == target) {
-            p.add("Faruzan", ExtraDmgBase, 0.32 * source[i][ATKBase]);
+            p.add(
+                "Faruzan",
+                ExtraDmgBase,
+                0.32 * self.equipment.support_base_attack(i, &source[i]),
+            );
         }
     }
     fn tearsong(&self, p: &mut Panel, source: &[Panel; 4]) {

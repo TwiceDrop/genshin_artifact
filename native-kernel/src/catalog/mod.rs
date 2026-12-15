@@ -49,9 +49,10 @@ struct Level {
     row: usize,
 }
 
+const BREAKS: [u8; 6] = [20, 40, 50, 60, 70, 80];
+
 impl Level {
     fn new(level: u8, ascend: bool, max: u8) -> Option<Self> {
-        const BREAKS: [u8; 6] = [20, 40, 50, 60, 70, 80];
         if !(1..=max).contains(&level) || ascend && !BREAKS.contains(&level) {
             return None;
         }
@@ -113,6 +114,25 @@ pub fn character(name: &str, level: u8, ascend: bool) -> Option<BaseCharacter> {
         element: row.element,
         extra: (value != 0.).then(|| (key.to_owned(), value)),
     })
+}
+
+/// Static base HP only. Imports can identify an ascension without passing
+/// any account, snapshot, weapon or equipment information over the bridge.
+pub(crate) fn ascension_hp() -> serde_json::Value {
+    let mut rows = serde_json::Map::new();
+    for &(name, _) in tables::CHARACTERS {
+        let mut levels = serde_json::Map::new();
+        for level in BREAKS {
+            let pair = [false, true].map(|ascend| {
+                character(name, level, ascend)
+                    .expect("catalog entry at a known ascension level")
+                    .hp
+            });
+            levels.insert(level.to_string(), serde_json::json!(pair));
+        }
+        rows.insert(name.to_owned(), levels.into());
+    }
+    rows.into()
 }
 
 // Some expanded weapons are available through two different data families.

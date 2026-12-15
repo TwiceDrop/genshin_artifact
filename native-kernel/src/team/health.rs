@@ -3,6 +3,7 @@
 mod qiqi;
 use super::{Plan, Result};
 use crate::{
+    equipment::axis::recovery::{self, Change},
     hit::Bound,
     input::{Input, Skill},
     panel::{Panel, Stat::*},
@@ -21,6 +22,8 @@ pub struct Health {
     pub overflow: f64,
     #[serde(skip)]
     pub(super) song_stacks: [Time; 3],
+    #[serde(skip)]
+    pub(crate) equipment: [crate::equipment::axis::Vitals; 4],
 }
 
 impl Default for Health {
@@ -30,6 +33,7 @@ impl Default for Health {
             fanfare: 0.,
             overflow: 0.,
             song_stacks: [Time::default(); 3],
+            equipment: Default::default(),
         }
     }
 }
@@ -49,10 +53,12 @@ pub struct Healing {
 #[derive(Default)]
 pub(super) struct History {
     initial: Health,
-    snapshots: Vec<(Position, Health)>,
+    pub(super) snapshots: Vec<(Position, Health)>,
     salon: HashMap<(String, String), usize>,
     pub heals: Vec<Healing>,
     pub rolls: Vec<Roll>,
+    pub recordings: crate::equipment::axis::recovery::Recordings,
+    pub(super) royal: HashMap<(usize, usize), f64>,
 }
 
 impl History {
@@ -125,19 +131,20 @@ impl Bindings {
     }
 
     fn amount(&self, h: &Heal, p: &Panel) -> Result<f64> {
-        let outgoing = 1. + p[HealingBonus];
         let index = match h.healing.as_str() {
             "linnea.initial" => 11,
             "linnea.tick" => 12,
             "escoffier.initial" | "vodyanitsa.skill" => 10,
-            "escoffier.tick" => return Ok(1.3824 * p[ATK] * outgoing),
-            "furina_c6" => return Ok(0.04 * p[HP] * outgoing),
-            "furina_a1" => return Ok(0.02 * outgoing),
+            "escoffier.tick" => return Ok(1.3824 * p[ATK]),
+            "furina_c6" => return Ok(0.04 * p[HP]),
+            "furina_a1" => return Ok(0.02),
+            "traveling_doctor" => return Ok(0.20 * p[HP]),
+            "prototype_amber" => return Ok(0.),
             "furina_singer" => 13,
             "qiqi.periodic" | "alyosha.c4" | "diona.fog" => 14,
             "qiqi.attack" | "alyosha.a1" => 13,
             "qiqi.talisman" => 18,
-            "qiqi.c4" => return Ok(1.8 * p[ATK] * outgoing),
+            "qiqi.c4" => return Ok(1.8 * p[ATK]),
             _ => return Err(Failure::unsupported("team.healing", &h.healing)),
         };
         let (_, _, bound) = self
@@ -145,7 +152,14 @@ impl Bindings {
             .iter()
             .find(|(r, i, _)| *r == h.role && *i == index)
             .ok_or_else(|| Failure::new("health", &h.action, "missing bound healing skill"))?;
-        Ok(bound.calculate(p)?.expectation)
+        // The single skill includes outgoing healing. The team shares an
+        // additive multiplier with the recipient, so read the base once.
+        if p[HealingBonus] == 0. {
+            return Ok(bound.calculate(p)?.expectation);
+        }
+        let mut neutral = p.clone();
+        neutral.add("team.healing", HealingBonus, -p[HealingBonus]);
+        Ok(bound.calculate(&neutral)?.expectation)
     }
 }
 
@@ -159,6 +173,8 @@ enum Task<'a> {
     Talisman,
     Contact(&'a crate::rotation::Segment),
     Followup(Heal),
+    Gear(usize, Change),
+    Royal(usize),
 }
 
 type Queue<'a> = BTreeMap<Position, Vec<Task<'a>>>;
@@ -208,6 +224,13 @@ impl Plan<'_> {
             ..History::default()
         };
         let mut q = queue(&self.compiled);
+        self.equipment.changes(&self.compiled, |at, i, change| {
+            q.entry(at).or_default().push(Task::Gear(i, change));
+        });
+        self.equipment
+            .heals(self.team, base, self.compiled.end, |heal| {
+                q.entry(heal.at).or_default().push(Task::Followup(heal));
+            });
         let mut talisman = self
             .role("Qiqi")
             .map(|role| qiqi::Talisman::new(role, &self.team.rotation, &self.compiled, &mut q));
@@ -219,6 +242,18 @@ impl Plan<'_> {
         let mut next = false;
         let mut until = Time::default();
         let mut successes = 0;
+        let mut sword_ready = [Time::default(); 4];
+        let mut royal = self
+            .role("Escoffier")
+            .filter(|&i| party[i].constellation >= 4)
+            .and_then(|i| self.equipment.royal(i).map(|counter| (i, counter)));
+        if let Some((i, _)) = royal {
+            for (index, e) in self.compiled.replay.events.iter().enumerate() {
+                if e.role == i && e.is_character_hit() {
+                    q.entry(e.at).or_default().push(Task::Royal(index));
+                }
+            }
+        }
         while let Some((at, events)) = q.pop_first() {
             if at.time > self.compiled.end {
                 break;
@@ -226,6 +261,132 @@ impl Plan<'_> {
             for task in events {
                 let before = state;
                 match task {
+                    Task::Royal(index) => {
+                        let (i, counter) = royal.as_mut().unwrap();
+                        let e = &self.compiled.replay.events[index];
+                        let s = self.compiled.segment(e).unwrap();
+                        let sample = s.snapshot.unwrap_or(e.at);
+                        let source = self.panels_at(
+                            base,
+                            sample,
+                            if s.snapshot.is_some() {
+                                log.at(sample)
+                            } else {
+                                state
+                            },
+                            s.snapshot
+                                .unwrap_or_else(|| self.equipment.time(s.at, index)),
+                        )?;
+                        for (j, status) in e.before.iter().enumerate() {
+                            let mut p = source[*i].clone();
+                            self.freeze_hit(&mut p, &source, s, e, j, state);
+                            p.add("resonance", CriticalRate, status.resonance_crit);
+                            self.equipment.target(
+                                &source,
+                                &mut p,
+                                *i,
+                                e.at,
+                                status,
+                                s.element,
+                                s.model.as_deref(),
+                            );
+                            log.royal.insert((index, j), counter.contact(&p, s));
+                        }
+                        continue;
+                    }
+                    Task::Gear(i, change) => match change {
+                        Change::Share(key) => {
+                            let source = &self.panels(base, at, state)?[i];
+                            state.equipment[i].share(
+                                at,
+                                key,
+                                source,
+                                self.team.profiles[i].weapon.refine,
+                            );
+                        }
+                        Change::Theme => {
+                            let mode = self
+                                .team
+                                .widsith_mode
+                                .as_ref()
+                                .map_or("average", |v| v[i].as_str());
+                            let theme = match mode {
+                                "t1_rate" => 1,
+                                "t2_rate" => 2,
+                                "t3_rate" => 3,
+                                "average" => {
+                                    // Conditional binary choices preserve three equal outcomes
+                                    // and make later conversion and healing reads correlated.
+                                    let key = |n| {
+                                        format!("equipment.widsith/{i}/{}/{n}", at.time.ticks())
+                                    };
+                                    if log.roll(bits, 1. / 3., || key(1)) {
+                                        1
+                                    } else if log.roll(bits, 0.5, || key(2)) {
+                                        2
+                                    } else {
+                                        3
+                                    }
+                                }
+                                _ => {
+                                    return Err(Failure::unsupported(
+                                        format!("team.widsith_mode[{i}]"),
+                                        mode,
+                                    ))
+                                }
+                            };
+                            state.equipment[i].theme(at, theme);
+                        }
+                        Change::Marks => state.equipment[i].consume(at),
+                        Change::Bond(ratio) => {
+                            let max = self.panels(base, at, state)?[i][HP];
+                            state.equipment[i].bond(at, max, ratio);
+                        }
+                        Change::Sword { black, event } => {
+                            if at.time < sword_ready[i] {
+                                continue;
+                            }
+                            let e = &self.compiled.replay.events[event];
+                            if black {
+                                let s = self.compiled.segment(e).unwrap();
+                                let source = self.panels(base, e.at, state)?;
+                                let mut p = source[i].clone();
+                                let status = &e.before[0];
+                                self.equipment.target(
+                                    &source,
+                                    &mut p,
+                                    i,
+                                    e.at,
+                                    status,
+                                    s.element,
+                                    s.model.as_deref(),
+                                );
+                                let category = if s.category == "normal" {
+                                    CriticalNormalAttack
+                                } else {
+                                    CriticalChargedAttack
+                                };
+                                let chance = (p.attack_crit(s.element).0
+                                    + p[category]
+                                    + status.resonance_crit)
+                                    .clamp(0., 1.);
+                                if !log.roll(bits, chance, || {
+                                    format!("equipment.black_sword/{i}/{}", e.id)
+                                }) {
+                                    continue;
+                                }
+                            }
+                            sword_ready[i] = at.time + Time::ms(if black { 5000 } else { 8000 });
+                            q.entry(at).or_default().push(Task::Followup(Heal {
+                                at,
+                                role: i,
+                                action: e.action.clone(),
+                                healing: if black { "black_sword" } else { "isshin" }.into(),
+                                recipients: vec![i],
+                            }));
+                            continue;
+                        }
+                    },
                     Task::Contact(s) => {
                         talisman
                             .as_mut()
@@ -314,7 +475,14 @@ impl Plan<'_> {
                         } else {
                             &panels[h.role]
                         };
-                        let mut amount = self.healing.amount(h, source)?;
+                        let mut amount = match h.healing.as_str() {
+                            "black_sword" => {
+                                source[ATK]
+                                    * (0.5 + 0.1 * self.team.profiles[h.role].weapon.refine as f64)
+                            }
+                            "isshin" => source[ATK],
+                            _ => self.healing.amount(h, source)?,
+                        };
                         if h.healing == "escoffier.initial" {
                             successes = 0;
                         }
@@ -322,7 +490,10 @@ impl Plan<'_> {
                             && party[h.role].constellation >= 4
                             && successes < 7
                         {
-                            let probability = source[CriticalRate].clamp(0., 1.);
+                            let probability = royal.as_ref().map_or_else(
+                                || source[CriticalRate].clamp(0., 1.),
+                                |(_, counter)| counter.probability(source[CriticalRate]),
+                            );
                             let taken = log.roll(bits, probability, || {
                                 format!(
                                     "health.escoffier.c4/{}/{}/{}",
@@ -331,6 +502,9 @@ impl Plan<'_> {
                                     h.at.time.ticks()
                                 )
                             });
+                            if let Some((_, counter)) = &mut royal {
+                                counter.observe_heal(source[CriticalRate], taken);
+                            }
                             if taken {
                                 amount *= 2.;
                                 successes += 1;
@@ -342,6 +516,8 @@ impl Plan<'_> {
                         let mut amounts = Vec::new();
                         let mut overheals = Vec::new();
                         let mut surplus = false;
+                        let mut total = 0.;
+                        let mut recipients = [false; 4];
                         let lowest = if matches!(&*h.healing, "qiqi.c4" | "alyosha.c4") {
                             let mut order = h.recipients.clone();
                             order.sort_by_key(|&i| &self.team.rotation.axis.members[i].slot);
@@ -367,6 +543,11 @@ impl Plan<'_> {
                             if h.healing == "furina_a1" {
                                 raw *= max;
                             }
+                            if h.healing == "prototype_amber" {
+                                raw = max
+                                    * (0.035
+                                        + 0.005 * self.team.profiles[h.role].weapon.refine as f64);
+                            }
                             if h.healing == "vodyanitsa.skill" && party[h.role].constellation >= 4 {
                                 if *ratio < 0.4 {
                                     raw *= 1.5;
@@ -383,7 +564,14 @@ impl Plan<'_> {
                             } else {
                                 0.
                             };
-                            raw *= 1. + incoming + target[IncomingHealingBonus] + herald;
+                            raw *= 1.
+                                + source[HealingBonus]
+                                + incoming
+                                + target[IncomingHealingBonus]
+                                + herald;
+                            raw = state.equipment[recipient].absorb(at, max, raw);
+                            recipients[recipient] = raw > 0.;
+                            total += raw;
                             let applied = raw.min((1. - *ratio) * max);
                             *ratio = (*ratio + applied / max).min(1.);
                             if recipient == active && raw > applied {
@@ -393,6 +581,10 @@ impl Plan<'_> {
                                 amounts.push(applied);
                                 overheals.push(raw - applied);
                             }
+                        }
+                        log.recordings.record(source, h.role, at, total);
+                        if total > 0. {
+                            recovery::healed(&mut state.equipment, at, h.role, recipients);
                         }
                         if let Some(role) = furina.filter(|&i| party[i].talent1()) {
                             let trigger = h.role != role && surplus;
@@ -441,6 +633,8 @@ impl Plan<'_> {
                         0.
                     };
                 }
+                self.equipment
+                    .health(base, &mut state, &before, at, self.compiled.active_at(at));
                 log.snapshots.push((at, state));
             }
         }

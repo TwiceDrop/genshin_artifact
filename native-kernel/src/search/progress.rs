@@ -15,8 +15,11 @@ pub struct SearchControl<'a> {
     pub progress: &'a (dyn Fn(SearchProgress) + Sync),
 }
 
-#[derive(Debug, Copy, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct SearchProgress {
+    /// A completed budget point or dynamic-score stage, when applicable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<Box<serde_json::Value>>,
     pub candidates: usize,
     /// Joint inventories may exceed the machine integer range. In that
     /// case candidates is zero and only the completed work is counted.
@@ -53,7 +56,7 @@ impl<'a> Monitor<'a> {
             candidates: total,
             ..SearchProgress::default()
         };
-        (control.progress)(counts);
+        (control.progress)(counts.clone());
         Self {
             control,
             started,
@@ -97,7 +100,7 @@ impl<'a> Monitor<'a> {
         if totals.covered < totals.candidates
             && (totals.candidates <= 256 * 8192 || last.elapsed() >= Duration::from_millis(100))
         {
-            (self.control.progress)(*totals);
+            (self.control.progress)(totals.clone());
             *last = Instant::now();
         }
     }
@@ -108,7 +111,7 @@ impl<'a> Monitor<'a> {
         totals.complete = totals.covered == totals.candidates;
         totals.cancelled = !totals.complete && self.control.cancelled.load(Ordering::Acquire);
         totals.timed_out = !totals.complete && expired && !totals.cancelled;
-        (self.control.progress)(totals);
+        (self.control.progress)(totals.clone());
         totals
     }
 }

@@ -55,6 +55,7 @@ impl Job<'_> {
             layout,
             groups: [0; 5],
             chosen: [0; 5],
+            gear: Vec::with_capacity(5),
             pending: SearchProgress::default(),
             best: Top::new(self.request.limit),
             scratch: Scratch::default(),
@@ -82,6 +83,7 @@ struct Worker<'a> {
     layout: &'a Layout<'a>,
     groups: [usize; 5],
     chosen: [usize; 5],
+    gear: Vec<&'a Piece>,
     pending: SearchProgress,
     best: Top,
     scratch: Scratch,
@@ -114,6 +116,9 @@ impl<'a> Worker<'a> {
         if depth == 5 {
             return self.builds(0, count);
         }
+        if self.layout.domains[depth].is_empty() {
+            return self.sets(depth + 1, count, masks);
+        }
         let rest = count / self.layout.widths[depth];
         for (index, domain) in self.layout.domains[depth].iter().enumerate() {
             if self.job.monitor.stop() {
@@ -126,21 +131,27 @@ impl<'a> Worker<'a> {
         Ok(())
     }
 
-    fn gear(&self, depth: usize, high: bool) -> [&'a Piece; 5] {
-        std::array::from_fn(|i| {
+    fn select(&mut self, depth: usize, high: bool) {
+        self.gear.clear();
+        for i in 0..5 {
+            if self.layout.domains[i].is_empty() {
+                continue;
+            }
             let domain = self.domain(i);
-            if i < depth {
+            self.gear.push(if i < depth {
                 domain.pieces[self.chosen[i]]
             } else {
                 domain.endpoint(high)
-            }
-        })
+            });
+        }
     }
 
     fn prune(&mut self, depth: usize, count: usize) -> Result<bool> {
         let obj = self.job.objective;
-        let lo = obj.base().equip(&self.gear(depth, false), None)?;
-        let hi = obj.base().equip(&self.gear(depth, true), None)?;
+        self.select(depth, false);
+        let lo = obj.base().equip(&self.gear, None)?;
+        self.select(depth, true);
+        let hi = obj.base().equip(&self.gear, None)?;
         if !self.job.eligible(&lo, &hi) {
             self.pending.pruned_by_stats += count;
         } else if let (Some(goal), Some(worst)) = (obj.panel_goal(), self.best.cutoff()) {
@@ -161,7 +172,9 @@ impl<'a> Worker<'a> {
     }
 
     fn builds(&mut self, mut depth: usize, count: usize) -> Result<()> {
-        while depth < 5 && self.domain(depth).pieces.len() == 1 {
+        while depth < 5
+            && (self.layout.domains[depth].is_empty() || self.domain(depth).pieces.len() == 1)
+        {
             self.chosen[depth] = 0;
             depth += 1;
         }
@@ -183,21 +196,33 @@ impl<'a> Worker<'a> {
     }
 
     fn evaluate(&mut self) -> Result<()> {
-        let gear = self.gear(5, false);
+        self.select(5, false);
         let mode = &self.job.request.constraint.set_mode;
-        if !self.job.grouped && !mode.reachable(gear.map(|piece| mode.mask(&piece.set))) {
+        let mut ids = [None; 5];
+        let mut masks = [0; 5];
+        for piece in &self.gear {
+            ids[piece.slot as usize] = Some(piece.id);
+            if !self.job.grouped {
+                masks[piece.slot as usize] = mode.mask(&piece.set);
+            }
+        }
+        if !self.job.grouped && !mode.reachable(masks) {
             self.pending.pruned_by_set += 1;
             self.covered(1);
             return Ok(());
         }
         let obj = self.job.objective;
-        let ids = gear.map(|a| a.id);
-        let context = |error: Failure| error.at(format!("candidate{ids:?}"));
-        let panel = obj.base().equip(&gear, None).map_err(context)?;
+        let context = |error: Failure| error.at(super::candidate_path(&ids));
+        let panel = obj.base().equip(&self.gear, None).map_err(context)?;
         self.pending.evaluated += 1;
         if self.job.eligible(&panel, &panel) {
             let value = obj
-                .batch(&gear, panel, self.job.request.verify, &mut self.scratch)
+                .batch(
+                    &self.gear,
+                    panel,
+                    self.job.request.verify,
+                    &mut self.scratch,
+                )
                 .map_err(context)?;
             self.pending.matched += 1;
             self.best.offer(Row {
