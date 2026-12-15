@@ -659,7 +659,7 @@
 </template>
 
 <script setup lang="ts">
-import targets from '@/assets/_gen_tf'
+import { targetFunctionData as targets } from '@targetFunction'
 import {dslObjective, changedAffixes, affixTrend} from '@/algorithms/single-result-comparison.mjs'
 import DynamicArtifactScore from '@/components/display/DynamicArtifactScore.vue'
 import ArtifactScoreMode from '@/components/display/ArtifactScoreMode.vue'

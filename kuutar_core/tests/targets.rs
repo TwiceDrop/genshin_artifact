@@ -26,6 +26,22 @@ fn near(a: f64, b: f64) {
 }
 
 #[test]
+fn cyno_default_bolt_uses_the_direct_stellar_expectation() {
+    let x = fixture(
+        "Cyno",
+        "BeginnersProtector",
+        json!({"Cyno":{"c2_stack":4,"after_q":true,"stellar_conduct_state":true}}),
+    );
+    near(score(&x, "CynoStellarConduct", Value::Null), 3610.906646897455);
+    near(
+        score(&x, "CynoDefault", json!({"recharge_requirement":1.3,
+            "combo":0,"until_expire":false,"aggravate_rate":1,"elecharged_rate":0,
+            "overload_rate":0,"hyperbloom_rate":0})),
+        113714.3764704912,
+    );
+}
+
+#[test]
 fn wriothesley_has_two_ice_cones_only_in_an_active_c6_combo() {
     let mut x = fixture(
         "Wriothesley",

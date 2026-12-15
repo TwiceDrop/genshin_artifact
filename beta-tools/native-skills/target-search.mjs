@@ -1,13 +1,16 @@
 // Every saved default target is scored alone, in a search and with an extra roll.
 import assert from 'node:assert/strict'
-import {fixture, targets} from '../interface-audit-7108.mjs'
+import {nativeTargetFunctionData as targets} from '../../src/assets/target_function.js'
+import {fixture} from '../interface-audit-7108.mjs'
 import {nativeBatch} from '../native-stream.mjs'
 
 const requests = [], names = Object.keys(targets)
 for (const name of names) {
   const owner = targets[name].for
-  const {character, weapon, buffs, artifacts, artifact_config, enemy, target_function: goal} =
+  const {character, weapon, buffs, artifacts, artifact_config, enemy, target_function} =
     fixture(owner === 'common' ? 'Mona' : owner, name)
+  const goal = name === 'CynoStellarConduct'
+    ? {name, params: 'NoConfig', use_dsl: false, dsl_source: ''} : target_function
   const input = {character, weapon, buffs, artifacts, artifact_config, enemy}
   const other = {...artifacts[2], id: 6, main_stat: ['ElementalMastery', 187]}
   const swapped = artifacts.map((piece, i) => i === 2 ? other : piece)

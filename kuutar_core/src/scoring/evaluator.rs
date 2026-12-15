@@ -33,7 +33,7 @@ impl Scorer {
             Self::Skill(bound) => bound.evaluate(gear),
             Self::Dsl(plan, scratch) => {
                 let panel = plan.base().equip(gear, None)?;
-                let score = plan.batch(gear, panel.clone(), false, scratch)?;
+                let score = plan.batch(gear, &panel, false, scratch)?;
                 Ok((score, panel))
             }
         }
@@ -61,7 +61,7 @@ impl Measurement {
 }
 
 #[derive(PartialEq, Eq, Hash)]
-struct Equipment(Slot, String, Vec<(Stat, u64)>);
+struct Equipment(Slot, crate::equipment::SetName, Vec<(Stat, u64)>);
 
 type Key = Arc<[Equipment]>;
 pub(super) struct Measurements<'a> {

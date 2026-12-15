@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 
 mod alyosha;
 mod anastasya;
+mod bounds;
 mod danica;
 mod healing;
 mod lauma;
@@ -28,6 +29,7 @@ mod valeriy;
 mod vesna;
 mod yae;
 
+pub(crate) use danica::convert_from as convert_danica_from;
 pub(crate) use mitya::polestar as mitya_polestar;
 
 pub(crate) fn anastasya_mercy(level: usize) -> f64 {
@@ -487,6 +489,22 @@ impl Prepared {
         self.compute(p, None)
     }
 
+    fn moonbloom_modifiers(&self, p:&Panel, prayer:f64) -> Modifiers {
+                let (cr, cd) = p.attack_crit(self.element);
+                Modifiers {
+                    mastery: p[ReactionMastery],
+                    base_bonus: p[EnhanceMoonbloomBase],
+                    reaction_bonus: p[EnhanceMoonReaction] + p[EnhanceMoonbloom],
+                    multiplier: 1. + p[MoonReactionDamageMultiplier],
+                    flat: p[ReactionMastery] * prayer + p[ExtraDmgMoonbloom],
+                    elevation: p[ElevateMoonbloom],
+                    critical_rate: cr + p[CriticalMoonReaction] + p[CriticalMoonbloom],
+                    critical_damage: cd
+                        + p[CriticalDamageMoonReaction]
+                        + p[CriticalDamageMoonbloom],
+                }
+    }
+
     fn compute(&self, p: &Panel, detail: Option<&mut Value>) -> Result<Damage> {
         let d = match self.formula {
             Formula::Ordinary {
@@ -519,19 +537,7 @@ impl Prepared {
                 prayer,
                 target_res,
             } => {
-                let (cr, cd) = p.attack_crit(self.element);
-                let stats = Modifiers {
-                    mastery: p[ReactionMastery],
-                    base_bonus: p[EnhanceMoonbloomBase],
-                    reaction_bonus: p[EnhanceMoonReaction] + p[EnhanceMoonbloom],
-                    multiplier: 1. + p[MoonReactionDamageMultiplier],
-                    flat: p[ReactionMastery] * prayer + p[ExtraDmgMoonbloom],
-                    elevation: p[ElevateMoonbloom],
-                    critical_rate: cr + p[CriticalMoonReaction] + p[CriticalMoonbloom],
-                    critical_damage: cd
-                        + p[CriticalDamageMoonReaction]
-                        + p[CriticalDamageMoonbloom],
-                };
+                let stats = self.moonbloom_modifiers(p, prayer);
                 direct(
                     DirectKind::LunarBloom,
                     p[ReactionMastery],

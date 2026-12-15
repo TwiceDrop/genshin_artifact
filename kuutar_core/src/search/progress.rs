@@ -72,6 +72,7 @@ impl<'a> Monitor<'a> {
             .is_some_and(|limit| self.started.elapsed() >= limit)
     }
 
+    #[inline]
     pub fn stop(&self) -> bool {
         self.control.cancelled.load(Ordering::Acquire)
             || self.failed.load(Ordering::Relaxed)
@@ -82,10 +83,15 @@ impl<'a> Monitor<'a> {
         self.failed.store(true, Ordering::Relaxed);
     }
 
+    #[inline]
     pub fn update(&self, next: &mut SearchProgress, flush: bool) {
         if next.covered == 0 || (!flush && next.covered < self.batch) {
             return;
         }
+        self.append(next);
+    }
+
+    fn append(&self, next: &mut SearchProgress) {
         let mut shared = self.totals.lock().expect("search progress lock");
         let (totals, last) = &mut *shared;
         totals.covered += next.covered;

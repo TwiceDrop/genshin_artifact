@@ -444,6 +444,10 @@
       "spread_rate": "float"
     }
   },
+  "CynoStellarConduct": {
+    "owner": "Cyno",
+    "fields": {}
+  },
   "CynoDefault": {
     "owner": "Cyno",
     "fields": {

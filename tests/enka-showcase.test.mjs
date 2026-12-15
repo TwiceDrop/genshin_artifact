@@ -205,7 +205,7 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
             return () => null
         } } },
         qrcode: { default: { toDataURL: async () => 'data:image/png;base64,fixture' } },
-        '@/import/good': {}, '@/assets/_gen_artifact': {default: catalog.artifacts}, '@/assets/_gen_tf': {default: catalog.targets},
+        '@/import/good': {}, '@/assets/_gen_artifact': {default: catalog.artifacts}, '@targetFunction': {targetFunctionData: catalog.targets},
         '@/import/good-roster.mjs': goodRoster,
         '@/store/pinia/preset': { usePresetStore: () => ({ presets: vue.ref({}) }) },
         '@/store/pinia/artifact': { useArtifactStore: () => ({ artifacts: vue.ref(new Map()) }) },

@@ -95,7 +95,11 @@ pub(super) fn conversion(c: &Character) -> Result<Conversion> {
 }
 
 pub(super) fn convert(p: &mut Panel, guard: f64, ode: f64) {
-    let added = (p[ATK] - p[ATKFromSecondaryConversion]).min(4000.) * guard;
+    convert_from(p, guard, ode, p[ATKFromSecondaryConversion]);
+}
+
+pub(crate) fn convert_from(p: &mut Panel, guard: f64, ode: f64, secondary: f64) {
+    let added = (p[ATK] - secondary).min(4000.) * guard;
     let atk = p[ATK] + added;
     p.add("Danica.GuardBurst", ATKFromSecondaryConversion, added);
     p.add(

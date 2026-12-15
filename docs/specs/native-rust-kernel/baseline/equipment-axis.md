@@ -5,6 +5,7 @@
 ## 计分时读取什么
 
 - 每个候选从五件实际装备重建二件和四件状态。单人入口仍接受手动配置。动作轴对应的自动条件从已结算命中、施放、切换、反应、能量和生命记录读取。冰套四件按每个目标受击前的冰附着和冻结状态计算。
+- 翠绿之影四件让装备者的普通扩散伤害加成提高 60 个百分点、星扩散伤害加成提高 20 个百分点。按装备者和反应类型判定，队友不获得这两个加成。目标限时减抗由动作轴另行结算。普通水扩散仍按手动反应选择触发。
 - 双水共鸣先计入生命，再计算磐岩结绿等生命转攻击。合成丝柯克的生命为 `12417 × (1 + 0.20 + 0.25) + 4780 = 22784.65`，攻击为 `(359 + 542) × (1 + 3 × 0.466) + 311 + 22784.65 × 0.012 = 2745.0138`。
 - 延迟追加攻击在触发时取来源快照，结算时读取目标状态。物理追加只读取物理伤害加成。海染泡沫按记录治疗量的 90% 计算，上限 27000，计物理抗性，忽略防御与暴击。装备追加不再次触发同类效果。
 - 宗室长剑、猎枪和秘法录按连续未暴击次数保留零至五层的概率。宗室大剑和长弓沿用旧组合内核普通攻击模型的等效暴率。爱可菲四命的治疗暴击会提供叠层信息，每次按已发生的治疗结果更新条件概率。流浪乐章一次切换只选一个主题，后续治疗和命中共用。
@@ -19,6 +20,8 @@
 本轮在 Windows x64 用合成队伍调用旧组合内核和启用 `numeric` 的 Rust 调试构建。259 个武器样例和 80 行套装换装均无超差。四名角色的贡献逐项比较，最大绝对差分别为 `4.66 × 10⁻¹⁰` 和 `1.16 × 10⁻¹⁰`。另将宗室三种武器换到 10 个不同角色与队伍组合中复查，最大绝对差为 `1.16 × 10⁻¹⁰`。
 
 ## 独立预期
+
+[翠绿之影测试](../../../../kuutar_core/tests/viridescent_swirl.rs) 核对珐露珊的反应星扩散、奥黛塔和薇斯纳的直接星扩散、普通水扩散加成及未装备队友。旧扩展接口漏记了薇斯纳的星扩散加成。对照脚本保留原始值，在缺项的星扩散加成区补入 0.2 后交由旧计算器重新排序和加权，原有加成不重复计入。合成薇斯纳四件样例的整队期望从 371003.565067 修正至 396849.414703。原生 CPU 与 RTX 2070 对照覆盖 80 组套装及 6 组武器样例。
 
 | 样例 | 检查点 |
 | --- | --- |
@@ -35,7 +38,7 @@
 ```powershell
 $env:CARGO_TARGET_DIR = Join-Path (Get-Location) '.cache/test/native-joint'
 cargo +stable test --locked --offline --release --manifest-path kuutar_core/Cargo.toml --features numeric --lib equipment::axis::
-cargo +stable test --locked --offline --release --manifest-path kuutar_core/Cargo.toml --features numeric --test joint_equipment --test joint_probability --test joint
+cargo +stable test --locked --offline --release --manifest-path kuutar_core/Cargo.toml --features numeric --test joint_equipment --test joint_probability --test joint --test viridescent_swirl
 node --no-warnings beta-tools/native-baseline/equipment-weapons.mjs .cache/test/native-joint/release/kuutar_core.exe
 node --no-warnings beta-tools/native-baseline/equipment-axis.mjs .cache/test/native-joint/release/kuutar_core.exe
 ```

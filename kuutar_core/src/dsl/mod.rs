@@ -1,4 +1,6 @@
 //! MONA-DSL declarations bind to the same hits used by damage analysis.
+mod bounds;
+mod powers;
 mod lexer;
 mod parser;
 pub(crate) use parser::validate_syntax;
@@ -16,7 +18,7 @@ use serde_json::{json, Value};
 
 type Id = usize;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Component {
     Expectation,
     Critical,
@@ -118,13 +120,14 @@ enum Op {
 }
 
 impl Op {
+    #[inline]
     fn eval(
-        self,
+        &self,
         read: impl Fn(Id) -> f64,
         hit: impl Fn(usize) -> Result<Damage>,
         panels: &[Panel],
     ) -> Result<f64> {
-        Ok(match self {
+        Ok(match *self {
             Self::Constant(x) => x,
             Self::Property(state, key) => panels[state][key],
             Self::SetFour(state, name) => f64::from(panels[state].has_four_piece(name)),
@@ -153,13 +156,21 @@ struct Node {
     position: String,
 }
 
+struct Run {
+    first: Id,
+    following: Box<[crate::skills::SharedHit]>,
+}
+
 pub struct Plan {
     pub(crate) segmented: bool,
     states: Vec<Loadout>,
     hits: Vec<(usize, Bound)>,
+    runs: Vec<Run>,
     nodes: Vec<Node>,
     printed: Vec<Output>,
     target: Option<Id>,
+    power: Option<powers::CappedPower>,
+    paired: bounds::PairedHits,
 }
 
 // A print statement can label numeric results or inspect a whole damage
@@ -187,14 +198,37 @@ impl Output {
 /// Mutable buffers belong to one evaluation thread, never to the shared plan.
 #[derive(Default)]
 pub struct Scratch {
-    pub panels: Vec<Panel>,
+    panels: Vec<Panel>,
+    graph: GraphBuffers,
+    ranges: bounds::Buffers,
+}
+
+#[derive(Default)]
+struct GraphBuffers {
     values: Vec<f64>,
     hits: Vec<Damage>,
 }
 
 impl Plan {
     pub fn compile(input: &Input, source: &str) -> Result<Self> {
-        parser::compile(input, source)
+        let mut plan = parser::compile(input, source)?;
+        // Bind consecutive compatible hits once. Their per-build damage values
+        // keep the same indices, evaluation order and original skill labels.
+        let mut first = 0;
+        while first < plan.hits.len() {
+            let (state, head) = &plan.hits[first];
+            let following: Box<[_]> = plan.hits[first + 1..]
+                .iter()
+                .map_while(|(next, hit)| match (head, hit) {
+                    (Bound::Catalog(a), Bound::Catalog(b)) if state == next => b.shared_hit(a),
+                    _ => None,
+                })
+                .collect();
+            let count = 1 + following.len();
+            plan.runs.push(Run { first, following });
+            first += count;
+        }
+        Ok(plan)
     }
     pub fn require_target(&self) -> Result<()> {
         if self.target.is_none() {
@@ -240,27 +274,42 @@ impl Plan {
         let mut scratch = Scratch::default();
         self.prepare_panels(gear, None, &mut scratch)?;
         let direct = self.direct(&scratch.panels)?;
-        self.graph(&mut scratch)?;
-        self.compare(&direct, &scratch.values)?;
+        self.graph::<false>(&scratch.panels, &mut scratch.graph)?;
+        self.compare(&direct, &scratch.graph.values)?;
         let printed: Vec<_> = self.printed.iter().map(|v| v.resolve(&direct)).collect();
         Ok(json!({"result":self.target.map(|i|direct[i]),"output":printed}))
     }
 
     /// The batch path evaluates each bound hit once, then executes the
     /// topologically ordered scalar graph without parsing or allocating per node.
-    fn graph(&self, scratch: &mut Scratch) -> Result<()> {
+    fn graph<const UPPER: bool>(&self, panels: &[Panel], scratch: &mut GraphBuffers) -> Result<()> {
         scratch.hits.clear();
-        for (state, hit) in &self.hits {
-            scratch.hits.push(hit.calculate(&scratch.panels[*state])?);
+        for run in &self.runs {
+            let (state, hit) = &self.hits[run.first];
+            if run.following.is_empty() {
+                let panel = &panels[*state];
+                let value = match hit {
+                    Bound::Catalog(h) if UPPER => h.damage_upper(panel)?,
+                    _ => hit.calculate(panel)?,
+                };
+                scratch.hits.push(value);
+            } else if let Bound::Catalog(first) = hit {
+                first.calculate_group(&panels[*state], &run.following, &mut scratch.hits)?;
+            } else {
+                unreachable!("only catalog hits share factors");
+            }
         }
-        scratch.values.clear();
-        for node in &self.nodes {
-            let value = node.op.eval(
-                |i| scratch.values[i],
-                |i| Ok(scratch.hits[i]),
-                &scratch.panels,
-            )?;
-            scratch.values.push(finite("graph", &node.position, value)?);
+        scratch.values.resize(self.nodes.len(), 0.);
+        for (index, node) in self.nodes.iter().enumerate() {
+            let value = match node.op {
+                Op::Hit(i, part) => part.get(scratch.hits[i]),
+                Op::Constant(x) => x,
+                Op::Binary(op, a, b) => op.eval(scratch.values[a], scratch.values[b]),
+                _ => node
+                    .op
+                    .eval(|i| scratch.values[i], |i| Ok(scratch.hits[i]), panels)?,
+            };
+            scratch.values[index] = finite("graph", &node.position, value)?;
         }
         Ok(())
     }
@@ -289,32 +338,140 @@ impl Plan {
         scratch: &mut Scratch,
     ) -> Result<f64> {
         self.prepare_panels(gear, bonus, scratch)?;
-        self.score_panels(verify, scratch)
+        self.score_panels(&scratch.panels, verify, &mut scratch.graph)
     }
 
     pub(crate) fn base(&self) -> &Loadout {
         &self.states[0]
     }
 
+    /// Compiled work per build. Multiple references to one bound hit share it.
+    pub(crate) fn work_counts(&self) -> (usize, usize, usize) {
+        (self.states.len(), self.hits.len(), self.nodes.len())
+    }
+
+    /// Check the entire eager graph, including unused expressions. Nonnegative
+    /// registers stay monotone under sums, products, min and division by a
+    /// strictly positive literal, in the original floating-point order.
+    pub(crate) fn supports_damage_bound(&self) -> bool {
+        self.states.len() == 1
+            && !self.hits.is_empty()
+            && self
+                .hits
+                .iter()
+                .all(|(_, hit)| matches!(hit,Bound::Catalog(h) if h.supports_damage_bound()))
+            && self.nodes.iter().all(|node| match node.op {
+                Op::Constant(x) => x.is_finite() && x >= 0.,
+                Op::Hit(..)
+                | Op::Property(_, Stat::Recharge)
+                | Op::Binary(Binary::Add | Binary::Mul | Binary::Min, ..) => true,
+                Op::Binary(Binary::Div, _, denominator) => {
+                    matches!(self.nodes[denominator].op,Op::Constant(x) if x>0. && x.is_finite())
+                }
+                _ => false,
+            })
+    }
+
+    /// Rank splits by the inputs of the requested score. This hint never
+    /// removes a build or changes a bound. Certification still checks every
+    /// eager node, including unused hits and zero-weight terms.
+    pub(crate) fn damage_inputs(&self, add: &mut impl FnMut(Stat)) {
+        use Stat::*;
+        for state in &self.states {
+            state.conversion_inputs().for_each(&mut *add);
+        }
+        let mut active = vec![false; self.nodes.len()];
+        active[self.target.expect("checked search target")] = true;
+        let zero = |i: Id| matches!(self.nodes[i].op, Op::Constant(0.));
+        for (i, node) in self.nodes.iter().enumerate().rev() {
+            if !active[i] {
+                continue;
+            }
+            match node.op {
+                Op::Hit(h, part) => {
+                    match &self.hits[h].1 {
+                        Bound::Catalog(hit) => hit.damage_inputs(add),
+                        Bound::Specific(hit) => hit.damage_inputs(add),
+                    }
+                    if matches!(part, Component::Expectation) {
+                        add(CriticalRate);
+                    }
+                    if !matches!(part, Component::Plain) {
+                        add(CriticalDamage);
+                    }
+                }
+                Op::Property(_, stat) => add(stat),
+                Op::Transform(_, rule) => rule.damage_inputs(add),
+                Op::Unary(_, a) => active[a] = true,
+                Op::Select(c, a, b) => { active[c] = true; active[a] = true; active[b] = true; },
+                Op::Binary(Binary::Mul, a, b) if zero(a) || zero(b) => {}
+                Op::Binary(_, a, b) => {
+                    active[a] = true;
+                    active[b] = true;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Category ratios are fixed for a given set combination. They must
+    /// preserve the ordering of the HP, ATK and DEF components of each hit.
+    pub(crate) fn monotone_at(&self, p: &Panel) -> bool {
+        use Stat::*;
+        Loadout::CATEGORY_RATIOS
+            .iter()
+            .all(|&(key, _)| p[key] >= 0.)
+            && p[Recharge] >= 0.
+            && self
+                .hits
+                .iter()
+                .all(|(_, h)| matches!(h,Bound::Catalog(a) if a.nonnegative_at(p)))
+    }
+
+    /// Used only after the complete plan and all set effects are certified.
+    /// The usual graph and direct interpreter always calculate actual scores.
+    pub(crate) fn damage_upper(&self, p: &Panel, scratch: &mut Scratch) -> Result<f64> {
+        self.graph::<true>(std::slice::from_ref(p), &mut scratch.graph)?;
+        Ok(scratch.graph.values[self.target.expect("damage target was checked")])
+    }
+
     pub(crate) fn score_prepared(
         &self,
         gear: &[&Piece],
-        base: Panel,
+        base: &Panel,
         verify: bool,
         scratch: &mut Scratch,
     ) -> Result<f64> {
+        // The search already built this panel to check the constraints.
+        // Only a plan with additional states needs a contiguous owned list.
+        if self.states.len() == 1 {
+            return self.score_panels(std::slice::from_ref(base), verify, &mut scratch.graph);
+        }
         scratch.panels.clear();
-        scratch.panels.push(base);
+        scratch.panels.push(base.clone());
         for state in &self.states[1..] {
             scratch.panels.push(state.equip(gear, None)?);
         }
-        self.score_panels(verify, scratch)
+        self.score_panels(&scratch.panels, verify, &mut scratch.graph)
     }
 
-    fn score_panels(&self, verify: bool, scratch: &mut Scratch) -> Result<f64> {
-        self.graph(scratch)?;
+    fn score_panels(
+        &self,
+        panels: &[Panel],
+        verify: bool,
+        scratch: &mut GraphBuffers,
+    ) -> Result<f64> {
+        // A single bound skill needs neither a hit cache nor scalar registers.
+        // Verification and plans with any other hits still use the full graph.
+        if let (false, [node], [(state, hit)]) = (verify, &self.nodes[..], &self.hits[..]) {
+            if let Op::Hit(0, component) = node.op {
+                let value = component.get(hit.calculate(&panels[*state])?);
+                return finite("graph", &node.position, value);
+            }
+        }
+        self.graph::<false>(panels, scratch)?;
         if verify {
-            let direct = self.direct(&scratch.panels)?;
+            let direct = self.direct(panels)?;
             self.compare(&direct, &scratch.values)?;
         }
         Ok(scratch.values[self.target.expect("checked when preparing the objective")])

@@ -37,6 +37,7 @@ impl fmt::Display for Failure {
 }
 impl std::error::Error for Failure {}
 
+#[inline]
 pub(crate) fn finite(stage: &'static str, field: &str, value: f64) -> Result<f64> {
     if value.is_finite() {
         Ok(value)

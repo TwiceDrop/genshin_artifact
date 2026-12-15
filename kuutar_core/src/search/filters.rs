@@ -89,7 +89,11 @@ pub(super) enum Metric {
 
 impl Metric {
     pub fn read(self, p: &Panel) -> f64 {
-        p[match self {
+        p[self.stat()]
+    }
+
+    pub(super) fn stat(self) -> Stat {
+        match self {
             Self::Hp => Stat::HP,
             Self::Atk => Stat::ATK,
             Self::Def => Stat::DEF,
@@ -97,7 +101,7 @@ impl Metric {
             Self::Recharge => Stat::Recharge,
             Self::Critical => Stat::CriticalRate,
             Self::CriticalDamage => Stat::CriticalDamage,
-        }]
+        }
     }
 }
 
@@ -191,6 +195,36 @@ pub(crate) struct Constraints {
 }
 
 impl Constraints {
+    pub(super) fn has_ceiling(&self) -> bool {
+        self.panel_max
+            .as_ref()
+            .is_some_and(|limits| limits.values().any(Option::is_some))
+    }
+
+    /// Include the requested panel dimensions when choosing a partition.
+    /// This affects work order only. The normal thresholds are always used.
+    pub(super) fn split_features(&self, features: &mut Vec<Stat>) {
+        use Stat::*;
+        for (metric, min, stats) in [
+            (Metric::Hp, self.hp_min, &[HPFixed, HPPercentage][..]),
+            (Metric::Atk, self.atk_min, &[ATKFixed, ATKPercentage]),
+            (Metric::Def, self.def_min, &[DEFFixed, DEFPercentage]),
+            (Metric::Critical, self.crit_min, &[CriticalRate]),
+            (Metric::CriticalDamage, self.crit_dmg_min, &[CriticalDamage]),
+            (Metric::ElementalMastery, self.em_min, &[ElementalMastery]),
+            (Metric::Recharge, self.recharge_min, &[Recharge]),
+        ] {
+            let ceiling = self
+                .panel_max
+                .as_ref()
+                .and_then(|m| m.get(&metric))
+                .is_some_and(Option::is_some);
+            if ceiling || min.is_some_and(|n| n > 0.) {
+                features.extend_from_slice(stats);
+            }
+        }
+    }
+
     /// Dynamic scoring ranks otherwise infeasible builds by the summed
     /// relative gaps on the seven displayed stats. This is distinct from
     /// the hard mastery and critical-rate tests used in damage searches.
@@ -243,10 +277,7 @@ impl Constraints {
     /// only. Every visited build still has to pass the exact bounds.
     pub fn needs_intervals(&self) -> bool {
         let starting = Panel::new(false);
-        self.panel_max
-            .as_ref()
-            .is_some_and(|m| m.values().any(Option::is_some))
-            || !self.intersects(&starting, &starting)
+        self.has_ceiling() || !self.intersects(&starting, &starting)
     }
 
     /// Only the damage-search minimum uses convertible mastery. The panel

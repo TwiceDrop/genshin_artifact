@@ -7,6 +7,42 @@ use crate::{
 };
 use serde_json::Value;
 
+// The only set contribution to recharge. With five slots it can occur
+// twice, in the same order as the two active pairs.
+pub(super) const RECHARGE_PAIR: f64 = 0.2;
+
+/// Resolve an artifact's set once, when its rolls are decoded. Unknown names
+/// keep their original spelling so only an equipped item raises the error.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum SetName {
+    Known(u8),
+    Empty,
+    Unknown(Box<str>),
+}
+
+impl From<&str> for SetName {
+    fn from(name: &str) -> Self {
+        if name == "Empty" {
+            return Self::Empty;
+        }
+        match SETS.binary_search_by_key(&name, |row| row.0) {
+            Ok(index) => Self::Known(index as u8),
+            Err(_) => Self::Unknown(name.into()),
+        }
+    }
+}
+
+impl std::ops::Deref for SetName {
+    type Target = str;
+    fn deref(&self) -> &str {
+        match self {
+            Self::Known(index) => SETS[*index as usize].0,
+            Self::Empty => "Empty",
+            Self::Unknown(name) => name,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Field {
     Number(f64),
@@ -51,6 +87,62 @@ impl Equipped {
     }
 }
 
+/// Only the final artifact varies. Its set crosses a threshold exactly
+/// when the prefix contains one or three pieces of that set.
+pub(super) struct SetPrefix {
+    unchanged: Equipped,
+    with_last: [Equipped; SETS.len()],
+}
+
+impl SetPrefix {
+    pub(super) fn for_pieces(pieces: &[&Piece]) -> Option<Self> {
+        let mut counts = [0u8; SETS.len()];
+        let mut order = [0; 4];
+        let mut length = 0;
+        for piece in pieces {
+            match piece.set {
+                SetName::Empty => (),
+                SetName::Unknown(_) => return None,
+                SetName::Known(id) => {
+                    let count = &mut counts[id as usize];
+                    if *count == 0 {
+                        order[length] = id;
+                        length += 1;
+                    }
+                    *count += 1;
+                }
+            }
+        }
+        let order = &order[..length];
+        let active = |last: Option<u8>| {
+            let mut out = Equipped::default();
+            for &id in order {
+                let count = counts[id as usize] as usize + usize::from(last == Some(id));
+                if count >= 2 {
+                    out.insert(id as usize, count);
+                }
+            }
+            out
+        };
+        let unchanged = active(None);
+        let mut with_last = [unchanged; SETS.len()];
+        for &id in order {
+            if counts[id as usize] % 2 != 0 {
+                with_last[id as usize] = active(Some(id));
+            }
+        }
+        Some(Self { unchanged, with_last })
+    }
+
+    fn equipped(&self, last: &Piece) -> Option<Equipped> {
+        match last.set {
+            SetName::Known(id) => Some(self.with_last[id as usize]),
+            SetName::Empty => Some(self.unchanged),
+            SetName::Unknown(_) => None,
+        }
+    }
+}
+
 /// The public entry point populates the metadata defaults only for an explicit
 /// object (including {}). A missing config has separate combat defaults.
 pub(super) struct Sets {
@@ -63,6 +155,15 @@ pub(super) struct Sets {
 }
 
 impl Sets {
+    // Set configuration can supply both factors and divisors (weighted
+    // effects). Exclude subnormal weights before constructing intervals.
+    pub(super) fn within_magnitude(&self, limit: f64) -> bool {
+        self.overrides.iter().all(|(_, _, field)| match field {
+            Field::Number(x) => *x == 0. || (limit.recip()..=limit).contains(&x.abs()),
+            _ => true,
+        })
+    }
+
     pub(super) fn prepare(value: Option<&Value>, melee: bool, element: Element) -> Result<Self> {
         let mut out = Self {
             team: false,
@@ -115,19 +216,55 @@ impl Sets {
     }
 
     /// Returns true for a completed Emblem, whose bonus depends on final ER.
-    pub(super) fn apply(&self, p: &mut Panel, piece: &Piece, count: usize) -> Result<bool> {
-        let name = piece.set.as_str();
-        if name == "Empty" {
-            return Ok(false);
+    pub(super) fn apply(&self, p: &mut Panel, pieces: &[&Piece]) -> Result<bool> {
+        let mut counts = [0u8; SETS.len()];
+        for piece in pieces {
+            if let SetName::Known(id) = piece.set {
+                let count = &mut counts[id as usize];
+                *count = count.saturating_add(1);
+            }
         }
-        let index = SETS
-            .binary_search_by_key(&name, |row| row.0)
-            .map_err(|_| Failure::unsupported(format!("artifact[{}].set_name", piece.id), name))?;
-        if count < 2 {
-            return Ok(false);
+        // Apply each set at its first slot, preserving the order of floating
+        // additions, trace entries and errors even with interleaved pairs.
+        let mut emblem = false;
+        for piece in pieces {
+            let index = match &piece.set {
+                SetName::Empty => continue,
+                SetName::Known(index) => *index as usize,
+                SetName::Unknown(name) => {
+                    return Err(Failure::unsupported(
+                        format!("artifact[{}].set_name", piece.id),
+                        name,
+                    ))
+                }
+            };
+            let count = std::mem::take(&mut counts[index]);
+            if count >= 2 {
+                emblem |= self.apply_set(p, index, count as usize)?;
+            }
         }
+        Ok(emblem)
+    }
+
+    pub(super) fn apply_last(&self, p: &mut Panel, pieces: &[&Piece], prefix: Option<&SetPrefix>) -> Result<bool> {
+        let Some(active) = prefix.and_then(|s| s.equipped(pieces.last()?)) else {
+            return self.apply(p, pieces);
+        };
+        let mut emblem = false;
+        for code in active.pair {
+            if code == 0 {
+                break;
+            }
+            // Set effects depend only on crossing the two- and four-piece thresholds.
+            let count = if code == active.full { 4 } else { 2 };
+            emblem |= self.apply_set(p, code as usize - 1, count)?;
+        }
+        Ok(emblem)
+    }
+
+    fn apply_set(&self, p: &mut Panel, index: usize, count: usize) -> Result<bool> {
         p.sets.insert(index, count);
-        let fields = SETS[index].2;
+        let (name, _, fields) = SETS[index];
         let field = |key: &str| {
             // Automatic action rules replace manual coverage, even when the
             // four pieces were selected only by the current search candidate.
@@ -192,7 +329,7 @@ impl Sets {
             | "TheExile"
             | "SpinMoonSerenade"
             | "HeavensGift"
-            | "EmpyreanSojourn" => add(Recharge, 0.2),
+            | "EmpyreanSojourn" => add(Recharge, RECHARGE_PAIR),
             "FlowerOfParadiseLost"
             | "GildedDreams"
             | "Instructor"
@@ -367,11 +504,9 @@ impl Sets {
             "VermillionHereafter" => add(ATKPercentage, n("rate_q") * (0.08 + 0.1 * n("stack"))),
             "ViridescentVenerer" => {
                 add(EnhanceSwirl, 0.6);
-                // The combination kernel's action evaluator exports only
-                // the ordinary swirl bonus, independently of the shred.
-                if !self.team {
-                    add(StellarSwirlBonus, 0.2);
-                }
+                // Both bonuses belong to the wearer. The team's timed
+                // resistance reduction is handled separately on the target.
+                add(StellarSwirlBonus, 0.2);
                 add(chosen().1, 0.4 * rate());
             }
             "VourukashasGlow" => {

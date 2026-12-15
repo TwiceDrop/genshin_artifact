@@ -40,6 +40,24 @@ const assigned = new Set(Object.values(groups).flat().flatMap(([, ...names]) => 
 const controls = Object.values(sets).map(set=>set.name2).filter(name=>!assigned.has(name));
 groups['freeze-song'].push([0, ...controls]);
 
+const wearsViridescent = items => items.filter(a => a.set_name === 'ViridescentVenerer').length >= 4;
+
+// The original ABI already exposes the four-piece +20%. The extension's
+// stellar_detail omits it. Restore that term only in the independent replay,
+// before the old evaluator ranks contributors and weights critical outcomes.
+const calculator = Object.create(api.CalculatorInterface);
+calculator.get_damage_analysis = (input, element) => {
+    const damage = api.CalculatorInterface.get_damage_analysis(input, element);
+    const detail = damage.stellar_detail;
+    if (!detail || (detail.element !== 'Anemo' && damage.damage_scope !== 'direct_stellarswirl')
+        || !wearsViridescent(input.artifacts)) return damage;
+    if (Object.hasOwn(detail.bonus, '翠绿之影4')) {
+        assert.equal(detail.bonus['翠绿之影4'], 0.2);
+        return damage;
+    }
+    return {...damage, stellar_detail:{...detail, bonus:{...detail.bonus, '翠绿之影4':0.2}}};
+};
+
 export function reference(team) {
     const profiles = team.profiles.map(p => {
         const row = fixture(p.character.name);
@@ -51,7 +69,15 @@ export function reference(team) {
     const {rotation, profiles:ignored, ...options} = team;
     const team_dps = {axis: structuredClone(rotation.axis), enemy_count: rotation.freezable.length,
         damage_scope: 'all', enemy: team.profiles[0].enemy, ...options};
-    return createTeamDpsEvaluator(api, {single_interfaces:profiles, team_dps});
+    const input = {single_interfaces:profiles, team_dps};
+    const original = createTeamDpsEvaluator(api, input);
+    let corrected;
+    return {...original, evaluate(gear, trace) {
+        const legacy = original.evaluate(gear, trace);
+        if (!gear.some(wearsViridescent)) return legacy;
+        corrected ??= createTeamDpsEvaluator({...api, CalculatorInterface:calculator}, input);
+        return {...corrected.evaluate(gear, trace), legacy};
+    }};
 }
 
 export function execute(executable, request) {
@@ -93,10 +119,15 @@ export function compare(executable, name, options = {}) {
     if (!options.weapons) assert.deepEqual(result.rows.at(-1),result.rows[0]);
     const legacy = reference(team);
     const failures = [];
+    const viridescent = [];
     let max = 0;
     for (const [i,row] of rows.entries()) {
         const old = legacy.evaluate(row.gear, !!options.detail);
         const current = result.rows[i];
+        if (old.legacy) {
+            viridescent.push({label:row.label, legacy:old.legacy.expectation, expected:old.expectation,
+                restored:old.expectation - old.legacy.expectation, native:current.damage});
+        }
         for (const [r, {expectation}] of old.character_damage.entries()) {
             const error = current.contributions[r] - expectation;
             if (Math.abs(error) > 1e-8 * Math.max(1, Math.abs(expectation))) {
@@ -107,7 +138,7 @@ export function compare(executable, name, options = {}) {
         }
         if (options.onResult) options.onResult(row.label, old, current);
     }
-    return {name, rows:rows.length, max, failures};
+    return {name, rows:rows.length, max, failures, ...(viridescent.length ? {viridescent} : {})};
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

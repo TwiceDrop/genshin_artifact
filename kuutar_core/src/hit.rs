@@ -2,13 +2,16 @@ use crate::{
     characters::SkillDef,
     error::finite,
     input::Input,
-    panel::{elements, Panel, Stat::*},
+    panel::{elements, Panel, Stat, Stat::*},
     reaction::resistance,
     special::Damage,
     timeline::{amplification, Element, ManualReaction},
     Failure, Result,
 };
 use serde::Serialize;
+
+mod bounds;
+pub(crate) use bounds::{mastery_ratio, CatalysisRanges};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Branch {
@@ -83,6 +86,60 @@ pub struct Adjustment {
 }
 
 impl Hit {
+    #[inline]
+    fn category_keys(&self) -> Result<Option<(Stat, Stat, Stat, Stat)>> {
+        Ok(match self.def.category {
+            BonusOther => None,
+            category => Some(match category {
+                BonusNormalAttack => (
+                    ATKRatioNormalAttack,
+                    ExtraDmgNormalAttack,
+                    CriticalNormalAttack,
+                    CriticalDamageNormalAttack,
+                ),
+                BonusChargedAttack => (
+                    ATKRatioChargedAttack,
+                    ExtraDmgChargedAttack,
+                    CriticalChargedAttack,
+                    CriticalDamageChargedAttack,
+                ),
+                BonusPlungingAttack => (
+                    ATKRatioPlungingAttack,
+                    ExtraDmgPlungingAttack,
+                    CriticalPlungingAttack,
+                    CriticalDamagePlungingAttack,
+                ),
+                BonusElementalSkill => (
+                    ATKRatioElementalSkill,
+                    ExtraDmgElementalSkill,
+                    CriticalElementalSkill,
+                    CriticalDamageElementalSkill,
+                ),
+                BonusElementalBurst => (
+                    ATKRatioElementalBurst,
+                    ExtraDmgElementalBurst,
+                    CriticalElementalBurst,
+                    CriticalDamageElementalBurst,
+                ),
+                other => return Err(Failure::unsupported("skill.category", format!("{other:?}"))),
+            }),
+        })
+    }
+
+    #[inline]
+    fn element_flat(&self) -> Stat {
+        match self.def.element {
+            Element::Pyro => ExtraDmgPyro,
+            Element::Cryo => ExtraDmgCryo,
+            Element::Hydro => ExtraDmgHydro,
+            Element::Electro => ExtraDmgElectro,
+            Element::Dendro => ExtraDmgDendro,
+            Element::Anemo => ExtraDmgAnemo,
+            Element::Geo => ExtraDmgGeo,
+            Element::Physical => ExtraDmgPhysical,
+        }
+    }
+
     pub fn prepare(input: &Input, def: SkillDef, branch: Branch) -> Result<Self> {
         if !branch.allowed(def.element, !def.shield) {
             return Err(Failure::unsupported(
@@ -99,65 +156,42 @@ impl Hit {
         })
     }
 
-    pub(crate) fn factors(self, p: &Panel, adj: Adjustment) -> Result<Breakdown> {
+    #[inline]
+    pub(crate) fn scaling(&self, p: &Panel, atk_ratio: f64, extra: f64) -> f64 {
+        atk_ratio * p[ATK] + self.def.em * p[ReactionMastery] + extra
+    }
+
+    #[inline]
+    pub(crate) fn factors(&self, p: &Panel, adj: Adjustment) -> Result<Breakdown> {
+        Ok(self.factors_and_bonus(p, adj)?.0)
+    }
+
+    #[inline(always)]
+    pub(crate) fn factors_and_bonus(&self, p: &Panel, adj: Adjustment) -> Result<(Breakdown, f64)> {
         let d = self.def;
-        let mut scaling = d.atk * p[ATK] + d.em * p[ReactionMastery] + adj.scaling;
+        let scaling = self.scaling(p, d.atk, adj.scaling);
         if d.shield {
-            Ok(Breakdown {
-                scaling,
-                multiplier: 1.,
-                final_multiplier: 1.,
-                fixed: d.fixed,
-                bonus: p[ShieldStrength],
-                defense: 1.,
-                resistance: 1.,
-                amplification: 1.,
-                critical_rate: 0.,
-                critical_damage: 0.,
-            })
+            Ok((
+                Breakdown {
+                    scaling,
+                    multiplier: 1.,
+                    final_multiplier: 1.,
+                    fixed: d.fixed,
+                    bonus: p[ShieldStrength],
+                    defense: 1.,
+                    resistance: 1.,
+                    amplification: 1.,
+                    critical_rate: 0.,
+                    critical_damage: 0.,
+                },
+                0.,
+            ))
         } else {
             let (element_bonus, res_down) = elements(d.element);
-            let category = match d.category {
-                BonusOther => None,
-                category => Some(match category {
-                    BonusNormalAttack => (
-                        ATKRatioNormalAttack,
-                        ExtraDmgNormalAttack,
-                        CriticalNormalAttack,
-                        CriticalDamageNormalAttack,
-                    ),
-                    BonusChargedAttack => (
-                        ATKRatioChargedAttack,
-                        ExtraDmgChargedAttack,
-                        CriticalChargedAttack,
-                        CriticalDamageChargedAttack,
-                    ),
-                    BonusPlungingAttack => (
-                        ATKRatioPlungingAttack,
-                        ExtraDmgPlungingAttack,
-                        CriticalPlungingAttack,
-                        CriticalDamagePlungingAttack,
-                    ),
-                    BonusElementalSkill => (
-                        ATKRatioElementalSkill,
-                        ExtraDmgElementalSkill,
-                        CriticalElementalSkill,
-                        CriticalDamageElementalSkill,
-                    ),
-                    BonusElementalBurst => (
-                        ATKRatioElementalBurst,
-                        ExtraDmgElementalBurst,
-                        CriticalElementalBurst,
-                        CriticalDamageElementalBurst,
-                    ),
-                    other => {
-                        return Err(Failure::unsupported("skill.category", format!("{other:?}")))
-                    }
-                }),
-            };
+            let category = self.category_keys()?;
             let (ratio, flat, cr, cdmg) =
                 category.map_or((0., 0., 0., 0.), |(a, b, c, d)| (p[a], p[b], p[c], p[d]));
-            scaling += ratio * p[ATK]
+            let category_scale = ratio * p[ATK]
                 + match d.category {
                     BonusNormalAttack => {
                         p[HPRatioNormalAttack] * p[HP] + p[DEFRatioNormalAttack] * p[DEF]
@@ -205,16 +239,7 @@ impl Hit {
                 }
                 _ => 0.,
             };
-            let element_flat = match d.element {
-                Element::Pyro => ExtraDmgPyro,
-                Element::Cryo => ExtraDmgCryo,
-                Element::Hydro => ExtraDmgHydro,
-                Element::Electro => ExtraDmgElectro,
-                Element::Dendro => ExtraDmgDendro,
-                Element::Anemo => ExtraDmgAnemo,
-                Element::Geo => ExtraDmgGeo,
-                Element::Physical => ExtraDmgPhysical,
-            };
+            let element_flat = self.element_flat();
             let mut fixed =
                 d.fixed + p[ExtraDmgBase] + flat + additive + p[element_flat] + adj.flat;
             let mut bonus = p[BonusBase] + p[d.category] + p[element_bonus] + adj.bonus;
@@ -229,22 +254,26 @@ impl Hit {
             let rate = (rate + cr + adj.critical_rate).clamp(0., 1.);
             let cd = cd + cdmg + adj.critical_damage;
             let final_multiplier = 1. + adj.final_bonus;
-            Ok(Breakdown {
-                scaling,
-                multiplier,
-                final_multiplier,
-                fixed,
-                bonus,
-                defense,
-                resistance: res,
-                amplification: amp,
-                critical_rate: rate,
-                critical_damage: cd,
-            })
+            Ok((
+                Breakdown {
+                    scaling: scaling + category_scale,
+                    multiplier,
+                    final_multiplier,
+                    fixed,
+                    bonus,
+                    defense,
+                    resistance: res,
+                    amplification: amp,
+                    critical_rate: rate,
+                    critical_damage: cd,
+                },
+                category_scale,
+            ))
         }
     }
 
-    pub fn evaluate_adjusted(self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
+    #[inline]
+    pub fn evaluate_adjusted(&self, p: &Panel, adj: Adjustment) -> Result<(Damage, Breakdown)> {
         let detail = self.factors(p, adj)?;
         let damage = detail.damage(self.def.shield, self.def.name)?;
         Ok((damage, detail))
@@ -254,7 +283,8 @@ impl Hit {
 impl Breakdown {
     /// Ordinary skills and timed equipment damage use identical operations
     /// so a numerical backend can replay their factors in the same order.
-    pub(crate) fn damage(self, shield: bool, label: &str) -> Result<Damage> {
+    #[inline]
+    pub(crate) fn damage(&self, shield: bool, label: &str) -> Result<Damage> {
         let detail = self;
         let amount = (detail.scaling * detail.multiplier + detail.fixed)
             * (1. + detail.bonus)
@@ -322,6 +352,7 @@ impl Bound {
         )?))
     }
 
+    #[inline]
     pub fn calculate(&self, p: &Panel) -> Result<Damage> {
         Ok(match self {
             Self::Specific(hit) => hit.calculate(p)?,

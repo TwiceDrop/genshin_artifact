@@ -1,4 +1,5 @@
 use super::{Impact, ImpactKind, Shot};
+use crate::interval::Interval;
 use crate::{
     reaction::{level_base, resistance},
     timeline::{Element, Position},
@@ -52,6 +53,71 @@ pub struct Damage {
 }
 
 impl Damage {
+    pub(crate) fn shield_range(amount: Interval) -> Option<(Self, Self)> {
+        amount.finite().then_some((
+            Self {
+                expectation: amount.lo,
+                ..Self::ZERO
+            },
+            Self {
+                expectation: amount.hi,
+                ..Self::ZERO
+            },
+        ))
+    }
+
+    pub(crate) fn scaled_range(
+        amount: Interval,
+        rate: Interval,
+        critical_damage: Interval,
+    ) -> Option<(Self, Self)> {
+        let crit = amount * (1. + critical_damage);
+        let expected = amount * (1. + rate.clamp(0., 1.) * critical_damage);
+        if !amount.finite() || !crit.finite() || !expected.finite() {
+            return None;
+        }
+        Some((
+            Self {
+                non_critical: amount.lo,
+                critical: crit.lo,
+                expectation: expected.lo,
+            },
+            Self {
+                non_critical: amount.hi,
+                critical: crit.hi,
+                expectation: expected.hi,
+            },
+        ))
+    }
+
+    pub(crate) fn direct_range(
+        base: Interval,
+        coefficient: Interval,
+        addend: Interval,
+        stats: (Modifiers, Modifiers),
+        enemy_resistance: Interval,
+    ) -> Option<(Self, Self)> {
+        let (lo, hi) = stats;
+        let stat = Interval::new;
+        let bonus = stat(lo.reaction_bonus, hi.reaction_bonus)
+            + crate::hit::mastery_ratio(stat(lo.mastery, hi.mastery), 6., 1., 2000.);
+        let body = (base * coefficient + addend)
+            * (1. + stat(lo.base_bonus, hi.base_bonus))
+            * (1. + bonus)
+            * stat(lo.multiplier, hi.multiplier);
+        let res = stat(
+            resistance(enemy_resistance.hi),
+            resistance(enemy_resistance.lo),
+        );
+        let amount =
+            (body + stat(lo.flat, hi.flat)) * (1. + stat(lo.elevation, hi.elevation)) * res;
+        Self::scaled_range(
+            amount,
+            stat(lo.critical_rate, hi.critical_rate),
+            stat(lo.critical_damage, hi.critical_damage),
+        )
+    }
+
     const ZERO: Self = Self {
         non_critical: 0.0,
         critical: 0.0,
@@ -86,8 +152,29 @@ pub(crate) fn direct_damage_with_base_addend(
     )
 }
 
+#[inline]
+fn mastery_terms(x: f64) -> (f64, f64) {
+    (6.0 * x, 2000.0 + x)
+}
+
+impl Modifiers {
+    /// Only for a search bound with 0 <= x <= self.mastery. The real quotient
+    /// increases, but separately rounded numerator and denominator can cause
+    /// a one-ULP reversal. Step once to enclose each exact endpoint, then
+    /// once more to cover a relative rounding error of 2^-53 anywhere below
+    /// it. A subnormal product by six is exact. Final division is monotone
+    /// in these positive operands with the denominator rounded down.
+    pub(crate) fn mastery_ceiling(mut self) -> Self {
+        let (n, d) = mastery_terms(self.mastery);
+        self.reaction_bonus += n.next_up().next_up() / d.next_down().next_down();
+        self.mastery = 0.;
+        self
+    }
+}
+
 fn damage(base: f64, stats: Modifiers, enemy_resistance: f64) -> Damage {
-    let bonus = stats.reaction_bonus + 6.0 * stats.mastery / (2000.0 + stats.mastery);
+    let (n, d) = mastery_terms(stats.mastery);
+    let bonus = stats.reaction_bonus + n / d;
     let body = base * (1.0 + stats.base_bonus) * (1.0 + bonus) * stats.multiplier;
     let amount = (body + stats.flat) * (1.0 + stats.elevation) * resistance(enemy_resistance);
     Damage {
@@ -266,5 +353,32 @@ fn rank(rolls: &[(Damage, f64)], weight: f64, output: &mut [Damage]) {
             }
             output[member].expectation += value * probability;
         }
+    }
+}
+
+#[test]
+fn lunar_mastery_bound_encloses_a_one_ulp_reversal() {
+    let actual = |x| {
+        let (n, d) = mastery_terms(x);
+        n / d
+    };
+    let x = 215.00000000000023_f64;
+    let y = x.next_up();
+    assert!(actual(x) > actual(y));
+    for high in [0., f64::from_bits(1), 1., 200., y, 1000., 1e30] {
+        let bound = Modifiers {
+            mastery: high,
+            base_bonus: 0.,
+            reaction_bonus: 0.,
+            multiplier: 1.,
+            flat: 0.,
+            elevation: 0.,
+            critical_rate: 0.,
+            critical_damage: 0.,
+        }
+        .mastery_ceiling()
+        .reaction_bonus;
+        assert!(bound >= actual(high));
+        assert!(bound >= actual(high.next_down().max(0.)));
     }
 }

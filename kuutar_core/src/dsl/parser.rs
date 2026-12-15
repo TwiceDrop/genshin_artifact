@@ -39,9 +39,12 @@ fn parse(input: Option<&Input>, source: &str) -> Result<Plan> {
                 .into_iter()
                 .collect(),
             hits: Vec::new(),
+            runs: Vec::new(),
             nodes: Vec::new(),
             printed: Vec::new(),
             target: None,
+            power: None,
+            paired: bounds::PairedHits::default(),
         },
     };
     // Segment declarations are independent of expression order. Resolve

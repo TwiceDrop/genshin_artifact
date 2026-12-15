@@ -230,6 +230,10 @@ pub struct Contribution {
 
 #[derive(Clone)]
 pub struct Panel {
+    // Only add() writes above PhysicalBonus. Track non-finite values there
+    // as they are written instead of rescanning all effect slots in finish().
+    invalid_effect: bool,
+    effect_changed: bool,
     values: [f64; EnhanceVaporize as usize + 1],
     moon: [f64; 3],
     pub(crate) sets: crate::equipment::Equipped,
@@ -243,7 +247,33 @@ impl Index<Stat> for Panel {
     }
 }
 
+/// A prefix is added in canonical slot order. Keeping the unfinished sums
+/// avoids regrouping any f64 additions when the last piece changes.
+#[derive(Clone, Default)]
+pub(crate) struct RollTotals([f64; PhysicalBonus as usize + 1]);
+
+impl RollTotals {
+    pub(crate) fn add(&mut self, piece: &Piece) {
+        for &(stat, value) in &piece.rolls {
+            self.0[stat as usize] += value;
+        }
+    }
+}
+
 impl Panel {
+    // Static character, weapon and external buff contributions precede
+    // artifact rolls. Extreme inputs must reach finish() on a real build.
+    pub(crate) fn within_magnitude(&self, limit: f64) -> bool {
+        self.values.iter().chain(&self.moon).all(|x| x.abs() <= limit)
+    }
+
+    /// A conversion that reads total ATK minus a secondary grant uses
+    /// opposite ends of that grant. It must leave the grant itself intact.
+    pub(crate) fn swap_secondary_attack(&mut self, other: &mut Self) {
+        let key = ATKFromSecondaryConversion as usize;
+        std::mem::swap(&mut self.values[key], &mut other.values[key]);
+    }
+
     pub(crate) fn has_four_piece(&self, name: &str) -> bool {
         !name.is_empty() && self.sets.full() == name
     }
@@ -268,6 +298,8 @@ impl Panel {
 
     pub fn new(trace: bool) -> Self {
         let mut p = Self {
+            invalid_effect:false,
+            effect_changed: true,
             values: [0.; EnhanceVaporize as usize + 1],
             moon: [0.; 3],
             sets: Default::default(),
@@ -279,8 +311,26 @@ impl Panel {
         p
     }
 
+    pub(crate) fn next_build(&mut self, base: &Panel) {
+        // SearchPanel always uses one immutable base. Traces own a source
+        // list, so a traced panel always needs the full reset.
+        if self.effect_changed || self.sources.is_some() {
+            self.clone_from(base);
+            self.effect_changed = false;
+        } else {
+            // add_rolls overwrites the prefix with base + totals.
+            self.sets = base.sets;
+            self.moon = base.moon;
+        }
+    }
+
     pub fn add(&mut self, source: &str, stat: Stat, amount: f64) {
-        self.values[stat as usize] += amount;
+        let value = &mut self.values[stat as usize];
+        *value += amount;
+        if stat as usize > PhysicalBonus as usize {
+            self.invalid_effect |= !value.is_finite();
+            self.effect_changed = true;
+        }
         self.record(source, stat, amount);
     }
 
@@ -299,22 +349,26 @@ impl Panel {
     /// The published panel groups artifact affixes by stat. Accumulate that
     /// contribution before adding it to the character, but keep each source
     /// for detail views. All keys accepted by affix() end at PhysicalBonus.
-    pub(crate) fn add_rolls(&mut self, gear: &[&Piece]) {
-        let mut totals = [0.; PhysicalBonus as usize + 1];
-        for piece in gear {
-            let source = self
-                .sources
-                .as_ref()
-                .map(|_| format!("artifact/{}", piece.id));
-            for &(key, value) in &piece.rolls {
-                totals[key as usize] += value;
-                if let Some(source) = &source {
-                    self.record(source, key, value);
+    pub(crate) fn add_rolls(&mut self, base: &Panel, gear: &[&Piece], prefix: Option<&RollTotals>) {
+        let mut totals = prefix.cloned().unwrap_or_default();
+        let remaining = if prefix.is_some() {
+            &gear[gear.len() - 1..]
+        } else {
+            gear
+        };
+        for piece in remaining {
+            totals.add(piece);
+        }
+        if self.sources.is_some() {
+            for piece in gear {
+                let source = format!("artifact/{}", piece.id);
+                for &(key, value) in &piece.rolls {
+                    self.record(&source, key, value);
                 }
             }
         }
-        for (stat, amount) in self.values.iter_mut().zip(totals) {
-            *stat += amount;
+        for ((stat, &initial), amount) in self.values.iter_mut().zip(&base.values).zip(totals.0) {
+            *stat = initial + amount;
         }
     }
 
@@ -349,7 +403,9 @@ impl Panel {
         self.values[ATK as usize] += self[ATKFromSecondaryConversion];
         self.values[ReactionMastery as usize] =
             self[ElementalMastery] + self[ElementalMasteryExtra];
-        if let Some(i) = self.values.iter().position(|x| !x.is_finite()) {
+        // On error preserve the first invalid index across the whole panel.
+        let checked = if self.invalid_effect { &self.values[..] } else { &self.values[..=PhysicalBonus as usize] };
+        if let Some(i) = checked.iter().position(|x| !x.is_finite()) {
             return Err(Failure::new(
                 "panel",
                 format!("stats[{i}]"),
@@ -375,7 +431,7 @@ impl Panel {
 pub struct Piece {
     pub id: u64,
     pub slot: Slot,
-    pub set: String,
+    pub set: crate::equipment::SetName,
     pub rolls: Vec<(Stat, f64)>,
 }
 
@@ -388,7 +444,7 @@ impl Piece {
         Ok(Self {
             id: item.id,
             slot: item.slot,
-            set: item.set_name.clone(),
+            set: item.set_name.as_str().into(),
             rolls,
         })
     }

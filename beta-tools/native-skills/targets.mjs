@@ -3,8 +3,9 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {api,data} from '../runtime.mjs'
 import {fixture,targets,optimizer} from '../interface-audit-7108.mjs'
 import {nativeBatch} from '../native-stream.mjs'
+import {nativeTargetFunctionData} from '../../src/assets/target_function.js'
 const [exe,...selection]=process.argv.slice(2)
-const schemas=Object.fromEntries(Object.entries(targets).map(([n,t])=>[n,{
+const schemas=Object.fromEntries(Object.entries(nativeTargetFunctionData).map(([n,t])=>[n,{
   owner:t.for,fields:Object.fromEntries((t.config??[]).map(c=>[c.name,c.type==='option'?c.options.length:c.type]))
 }]))
 const table=new URL('../../kuutar_core/src/targets/catalog.json',import.meta.url)

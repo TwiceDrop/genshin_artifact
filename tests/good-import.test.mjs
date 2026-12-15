@@ -72,7 +72,7 @@ const account = {
     },
 }
 const catalog = {
-    '@/assets/_gen_character': characters, '@/assets/_gen_weapon': meta('weapon'), '@/assets/_gen_tf': meta('tf'),
+    '@/assets/_gen_character': characters, '@/assets/_gen_weapon': meta('weapon'), '@targetFunction': { targetFunctionData: meta('tf') },
 }
 load('src/import/uid-import-session.js', {
     ...catalog, '@/store/pinia/account': account, '@/store/backend': { allReady() {} },

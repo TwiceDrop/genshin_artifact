@@ -11,6 +11,7 @@ mod equipment;
 mod error;
 mod hit;
 mod input;
+mod interval;
 pub mod jobs;
 mod joint;
 #[cfg(feature = "numeric")]

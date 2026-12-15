@@ -763,6 +763,10 @@ pub(super) fn source(input: &Input, goal: &Value) -> Result<String> {
                 s.recharge_ratio()
             )
         }
+        "CynoStellarConduct" => {
+            let h = s.with("E3Stellar", json!({"under_judication": true}));
+            format!("{h}.direct_stellarconduct.e")
+        }
         "CynoDefault" => cyno(&mut s),
         "DehyaDefault" => dehya(&mut s),
         "WriothesleyStellarConductCombo" => {

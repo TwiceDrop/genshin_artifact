@@ -34,17 +34,13 @@ fn wearing(name: &str, count: usize) -> Panel {
     let mut sets = Sets::prepare(None, true, Element::Cryo).unwrap();
     sets.team = true;
     let mut p = Panel::new(false);
-    sets.apply(
-        &mut p,
-        &Piece {
-            id: 1,
-            slot: Slot::Flower,
-            set: name.into(),
-            rolls: vec![],
-        },
-        count,
-    )
-    .unwrap();
+    let piece = Piece {
+        id: 1,
+        slot: Slot::Flower,
+        set: name.into(),
+        rolls: vec![],
+    };
+    sets.apply(&mut p, &vec![&piece; count]).unwrap();
     p
 }
 

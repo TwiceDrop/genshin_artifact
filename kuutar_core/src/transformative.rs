@@ -3,7 +3,9 @@
 use crate::{
     equipment::Loadout,
     error::finite,
+    hit::mastery_ratio,
     input::Input,
+    interval::Interval,
     panel::{
         elements, pieces, Panel,
         Stat::{self, *},
@@ -172,6 +174,56 @@ impl Transform {
             }
         };
         finite("transformative", self.field, result)
+    }
+
+    pub(crate) fn damage_inputs(&self, add: &mut impl FnMut(Stat)) {
+        // Other reaction stats come from the fixed set, buffs or conversions.
+        add(ReactionMastery);
+    }
+
+    /// Enclose each operation in calculate, including the rounded division.
+    /// Evaluating just the two mastery endpoints can miss an interior score.
+    pub(crate) fn range(&self, lo: &Panel, hi: &Panel) -> Option<(f64, f64)> {
+        let stat = |key| Interval::new(lo[key], hi[key]);
+        let em = stat(ReactionMastery);
+        let result = match self.formula {
+            Formula::Shield => self.base * (1. + mastery_ratio(em, 40., 9., 1400.)),
+            Formula::Damage {
+                resistance: target,
+                shred,
+                effect,
+            } => {
+                let mastery = mastery_ratio(em, 16., 1., 2000.);
+                let zero = Interval::point(0.);
+                let one = Interval::point(1.);
+                let (bonus, flat, expected) = match effect {
+                    Effect::Ordinary(key) => (stat(key), zero, one),
+                    Effect::Swirl(key) => (
+                        stat(EnhanceSwirl) + stat(key),
+                        stat(SwirlExtraDmg),
+                        1. + stat(SwirlExpectedBonus),
+                    ),
+                    Effect::Burning => (
+                        stat(EnhanceBurning),
+                        zero,
+                        1. + stat(NahidaReactionCritRate).clamp(0., 1.),
+                    ),
+                    Effect::Seed(key) => {
+                        let marked = stat(NahidaReactionCritRate);
+                        let rate = (stat(BloomFamilyCritRate) + marked).clamp(0., 1.);
+                        let floor = |x: f64| if x > 0. { 1. } else { 0. };
+                        let damage = stat(BloomFamilyCritDamage)
+                            .max(Interval::new(floor(marked.lo), floor(marked.hi)));
+                        (stat(key), stat(BloomFamilyFlat), 1. + rate * damage)
+                    }
+                };
+                // Resistance is decreasing across both breakpoints, 0 and 0.75.
+                let res = target - stat(ResMinusBase) - stat(shred);
+                let factor = Interval::new(resistance(res.hi), resistance(res.lo));
+                (self.base * (1. + mastery + bonus) + flat) * factor * expected
+            }
+        };
+        result.finite().then_some((result.lo, result.hi))
     }
 }
 

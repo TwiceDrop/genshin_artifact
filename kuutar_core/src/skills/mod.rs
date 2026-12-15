@@ -1,6 +1,7 @@
 //! Multi-stat skills. Bind character state and talent levels once. Resolve
 //! every term involving ATK, HP, DEF or EM against the candidate's own panel.
 mod anemo;
+mod bounds;
 mod charged;
 mod cryo;
 mod dendro;
@@ -106,6 +107,22 @@ impl Scale {
         self.min = 0.;
         self
     }
+
+    // These simple scales only use multiplication by [0,1], optional
+    // division by 1000 and floor, and a clamp. Every step preserves order.
+    fn monotone_for_damage(&self) -> bool {
+        matches!(
+            self.stat,
+            HP | ATK | DEF | ReactionMastery | ElementalMastery | Recharge
+        ) && !self.exclude_secondary
+            && self.offset == 0.
+            && self.intercept == 0.
+            && (0.0..=1.0).contains(&self.ratio)
+            && self.min <= self.max
+            && self.min <= f64::MAX
+            && self.max >= -f64::MAX
+    }
+
     fn value(&self, p: &Panel) -> f64 {
         let secondary = if self.exclude_secondary {
             p[ATKFromSecondaryConversion]
@@ -128,6 +145,26 @@ pub struct Conversion {
 }
 
 impl Conversion {
+    pub(crate) fn damage_inputs(&self) -> impl Iterator<Item = Stat> + '_ {
+        self.changes
+            .iter()
+            .filter(|(_, scale)| scale.ratio > 0.)
+            .map(|(_, scale)| scale.stat)
+    }
+
+    pub(crate) fn monotone_for_damage(&self) -> bool {
+        self.changes.iter().all(|(key, scale)| {
+            matches!(
+                key,
+                EnhanceMoonelectroBase
+                    | EnhanceMoonbloomBase
+                    | EnhanceMoonCrystallizeBase
+                    | ATKFixed
+                    | DEFFixed
+                    | ElementalMastery
+            ) && scale.monotone_for_damage()
+        })
+    }
     fn add(&mut self, stat: Stat, amount: Scale) {
         self.changes.push((stat, amount));
     }
@@ -350,12 +387,19 @@ pub fn prepare(
     Ok(h)
 }
 
+/// The two independent inputs left after binding a group of ordinary hits.
+pub(crate) struct SharedHit {
+    atk_ratio: f64,
+    label: &'static str,
+}
+
 impl Prepared {
     /// Talent coefficients after binding the actual segment and its share.
     pub(crate) fn team_ratios(&self) -> [f64; 4] {
         [self.hit.def.atk, self.hp, self.def, self.hit.def.em]
     }
 
+    #[inline]
     fn terms(&self, p: &Panel) -> (Adjustment, f64) {
         let mut adj = self.adj;
         adj.scaling += self.hp * p[HP] + self.def * p[DEF];
@@ -371,9 +415,160 @@ impl Prepared {
                 Shift::AttackRatio(v) => adj.scaling += p[ATK] * v.value(p),
             }
         }
-        let def = self.hit.def;
-        let scale = def.atk * p[ATK] + def.em * p[ReactionMastery] + adj.scaling;
-        (adj, scale)
+        (adj, self.hit.scaling(p, self.hit.def.atk, adj.scaling))
+    }
+
+    /// Only a hint for choosing a split. Include possible Echoes and Emblem
+    /// bonuses even when this particular inventory has not equipped them.
+    pub(crate) fn damage_inputs(&self, add: &mut impl FnMut(Stat)) {
+        let d = self.hit.def;
+        if d.atk > 0. || (self.direct.is_none() && d.category == BonusNormalAttack) {
+            add(ATK);
+        }
+        if self.hp > 0. {
+            add(HP);
+        }
+        if self.def > 0. {
+            add(DEF);
+        }
+        if d.em > 0. || self.direct.is_some() || self.hit.branch != Branch::Normal {
+            add(ElementalMastery);
+        }
+        if self.kind == "heal" {
+            add(HealingBonus);
+        } else if self.kind == "damage" {
+            add(elements(self.element).0);
+            if d.category == BonusElementalBurst {
+                add(Recharge);
+            }
+        }
+        for shift in &self.shifts {
+            match shift {
+                Shift::Bonus(s) | Shift::Flat(s) | Shift::Crit(s) if s.ratio != 0. => add(s.stat),
+                Shift::HealingToHp => {
+                    add(HP);
+                    add(HealingBonus);
+                }
+                Shift::CappedHpToAtk { .. } => add(HP),
+                Shift::AttackRatio(s) => {
+                    add(ATK);
+                    add(s.stat);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn supports_damage_bound(&self) -> bool {
+        matches!(
+            (self.kind, self.direct),
+            ("damage", None)
+                | (
+                    "direct",
+                    Some(
+                        DirectKind::LunarCharged
+                            | DirectKind::LunarBloom
+                            | DirectKind::LunarCrystallize
+                    )
+                )
+        ) && self.hit.branch == Branch::Normal
+            && self.shifts.iter().all(|shift| match shift {
+                Shift::Bonus(s) | Shift::Flat(s) => s.monotone_for_damage(),
+                _ => false,
+            })
+            && self.hit.def.atk >= 0.
+            && self.hit.def.em >= 0.
+            && self.hp >= 0.
+            && self.def >= 0.
+    }
+
+    pub(crate) fn damage_upper(&self, p: &Panel) -> Result<Damage> {
+        let Some(kind) = self.direct else {
+            return self.calculate(p);
+        };
+        let (adj, scale) = self.terms(p);
+        let (kind, stats, resistance) = self.direct_terms(p, kind, adj);
+        let damage = direct_damage(kind, scale, stats.mastery_ceiling(), resistance);
+        for v in [damage.expectation, damage.non_critical, damage.critical] {
+            finite("hit", self.name, v)?;
+        }
+        Ok(damage)
+    }
+
+    /// Confirm the signs of all factors at the lower endpoint. The loadout
+    /// certificate fixes resistance, defense and each independent multiplier.
+    pub(crate) fn nonnegative_at(&self, p: &Panel) -> bool {
+        if let Some(kind) = self.direct {
+            let (adj, scale) = self.terms(p);
+            let (_, m, res) = self.direct_terms(p, kind, adj);
+            return scale >= 0.
+                && m.mastery >= 0.
+                && m.critical_damage >= 0.
+                && m.base_bonus >= -1.
+                && m.reaction_bonus >= -1.
+                && m.multiplier >= 0.
+                && m.flat >= 0.
+                && m.elevation >= -1.
+                && crate::reaction::resistance(res) >= 0.
+                && self.calculate(p).is_ok();
+        }
+        self.hit.factors(p, self.terms(p).0).is_ok_and(|d| {
+            d.scaling >= 0.
+                && d.multiplier >= 0.
+                && d.fixed >= 0.
+                && d.final_multiplier >= 0.
+                && d.bonus >= -1.
+                && d.defense >= 0.
+                && d.resistance >= 0.
+                && d.critical_damage >= 0.
+                && d.damage(false, self.name).is_ok()
+        })
+    }
+
+    pub(crate) fn shared_hit(&self, first: &Self) -> Option<SharedHit> {
+        if self.kind != "damage"
+            || self.direct.is_some()
+            || !self.shifts.is_empty()
+            || self.hit.def.category == BonusPlungingAttack
+            // These values feed the shared scaling term. PartialEq alone
+            // would treat the two signs of floating-point zero as equal.
+            || self.hp.to_bits() != first.hp.to_bits()
+            || self.def.to_bits() != first.def.to_bits()
+            || self.hit.def.em.to_bits() != first.hit.def.em.to_bits()
+            || self.adj.scaling.to_bits() != first.adj.scaling.to_bits()
+        {
+            return None;
+        }
+        // Only the name, index and ATK multiplier may differ. Plunges read
+        // the name in Hit::factors, and shifts may read the multiplier.
+        let mut same = self.clone();
+        same.name = first.name;
+        same.index = first.index;
+        same.hit.def.name = first.hit.def.name;
+        same.hit.def.atk = first.hit.def.atk;
+        (same == *first).then_some(SharedHit {
+            atk_ratio: self.hit.def.atk,
+            label: self.name,
+        })
+    }
+
+    #[inline]
+    pub(crate) fn calculate_group(
+        &self,
+        p: &Panel,
+        rest: &[SharedHit],
+        out: &mut Vec<Damage>,
+    ) -> Result<()> {
+        // Preserve the normal hit's floating-point order: each skill computes
+        // its own scaling, then adds the same category contribution.
+        let adj = self.terms(p).0;
+        let (mut common, bonus) = self.hit.factors_and_bonus(p, adj)?;
+        out.push(common.damage(false, self.name)?);
+        for next in rest {
+            common.scaling = self.hit.scaling(p, next.atk_ratio, adj.scaling) + bonus;
+            out.push(common.damage(false, next.label)?);
+        }
+        Ok(())
     }
 
     fn direct_terms(
@@ -408,14 +603,14 @@ impl Prepared {
         }
     }
 
-    fn compute(&self, p: &Panel, detail: bool) -> Result<(Damage, Value)> {
+    #[inline]
+    fn compute(&self, p: &Panel, detail: Option<&mut Value>) -> Result<Damage> {
         let (adj, scale) = self.terms(p);
         let def = self.hit.def;
-        let mut trace = Value::Null;
         let damage = if let Some(kind) = self.direct {
             let (kind, mods, res) = self.direct_terms(p, kind, adj);
-            if detail {
-                trace = json!({"scaling":scale,"modifiers":mods,"target_resistance":res});
+            if let Some(trace) = detail {
+                *trace = json!({"scaling":scale,"modifiers":mods,"target_resistance":res});
             }
             direct_damage(kind, scale, mods, res)
         } else if self.kind == "heal" || self.kind == "shield" {
@@ -426,8 +621,8 @@ impl Prepared {
                 p[HealingBonus]
             };
             let amount = (scale + def.fixed + adj.flat) * (1. + bonus) * self.amount;
-            if detail {
-                trace = json!({"scaling":scale,"fixed":def.fixed+adj.flat,"bonus":bonus,"multiplier":self.amount});
+            if let Some(trace) = detail {
+                *trace = json!({"scaling":scale,"fixed":def.fixed+adj.flat,"bonus":bonus,"multiplier":self.amount});
             }
             let shown = if shield { 0. } else { amount };
             Damage {
@@ -437,21 +632,24 @@ impl Prepared {
             }
         } else {
             let (d, v) = self.hit.evaluate_adjusted(p, adj)?;
-            if detail {
-                trace = json!(v);
+            if let Some(trace) = detail {
+                *trace = json!(v);
             }
             d
         };
         for v in [damage.expectation, damage.non_critical, damage.critical] {
             finite("hit", self.name, v)?;
         }
-        Ok((damage, trace))
+        Ok(damage)
     }
+    #[inline]
     pub fn calculate(&self, p: &Panel) -> Result<Damage> {
-        Ok(self.compute(p, false)?.0)
+        self.compute(p, None)
     }
     pub fn evaluate(&self, p: &Panel) -> Result<(Damage, Value)> {
-        self.compute(p, true)
+        let mut detail = Value::Null;
+        let damage = self.compute(p, Some(&mut detail))?;
+        Ok((damage, detail))
     }
 
     /// Bind the resolved contact after infusion and before checking its

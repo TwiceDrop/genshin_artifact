@@ -48,6 +48,10 @@ pub(super) fn independent(p: &Panel, team: bool) -> f64 {
     } else {
         p[ATK] - p[ATKFromSecondaryConversion]
     };
+    independent_at(atk)
+}
+
+pub(super) fn independent_at(atk:f64) -> f64 {
     1. + ((atk - 1000.) * 0.00015).clamp(0., 0.30)
 }
 

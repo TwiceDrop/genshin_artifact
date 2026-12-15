@@ -3,7 +3,7 @@ use crate::{
     characters::SkillDef,
     hit::{Adjustment, Branch, Hit},
     panel::{
-        Panel,
+        elements, Panel,
         Stat::{self, *},
     },
     timeline::Element::*,
@@ -75,18 +75,48 @@ impl Common {
             critical,
         }))
     }
+    fn adjustment(&self, p: &Panel) -> Adjustment {
+        Adjustment {
+            scaling: 3. * p[self.stat],
+            ..Default::default()
+        }
+    }
+
     pub fn score(&self, p: &Panel) -> Result<f64> {
-        let (d, _) = self.hit.evaluate_adjusted(
-            p,
-            Adjustment {
-                scaling: 3. * p[self.stat],
-                ..Default::default()
-            },
-        )?;
+        let (d, _) = self.hit.evaluate_adjusted(p, self.adjustment(p))?;
         Ok(if self.critical {
             d.critical
         } else {
             d.expectation
         })
+    }
+
+    pub(crate) fn range(&self, lo: &Panel, hi: &Panel) -> Option<(f64, f64)> {
+        let (low, high) =
+            self.hit
+                .damage_range(lo, hi, self.adjustment(lo), self.adjustment(hi))?;
+        Some(if self.critical {
+            (low.critical, high.critical)
+        } else {
+            (low.expectation, high.expectation)
+        })
+    }
+
+    pub(crate) fn damage_inputs(&self, add: &mut impl FnMut(Stat)) {
+        add(self.stat);
+        add(elements(self.hit.def.element).0);
+        add(CriticalDamage);
+        if !self.critical {
+            add(CriticalRate);
+        }
+        if self.hit.branch != Branch::Normal {
+            add(ReactionMastery);
+        }
+        // A four-piece Echoes or Emblem bonus can add an extra dependency.
+        match self.hit.def.category {
+            BonusNormalAttack => add(ATK),
+            BonusElementalBurst => add(Recharge),
+            _ => {}
+        }
     }
 }

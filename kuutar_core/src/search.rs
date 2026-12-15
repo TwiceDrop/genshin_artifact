@@ -1,4 +1,5 @@
 mod domains;
+mod family;
 pub(crate) mod filters;
 mod objective;
 mod progress;
@@ -48,6 +49,8 @@ pub(crate) struct SearchRequest {
     #[serde(default)]
     algorithm: Algorithm,
     threads: Option<NonZeroU8>,
+    #[serde(default)]
+    auto_threads: bool,
     time_limit_ms: Option<u64>,
 }
 
@@ -115,6 +118,58 @@ impl Top {
 }
 
 impl SearchRequest {
+    fn worker_count(
+        &self,
+        objective: &Objective,
+        pools: &[Vec<&Piece>; 5],
+        total: usize,
+    ) -> Result<usize> {
+        if let Some(count) = self.threads {
+            return Ok(usize::from(count.get()));
+        }
+        if !self.auto_threads {
+            return Ok(1);
+        }
+        // Panel bounds can skip entire groups. Extra states rebuild panels,
+        // while long expressions and distinct hits cost more per candidate.
+        let threshold = match objective {
+            Objective::Panel(..) => 8192,
+            Objective::Common(..) => 4096,
+            Objective::Dsl(plan) => {
+                let (states, hits, nodes) = plan.work_counts();
+                if states > 1 || hits >= 4 || nodes >= 32 {
+                    2048
+                } else {
+                    4096
+                }
+            }
+        };
+        if total < threshold {
+            return Ok(1);
+        }
+        // Bounded search can discard whole set groups without scoring them.
+        // Exhaustive search still visits every build, even if it fails the set test.
+        let mode = &self.constraint.set_mode;
+        let candidates =
+            if matches!(self.algorithm, Algorithm::Bounded) && !matches!(mode, SetMode::Any) {
+                domains::feasible_count(pools, mode)
+            } else {
+                total
+            };
+        if candidates < threshold {
+            return Ok(1);
+        }
+        let mobile = cfg!(any(target_os = "android", target_os = "ios"));
+        let limit = if mobile || candidates < threshold * 8 {
+            4
+        } else {
+            6
+        };
+        let cores = std::thread::available_parallelism()
+            .map_err(|e| Failure::new("search", "threads", e.to_string()))?;
+        Ok(cores.get().min(limit))
+    }
+
     pub fn search(&self, control: &SearchControl<'_>) -> Result<Value> {
         let started = Instant::now();
         if self.limit == 0 {
@@ -124,7 +179,7 @@ impl SearchRequest {
                 "expected a positive result count",
             ));
         }
-        let objective =
+        let mut objective =
             Objective::compile(&self.input, self.source.as_deref(), self.goal.as_ref())?;
         let min_level = objective.panel_goal().and_then(|g| g.min_level);
         let all = Filter::default();
@@ -151,17 +206,42 @@ impl SearchRequest {
             .filter(|pool| !partial || !pool.is_empty())
             .try_fold(1usize, |total, pool| total.checked_mul(pool.len()))
             .ok_or_else(|| Failure::new("search", "inventory", "candidate count overflow"))?;
-        let threads = self.threads.map_or(1, |n| usize::from(n.get()));
+        let threads = self.worker_count(&objective, &pools, total)?;
         let optimized = matches!(self.algorithm, Algorithm::Bounded);
         let bounds = optimized
             && objective.base().supports_panel_bounds()
-            && (self.constraint.needs_intervals() || objective.panel_goal().is_some());
+            && (self.constraint.needs_intervals() || objective.panel_goal().is_some())
+            && domains::bounded_rolls(&gear);
         let mode = &self.constraint.set_mode;
-        let grouped = bounds || (optimized && !matches!(mode, SetMode::Any));
+        // Keep full verification and small jobs on the original traversal.
+        // Only the cost thresholds affect scheduling; the certificate below
+        // independently establishes whether pruning is valid.
+        let rank = if optimized && !self.verify && total >= 2048
+            && total / self.limit >= 8 && domains::bounded_rolls(&gear)
+        {
+            let built_in = self.goal.as_ref().is_some_and(|g| g["use_dsl"] != true);
+            if let Objective::Dsl(plan) = &mut objective {
+                if built_in { plan.prepare_ranges(&pools); }
+            }
+            objective.rank(built_in).filter(|&r|
+                domains::certify_rank(r, &pools, total, mode, threads)
+            )
+        } else { None };
+        let grouped = bounds || rank.is_some() || (optimized && !matches!(mode, SetMode::Any));
         let layouts = if total == 0 {
-            Vec::new()
+            domains::Partitions::Tree(Vec::new())
         } else {
-            domains::partitions(pools, threads, mode, grouped, bounds)
+            let dense = optimized && !grouped && !pools[4].is_empty();
+            domains::partitions(
+                pools,
+                threads,
+                &self.constraint,
+                grouped,
+                bounds || rank.is_some(),
+                dense.then_some(total),
+                objective.panel_goal().filter(|_| bounds),
+                rank,
+            )
         };
         let prepared = started.elapsed();
         let monitor = progress::Monitor::new(self, control, started, total);
@@ -170,6 +250,7 @@ impl SearchRequest {
             request: self,
             objective: &objective,
             monitor: &monitor,
+            rank,
             grouped,
             bounds,
         }
@@ -208,7 +289,7 @@ impl SearchRequest {
         });
         out["rechecked"] = json!(results.len());
         out["rows"] = Value::Array(results);
-        out["threads_used"] = json!(layouts.len());
+        out["threads_used"] = json!(layouts.workers());
         out["prepare_us"] = json!(prepared.as_micros());
         out["evaluate_us"] = json!(elapsed.as_micros());
         out["return_us"] = json!(returning.elapsed().as_micros());

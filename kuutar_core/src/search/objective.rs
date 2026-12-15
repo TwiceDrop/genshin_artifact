@@ -80,14 +80,14 @@ impl Objective {
     pub fn batch(
         &self,
         gear: &[&Piece],
-        panel: Panel,
+        panel: &Panel,
         verify: bool,
         scratch: &mut Scratch,
     ) -> Result<f64> {
         match self {
             Self::Dsl(plan) => plan.score_prepared(gear, panel, verify, scratch),
-            Self::Panel(_, g) => Ok(g.metric.read(&panel)),
-            Self::Common(_, g) => g.score(&panel),
+            Self::Panel(_, g) => Ok(g.metric.read(panel)),
+            Self::Common(_, g) => g.score(panel),
         }
     }
 
@@ -103,6 +103,89 @@ impl Objective {
             Self::Dsl(plan) => plan.score(gear, bonus, true, scratch),
             Self::Panel(base, g) => Ok(g.metric.read(&base.equip(gear, bonus)?)),
             Self::Common(base, g) => g.score(&base.equip(gear, bonus)?),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Rank<'a> {
+    Monotone(&'a Plan),
+    Interval(&'a Objective),
+}
+
+impl Objective {
+    // Preserve the cheap one-endpoint path for the proven monotone subset.
+    // Intervals also support non-monotone formulas and conversion effects.
+    pub(super) fn rank(&self, built_in: bool) -> Option<Rank<'_>> {
+        match self {
+            Self::Dsl(plan) if plan.supports_damage_bound() && plan.base().supports_damage_bounds() => {
+                Some(Rank::Monotone(plan))
+            }
+            Self::Dsl(plan) if !plan.supports_ranges() => None,
+            Self::Panel(base, _) if base.supports_panel_bounds() => None,
+            _ if built_in && self.base().supports_interval_bounds() => Some(Rank::Interval(self)),
+            _ => None,
+        }
+    }
+
+    pub(super) fn range_upper(
+        &self, low: &[&Piece], high: &[&Piece], lo: &Panel, hi: &Panel, scratch: &mut Scratch,
+    ) -> Option<f64> {
+        match self {
+            Self::Dsl(plan) => plan.range_upper(low, high, lo, hi, scratch),
+            Self::Common(_, goal) => Some(goal.range(lo, hi)?.1),
+            Self::Panel(_, goal) => Some(if self.ascending() {
+                -goal.metric.read(lo)
+            } else {
+                goal.metric.read(hi)
+            }),
+        }
+    }
+}
+
+impl Rank<'_> {
+    pub(super) fn features(self) -> Vec<Stat> {
+        use Stat::*;
+        let mut stats = Vec::new();
+        let mut add = |key| match key {
+            HP => stats.extend([HPFixed, HPPercentage]),
+            ATK => stats.extend([ATKFixed, ATKPercentage]),
+            DEF => stats.extend([DEFFixed, DEFPercentage]),
+            ReactionMastery => stats.push(ElementalMastery),
+            other => stats.push(other),
+        };
+        match self {
+            Self::Monotone(plan) => plan.damage_inputs(&mut add),
+            Self::Interval(obj) => {
+                match obj {
+                    Objective::Dsl(plan) => plan.damage_inputs(&mut add),
+                    Objective::Panel(base, goal) => {
+                        base.conversion_inputs().for_each(&mut add);
+                        add(goal.metric.stat());
+                    }
+                    Objective::Common(base, goal) => {
+                        base.conversion_inputs().for_each(&mut add);
+                        goal.damage_inputs(&mut add);
+                    }
+                }
+            }
+        }
+        stats
+    }
+
+    /// Preflight all eager nodes before any search reordering. Synthetic
+    /// corners are never evidence of an input error in a real candidate.
+    pub(super) fn certified(self, low: &[&Piece], high: &[&Piece], scratch: &mut Scratch) -> bool {
+        match self {
+            Self::Monotone(plan) => {
+                let Ok(lo) = plan.base().equip(low, None) else { return false; };
+                let Ok(hi) = plan.base().equip(high, None) else { return false; };
+                plan.monotone_at(&lo) && plan.damage_upper(&hi, scratch).is_ok()
+            }
+            Self::Interval(obj) => {
+                let Some([lo, hi]) = obj.base().equip_bounds(low, high) else { return false; };
+                obj.range_upper(low, high, &lo, &hi, scratch).is_some_and(f64::is_finite)
+            }
         }
     }
 }

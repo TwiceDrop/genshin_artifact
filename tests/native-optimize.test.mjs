@@ -44,7 +44,7 @@ test('single search passes the saved target, inventory and constraints to Rust a
         const { character, weapon, buffs, enemy } = input
         assert.deepEqual(JSON.parse(JSON.stringify(request)), {
             operation: 'search', input: { character, weapon, buffs, enemy, artifact_config, artifacts: [] },
-            inventory, goal: target_function, filter, constraint, algorithm: 'bounded', limit: 100, allow_partial: true, verify: false,
+            inventory, goal: target_function, filter, constraint, algorithm: 'bounded', limit: 100, allow_partial: true, verify: false, auto_threads: true,
         })
         return { complete: true, rows: [
             { ids: [2, 6, 12, 14, 18], value: 40 },
@@ -66,6 +66,7 @@ test('ordinary searches retain missing slots and teammate effects without changi
     host(t, (command, { request }) => {
         assert.equal(command, 'kuutar_calculate')
         assert.equal(request.algorithm, 'exhaustive')
+        assert.equal(request.auto_threads, true)
         assert.equal(request.allow_partial, true)
         assert.equal(request.input.team_context, undefined)
         assert.deepEqual(JSON.parse(JSON.stringify(request.input.buffs)), [
@@ -95,7 +96,7 @@ test('panel search moves the limit outside the goal and returns only the seven s
         const { resultLimit, ...criteria } = panel_search
         assert.deepEqual(JSON.parse(JSON.stringify(request)), {
             operation: 'search', input: { character, weapon, buffs, artifact_config, artifacts: [] },
-            inventory, goal: { kind: 'panel', ...criteria }, constraint, algorithm: 'bounded', limit: resultLimit, verify: false,
+            inventory, goal: { kind: 'panel', ...criteria }, constraint, algorithm: 'bounded', limit: resultLimit, verify: false, auto_threads: true,
         })
         return { complete: true, rows: [
             { ids: [1, 5, 9, 13, 17], value: 220, panel: { ...panel, sources: [], base_atk: 600 } },
@@ -222,4 +223,29 @@ test('without native opt-in both entry points still use their own Worker and rel
     assert.deepEqual(await wasmSingleOptimize(damage, inventory), [])
     assert.deepEqual(await wasmPanelOptimize(panelConfig, inventory), [])
     assert.deepEqual(released, ['optimize_artifact.js', 'panel_optimization.js'])
+})
+
+test('native Cyno opens the enhanced stellar bolt and keeps the previous combo selectable', async t => {
+    let goal
+    host(t, (command, { request }) => {
+        assert.equal(command, 'kuutar_calculate')
+        assert.deepEqual(request.goal, goal)
+        return { complete: true, candidates: 0, covered: 0, rows: [] }
+    })
+    const { targetFunctionByCharacterName } = await import('../src/assets/target_function.js?cyno-native')
+    const [first, saved] = targetFunctionByCharacterName.Cyno
+    assert.equal(first.name, 'CynoStellarConduct')
+    assert.deepEqual(first.config, [])
+    assert.equal(saved.name, 'CynoDefault')
+    assert(saved.config.some(c => c.name === 'aggravate_rate'))
+    goal = { name: first.name, params: 'NoConfig', use_dsl: false, dsl_source: '' }
+    await wasmSingleOptimize({ ...damage, character: { ...input.character, name: 'Cyno' }, target_function: goal }, [])
+})
+
+test('original kernel keeps its supported Cyno target', async t => {
+    const previous = process.env.VUE_APP_KUUTAR_NATIVE
+    delete process.env.VUE_APP_KUUTAR_NATIVE
+    t.after(() => { if (previous !== undefined) process.env.VUE_APP_KUUTAR_NATIVE = previous })
+    const { targetFunctionByCharacterName } = await import('../src/assets/target_function.js?cyno-release')
+    assert.deepEqual(targetFunctionByCharacterName.Cyno.map(t => t.name), ['CynoDefault'])
 })

@@ -1,7 +1,7 @@
 import { PANEL_STATS, newPanelSearchOptions } from '../../../beta-data/panel-search.mjs'
 import weapons from '@/assets/_gen_weapon'
 import sets from '@/assets/_gen_artifact'
-import targets from '@/assets/_gen_tf'
+import { targetFunctionData as targets } from '@targetFunction'
 import buffs from '@/assets/_gen_buff'
 import locale from '@/i18n/generated/zh-cn.json'
 import { displayedTag } from '@/utils/artifacts'

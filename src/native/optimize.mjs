@@ -57,7 +57,7 @@ async function search(config, inventory, objective, { signal, onDebug, onProgres
             remainingGroups: null, percent: null, etaMs: null })
         const { constraint, filter } = config
         const input = nativeInput({ artifacts: [], ...config })
-        const request = { operation: 'search', input, inventory, constraint, filter, ...objective, verify: false }
+        const request = { operation: 'search', input, inventory, constraint, filter, ...objective, verify: false, auto_threads: true }
         const report = await nativeRequest(request, {
             ...options, signal,
             onProgress(progress) {

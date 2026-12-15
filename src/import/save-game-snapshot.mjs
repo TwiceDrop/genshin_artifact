@@ -1,7 +1,7 @@
 import characters from '@/assets/_gen_character'
 import weapons from '@/assets/_gen_weapon'
 import artifacts from '@/assets/_gen_artifact'
-import targets from '@/assets/_gen_tf'
+import { targetFunctionData as targets } from '@targetFunction'
 import locale from '@/i18n/generated/zh-cn.json'
 import { createMysConverter } from '@/import/miyoushe.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'

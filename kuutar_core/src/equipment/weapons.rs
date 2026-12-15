@@ -9,6 +9,7 @@ mod sword;
 use super::fields;
 use crate::{
     input::{Config, Weapon},
+    interval::Interval,
     panel::{
         elements, Panel,
         Stat::{self, *},
@@ -207,6 +208,95 @@ impl Passive {
     pub(super) fn apply(&self, p: &mut Panel) -> Result<()> {
         self.dependent.apply(&self.name, p)
     }
+
+    pub(super) fn conversion_inputs(&self) -> impl Iterator<Item = Stat> + '_ {
+        self.dependent.0.iter().flatten().map(|rule| match rule {
+            Scale::From { stat, .. } => *stat,
+            Scale::PerThousandHp { .. } => HP,
+            Scale::Royal(_) => CriticalRate,
+        })
+    }
+
+    pub(super) fn apply_bounds(&self, lo: &mut Panel, hi: &mut Panel) -> Option<()> {
+        if self.is_static() {
+            return Some(());
+        }
+        for rule in self.dependent.0.iter().flatten() {
+            let (a, x) = rule.grant(lo);
+            let (b, y) = rule.grant(hi);
+            if !a.is_finite() || !b.is_finite() {
+                return None;
+            }
+            let amount = match rule {
+                // Each miss probability decreases as crit increases. So
+                // does the expected interval, hence its reciprocal rises.
+                // The grant subtracts crit, which needs the opposite end.
+                Scale::Royal(_) => {
+                    Interval::new(a, b)
+                        - Interval::new(lo[CriticalRate], hi[CriticalRate]).clamp(0., 1.)
+                }
+                // Floor, thresholds and caps are monotone. Signed ratios
+                // and uptimes can reverse the direction, never the extrema.
+                Scale::From { .. } | Scale::PerThousandHp { .. } => {
+                    Interval::point(x).hull(Interval::point(y))
+                }
+            };
+            if !amount.finite() {
+                return None;
+            }
+            for &stat in rule.targets() {
+                lo.add(&self.name, stat, amount.lo);
+                hi.add(&self.name, stat, amount.hi);
+            }
+        }
+        lo.finish().ok()?;
+        hi.finish().ok()
+    }
+}
+
+impl Scale {
+    fn targets(&self) -> &[Stat] {
+        match self {
+            Self::From { targets, .. } => targets,
+            Self::PerThousandHp {
+                target: Some(stat), ..
+            } => std::slice::from_ref(stat),
+            Self::PerThousandHp { target: None, .. } => ALL_TYPES,
+            Self::Royal(_) => &[CriticalAttacking],
+        }
+    }
+
+    /// The first value is the intermediate before a cap or subtraction.
+    /// Interval certification also needs it to rule out hidden overflow.
+    fn grant(&self, p: &Panel) -> (f64, f64) {
+        match *self {
+            Self::From {
+                stat,
+                ratio,
+                threshold,
+                limit,
+                rate,
+                ..
+            } => {
+                let raw = (p[stat] - threshold).max(0.) * ratio;
+                (raw, raw.min(limit) * rate)
+            }
+            Self::PerThousandHp {
+                amount,
+                limit,
+                rate,
+                ..
+            } => {
+                let raw = (p[HP] / 1000.).floor() * amount;
+                (raw, raw.min(limit) * rate)
+            }
+            Self::Royal(step) => {
+                let base = p[CriticalRate];
+                let raw = royal_rate(base, step);
+                (raw, raw - base.clamp(0., 1.))
+            }
+        }
+    }
 }
 
 impl Conversions {
@@ -215,43 +305,9 @@ impl Conversions {
             return Ok(());
         }
         for rule in self.0.iter().flatten() {
-            match *rule {
-                Scale::From {
-                    stat,
-                    targets,
-                    ratio,
-                    threshold,
-                    limit,
-                    rate,
-                } => {
-                    let value = ((p[stat] - threshold).max(0.) * ratio).min(limit) * rate;
-                    for &key in targets {
-                        p.add(name, key, value)
-                    }
-                }
-                Scale::Royal(step) => {
-                    let base = p[CriticalRate];
-                    p.add(
-                        name,
-                        CriticalAttacking,
-                        royal_rate(base, step) - base.clamp(0., 1.),
-                    );
-                }
-                Scale::PerThousandHp {
-                    target,
-                    amount,
-                    limit,
-                    rate,
-                } => {
-                    let value = ((p[HP] / 1000.).floor() * amount).min(limit) * rate;
-                    if let Some(key) = target {
-                        p.add(name, key, value)
-                    } else {
-                        for &key in ALL_TYPES {
-                            p.add(name, key, value)
-                        }
-                    }
-                }
+            let (_, value) = rule.grant(p);
+            for &key in rule.targets() {
+                p.add(name, key, value)
             }
         }
         p.finish()
