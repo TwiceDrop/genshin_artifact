@@ -69,8 +69,14 @@ function resolveWeights(name, artifacts, options) {
         rule: (title, attrWeight) => ({ title, attrWeight }) }) || def()
 }
 
-// Rule selection and static character metadata are shared by both transports.
-export function resolveScoreProfile(name, artifacts = [], options = {}) {
+// The native scorer reads only the static template. The legacy evaluator
+// below continues to use the pinned miao-plugin implementation.
+export function scoreTemplate(name, options) {
+    return { weights: options.fixedWeights || usefulAttr[name], base: baseAttrMap[name],
+        element: elementKey(options.elem), all_elements: options.charId === 10000128 }
+}
+
+function resolveScoreProfile(name, artifacts = [], options = {}) {
     const { title, attrWeight } = resolveWeights(name, artifacts, options)
     const base = baseAttrMap[name] || { hp: 14000, atk: 230, def: 700 }
     return { title, weights: attrWeight, base, element: elementKey(options.elem), all_elements: options.charId === 10000128 }

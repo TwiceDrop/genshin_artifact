@@ -53,6 +53,21 @@ modes.push(...['绿剑','护摩','薙刀','西风','弓'].map((_, i) => ({
         artisSets: i === 4 ? ['冰套'] : ['绝缘'] }
 })))
 
+// These choices cross the existing static rule thresholds. The native
+// request carries the original template, with no JS adjustment to its weights.
+const high = { cpct: 80, cdmg: 150, hp: 42000, mastery: 550, recharge: 260 }
+const conditional = scoreCharacterNames.map(label => {
+    const context = rankingContext(label)
+    return { ...context, options: { ...context.options, charAttrs: high, cons: 6,
+        artisSets: ['影中沉凝的幻灭'], weaponName: '护摩之杖', weaponAffix: 3 } }
+})
+const weapons = [
+    ['芙宁娜','西风剑'], ['芙宁娜','苍古自由之誓'], ['芙宁娜','圣显之钥'], ['芙宁娜','岩峰巡歌'],
+    ['莫娜','讨龙英杰谭'], ['莫娜','西风秘典'], ['夜兰','若水'], ['赛诺','赤沙之杖'], ['兹白','息燧之笛'],
+    ['哥伦比娅','帷间夜曲'], ['菲林斯','血染荒城'], ['闲云','鹤鸣余音'], ['那维莱特','万世流涌大典'],
+].map(([name,weaponName]) => ({name,options:{cons:4,weaponName,charAttrs:high,artisSets:['影中沉凝的幻灭']}}))
+const hpBuild = [...healing.slice(0,3),piece('cup','lifePercentage',.466,0),piece('head','lifePercentage',.466,2)]
+
 async function build(items, context) {
     const old = scoreBuild(items, context)
     const actual = await native.build(items, context)
@@ -87,6 +102,10 @@ const cases = [...modes.flatMap(context => [build(damage, context), build(healin
     replacement(context), verify(context)]), ...inventory.map(ranking),
     build([], modes[0]), build([null, damage[0]], modes[0]), build(Array(5).fill(damage[0]), modes[0]),
     build(damage, { name: '未知角色' })]
+cases.push(...conditional.flatMap(context => [build(damage, context), build(healing, context)]),
+    ...weapons.map(context => build(damage, context)), build(hpBuild, {name:'迪希雅',options:{charAttrs:{hp:40001}}}),
+    build([more[3]],{name:'杜林',options:{cons:1}}),
+    build(damage,{name:'爱可菲',options:{weapon:{bonusKey:'recharge'},charAttrs:{recharge:210}}}))
 const requests = flush()
 await Promise.all(cases)
 console.log(JSON.stringify({ templates: scoreCharacterNames.length, profiles: modes.length, inventory: inventory.length, requests }))

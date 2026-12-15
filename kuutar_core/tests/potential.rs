@@ -239,6 +239,27 @@ fn marks_item(pos: u8, main: &str, value: f64, subs: Value) -> Value {
 }
 
 #[test]
+fn marks_apply_weapon_refinement_and_emblem_before_normalizing_the_flower() {
+    let mut profile = marks_profile(json!({"atk":75,"hp":20,"recharge":5}), "electro");
+    profile["rule"] = json!({"name":"刻晴","cons":0,"weapon":"磐岩结绿","refinement":3,
+        "energy_weapon":false,"sets":["绝缘"],"mains":[[0,"hpPlus"]],"attrs":{}});
+    let flower = marks_item(
+        0,
+        "hpPlus",
+        4780.,
+        json!([["hp", 5.8275], ["recharge", 6.475]]),
+    );
+    let result = checked(&json!({"operation":"artifact_marks","query":{
+        "kind":"build","profile":profile,"items":[flower]}}));
+    // R3 Jade Cutter takes HP from 20 to 42.5, rounded to 43.
+    // Emblem caps ER at ATK's 75. Flat ATK contributes 75/1.5 * 5 * 100/1000 = 25,
+    // above flat HP's 22.0375. The four substats give a limit of 6*75 + 75 + 43 + 25 = 593.
+    assert_eq!(result["title"], "刻晴-绿剑|绝缘4");
+    assert_eq!(result["artifacts"][0]["subs"], json!([4.8, 8.3]));
+    close(&result["total"], 13.1);
+}
+
+#[test]
 fn marks_use_roll_units_and_complete_five_distinct_positions_for_a_grade() {
     // With CR alone, one of six rolls reaches 11, while an eight-roll
     // CR circlet has its main stat at the full two-roll limit.

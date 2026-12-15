@@ -1,4 +1,4 @@
-import data, { analyzeArtifact, createScoreEvaluator, getMarkClass, resolveScoreProfile, rankingVariants } from './vendor/miao.mjs'
+import data, { analyzeArtifact, createScoreEvaluator, getMarkClass, scoreTemplate, rankingVariants } from './vendor/miao.mjs'
 
 export const STAT_KEYS = {
     lifeStatic: 'hpPlus', lifePercentage: 'hp', attackStatic: 'atkPlus', attackPercentage: 'atk',
@@ -27,8 +27,18 @@ const scoreOptions = context => {
 const scoreEvaluator = (context, artifacts) => createScoreEvaluator(context.name, artifacts, scoreOptions(context))
 export function selectedScoreProfile(context, artifacts) {
     if (!context?.name || !supported(context.name)) return null
-    const { title, ...profile } = resolveScoreProfile(context.name, artifacts, scoreOptions(context))
-    return { title, weights: isVesna(context.name) ? profile.weights : null, profile }
+    const options = scoreOptions(context)
+    const profile = scoreTemplate(context.name, options)
+    if (options.fixedWeights) return { title: options.fixedTitle || `${context.name}-固定词条评分`,
+        weights: isVesna(context.name) ? profile.weights : null, profile }
+    const weapon = options.weapon || {}
+    profile.rule = {
+        name: context.name, cons: options.cons || 0,
+        weapon: options.weaponName || weapon.name || '', refinement: options.weaponAffix ?? weapon.affix ?? 1,
+        energy_weapon: weapon.bonusKey === 'recharge', attrs: options.charAttrs || {},
+        sets: options.artisSets || [], mains: artifacts.map(a => [a.pos, a.mainKey]),
+    }
+    return { weights: null, profile }
 }
 export function characterScoreProfiles(artifact) {
     const groups = rankingVariants().filter(group => !isVesna(group[0].name)).map(group =>

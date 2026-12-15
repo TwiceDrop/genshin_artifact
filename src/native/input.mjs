@@ -1,5 +1,7 @@
 // Preserve saved presets verbatim. Only the fields used by the calculator
 // cross the native bridge, after the page resolves ownership and teammate buffs.
+export const nativeInfusion = value => value === 'None' ? null : value
+
 export function nativeArtifact({ id, slot, level, star, set_name, main_stat, sub_stats }) {
     return { id, slot, level, star, set_name, main_stat, sub_stats }
 }

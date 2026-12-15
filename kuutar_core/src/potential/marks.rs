@@ -1,6 +1,6 @@
-//! Static equipment marks. The UI supplies the selected miao-plugin profile
-//! (MIT, see src/algorithms/artifact-score/vendor/LICENSE.miao) and the same
-//! percentage-point units used by the public scorer. No combat panel is used.
+//! Static equipment marks. The input contains either a fixed template or
+//! the character's unmodified weights and the facts for selecting its rules.
+mod rules;
 use crate::{error::finite, Failure, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -64,7 +64,7 @@ impl Stat {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Base {
     atk: f64,
@@ -79,6 +79,7 @@ pub(crate) struct Profile {
     base: Base,
     element: Option<Stat>,
     all_elements: bool,
+    rule: Option<rules::Rule>,
 }
 
 #[derive(Deserialize)]
@@ -243,6 +244,7 @@ struct Index {
 pub(crate) fn evaluate(query: &Query) -> Result<Value> {
     match query {
         Query::Build { profile, items } => {
+            let (profile, title) = profile.resolve();
             let mut artifacts = Vec::with_capacity(items.len());
             let mut slots = 0u8;
             let mut total = 0.;
@@ -256,14 +258,17 @@ pub(crate) fn evaluate(query: &Query) -> Result<Value> {
             }
             let total = rounded(total)?;
             let complete = items.len() == 5 && slots == 0b11111;
-            Ok(
-                json!({"artifacts":artifacts,"total":total,"average":rounded(total/5.)?,
-                "grade":complete.then(||grade(total/5.)),"count":items.len(),"complete":complete}),
-            )
+            let mut build = json!({"artifacts":artifacts,"total":total,"average":rounded(total/5.)?,
+                "grade":complete.then(||grade(total/5.)),"count":items.len(),"complete":complete});
+            if let Some(title) = title {
+                build["title"] = title.into();
+            }
+            Ok(build)
         }
         Query::Inventory { entries } => {
             let mut rows = Vec::with_capacity(entries.len());
             for (index, (item, profile)) in entries.iter().enumerate() {
+                let (profile, _) = profile.resolve();
                 let score = profile
                     .score(item, false)
                     .map_err(|e| e.at(format!("entries[{index}]")))?
@@ -282,6 +287,7 @@ pub(crate) fn evaluate(query: &Query) -> Result<Value> {
             for (i, variants) in groups.iter().enumerate() {
                 let mut best: Option<Entry<Name>> = None;
                 for (name, profile) in variants {
+                    let (profile, _) = profile.resolve();
                     let score = profile
                         .score(item, false)
                         .map_err(|e| e.at(format!("groups[{i}].{name}")))?

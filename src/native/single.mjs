@@ -1,8 +1,7 @@
 import { nativeAnalysis } from './analysis.mjs'
-import { nativeArtifact, nativeInput, panelTotals } from './input.mjs'
+import { nativeArtifact, nativeInfusion, nativeInput, panelTotals } from './input.mjs'
 import { nativeRequest } from './client.mjs'
 
-export const nativeInfusion = infusion => infusion === 'None' ? null : infusion
 const message = error => '[' + error.stage + '] ' + error.field + ' ' + error.reason
 
 export function createSingleCalculator(transport) {

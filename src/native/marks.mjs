@@ -24,7 +24,7 @@ export function createNativeMarks(request) {
             const { title, weights, profile } = selected
             const lines = present.map((item, i) => parts(item, artifacts[i]))
             const result = await run({ kind: 'build', profile, items: artifacts.map(wire) }, options)
-            return { ...result, title, weights, supported: true, grade: result.complete ? result.grade : incompleteGrade,
+            return { ...result, title: profile.rule ? result.title : title, weights, supported: true, grade: result.complete ? result.grade : incompleteGrade,
                 artifacts: result.artifacts.map((row, i) => ({ ...row, subs: lines[i](row) })) }
         },
         async details(item, context, equipped = [], options) {
@@ -35,8 +35,8 @@ export function createNativeMarks(request) {
             if (!selected) return null
             const { title, weights, profile } = selected
             const lines = parts(item, a)
-            const { artifacts: [row] } = await run({ kind: 'build', profile, items: [wire(a)] }, options)
-            return { title, weights, score: row.score, grade: row.grade, main: row.main, subs: lines(row) }
+            const { title: resolvedTitle, artifacts: [row] } = await run({ kind: 'build', profile, items: [wire(a)] }, options)
+            return { title: profile.rule ? resolvedTitle : title, weights, score: row.score, grade: row.grade, main: row.main, subs: lines(row) }
         },
         async ranking(item, options) {
             if (!item) return null
@@ -44,8 +44,7 @@ export function createNativeMarks(request) {
             return run({ kind: 'ranking', item: wire(artifact), groups: characterScoreProfiles(artifact) }, options)
         },
         async inventory(items, context, options) {
-            // Some character rules change with the selected main stat. Resolve
-            // that dependency per item before submitting one batch.
+            // Rust applies the main-stat conditions to each item in this batch.
             const submitted = [...items]
             const entries = submitted.map(item => {
                 const a = toScoreArtifact(item)

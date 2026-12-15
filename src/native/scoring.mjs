@@ -1,16 +1,14 @@
-import { nativeInput } from './input.mjs'
-
-const infusion = value => value === 'None' ? null : value
+import { nativeInfusion, nativeInput } from './input.mjs'
 
 export function curveRequest({input, reaction, fumo, options}) {
     return { operation: 'curve', input: nativeInput(input), skill: input.skill,
-        reaction, infusion: infusion(fumo), options }
+        reaction, infusion: nativeInfusion(fumo), options }
 }
 
 export function scoreRequest({input, objective, basis, sets, constraints, search}) {
     const target = objective.kind === 'dsl'
         ? { kind: 'dsl', source: input.target_function.dsl_source }
-        : { ...objective, skill: input.skill, infusion: infusion(objective.infusion) }
+        : { ...objective, skill: input.skill, infusion: nativeInfusion(objective.infusion) }
     return { operation: 'dynamic_score', input: nativeInput(input), objective: target,
         basis, sets, constraints, search }
 }
