@@ -1,11 +1,10 @@
-import { avatars } from './enka-catalog.mjs'
+import { gameCharacters } from './roster-identities.mjs'
 import mapping from './data/good-character-mapping.mjs'
 import { constellationTalentBonuses, travelerBonuses } from './constellation-talents.mjs'
 import { canonicalGameElement } from './character-summary.mjs'
 import { POSITIONS, snapshotRelic, snapshotWeapon } from './miyoushe.mjs'
 
-export const gameCharacters = new Map(Object.entries(avatars).map(([key, avatar]) =>
-    [avatar.name, { id: Number(key.split('-')[0]), element: avatar.element }]))
+export { gameCharacters }
 
 export function validateGoodRoster(file) {
     if (file?.format !== 'GOOD' || file.version !== 3) throw new Error('角色导入需要 GOOD v3 文件')

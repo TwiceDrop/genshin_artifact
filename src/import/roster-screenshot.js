@@ -3,15 +3,13 @@ import weapons from '@/assets/_gen_weapon'
 import artifacts from '@/assets/_gen_artifact'
 import locale from '@/i18n/generated/zh-cn.json'
 import { artifactTags, mainStatMap, subStats } from '@/constants/artifact'
-import { avatars } from './enka-catalog.mjs'
+import { gameCharacters } from './roster-identities.mjs'
 import { snapshotRelic, snapshotWeapon } from './miyoushe.mjs'
 import { nativeCompareRolls } from '@/native/roster.mjs'
 import { convertArtifact } from '@/utils/converter'
 import { slotLabels } from './artifact-screenshot.mjs'
 
-const identities = new Map(Object.entries(avatars).map(([key, avatar]) =>
-    [avatar.name, {id:Number(key.split('-')[0]), element:avatar.element}]))
-export const rosterChoices = Object.keys(characters).filter(name => identities.has(name))
+export const rosterChoices = Object.keys(characters).filter(name => gameCharacters.has(name))
 export const promotionLevels = [20,40,50,60,70,80]
 export const comparisonStats = {生命值:'hp', 攻击力:'atk', 防御力:'def', 元素精通:'elemental_mastery', 暴击率:'critical', 暴击伤害:'critical_damage', 元素充能效率:'recharge'}
 
@@ -26,7 +24,7 @@ function promoted(level, value, label) {
 }
 export function reviewedRole({role:r, drafts}) {
     if (!/^\d{8,10}$/.test(r.uid)) throw new Error('请核对原神 UID')
-    const meta = characters[r.character], identity = identities.get(r.character)
+    const meta = characters[r.character], identity = gameCharacters.get(r.character)
     if (!meta || !identity) throw new Error('请选择角色')
     if (!weapons[r.weapon] || weapons[r.weapon].type !== meta.weapon) throw new Error('请选择该角色的武器')
     const level = integer(r.level,1,100,'角色等级'), weaponLevel = integer(r.weaponLevel,1,90,'武器等级')

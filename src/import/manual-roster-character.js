@@ -5,7 +5,7 @@ import locale from '@/i18n/generated/zh-cn.json'
 import { getCharacterDefaultConfigWasmInterface } from '@/utils/character'
 import { getWeaponDefaultConfigWasmInterface } from '@/utils/weapon'
 import { upgradeTargetFunctionConfig } from '@/utils/targetFunction'
-import { gameCharacters } from './good-roster.mjs'
+import { gameCharacters } from './roster-identities.mjs'
 
 export function addManualRosterCharacter(role, roster, presets) {
     const uid = roster.selectedUid.value

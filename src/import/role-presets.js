@@ -3,7 +3,7 @@ import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { gameRosterPresetLabel, presetEquipmentChanges } from '@/utils/preset-workflow.mjs'
 import characters from '@/assets/_gen_character'
 import locale from '@/i18n/generated/zh-cn.json'
-import { gameCharacters } from './good-roster.mjs'
+import { gameCharacters } from './roster-identities.mjs'
 import { isPickerCharacter } from './character-summary.mjs'
 
 function customOwners(data) {
