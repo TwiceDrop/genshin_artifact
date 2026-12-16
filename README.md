@@ -8,19 +8,17 @@
 
 霜月工坊由「莫娜占卜铺」更名而来。导入自己的圣遗物，选好角色和输出手法，就能比较换装前后的伤害，也可以让四名队员一起分配同一批圣遗物。
 
-> **当前可下载的正式版为莫娜占卜铺 7.2.07。** 霜月工坊 1.1.0 仍是候选版，尚未发布。下方安装包仍使用旧名称。
-
 ## 下载与安装
 
 准备升级的玩家可先阅读 [1.1.0 更新说明](docs/release-1.1.0-final.md) 和 [存档备份与恢复指南](docs/user-guide.md)。升级前请导出所有本地账号并保留备份文件。
 
-| 平台 | 下载 7.2.07 | 安装说明 |
+| 平台 | 下载 1.1.0 | 安装说明 |
 | --- | --- | --- |
-| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v7.2.07/genshin_artifact_V7.2.07_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v7.2.07/genshin_artifact_V7.2.07_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
-| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v7.2.07/genshin_artifact_V7.2.07_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v7.2.07/genshin_artifact_V7.2.07_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
-| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v7.2.07/genshin_artifact_V7.2.07_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v7.2.07/genshin_artifact_V7.2.07_mobiletest_android.apk) | 可与正式版并存，功能相同，账号和存档各自独立。 |
+| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
+| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
+| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.0/genshin_artifact_V1.1.0_mobiletest_android.apk) | 可与正式版并存。两版的本地账号和存档相互独立。 |
 
-完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v7.2.07) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v7.2.07)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
+完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.0.0) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.0.0)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
 
 <details>
 <summary>还在用 Windows 网页版？展开查看旧存档迁移步骤和下载链接</summary>
@@ -36,7 +34,7 @@
 
 </details>
 
-## 霜月工坊 1.1.0 界面预览
+## 霜月工坊 1.1.0 界面
 
 ![霜月工坊首页，含计算器、多人优化和仓库入口](docs/screenshots/home.png)
 
