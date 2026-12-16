@@ -1,4 +1,4 @@
-import { computed, onActivated, reactive, shallowRef, watch } from 'vue'
+import { computed, onActivated, onScopeDispose, reactive, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { characterData } from '@/assets/character'
 import { weaponByType, weaponData } from '@/assets/weapon'
@@ -10,7 +10,7 @@ import { newEnemyConfig } from '@/composables/enemy'
 import { getWeaponDefaultConfigWasmInterface } from '@/utils/weapon'
 import { deepCopy, downloadString } from '@/utils/common'
 import { isPickerCharacter } from '@/import/character-summary.mjs'
-import { useMona } from '@/wasm/mona'
+import { nativeRequest } from '@/native/client.mjs'
 import { useAccountStore } from '@/store/pinia/account'
 import { cloudApi, cloudContextRevision } from '@/platform/cloud.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
@@ -82,12 +82,12 @@ export function useDslManagement() {
     const { ta } = useI18n()
     const account = useAccountStore()
     const roleDefaults = useCharacter()
+    const previewRole = useCharacter()
     const eligibleRoles = computed(() => Object.values(roles).filter(role =>
         Object.prototype.hasOwnProperty.call(skillNames, role.name) && isPickerCharacter(role.name, ta(role.nameLocale))))
     const catalog = computed(() => ({ characters: Object.fromEntries(eligibleRoles.value.map(role => [role.name, role])),
         weapons: weaponData, buffs: buffData, skillNames }))
     const previewEnemy = newEnemyConfig()
-    const mona = shallowRef<Awaited<ReturnType<typeof useMona>> | null>(null)
     const wide = useMediaQuery('(min-width: 1100px)')
     const list = shallowRef<DslLibraryEntry[]>([])
     let loadRevision = 0
@@ -114,7 +114,6 @@ export function useDslManagement() {
         busy: false,
         error: '',
         onlineStatus: '',
-        mona,
         wide,
         canSave: computed((): boolean => {
             const current = vm.draft
@@ -129,6 +128,16 @@ export function useDslManagement() {
             character: roleDefaults.characterInterface.value, weapon: defaultWeapon(draft().weapon),
             enemy: previewEnemy, buffs: [], artifacts: [], artifact_config: null,
         })),
+        async defaultSource(signal: AbortSignal) {
+            const name = selectedRole()
+            previewRole.characterName.value = name
+            const input = {
+                character: previewRole.characterInterface.value,
+                weapon: defaultWeapon(weaponsByType[roles[name].weapon][0].name),
+                enemy: previewEnemy, buffs: [], artifacts: [],
+            }
+            return nativeRequest(JSON.parse(JSON.stringify({operation:'target_source', input, goal:vm.defaultFunction.goal})), {signal})
+        },
         selectCharacter,
         openNew,
         openEdit,
@@ -186,7 +195,10 @@ export function useDslManagement() {
     }, { immediate: true })
 
     onActivated(() => { if (!vm.loading && !vm.busy) void refresh(contextAccount) })
-    void useMona().then(value => { mona.value = value }, showError)
+    let fileCheck: AbortController | undefined
+    const cancelFileCheck = () => fileCheck?.abort()
+    onScopeDispose(cancelFileCheck)
+    watch([account.currentAccountId, account.reloadGeneration, account.applyingCloud], cancelFileCheck, {flush: 'sync'})
 
     function selectCharacter(name: string) {
         vm.character = name
@@ -278,13 +290,13 @@ export function useDslManagement() {
 
     function acceptEntries(id: number, result: { entries?: DslLibraryEntry[]; mirrorError?: unknown }) {
         if (contextAccount !== id) return false
-        if (!result.entries) throw new Error('DSL 条目或所属本地账户已删除')
+        if (!result.entries) throw new Error('kuutar_dsl 条目或所属本地账户已删除')
         loadRevision++
         vm.loading = false
         list.value = result.entries
         if (result.mirrorError) {
             console.error(result.mirrorError)
-            showError(new Error('DSL 已写入本机，目录镜像写入失败：' + String(result.mirrorError)))
+            showError(new Error('kuutar_dsl 已写入本机，目录镜像写入失败：' + String(result.mirrorError)))
         }
         return true
     }
@@ -326,15 +338,21 @@ export function useDslManagement() {
     function importFile(file: File) {
         return run(async id => {
             const generation = account.reloadGeneration.value
-            const isCurrent = () => !account.applyingCloud.value && account.currentAccountId.value === id
+            const job = new AbortController()
+            fileCheck = job
+            const isCurrent = () => !job?.signal.aborted && !account.applyingCloud.value && account.currentAccountId.value === id
                 && account.reloadGeneration.value === generation
-            const raw = await file.text()
-            if (!isCurrent()) return
-            const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
-            const { DSLInterface } = await useMona()
-            if (!isCurrent()) return
-            DSLInterface.validateSource(document.source)
-            await addImportedDocument(id, document, isCurrent)
+            try {
+                const raw = await file.text()
+                if (!isCurrent()) return
+                const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
+                await nativeRequest({operation: 'validate_dsl', source: document.source}, {signal: job.signal})
+                if (isCurrent()) await addImportedDocument(id, document, isCurrent)
+            } catch (error) {
+                if (isCurrent()) throw error
+            } finally {
+                fileCheck = undefined
+            }
         })
     }
 
@@ -419,13 +437,13 @@ export function useDslManagement() {
             const result = await cloudApi('v1/dsl-catalog/' + character, 'GET', undefined, service)
             if (!isCurrent()) return
             if (result.character !== character || !Number.isInteger(result.revision) || result.revision < 0 || !Array.isArray(result.entries)) {
-                throw new Error('DSL 发布版本或条目列表无效')
+                throw new Error('kuutar_dsl 发布版本或条目列表无效')
             }
             const ids = new Set<string>()
             const entries = result.entries.map((entry: { id: string; document: DslLibraryDocument }) => {
                 const document = validateDslDocument(entry.document, catalog.value)
                 if (document.character !== character || !/^[0-9a-f-]{36}$/.test(entry.id) || ids.has(entry.id)) {
-                    throw new Error('DSL 条目标识、角色或重复项无效')
+                    throw new Error('kuutar_dsl 条目标识、角色或重复项无效')
                 }
                 ids.add(entry.id)
                 return { ...document, id: 'online:' + service.url + ':' + entry.id, distribution: { service: service.url, revision: result.revision } }

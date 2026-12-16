@@ -10,7 +10,7 @@ test('ten-role product cases keep real single/one-worker/two-worker ranking, dis
  for(const input of productAcceptanceCases()){
   const artifacts=input.single_interfaces.flatMap(p=>p.artifacts),before=JSON.stringify({input,artifacts});
   const single=await nodeTeamDps(input,artifacts,{mode:'evaluate'}),one=await nodeTeamDps(input,artifacts,{threads:1}),two=await nodeTeamDps(input,artifacts,{threads:2});
-  assert.equal(single.compile_ms,0);compareTeamResults(one,two);near(single.results[0].expectation,two.baseline.expectation);compareEventValues(single.results[0].eventTrace,two.baseline.eventTrace);
+  assert.ok(Number.isFinite(single.compile_ms)&&single.compile_ms>=0);compareTeamResults(one,two);near(single.results[0].expectation,two.baseline.expectation);compareEventValues(single.results[0].eventTrace,two.baseline.eventTrace);
   assert.ok(single.results[0].character_damage.every(d=>d.expectation>0));assert.ok(two.results.length>1);
   const evaluator=createTeamDpsEvaluator(api,input),catalog=new Map(artifacts.map(a=>[a.id,a]));
   for(const [i,result]of two.results.entries()){

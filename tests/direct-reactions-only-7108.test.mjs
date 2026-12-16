@@ -8,11 +8,38 @@ import {REMOVED_REACTION_KEYS,assertDirectReactionDsl} from '../beta-data/direct
 import {calculateDirectLunarDamage} from '../beta-data/lunar-damage.mjs';
 import {calculateSingleHit} from '../beta-data/single-hit-damage.mjs';
 import {visibleDamageReactionKeys,damageReactionOptions} from '../src/algorithms/reaction-labels.mjs';
+import {directReactionSkillIndices} from '../src/algorithms/direct-reaction-skills.mjs';
 const near=(a,b,label='')=>assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8*Math.max(1,Math.abs(b)),`${label}: ${a} != ${b}`);
 const quiet=fn=>{const log=console.log;console.log=()=>{};try{return fn()}finally{console.log=log}};
 const damage=(x,index=x.skill.index)=>{const {target_function,tf,...input}=x;return api.CalculatorInterface.get_damage_analysis({...input,skill:{...input.skill,index}},null)};
 const sourceResult=(source,x)=>{const r=api.DSLInterface.run(source+'\nprint(result)',x,x.artifacts);assert.equal(r.is_error,false,r.error_msg);return Number(r.output.trim().replace(/^MONA: /,''));};
 const clean=r=>{for(const key of REMOVED_REACTION_KEYS){assert.equal(key in r,false,key);assert.equal(key in (r.reaction_availability||{}),false,key+' availability');}};
+
+test('skill highlighting skips ordinary hits and matches the full damage list', () => quiet(() => {
+ const reactionTypes = new Set();
+ for (const [name, character] of Object.entries(chars)) {
+  const input = fixture(name);
+  const groups = [character.skillMap1, character.skillMap2, character.skillMap3].map(items => ({items}));
+  for (const constellation of [0, 6]) {
+   input.character.constellation = constellation;
+   if (name === 'Danica' && constellation === 6) Object.assign(input.character.params.Danica, {form: 2, order: true});
+   const results = new Map(), expected = new Set(), calls = [];
+   for (const {items} of groups) for (const {index} of items) {
+    const result = damage(input, index);
+    results.set(index, result);
+    for (const key of visibleDamageReactionKeys(result)) if (key.startsWith('direct_')) {
+     expected.add(index);
+     reactionTypes.add(key);
+    }
+   }
+   const highlighted = directReactionSkillIndices(name, groups, index => { calls.push(index); return results.get(index); });
+   assert.deepEqual(highlighted, expected, name + ' C' + constellation);
+   if (['Amber','Varka'].includes(name)) assert.deepEqual(calls, []);
+   if (name === 'Ineffa') assert.deepEqual(calls.sort((a,b) => a-b), [11,12]);
+  }
+ }
+ assert.deepEqual(reactionTypes, new Set(['direct_moonelectro','direct_moonbloom','direct_mooncrystallize','direct_stellarswirl','direct_stellarconduct']));
+}));
 
 test('2 移除的上下文、DSL 和配装选项均明确拒绝，保留目标按直伤配装',()=>quiet(()=>{
  const x=fixture('Kaeya');

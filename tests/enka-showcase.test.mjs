@@ -60,6 +60,7 @@ test('UID import refreshes the chosen local account, can create a separate copy,
         '@/components/ui/UiCheckbox.vue': { default: { name: 'UiCheckbox' } },
         '@/components/ui/UiSelect.vue': { default: UiSelect },
         '@/store/backend': { default: { allReady() {}, getItem(key) {
+            if (key === 'mona_account_kumi_3') return [{ title: '目标账号的合成套装', artifactIds: [987] }]
             const match = key.match(/^mona_account_miyoushe_(\d+)$/)
             return match ? structuredClone(profiles[Number(match[1]) - 1]) : null
         } } },
@@ -75,10 +76,15 @@ test('UID import refreshes the chosen local account, can create a separate copy,
         '@/store/pinia/miyoushe': { useMiyousheStore: () => store },
         '@/store/pinia/artifact': { createArtifactStore: inventory, useArtifactStore: inventory, watchContent: () => ({}) },
         '@/store/pinia/preset': { createPresetStore: preset, usePresetStore: preset },
+        '@/store/pinia/kumi': { loadKumiOrDefault: payload => payload || [],
+            useKumiStore: () => ({ kumi: vue.ref([{ title: '当前账号的合成套装', artifactIds: [987] }]) }) },
         './import-history.mjs': importHistory, './uid-import-review.mjs': uidReview,
         '@/assets/_gen_weapon': {}, '@/assets/_gen_artifact': {}, '@/i18n/generated/zh-cn.json': {}
     })
     const run = () => uidImportSession(accounts.currentAccountId.value, undefined, dialogs).run('100000002', '合成导入', draft => {
+        if (accounts.currentAccountId.value === 1 && action === 'refresh') {
+            assert.equal(draft.groups[0].title, '目标账号的合成套装')
+        }
         draft.roster.data.value.nickname = '已更新'
         return {}
     })
@@ -199,7 +205,7 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
             return () => null
         } } },
         qrcode: { default: { toDataURL: async () => 'data:image/png;base64,fixture' } },
-        '@/import/good': {}, '@/assets/_gen_artifact': {default: catalog.artifacts}, '@/assets/_gen_tf': {default: catalog.targets},
+        '@/import/good': {}, '@/assets/_gen_artifact': {default: catalog.artifacts}, '@targetFunction': {targetFunctionData: catalog.targets},
         '@/import/good-roster.mjs': goodRoster,
         '@/store/pinia/preset': { usePresetStore: () => ({ presets: vue.ref({}) }) },
         '@/store/pinia/artifact': { useArtifactStore: () => ({ artifacts: vue.ref(new Map()) }) },

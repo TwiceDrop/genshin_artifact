@@ -1,0 +1,36 @@
+android.ndkVersion = '28.2.13676358'
+def os = System.getProperty('os.name')
+def host = os.startsWith('Windows') ? 'windows' : (os.startsWith('Mac') ? 'darwin' : 'linux')
+def bin = new File(android.sdkDirectory, "ndk/${android.ndkVersion}/toolchains/llvm/prebuilt/${host}-x86_64/bin")
+def clang = new File(bin, host == 'windows' ? 'clang.exe' : 'clang')
+def cargoTarget = layout.buildDirectory.dir('native/target').get().asFile
+def libraries = layout.buildDirectory.dir('native/jniLibs').get().asFile
+def bridge = rootProject.file('../kuutar_android')
+def kernel = rootProject.file('../kuutar_core')
+android.sourceSets.main.jniLibs.srcDir libraries
+
+def abiTargets = ['arm64-v8a':'aarch64-linux-android', 'x86_64':'x86_64-linux-android']
+def bundle = tasks.register('bundleKuutarCore', Sync) { into libraries }
+abiTargets.each { abi, target ->
+    def triple = target.toUpperCase(Locale.ROOT).replace('-', '_')
+    def so = new File(cargoTarget, "${target}/release/libkuutar_android.so")
+    def compile = tasks.register("compileKuutar_${abi}", Exec) {
+        inputs.files(new File(bridge, 'Cargo.toml'), new File(bridge, 'Cargo.lock'), new File(kernel, 'Cargo.toml'))
+        inputs.dir new File(bridge, 'src')
+        inputs.dir new File(kernel, 'src')
+        inputs.property 'ndk', android.ndkVersion
+        inputs.property 'api', rootProject.ext.minSdkVersion
+        outputs.file so
+        workingDir bridge
+        environment 'CARGO_TARGET_DIR', cargoTarget.absolutePath
+        environment "CARGO_TARGET_${triple}_LINKER", clang.absolutePath
+        environment "CARGO_TARGET_${triple}_RUSTFLAGS", "-C link-arg=--target=${target}${rootProject.ext.minSdkVersion}"
+        commandLine 'cargo', '+stable', 'build', '--locked', '--release', '--target', target
+        if (gradle.startParameter.offline) args '--offline'
+    }
+    bundle.configure {
+        dependsOn compile
+        from(so) { into abi }
+    }
+}
+tasks.named('preBuild').configure { dependsOn bundle }

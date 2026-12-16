@@ -1,4 +1,5 @@
-import { normalizeSyncSettings, hasDisabledProfileFields, mergeForUpload, mergeForDownload } from './sync-categories.mjs'
+import { TEAM_ACTION_RULES_VERSION } from '../../beta-data/team-engine/rules-version.mjs'
+import { normalizeSyncSettings, hasDisabledProfileFields, mergeForUpload, mergeForDownload, pausedCategories, resumedCategories } from './sync-categories.mjs'
 
 export const SYNC_KEY = 'mona_cloud_profiles_v1'
 export const LOCAL_GENERATIONS_KEY = 'mona_cloud_profiles_local_generations_v1'
@@ -68,33 +69,39 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
         if (generation !== binding.localGeneration) throw waiting()
         return { data, generation }
     }
-    function payload(binding, captured) {
-        return { operationId: uuid(), baseRevision: binding.baseRevision, deviceId: metadata.deviceId, schemaVersion: 1, appVersion: '7.2.6', engineVersion: 'mona-team-engine/58', data: captured.data, generation: captured.generation }
-    }
     async function ensureCreated(binding, scope) {
         if (binding.profileId) return
         const result = await request(scope, 'v1/profiles', 'POST', { operationId: binding.createOperationId, name: binding.createName }, binding)
         binding.profileId = result.profile.id; binding.baseRevision = 0; await persist(); visible()
     }
-    async function push(binding, scope) {
+    async function push(binding, scope, baseRevision, replacePending = false) {
         await ensureCreated(binding, scope)
-        if (!binding.pending) {
+        if (!binding.pending || replacePending) {
             const captured = await snapshot(binding)
+            let paused = {}
             if (hasDisabledProfileFields(metadata.syncSettings)) {
                 const remote = await request(scope, `v1/profiles/${binding.profileId}`, 'GET', undefined, binding)
+                paused = await pausedCategories(binding, captured.data, remote.revision?.data, metadata.syncSettings, 'upload')
                 captured.data = mergeForUpload(captured.data, remote.revision?.data, metadata.syncSettings)
             }
-            binding.pending = payload(binding, captured); await persist()
+            binding.pending = {
+                operationId: uuid(), baseRevision, deviceId: metadata.deviceId, schemaVersion: 1,
+                appVersion: process.env.MONA_VERSION, engineVersion: TEAM_ACTION_RULES_VERSION,
+                data: captured.data, generation: captured.generation, paused,
+            }
+            await persist()
         }
-        const pending = binding.pending, { generation, ...body } = pending
+        const { generation, paused, ...body } = binding.pending
         try {
             const result = await request(scope, `v1/profiles/${binding.profileId}/revisions`, 'PUT', body, binding)
             binding.baseRevision = result.revision.revision
-            binding.syncedGeneration = generation; binding.pending = null; binding.conflictRevision = null; binding.conflictGeneration = null
+            binding.paused = paused
+            binding.syncedGeneration = generation; binding.pending = null; binding.conflictRevision = null; binding.conflictGeneration = null; binding.conflictOperationId = null
             binding.status = binding.localGeneration === generation ? 'synced' : 'dirty'; binding.error = ''; binding.lastSyncedAt = new Date().toISOString(); await persist()
         } catch (error) {
             if (error.code === 'PROFILE_CONFLICT') {
                 binding.status = 'conflict'; binding.conflictRevision = error.revision?.revision; binding.conflictGeneration = generation
+                binding.conflictOperationId = body.operationId
                 binding.error = error.message; await persist()
             }
             throw error
@@ -106,7 +113,12 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
     }
     async function apply(binding, scope, revision, generation, automatic = false) {
         let data = revisionData(revision)
-        if (hasDisabledProfileFields(metadata.syncSettings)) data = mergeForDownload(await capture(binding.localAccountId), data, metadata.syncSettings)
+        let paused = {}
+        if (hasDisabledProfileFields(metadata.syncSettings)) {
+            const local = await capture(binding.localAccountId)
+            paused = await pausedCategories(binding, local, data, metadata.syncSettings, automatic ? 'download' : 'conflict')
+            data = mergeForDownload(local, data, metadata.syncSettings)
+        }
         const sequence = mutationSequence
         const guard = () => {
             localGuard(scope, binding, generation)
@@ -114,7 +126,7 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
         }
         await assertCurrent(scope, binding); guard()
         const next = clone(metadata), nextBinding = next.bindings.find(item => item.bindingId === binding.bindingId)
-        Object.assign(nextBinding, { baseRevision: revision.revision, syncedGeneration: generation, pending: null, conflictRevision: null, conflictGeneration: null, status: 'synced', error: '', lastSyncedAt: new Date().toISOString() })
+        Object.assign(nextBinding, { paused, baseRevision: revision.revision, syncedGeneration: generation, pending: null, conflictRevision: null, conflictGeneration: null, conflictOperationId: null, status: 'synced', error: '', lastSyncedAt: new Date().toISOString() })
         await restore(binding.localAccountId, data, [[SYNC_KEY, next]], guard)
         Object.assign(binding, nextBinding); names = accountNames(); visible(); await persist()
     }
@@ -138,12 +150,13 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
         if (!binding.enabled || ['conflict', 'deleted'].includes(binding.status)) return
         binding.status = 'syncing'; binding.error = ''
         try {
-            if (binding.pending || binding.localGeneration > binding.syncedGeneration || !binding.profileId) await push(binding, scope)
+            const resumed = resumedCategories(binding, metadata.syncSettings)
+            if (binding.pending || resumed.upload || binding.localGeneration > binding.syncedGeneration || !binding.profileId) await push(binding, scope, resumed.baseRevision)
             else {
                 const generation = binding.localGeneration
                 const remote = await request(scope, `v1/profiles/${binding.profileId}`, 'GET', undefined, binding)
                 if (remote.profile.deletedAt) throw Object.assign(new Error('云档案已删除，本地数据保留'), { code: 'PROFILE_DELETED', status: 410 })
-                if (remote.revision && remote.revision.revision > binding.baseRevision) await apply(binding, scope, remote.revision, generation, true)
+                if (remote.revision && remote.revision.revision > resumed.baseRevision) await apply(binding, scope, remote.revision, generation, true)
                 else binding.status = 'synced'
             }
             await history(binding, scope)
@@ -218,12 +231,26 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
             const scope = await identity(); if (!scope) throw new Error('请先登录在线账号')
             const result = await request(scope, revisionNumber ? `v1/profiles/${profileId}/revisions/${revisionNumber}` : `v1/profiles/${profileId}`)
             const revision = result.revision, data = revisionData(revision)
-            let binding = { bindingId: uuid(), scope: contextKey(scope), localAccountId: null, profileId, baseRevision: revision.revision, localGeneration: 0, syncedGeneration: 0, enabled: true, status: 'synced', error: '', history: {} }
             await assertCurrent(scope)
-            const next = clone(metadata), sequence = mutationSequence
-            await createLocal(data, accountId => { binding.localAccountId = accountId; next.bindings.push(clone(binding)); return [[SYNC_KEY, next]] }, () => { if (scope.epoch !== epoch) throw changed(); if (sequence !== mutationSequence) throw waiting() })
-            metadata.bindings.push(binding); binding = metadata.bindings[metadata.bindings.length - 1]; names = accountNames(); visible(); await persist(); await history(binding, scope)
-            return binding.localAccountId
+            const sequence = mutationSequence
+            let localAccountId, binding
+            await createLocal(data, accountId => {
+                localAccountId = accountId
+                // A numbered revision is an independent snapshot, including a saved conflict copy.
+                if (revisionNumber) return []
+                binding = { bindingId: uuid(), scope: contextKey(scope), localAccountId, profileId, baseRevision: revision.revision, localGeneration: 0, syncedGeneration: 0, enabled: true, status: 'synced', error: '', history: {} }
+                const next = clone(metadata)
+                next.bindings.push(clone(binding))
+                return [[SYNC_KEY, next]]
+            }, () => { if (scope.epoch !== epoch) throw changed(); if (sequence !== mutationSequence) throw waiting() })
+            names = accountNames()
+            if (binding) {
+                metadata.bindings.push(binding)
+                visible()
+                await persist()
+                await history(metadata.bindings.at(-1), scope)
+            }
+            return localAccountId
         }),
         syncCurrent: () => enqueue(async () => { const scope = await identity(), binding = bindingForCurrent(); if (!scope || !binding) throw new Error('当前本地账号未关联云档案'); const enabled = binding.enabled; binding.enabled = true; try { await syncBinding(binding, scope); await loadProfiles(scope) } finally { binding.enabled = enabled; await persist() } }),
         getSyncSettings: () => normalizeSyncSettings(metadata?.syncSettings),
@@ -243,17 +270,22 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
             if (!scope || !binding) throw new Error('当前本地账号未关联云档案')
             if (choice === 'copy') return createBinding(scope, binding.localAccountId, true)
             if (choice === 'remote') {
-                if (binding.localGeneration > (binding.conflictGeneration ?? binding.syncedGeneration)) {
-                    binding.pending = payload(binding, await snapshot(binding)); await persist()
-                    try { await push(binding, scope) } catch (error) { if (error.code !== 'PROFILE_CONFLICT') throw error }
-                }
                 const generation = binding.localGeneration
+                const pending = binding.pending
+                const reopened = pending && resumedCategories(pending, metadata.syncSettings).upload
+                const interrupted = binding.conflictOperationId && binding.conflictOperationId !== pending?.operationId
+                if (interrupted || reopened || generation > (binding.conflictGeneration ?? binding.syncedGeneration)) {
+                    // A category change can create another backup at the same local generation.
+                    // Keep the previous copy until the new request is ready, and retry it verbatim.
+                    const replace = reopened || pending?.generation !== generation
+                    try { await push(binding, scope, pending?.baseRevision ?? binding.baseRevision, replace) }
+                    catch (error) { if (error.code !== 'PROFILE_CONFLICT') throw error }
+                }
                 const remote = await request(scope, `v1/profiles/${binding.profileId}`, 'GET', undefined, binding)
                 await apply(binding, scope, remote.revision, generation); await history(binding, scope)
             } else if (choice === 'local') {
                 const remote = await request(scope, `v1/profiles/${binding.profileId}`, 'GET', undefined, binding)
-                binding.baseRevision = remote.profile.revision; binding.pending = null; binding.status = 'dirty'
-                await push(binding, scope); await history(binding, scope)
+                await push(binding, scope, remote.profile.revision, true); await history(binding, scope)
             } else throw new Error('未知冲突处理方式')
             await loadProfiles(scope)
         }),

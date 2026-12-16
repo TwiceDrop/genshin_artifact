@@ -39,9 +39,9 @@ test('real C6 cooperative hits, infusion, health and Omen preserve every hit acr
 test('Mona auto bubble sees a queued hit, and C6 clock restarts after a genuine Omen gap',()=>{
  const x=characterEventInput('mona-c6-events');x.team_dps.axis.timeline=[action('q','Mona','burst',0),{id:'tail',kind:'switch',actor:'Mona',timeMs:3000}];
  const old=characterPackages.Furina.createTimeline;
- try{characterPackages.Furina.createTimeline=({role,enqueue})=>({onEvent(e){if(e.id==='q')enqueue({kind:'hit',role,time:1.25,rootOrder:20,eventId:'generated',category:'skill',index:9});}});near(compile(x).events.find(e=>e.monaBubble).time,1.25+1/60);}
+ try{characterPackages.Furina.createTimeline=({role,enqueue})=>({onEvent(e){if(e.id==='q')enqueue({kind:'hit',role,time:2.25,rootOrder:20,eventId:'generated',category:'skill',index:9});}});near(compile(x).events.find(e=>e.monaBubble).time,2.25+1/60);}
  finally{characterPackages.Furina.createTimeline=old;}
- x.team_dps.axis.timeline=[{...action('q','Mona','burst',0),params:{bubbleDelayMs:100}},{id:'out',kind:'switch',actor:'Skirk',timeMs:200},action('q2','Mona','burst',5200),action('ca','Mona','charged',6100),action('ca2','Mona','charged',6300)];
+ x.team_dps.axis.timeline=[{...action('q','Mona','burst',0),params:{bubbleDelayMs:100}},{id:'out',kind:'switch',actor:'Skirk',timeMs:200},action('q2','Mona','burst',7200),action('ca','Mona','charged',9900),action('ca2','Mona','charged',10100)];
  const r=compile(x);assert.deepEqual(r.events.filter(e=>e.category==='charged').map(e=>e.monaC6Stacks),[0,1]);
 });
 

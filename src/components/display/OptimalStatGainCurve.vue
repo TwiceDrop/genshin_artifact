@@ -74,6 +74,8 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { STATS, combinationCount, rollValue } from '@/algorithms/stat-gain/curve.mjs'
 import { damageReactionOptions, defaultDamageReaction } from '@/algorithms/reaction-labels.mjs'
 import { statGainCache } from '@/store/stat-gain-cache'
+import { nativeRequest } from '@/native/client.mjs'
+import { nativeScoringTask } from '@/native/scoring.mjs'
 import { darkMode } from '@/styles/color-mode.mjs'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
@@ -126,7 +128,7 @@ async function start() {
     invalidate()
     if (!selectedStats.value.length || !reaction.value || tooMany.value) return
     snapshot = JSON.parse(JSON.stringify({ input: props.input, reaction: reaction.value, fumo: props.fumo, options: { stats: selectedStats.value, tier: tier.value, maxRolls: 20 } }))
-    const key = JSON.stringify(snapshot)
+    const key = JSON.stringify(['kuutar_core', snapshot])
     const request = generation
     running.value = true; status.value = '正在载入计算核心…'
     let cache
@@ -140,7 +142,7 @@ async function start() {
         stopWorker()
         return
     }
-    const currentWorker = new Worker(new URL('../../workers/stat_gain.worker.js', import.meta.url))
+    const currentWorker = nativeScoringTask(nativeRequest, 'curve')
     worker = currentWorker
     currentWorker.onmessage = ({ data }) => {
         if (worker !== currentWorker) return
@@ -196,7 +198,7 @@ const panelRows = computed(() => {
 function exportResults() {
     if (!complete.value) return
     const blob = new Blob([JSON.stringify({ ...snapshot, points: points.value, evaluations: evaluations.value, model: 'theoretical-extra-substats', exactWithinSelectedStats: true }, null, 2)], { type: 'application/json' })
-    import('@/platform/native.mjs').then(async ({ saveText }) => saveText(await blob.text(), 'application/json', 'mona-stat-gain-curve.json')).catch(e => { error.value = e.message })
+    import('@/platform/native.mjs').then(async ({ saveText }) => saveText(await blob.text(), 'application/json', '霜月工坊-stat-gain-curve.json')).catch(e => { error.value = e.message })
 }
 </script>
 

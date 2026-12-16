@@ -25,7 +25,7 @@
      {{ stat.label }} <strong>{{ stat.total }}</strong> <small v-if="stat.delta">({{ stat.delta }})</small>
     </span>
    </div>
-   <div class="panel-artifacts"><artifact-display v-for="item in detailArtifacts" :key="item.id" shadcn :item="item" /></div>
+   <div class="panel-artifacts"><artifact-display v-for="item in detailArtifacts" :key="item.id" shadcn :item="item" :character-name="snapshot.input.character.name" /></div>
   </div>
  </UiDialog>
 </template>

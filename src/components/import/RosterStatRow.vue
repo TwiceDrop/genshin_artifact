@@ -42,7 +42,7 @@ const sources = computed(() => Object.entries(props.composition || {}).map(([sou
 .stat-label { color: var(--cx-dim); font-size: 12px; }
 .stat-numbers { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: end; gap: 2px 6px; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .stat-numbers strong { font-size: 14px; }
-.highlight-stat :is(.stat-label, strong) { color: var(--cx-gold); }
+.highlight-stat :is(.stat-label, strong) { color: var(--cx-stat-gold); }
 .stat-detail header, .stat-detail dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .stat-detail header { padding-bottom: 6px; border-bottom: 1px solid var(--cx-step-2); margin-bottom: 6px; }
 .stat-detail dl { display: grid; gap: 4px; margin: 0; }

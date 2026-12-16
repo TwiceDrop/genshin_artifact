@@ -4,6 +4,7 @@ import { upgradeWeaponConfig } from "@util/weapon"
 import { upgradeTargetFunctionConfig } from "@util/targetFunction"
 import { upgradeArtifactConfig } from "@util/artifacts"
 import { convertArtifactName, convertArtifactStatName } from "@util/converter"
+import {moveLegacyWeaponSettings} from './preset-workflow.mjs'
 
 export function checkImportFormat(obj) {
     if (!Array.isArray(obj)) {
@@ -15,6 +16,7 @@ export function checkImportFormat(obj) {
 
 export function upgradePresetItem(item) {
     let temp = deepCopy(item)
+    moveLegacyWeaponSettings(temp)
 
     const characterName = item.character.name
     temp.character.params = upgradeCharacterConfig(characterName, temp.character.params)

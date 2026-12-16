@@ -18,7 +18,8 @@ export function weaponRuntimeInput(name){
  x.team_dps.axis.timeline.push({id:'tail',kind:'switch',actor:owner.character.name,timeMs:17000});
  if(name==='spine-posterior'){
   const mona=fixture('Mona');mona.character.constellation=0;mona.artifacts=x.single_interfaces[3].artifacts;x.single_interfaces[3]=mona;x.team_dps.axis.members[3]={slot:'Mona',character:'Mona'};
-  x.team_dps.axis.timeline=[action('n0','Escoffier','normal.1',0),action('n1','Escoffier','normal.1',1000),action('q','Mona','burst',1001),{id:'tail',kind:'switch',actor:'Mona',timeMs:1200}];
+  // Bubble attaches at frame 107, between the second contact and its one-frame delayed vacuum blade.
+  x.team_dps.axis.timeline=[action('q','Mona','burst',0),action('n0','Escoffier','normal.1',500),action('n1','Escoffier','normal.1',1775),{id:'tail',kind:'switch',actor:'Mona',timeMs:2000}];
  }
  if(name==='furina-variants'){
   owner.character.constellation=6;x.team_dps.axis.timeline=[action('e','Furina','skill',0),...Array.from({length:7},(_,i)=>action('n'+i,'Furina','normal.1',500+i*200)),{id:'tail',kind:'switch',actor:'Furina',timeMs:2000}];

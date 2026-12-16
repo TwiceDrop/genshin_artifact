@@ -31,16 +31,6 @@ export function affixTrend({old,now}) {
     return now.value>old.value?'up':now.value<old.value?'down':''
 }
 
-// Read the DSL VM's actual result variable (the program may already print other
-// values); never substitute the selected hit or a search rank ratio for it.
-export function dslObjective(mona,input,artifacts) {
-    const r=mona.DSLInterface.run(input.target_function.dsl_source+'\nprint(result)',input,artifacts)
-    if(r.is_error)throw new Error(r.error_msg)
-    const printed=r.output.trim().split(/\r?\n/).at(-1)?.replace(/^MONA:\s*/,'').trim()
-    const n=Number(printed)
-    if(!printed||!Number.isFinite(n))throw new Error('DSL 的 result 不是有限数值：'+printed)
-    return n
-}
 export function percentChange(value,baseline) {
     if(!Number.isFinite(value)||!Number.isFinite(baseline)||baseline===0)return ''
     return damageComparison(value,baseline).percent

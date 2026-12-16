@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {api} from '../beta-tools/runtime.mjs';
@@ -15,8 +16,8 @@ test('disabled contact does not spend C6 uses, heal or start cooldown; seventh h
  const run=gate=>createTeamDpsEvaluator(api,input,{compileRotation:gatedCharacterAxis(gate)}).evaluate(team,true);
  const yes=run(1),no=run(0),last=out=>out.hits.find(e=>e.eventId==='p6/plunge');
  assert.equal(last(yes).element,'Physical');assert.equal(last(no).element,'Hydro');
- assert.equal(yes.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')).length,6);
- assert.equal(no.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')).length,6);
+ hitsByContact(yes.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')),6);
+ hitsByContact(no.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')),6);
  assert.equal(no.hits.some(e=>e.eventId==='p0/plunge'),false);
  assert.equal(yes.heals.find(e=>e.healing==='isshin').time,1);
  assert.equal(no.heals.find(e=>e.healing==='isshin').time,1.5);
@@ -32,7 +33,7 @@ test('Skirk Q pool consumes ten enabled hits and resets in each candidate',()=>{
  for(const gate of [1,0,1]){
   const out=createTeamDpsEvaluator(api,input,{compileRotation:gatedCharacterAxis(gate)}).evaluate(team,true);
   const normals=out.hits.filter(e=>e.category==='normal');
-  assert.equal(normals.filter(e=>e.qBonus).length,10);
+  hitsByContact(normals.filter(e=>e.qBonus),10);
   assert.equal(normals.at(-1).qBonus,!gate);
  }
 });

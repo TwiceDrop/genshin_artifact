@@ -73,6 +73,7 @@ declare module '@vue/runtime-core' {
     IEpLock: typeof import('~icons/ep/lock')['default']
     IEpMenu: typeof import('~icons/ep/menu')['default']
     IEpMinus: typeof import('~icons/ep/minus')['default']
+    IEpMoreFilled: typeof import('~icons/ep/more-filled')['default']
     IEpOperation: typeof import('~icons/ep/operation')['default']
     IEpPicture: typeof import('~icons/ep/picture')['default']
     IEpPlus: typeof import('~icons/ep/plus')['default']
@@ -98,6 +99,7 @@ declare module '@vue/runtime-core' {
     MiyousheImport: typeof import('./components/import/MiyousheImport.vue')['default']
     MiyousheVerification: typeof import('./components/import/MiyousheVerification.vue')['default']
     MonaPortrait: typeof import('./components/misc/MonaPortrait.vue')['default']
+    MoonlightMode: typeof import('./components/display/MoonlightMode.vue')['default']
     OnlineLegalDialog: typeof import('./components/misc/OnlineLegalDialog.vue')['default']
     OptimalStatGainCurve: typeof import('./components/display/OptimalStatGainCurve.vue')['default']
     PortraitThumbnail: typeof import('./components/display/PortraitThumbnail.vue')['default']
@@ -171,7 +173,6 @@ declare module '@vue/runtime-core' {
     UsageStatsNotice: typeof import('./components/UsageStatsNotice.vue')['default']
     WeaponBaseStats: typeof import('./components/display/WeaponBaseStats.vue')['default']
     WeaponDisplay: typeof import('./components/display/WeaponDisplay.vue')['default']
-    WebVersionNotice: typeof import('./components/WebVersionNotice.vue')['default']
   }
 }
 

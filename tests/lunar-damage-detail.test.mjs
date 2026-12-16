@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -14,7 +15,7 @@ import * as reactions from '../src/algorithms/reaction-labels.mjs'
 
 const code = fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue', import.meta.url),'utf8')
     .match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =')
-const env = {...lunar,...stellar,...reactions, DamageAnalysisUtil:{}, StellarDamageDetail:{}, LEVEL_MULTIPLIER:[]}
+const env = {...lunar,...stellar,...reactions, ...damageAnalysisEnvironment, LEVEL_MULTIPLIER:[]}
 vm.runInNewContext(code,env)
 function dialog(analysis,name,enemy) {
     const state = {...env.component.data(),characterName:name,enemyConfig:enemy}

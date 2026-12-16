@@ -1,77 +1,102 @@
 <template>
-    <section class="selected-buff-groups" aria-label="已添加的 BUFF" tabindex="0" :style="{ '--buff-tracks': desktopColumnTracks }">
-        <section v-for="column in columns" :key="column.key" class="buff-column" :data-source="column.key" :aria-label="column.label + ' BUFF'">
-            <header class="buff-column-heading"><h4>{{ column.label }}</h4><span>{{ column.buffs.length }}</span></header>
-            <template v-if="column.key === 'Character'">
-                <slot name="character-controls" />
-                <AccordionRoot v-if="groups.length" v-model="expanded"
-                    :type="'multiple'">
-                    <AccordionItem v-for="group in groups" :key="group.character"
-                        v-bind="{ value: group.character, class: 'selected-buff-accordion-item' }">
-
-                            <AccordionHeader as="div">
-                                <AccordionTrigger class="selected-buff-trigger">
-                                    <span class="selected-buff-title">
-                                        <img :src="group.badge" alt="" />
-                                        <strong>{{ group.label }}</strong>
-                                        <span>{{ group.buffs.length }}项 BUFF · {{ group.buffs.filter(b => !b.lock).length }}项启用</span>
-                                    </span>
-                                    <i-ep-arrow-down class="selected-buff-chevron" aria-hidden="true" />
-                                </AccordionTrigger>
-                            </AccordionHeader>
-                            <AccordionContent class="selected-buff-content">
-                                <slot v-for="buff in group.buffs" :key="buff.id" :buff="buff" />
-                            </AccordionContent>
-                    </AccordionItem>
-                </AccordionRoot>
-                <section v-if="resonanceBuffs.length" class="selected-resonance">
-                    <header class="buff-column-heading"><h4>{{ t('buffGenre', 'Resonance') }}</h4><span>{{ resonanceBuffs.length }}</span></header>
-                    <slot v-for="buff in resonanceBuffs" :key="buff.id" :buff="buff" />
-                </section>
-                <slot v-for="buff in ungroupedBuffs" :key="buff.id" :buff="buff" />
-</template>
-            <template v-else>
-                <slot v-for="buff in column.buffs" :key="buff.id" :buff="buff" />
-                <p v-if="!column.buffs.length" class="buff-empty">无BUFF</p>
-            </template>
-        </section>
+    <section class="selected-buff-groups" aria-label="已添加的 BUFF">
+        <div class="buff-toolbar">
+            <label class="field-toggle">
+                <UiSwitch :model-value="polestarEnabled" aria-label="启用极星辉域"
+                    @update:model-value="emit('update:polestarEnabled', $event)" />
+                启用极星辉域
+            </label>
+            <div class="field-stacks">
+                <span>极星辉域层数</span>
+                <UiNumberField :model-value="polestarStacks" :min="0" :max="12" :disabled="!polestarEnabled"
+                    label="极星辉域层数" @update:model-value="$event !== null && emit('update:polestarStacks', $event)" />
+            </div>
+            <MoonlightMode class="shared-moonlight" :buffs="buckets.Artifact" />
+            <UiButton class="add-buff" variant="primary" @click="emit('add')"><i-ep-plus aria-hidden="true" />添加BUFF</UiButton>
+        </div>
+        <div v-if="$slots['character-controls']" class="character-controls"><slot name="character-controls" /></div>
+        <div v-if="buffs.length" class="buff-filters" role="group" aria-label="BUFF">
+            <button v-for="filter in filters" :key="filter.key" type="button"
+                :aria-pressed="active === filter.key" @click="active = filter.key">
+                {{ filter.label }} <span>{{ filter.count }}</span>
+            </button>
+        </div>
+        <p v-else class="buff-empty">无BUFF</p>
+        <AccordionRoot v-if="visibleGroups.length" v-model="expanded" type="multiple"
+            class="buff-sources" :class="{ paired: visibleGroups.length > 1 }">
+            <AccordionItem v-for="group in visibleGroups" :key="group.key" :value="group.key"
+                class="buff-source" :data-source="group.category">
+                <AccordionHeader as="div">
+                    <AccordionTrigger class="selected-buff-trigger">
+                        <img v-if="group.badge" :src="group.badge" alt="" />
+                        <strong>{{ group.label }}</strong>
+                        <span>{{ group.buffs.filter(isBuffEnabled).length }} / {{ group.buffs.length }} 项启用</span>
+                        <i-ep-arrow-down class="selected-buff-chevron" aria-hidden="true" />
+                    </AccordionTrigger>
+                </AccordionHeader>
+                <AccordionContent>
+                    <div v-for="buff in group.buffs" :key="buff.id" class="buff-entry">
+                        <slot :buff="buff" :owner="group.owner" />
+                    </div>
+                </AccordionContent>
+            </AccordionItem>
+        </AccordionRoot>
     </section>
 </template>
+
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'radix-vue'
+import UiSwitch from '@/components/ui/UiSwitch.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiNumberField from '@/components/ui/UiNumberField.vue'
+import MoonlightMode from './MoonlightMode.vue'
 import { buffData } from '@/assets/buff'
 import characters from '@/assets/_gen_character'
 import { useI18n } from '@/i18n/i18n'
 import rules from '@/algorithms/buff-groups/ownership.json'
-import { groupSelectedBuffs, buffColumnKey, BUFF_COLUMNS } from '@/algorithms/buff-groups/index.mjs'
+import { groupSelectedBuffs, isBuffEnabled, buffColumnKey, BUFF_COLUMNS } from '@/algorithms/buff-groups/index.mjs'
 
-const props = defineProps({ buffs: { type: Array, default: () => [] }, shadcn: Boolean, compactEmptyColumns: Boolean, collapsedGroups: Array })
-const emit = defineEmits(['update:collapsedGroups'])
+const props = defineProps({
+    buffs: { type: Array, required: true },
+    collapsedGroups: Array,
+    polestarEnabled: Boolean,
+    polestarStacks: Number,
+})
+const emit = defineEmits(['update:collapsedGroups', 'update:polestarEnabled', 'update:polestarStacks', 'add'])
 const { t, ta } = useI18n()
-const columns = computed(() => {
-    const buckets = { Character: [], Weapon: [], Artifact: [], Common: [] }
+const active = ref('All')
+const buckets = computed(() => {
+    const result = { Character: [], Weapon: [], Artifact: [], Common: [] }
     for (const buff of props.buffs) {
-        // Keep removed entries visible so their existing delete/disable controls remain available.
-        buckets[buffColumnKey(buffData[buff.name]?.genre)].push(buff)
+        // Unknown entries in old presets must still be removable.
+        result[buffColumnKey(buffData[buff.name]?.genre)].push(buff)
     }
-    return BUFF_COLUMNS
-        .filter(([key]) => key !== 'Common' || buckets.Common.length)
-        .map(([key, label]) => ({ key, label, buffs: buckets[key] }))
+    return result
 })
-const desktopColumnTracks = computed(() => {
-    const compact = props.compactEmptyColumns && columns.value.some(column => column.buffs.length)
-    return columns.value.map(column => compact && !column.buffs.length ? 'minmax(108px,.38fr)' : 'minmax(0,1fr)').join(' ')
+const categories = computed(() => BUFF_COLUMNS.map(([key, label]) => ({
+    key, label, count: buckets.value[key].length,
+})).filter(category => category.count))
+const filters = computed(() => [{ key: 'All', label: '全部', count: props.buffs.length }, ...categories.value])
+const groups = computed(() => {
+    const {characters: owners, other} = groupSelectedBuffs(buckets.value.Character, buffData, rules)
+    const result = owners.map(({character, buffs}) => {
+        const label = characters[character] ? ta(characters[character].nameLocale) : '旅行者 · 通用'
+        return { key: character, category: 'Character', owner: label, label, buffs, badge: buffData[buffs[0].name].badge }
+    })
+    for (const {key, label} of categories.value) {
+        let buffs = key === 'Character' ? other : buckets.value[key]
+        if (key === 'Common') {
+            const resonance = buffs.filter(buff => buffData[buff.name]?.genre === 'Resonance')
+            if (resonance.length) result.push({ key: 'Resonance', category: key, label: t('buffGenre', 'Resonance'), buffs: resonance })
+            buffs = buffs.filter(buff => buffData[buff.name]?.genre !== 'Resonance')
+        }
+        if (buffs.length) result.push({ key, category: key, label, buffs })
+    }
+    return result
 })
-const partition = computed(() => groupSelectedBuffs(columns.value[0].buffs, buffData, rules))
-const resonanceBuffs = computed(() => partition.value.other.filter(buff => buffData[buff.name]?.genre === 'Resonance'))
-const ungroupedBuffs = computed(() => partition.value.other.filter(buff => buffData[buff.name]?.genre !== 'Resonance'))
-const groups = computed(() => partition.value.characters.map(group => ({
-    ...group,
-    label: characters[group.character] ? ta(characters[group.character].nameLocale) : '旅行者 · 通用',
-    badge: buffData[group.buffs[0].name].badge,
-})))
-const groupNames = computed(() => groups.value.map(group => group.character))
+const visibleGroups = computed(() => groups.value.filter(g => active.value === 'All' || g.category === active.value))
+const groupNames = computed(() => groups.value.map(group => group.key))
 const localCollapsed = ref([])
 const collapsed = computed({
     get: () => props.collapsedGroups ?? localCollapsed.value,
@@ -88,39 +113,90 @@ watch(groupNames, names => {
     const available = collapsed.value.filter(name => names.includes(name))
     if (available.length !== collapsed.value.length) collapsed.value = available
 }, { immediate: true })
+// Show additions from other categories, and leave a category when its last item is removed.
+watch(() => props.buffs.length, (count, previous) => {
+    if (count > previous || !visibleGroups.value.length) active.value = 'All'
+})
 </script>
+
 <style scoped>
-.selected-buff-accordion-item { border-bottom: 1px solid var(--cx-step-2); }
-.selected-buff-trigger { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--cx-letter); font: inherit; text-align: start; cursor: pointer; }
-.selected-buff-trigger:is(:hover, [data-state="open"]) { background: var(--cx-step); }
-.selected-buff-trigger:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: -2px; }
-.selected-buff-chevron { flex: none; color: var(--cx-dim); }
-.selected-buff-trigger[data-state="open"] .selected-buff-chevron { transform: rotate(180deg); }
-.selected-buff-content { padding-top: 8px; }
-.selected-buff-groups { display: grid; grid-template-columns: var(--buff-tracks); gap: 16px; min-width: 0; }
-.buff-column { min-width: 0; }
-.buff-column + .buff-column { border-left: 1px solid var(--hairline); padding-left: 16px; }
-.buff-column-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.buff-column-heading h4 { color: var(--ink); font-size: 15px; font-weight: 650; margin: 0; }
-.buff-column-heading > span { color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
-.selected-resonance { margin-top: 16px; }
-.buff-empty { margin: 0; padding: 10px 0; color: var(--quiet); font-size: 13px; }
-.selected-buff-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; line-height: 1.5; padding: 8px 0; }
-.selected-buff-title img { width: 30px; height: 30px; object-fit: contain; }
-.selected-buff-title strong { font-size: 14px; }
-.selected-buff-title span { font-size: 12px; color: var(--quiet); }
-.selected-buff-groups :deep(.buff-root .top) { padding: 4px 0; gap: 6px; }
-.selected-buff-groups :deep(.buff-title) { min-width: 0; margin-right: 0; color: var(--ink); overflow-wrap: anywhere; }
-.selected-buff-groups :deep(.buff-root .buttons) { flex-shrink: 0; }
-.selected-buff-groups :deep(.buff-root .detail) { padding: 8px 0; line-height: 1.6; }
-.selected-buff-groups :deep(.buff-root .detail > img) { width: 36px; height: 36px; margin-right: 8px; flex-shrink: 0; }
-.selected-buff-groups :deep(.buff-root .detail > div) { min-width: 0; overflow-wrap: anywhere; }
-@container buff-board (max-width: 820px) {
-    .selected-buff-groups { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .buff-column:nth-child(odd) { padding-left: 0; border-left: 0; }
+.selected-buff-groups { container: buff-panel / inline-size; min-width: 0; color: var(--cx-letter); }
+.buff-toolbar, .field-toggle, .field-stacks, .buff-filters, .buff-filters button, .selected-buff-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
-@container buff-board (max-width: 520px) {
-    .selected-buff-groups { grid-template-columns: minmax(0,1fr); gap: 20px; }
-    .buff-column + .buff-column { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
+.buff-toolbar {
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    padding: 12px 14px;
+    background: var(--cx-step);
+    border-radius: 10px;
+    font-size: 13px;
+}
+.character-controls { margin-top: 12px; }
+.field-toggle { font-weight: 600; cursor: pointer; }
+.field-stacks { color: var(--cx-dim); }
+.shared-moonlight { min-width: 184px; padding-block: 0; }
+.add-buff { margin-inline-start: auto; }
+.buff-filters {
+    overflow-x: auto;
+    padding: 12px 0;
+    scrollbar-width: thin;
+    gap: 4px;
+}
+.buff-filters button, .selected-buff-trigger {
+    color: var(--cx-letter);
+    font: inherit;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+.buff-filters button {
+    flex: none;
+    padding: 7px 12px;
+    font-size: 14px;
+    border-radius: 8px;
+    color: var(--cx-dim);
+}
+.buff-filters button:hover { background: var(--cx-step); }
+.buff-filters button[aria-pressed="true"] { background: var(--cx-picked); color: var(--cx-letter); font-weight: 650; }
+.buff-filters span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.buff-filters button[aria-pressed="true"] span { color: var(--cx-gold); }
+.buff-empty { text-align: center; padding: 28px 0; color: var(--cx-dim); }
+.buff-sources { column-gap: 16px; }
+.buff-source {
+    break-inside: avoid;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--cx-step-2);
+    overflow: clip;
+}
+.selected-buff-trigger {
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 14px;
+    text-align: start;
+    background: var(--cx-step);
+    font-size: 15px;
+}
+.selected-buff-trigger img { width: 34px; height: 34px; object-fit: contain; }
+.selected-buff-trigger span { margin-inline-start: auto; font-size: 12px; color: var(--cx-dim); white-space: nowrap; }
+.selected-buff-chevron { flex: none; margin-inline-start: 4px; color: var(--cx-dim); }
+.selected-buff-trigger:hover .selected-buff-chevron { color: var(--cx-gold); }
+.selected-buff-trigger[data-state="open"] .selected-buff-chevron { transform: rotate(180deg); }
+.selected-buff-trigger:focus-visible, .buff-filters button:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: -2px; }
+.buff-entry { margin-inline: 14px; padding-block: 8px; }
+.buff-entry + .buff-entry { border-top: 1px solid var(--cx-step-2); }
+@container buff-panel (min-width: 900px) {
+    .buff-sources.paired { column-count: 2; }
+}
+@container buff-panel (max-width: 620px) {
+    .buff-toolbar { display: grid; grid-template-columns: 1fr auto; padding: 10px; gap: 8px; }
+    .add-buff { grid-area: 1 / 2; }
+    .field-stacks, .shared-moonlight { grid-column: 1 / -1; justify-content: space-between; }
+    .buff-filters button { padding: 9px 6px; gap: 4px; font-size: 13px; }
+    .buff-entry { margin-inline: 10px; }
+    .selected-buff-trigger { padding-inline: 10px; }
 }
 </style>

@@ -46,7 +46,7 @@
 <script>
 import Fuse from "fuse.js"
 
-import { artifactsData } from "@artifact"
+import { artifactsData, artifactEffectFields } from "@artifact"
 
 import { toSnakeCase, deepCopy } from "@util/common"
 import { getArtifactThumbnail } from "@util/artifacts"
@@ -70,7 +70,7 @@ export default {
             let results = []
             for (let name in artifactsData) {
                 const d = artifactsData[name]
-                const config4 = d.config4 ?? []
+                const config4 = artifactEffectFields(d.config4 ?? [])
                 const config2 = d.config2 ?? []
                 const name2 = d.name2
                 if (this.excludeSets?.includes(name2)) continue

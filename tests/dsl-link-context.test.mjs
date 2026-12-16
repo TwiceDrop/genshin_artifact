@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { computed, effectScope, nextTick, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { CloudGateway } from '../server/cloud.mjs'
+import { accountProtection } from '../src/store/account-protection.mjs'
 import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
-import { dslShareId, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
+import { dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
 import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
 
 const firstService = 'https://first.example.test'
@@ -63,6 +64,7 @@ function createGateway(platform, events, operation) {
         '../../server/cookie.mjs':{}, '../../server/cloud-config.mjs':{ withDefaultCloudUrl },
     }, { URL, Error })
     const cloudFor = window => load('src/platform/cloud.mjs', {
+        '../store/account-protection.mjs':{ accountProtection },
         './native.mjs':{ isNative:platform === 'android' },
         './cloud-mobile.mjs':{ mobileCloudApi:async (...args) => {
             const result = await mobileCloudApi(...args)
@@ -87,7 +89,8 @@ function createGateway(platform, events, operation) {
     return { ...cloudFor(events), changeServiceFromOutside, changeFromAnotherWindow, changeOnlineUser, reached, remote, delivery }
 }
 
-async function fixture(t, platform = 'windows', operation = 'link') {
+async function fixture(t, platform = 'windows', operation = 'link', nativeRequest = async () => true) {
+    const legacy = { loads:0, sources:[] }
     const events = new EventTarget()
     const gateway = createGateway(platform, events, operation)
     const account = { currentAccountId:ref(1), reloadGeneration:ref(0), applyingCloud:ref(false) }
@@ -117,7 +120,7 @@ async function fixture(t, platform = 'windows', operation = 'link') {
         },
     })
     const { useDslManagement } = load('src/pages/dsl-management/useDslManagement.ts', {
-        vue:{ computed, onActivated() {}, reactive, shallowRef, watch },
+        vue:{ computed, onActivated() {}, onScopeDispose, reactive, shallowRef, watch },
         '@vueuse/core':{ useMediaQuery:() => ref(false) },
         '@/assets/character':{ characterData:{ Amber:{ name:'Amber', weapon:'Bow' } } },
         '@/assets/weapon':{ weaponByType:{ Bow:[{ name:'TestBow' }] } }, '@/assets/buff':{}, '@/assets/target_function':{},
@@ -126,19 +129,23 @@ async function fixture(t, platform = 'windows', operation = 'link') {
         '@/composables/enemy':{ newEnemyConfig:() => ({}) },
         '@/utils/weapon':{}, '@/utils/common':{ deepCopy:value => JSON.parse(JSON.stringify(value)) },
         '@/import/character-summary.mjs':{ isPickerCharacter:() => true },
-        '@/wasm/mona':{ useMona:async () => ({}) },
+        '@/wasm/mona':{ useMona:async () => {
+            legacy.loads++
+            return { DSLInterface:{ validateSource:source => legacy.sources.push(source) } }
+        } },
+        '@/native/client.mjs':{ nativeEnabled:() => !!nativeRequest, nativeRequest },
         '@/store/pinia/account':{ useAccountStore:() => account },
         '@/platform/cloud.mjs':{ cloudApi:gateway.cloudApi, cloudContextRevision:gateway.cloudContextRevision }, '@/components/share/content-share.mjs':{},
         '@/store/dsl-library':{ listDslEntries, saveDslEntry, updateDistributedDslEntries }, '@/algorithms/dsl-generator.mjs':{ generateDsl },
-        '@/algorithms/dsl-library.mjs':{ dslShareId, validateDslDocument },
+        '@/algorithms/dsl-library.mjs':{ dslShareId, importDslDocument, validateDslDocument },
         './default-target-preview':{ defaultTargetPreview:() => ({ hits:[], source:'', language:'Rust' }) },
         '../../../beta-data/dsl-skill-names.json':{ Amber:[] },
-    }, { window:events, Error })
+    }, { window:events, Error, AbortController })
     const scope = effectScope()
     t.after(() => scope.stop())
     const vm = scope.run(useDslManagement)
     await nextTick()
-    if (!operation) return {vm, rows, beforeWrite, finishMirror}
+    if (!operation) return {vm, rows, account, legacy, allowCheck, beforeWrite, finishMirror, scope}
     if (operation === 'link') {
         vm.openLinkImport()
         vm.shareLink = firstService + '/s/' + shareId
@@ -148,6 +155,62 @@ async function fixture(t, platform = 'windows', operation = 'link') {
     return { ...gateway, vm, account, rows, importing, queued, checked, allowCheck, committed, beforeWrite, finishMirror,
         finishRequest() { gateway.remote.resolve(); gateway.delivery.resolve() },
     }
+}
+
+function sourceFile(source) {
+    return {text:async () => exportDslDocument({...document, source})}
+}
+
+test('file import always validates syntax on native', async t => {
+    const source = 'dmg h = Amber.Test\nresult = h.normal.e'
+    const calls = []
+    const validate = async (request, {signal}) => {
+        assert.equal(signal.aborted, false)
+        calls.push(structuredClone(request))
+        return true
+    }
+    const f = await fixture(t, 'windows', false, validate)
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    await f.vm.importFile(sourceFile(source))
+    assert.equal(f.vm.error, '')
+    assert.equal(f.rows.get(1)[1].source, source)
+    assert.deepEqual(calls, [{operation:'validate_dsl', source}])
+    assert.deepEqual(f.legacy.sources, [])
+    assert.equal(f.legacy.loads, 0)
+})
+
+test('native DSL errors retain source positions and never write or try the legacy validator', async t => {
+    const error = '[dsl] source[1:9] expected expression'
+    const f = await fixture(t, 'windows', false, async () => { throw Error(error) })
+    await f.vm.importFile(sourceFile('result ='))
+    assert.equal(f.vm.error, error)
+    assert.equal(f.rows.get(1).length, 1)
+    assert.equal(f.legacy.loads, 0)
+})
+
+for (const cause of ['reload', 'switch', 'restore', 'dispose']) {
+    test('native DSL import cancels pending validation on ' + cause, {timeout:3000}, async t => {
+        const pending = gate(), started = gate()
+        const f = await fixture(t, 'windows', false, async (_, {signal}) => {
+            started.resolve(signal)
+            await pending.promise
+            return true
+        })
+        const importing = f.vm.importFile(sourceFile('result = 1'))
+        const signal = await started.promise
+        if (cause === 'reload') f.account.reloadGeneration.value++
+        if (cause === 'switch') f.account.currentAccountId.value = 2
+        if (cause === 'restore') f.account.applyingCloud.value = true
+        if (cause === 'dispose') f.scope.stop()
+        assert.equal(signal.aborted, true)
+        pending.resolve()
+        await importing
+        assert.equal(f.rows.get(1).length, 1)
+        assert.equal(f.rows.get(2).length, 1)
+        assert.equal(f.vm.error, '')
+    })
 }
 
 test('editing an available BUFF leaves identical instances in existing named states alone', async t => {

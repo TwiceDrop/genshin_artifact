@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
+import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
 import {api} from '../beta-tools/runtime.mjs';
 import {fixture,weapon} from '../beta-tools/interface-audit-7108.mjs';
 import {TEAM_DPS_ROLES} from '../beta-data/team-dps-config.mjs';
 import {createTeamDpsEvaluator,sum} from '../beta-data/team-dps-evaluator.mjs';
 import {createEquipmentAxisRules} from '../beta-data/equipment-axis-rules.mjs';
 import {compileTeamDpsAxis} from '../beta-data/team-dps-rotation.mjs';
-import {optimizeTeamDps,evaluateTeamDps} from '../beta-data/team-dps-optimizer.mjs';
+
 import {defaultWeaponOptions,widsithTriggers} from '../beta-data/team-dps-weapon-options.mjs';
 import {importedAxis} from './helpers/team-dps-configuration.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9*Math.max(1,Math.abs(b)),`${a} != ${b}`);
@@ -36,10 +35,8 @@ test('theory V1: reaction ownership, Cinder tier, Hymn windows and real Worker',
  b[3][0].id+=999;b[3][0].sub_stats.push(['HPFixed',40000]);
  const changed=ev.evaluate(b);assert.ok(changed.character_damage[0].expectation>original.character_damage[0].expectation);
  near(ev.evaluate(a).expectation,original.expectation);near(changed.expectation,createTeamDpsEvaluator(api,x).evaluate(b).expectation);
- const messages=[],self={postMessage:m=>messages.push(m)},source=fs.readFileSync('src/workers/team_dps.js','utf8').replace(/^import .*$/mg,'').replace("import('mona')",'Promise.resolve(api)');
- vm.runInNewContext(source,{self,api,optimizeTeamDps,evaluateTeamDps,Promise});await Promise.resolve();
- self.onmessage({data:{input:x,artifacts:a.flat(),mode:'optimize'}});
- assert.equal(messages.at(-1).type,'result');near(messages.at(-1).data.results[0].expectation,original.expectation);
+ const worker=await nodeTeamDps(x,a.flat(),{threads:1});
+ near(worker.results[0].expectation,original.expectation);
 });
 
 test('theory V2: manual coverage, shared Disaster timer, zero energy and excluded incoming damage',()=>{

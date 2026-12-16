@@ -1,0 +1,360 @@
+{
+  "Skirk": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{},"frames":43},
+      "skill.hold": {"offset":0,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}}},
+      "burst": {"offset":7900,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}},"frames":151},
+      "normal.1": {"offset":0,"parameters":{},"frames":27},
+      "normal.2": {"offset":0,"parameters":{},"frames":25},
+      "normal.3": {"offset":0,"parameters":{},"frames":43},
+      "normal.4": {"offset":0,"parameters":{},"frames":23},
+      "normal.5": {"offset":0,"parameters":{},"frames":72},
+      "charged": {"offset":0,"parameters":{"absorbedRifts":{"min":0,"max":3,"integer":true}},"frames":53},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Furina": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":900,"parameters":{},"frames":54},
+      "burst": {"offset":6000,"parameters":{},"frames":121},
+      "normal.1": {"offset":1500,"parameters":{},"frames":34},
+      "normal.2": {"offset":1500,"parameters":{},"frames":28},
+      "normal.3": {"offset":1500,"parameters":{},"frames":48},
+      "normal.4": {"offset":1500,"parameters":{},"frames":58},
+      "charged": {"offset":0,"parameters":{},"frames":253},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Escoffier": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":4150,"parameters":{},"frames":35},
+      "burst": {"offset":0,"parameters":{},"frames":110},
+      "normal.1": {"offset":0,"parameters":{},"frames":22},
+      "normal.2": {"offset":0,"parameters":{},"frames":30},
+      "normal.3": {"offset":0,"parameters":{},"frames":62},
+      "charged": {"offset":0,"parameters":{},"frames":65},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Vodyanitsa": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{},"frames":59},
+      "burst": {"offset":0,"parameters":{},"frames":102},
+      "normal.1": {"offset":0,"parameters":{},"frames":26},
+      "normal.2": {"offset":0,"parameters":{},"frames":34},
+      "normal.3": {"offset":0,"parameters":{},"frames":48},
+      "normal.4": {"offset":0,"parameters":{},"frames":105},
+      "charged": {"offset":0,"parameters":{},"frames":75},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Mona": {"element":"Hydro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "burst": {"offset":0,"parameters":{"bubbleDelayMs":{"min":0,"max":8000,"integer":false}},"frames":127},
+      "skill": {"offset":16450,"parameters":{},"frames":50},
+      "skill.hold": {"offset":17200,"parameters":{},"frames":80},
+      "charged": {"offset":0,"parameters":{},"frames":113},
+      "normal.1": {"offset":0,"parameters":{},"frames":29},
+      "normal.2": {"offset":0,"parameters":{},"frames":30},
+      "normal.3": {"offset":0,"parameters":{},"frames":54},
+      "normal.4": {"offset":0,"parameters":{},"frames":67},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Alyosha": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":900,"parameters":{},"frames":31},
+      "skill.hold": {"offset":5650,"parameters":{},"frames":142},
+      "burst": {"offset":5900,"parameters":{},"frames":55},
+      "normal.1": {"offset":0,"parameters":{},"frames":34},
+      "normal.2": {"offset":0,"parameters":{},"frames":38},
+      "normal.3": {"offset":150,"parameters":{},"frames":65},
+      "normal.4": {"offset":0,"parameters":{},"frames":62},
+      "charged": {"offset":0,"parameters":{},"frames":63},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "YaeMiko": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":4900,"parameters":{},"frames":37},
+      "burst": {"offset":10100,"parameters":{},"frames":114},
+      "normal.1": {"offset":1200,"parameters":{},"frames":28},
+      "normal.2": {"offset":1600,"parameters":{},"frames":40},
+      "normal.3": {"offset":2150,"parameters":{},"frames":79},
+      "charged": {"offset":4500,"parameters":{},"frames":96},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Qiqi": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":1650,"parameters":{},"frames":58},
+      "burst": {"offset":4150,"parameters":{},"frames":115},
+      "normal.1": {"offset":0,"parameters":{},"frames":21},
+      "normal.2": {"offset":0,"parameters":{},"frames":22},
+      "normal.3": {"offset":150,"parameters":{},"frames":33},
+      "normal.4": {"offset":150,"parameters":{},"frames":28},
+      "normal.5": {"offset":0,"parameters":{},"frames":53},
+      "charged": {"offset":150,"parameters":{},"frames":76},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Odette": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":3350,"parameters":{},"frames":42},
+      "burst": {"offset":7200,"parameters":{},"frames":126},
+      "normal.1": {"offset":0,"parameters":{},"frames":25},
+      "normal.2": {"offset":0,"parameters":{},"frames":23},
+      "normal.3": {"offset":150,"parameters":{},"frames":69},
+      "normal.4": {"offset":0,"parameters":{},"frames":85},
+      "normal.5": {"offset":0,"parameters":{},"frames":70},
+      "charged": {"offset":0,"parameters":{},"frames":83},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Sandrone": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":1200,"parameters":{},"frames":46},
+      "burst": {"offset":7800,"parameters":{},"frames":128},
+      "charged": {"offset":24000,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{},"frames":53},
+      "normal.2": {"offset":0,"parameters":{},"frames":46},
+      "normal.3": {"offset":0,"parameters":{},"frames":87},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Mitya": {"element":"Electro","moonsign":false,"lunar":false,"conduct":true,"swirl":false,"replaces":true,
+    "actions": {
+      "skill": {"offset":900,"parameters":{}},
+      "skill.hold": {"offset":2100,"parameters":{}},
+      "burst": {"offset":6600,"parameters":{}},
+      "charged": {"offset":0,"parameters":{"holdMs":{"min":1000,"max":10000,"integer":false}}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Valeriy": {"element":"Electro","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":1500,"parameters":{}},
+      "burst": {"offset":3300,"parameters":{}},
+      "normal.1": {"offset":1500,"parameters":{}},
+      "normal.2": {"offset":1500,"parameters":{}},
+      "normal.3": {"offset":1500,"parameters":{}},
+      "charged": {"offset":1500,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Sucrose": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":700,"parameters":{},"frames":28},
+      "normal.2": {"offset":900,"parameters":{},"frames":38},
+      "normal.3": {"offset":1350,"parameters":{},"frames":46},
+      "normal.4": {"offset":1400,"parameters":{},"frames":65},
+      "charged": {"offset":2700,"parameters":{},"frames":71},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "skill": {"offset":2100,"parameters":{},"frames":68},
+      "burst": {"offset":6850,"parameters":{},"frames":65}
+    }
+  },
+  "Vesna": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":3900,"parameters":{}},
+      "burst": {"offset":6300,"parameters":{}},
+      "normal.1": {"offset":900,"parameters":{}},
+      "normal.2": {"offset":1350,"parameters":{}},
+      "normal.3": {"offset":2100,"parameters":{}},
+      "normal.4": {"offset":1350,"parameters":{}},
+      "normal.5": {"offset":1800,"parameters":{}},
+      "normal.6": {"offset":2400,"parameters":{}},
+      "charged": {"offset":2550,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}}
+    }
+  },
+  "Faruzan": {"element":"Anemo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":700,"parameters":{},"frames":26},
+      "normal.2": {"offset":500,"parameters":{},"frames":21},
+      "normal.3": {"offset":1200,"parameters":{},"frames":39},
+      "normal.4": {"offset":1450,"parameters":{},"frames":86},
+      "aimed": {"offset":750,"parameters":{},"frames":26},
+      "charged": {"offset":5950,"parameters":{"travelMs":{"min":0,"max":3000,"integer":false}},"frames":96},
+      "plunge": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "skill": {"offset":700,"parameters":{},"frames":35},
+      "burst": {"offset":2700,"parameters":{},"frames":71}
+    }
+  },
+  "Anastasya": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "skill": {"offset":600,"parameters":{}},
+      "skill.hold": {"offset":600,"parameters":{}},
+      "skill.release": {"offset":5700,"parameters":{}},
+      "burst": {"offset":6000,"parameters":{}},
+      "normal.1": {"offset":1200,"parameters":{}},
+      "normal.2": {"offset":1200,"parameters":{}},
+      "normal.3": {"offset":1200,"parameters":{}},
+      "normal.4": {"offset":1800,"parameters":{}},
+      "normal.5": {"offset":1800,"parameters":{}},
+      "aimed": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Danica": {"element":"Electro","moonsign":false,"lunar":false,"conduct":true,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{}},
+      "burst": {"offset":7200,"parameters":{}},
+      "clean": {"offset":0,"parameters":{}},
+      "clean.order": {"offset":0,"parameters":{}},
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "charged.end": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Diona": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":0,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "aimed": {"offset":0,"parameters":{}},
+      "charged": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":2100,"parameters":{},"frames":27},
+      "skill.hold": {"offset":2250,"parameters":{},"frames":45},
+      "burst": {"offset":2900,"parameters":{},"frames":41}
+    }
+  },
+  "AetherCryo": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "charged": {"offset":2200,"parameters":{},"frames":44},
+      "skill": {"offset":1600,"parameters":{},"frames":32},
+      "burst": {"offset":4194,"parameters":{},"frames":73}
+    }
+  },
+  "LumineCryo": {"element":"Cryo","moonsign":false,"lunar":false,"conduct":true,"swirl":true,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{}},
+      "normal.2": {"offset":0,"parameters":{}},
+      "normal.3": {"offset":0,"parameters":{}},
+      "normal.4": {"offset":0,"parameters":{}},
+      "normal.5": {"offset":0,"parameters":{}},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "charged": {"offset":2200,"parameters":{},"frames":44},
+      "skill": {"offset":1600,"parameters":{},"frames":32},
+      "burst": {"offset":4194,"parameters":{},"frames":73}
+    }
+  },
+  "Zibai": {"element":"Geo","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "skill": {"offset":0,"parameters":{},"frames":52},
+      "skill.cycle": {"offset":0,"parameters":{},"frames":52},
+      "stride": {"offset":1700,"parameters":{},"frames":61},
+      "burst": {"offset":5400,"parameters":{},"frames":103},
+      "normal.1": {"offset":550,"parameters":{},"frames":40},
+      "normal.2": {"offset":600,"parameters":{},"frames":36},
+      "normal.3": {"offset":1350,"parameters":{},"frames":45},
+      "normal.4": {"offset":2350,"parameters":{},"frames":67},
+      "charged": {"offset":1600,"parameters":{},"frames":72},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}}
+    }
+  },
+  "Columbina": {"element":"Hydro","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":1150,"parameters":{},"frames":36},
+      "normal.2": {"offset":1000,"parameters":{},"frames":37},
+      "normal.3": {"offset":2050,"parameters":{},"frames":76},
+      "charged": {"offset":3600,"parameters":{},"frames":101},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":1200,"parameters":{},"frames":41},
+      "skill.cycle": {"offset":1200,"parameters":{},"frames":41},
+      "burst": {"offset":6000,"parameters":{},"frames":131}
+    }
+  },
+  "Linnea": {"element":"Geo","moonsign":true,"lunar":true,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":1250,"parameters":{},"frames":21},
+      "normal.2": {"offset":1100,"parameters":{},"frames":26},
+      "normal.3": {"offset":2850,"parameters":{},"frames":43},
+      "aimed": {"offset":1250,"parameters":{},"frames":23},
+      "charged": {"offset":4800,"parameters":{},"frames":94},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill": {"offset":0,"parameters":{},"frames":14},
+      "skill.refresh": {"offset":0,"parameters":{},"frames":14},
+      "skill.mega": {"offset":2500,"parameters":{},"frames":10},
+      "burst": {"offset":4800,"parameters":{},"frames":110}
+    }
+  },
+  "Illuga": {"element":"Geo","moonsign":true,"lunar":false,"conduct":false,"swirl":false,"replaces":false,
+    "actions": {
+      "normal.1": {"offset":650,"parameters":{},"frames":30},
+      "normal.2": {"offset":800,"parameters":{},"frames":33},
+      "normal.3": {"offset":1600,"parameters":{},"frames":57},
+      "normal.4": {"offset":2150,"parameters":{},"frames":80},
+      "charged": {"offset":1150,"parameters":{},"frames":66},
+      "plunge.collision": {"offset":0,"parameters":{}},
+      "plunge.low": {"offset":0,"parameters":{}},
+      "plunge": {"offset":0,"parameters":{}},
+      "skill.hold": {"offset":1800,"parameters":{},"frames":58},
+      "skill": {"offset":0,"parameters":{},"frames":47},
+      "burst": {"offset":2100,"parameters":{},"frames":65}
+    }
+  }
+}

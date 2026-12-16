@@ -25,13 +25,13 @@ const includeInventory = ref(true), error = ref('')
 const uidOptions = computed(() => store.uidGroups.value.map(group => ({ value: group.uid, label: [group.nickname, group.uid].filter(Boolean).join(' · ') })))
 
 async function exportSnapshots() {
-    try { recordUsageUnlessCancelled(await saveText(JSON.stringify(Object.values(store.data.value.snapshots), null, 2), 'application/json', 'mona-miyoushe-characters.json'), 'action.data-export') }
+    try { recordUsageUnlessCancelled(await saveText(JSON.stringify(Object.values(store.data.value.snapshots), null, 2), 'application/json', '霜月工坊-miyoushe-characters.json'), 'action.data-export') }
     catch (e) { error.value = e.message }
 }
 async function exportUid() {
     try {
         const pack = exportUidPackage(store.selectedUid.value, store.data.value, usePresetStore().presets.value, useArtifactStore().artifacts.value, includeInventory.value)
-        recordUsageUnlessCancelled(await saveText(JSON.stringify(pack), 'application/json', `mona-uid-${pack.uid}.json`), 'action.data-export')
+        recordUsageUnlessCancelled(await saveText(JSON.stringify(pack), 'application/json', `霜月工坊-uid-${pack.uid}.json`), 'action.data-export')
     } catch (e) { error.value = e.message }
 }
 </script>

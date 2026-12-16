@@ -18,8 +18,10 @@
                             <tr v-for="row in visibleEvents" :key="row.event.id" class="team-table-action"
                                 :aria-selected="selectedId === row.event.id" @click="selectEvent(row.event.id)">
                                 <td>{{ number(row.from) }}<template v-if="row.to !== row.from">～{{ number(row.to) }}</template></td>
-                                <td>{{ labels[row.role] ?? '全队' }}</td>
-                                <td>{{ row.label }}<small v-if="row.event.label">{{ row.event.label }}</small></td>
+                                <td>{{ labels[row.role] ?? '全队' }}<small v-if="row.actorContext">{{ row.actorContext }}</small></td>
+                                <td>{{ row.label }}<small v-if="row.event.label">{{ row.event.label }}</small>
+                                    <small v-if="row.eventContext">{{ row.eventContext }}</small>
+                                </td>
                                 <td>{{ probability(row.event.probability) }}</td>
                                 <td>{{ row.event.states.length }}</td>
                                 <td v-for="[key] in channel === 'hits' ? damageModes : []" :key="key">{{ number(row.contributions[key]) }}</td>
@@ -48,7 +50,7 @@
                                 <tr v-for="row in visibleStates" :key="row.state">
                                     <td v-for="(col, index) in stateColumns" :key="index" :class="{ 'table-action-col': !col.value }">
                                         <template v-if="col.value">
-                                            {{ col.value(row) }}<small v-if="col.note">{{ col.note(row) }}</small>
+                                            {{ col.value(row) }}<small v-if="col.note?.(row)">{{ col.note(row) }}</small>
                                         </template>
                                         <UiButton v-else size="small" @click="emit('hit-selected', { hit: row.value, probability: row.probability })">伤害构成</UiButton>
                                     </td>
@@ -81,8 +83,27 @@ const channels = TEAM_EVENT_CHANNELS
 const channel = ref('hits')
 const eventPage = ref(1), statePage = ref(1), selectedId = ref<string | null>(null)
 const pageSize = 30
-const rows = computed(() => teamEventRows(props.trace))
-const events = computed(() => rows.value.filter((row: any) => row.event.channel === channel.value))
+function actorContext(value: any) {
+    if (!value.eventContext) return ''
+    const context = []
+    if (value.active != null) context.push('前台 ' + props.labels[value.active])
+    if (value.trigger != null) context.push(props.labels[value.trigger] + '触发')
+    return context.join(' · ')
+}
+
+// A summary may cover several different active characters. Only show
+// shared facts here; the state table retains the exact values for each path.
+function commonContext(states: any[], read: (value: any) => string) {
+    const text = read(states[0].value)
+    return states.every(row => read(row.value) === text) ? text : ''
+}
+const rows = computed(() => teamEventRows(props.trace).map((row: any) => ({
+    ...row,
+    actorContext: commonContext(row.event.states, actorContext),
+    eventContext: commonContext(row.event.states, value => value.eventContext),
+})))
+const events = computed(() => rows.value.filter((row: any) =>
+    row.event.channel === channel.value || (channel.value === 'effects' && row.event.channel === 'applications')))
 const visibleEvents = computed(() => events.value.slice((eventPage.value - 1) * pageSize, eventPage.value * pageSize))
 const selected = computed(() => events.value.find((row: any) => row.event.id === selectedId.value))
 const visibleStates = computed(() => selected.value?.event.states.slice((statePage.value - 1) * pageSize, statePage.value * pageSize) || [])
@@ -99,9 +120,9 @@ const eventColumns = computed(() => [
     { label: '', width: 110 },
 ])
 const stateBaseColumns: StateColumn[] = [
-    { label: '状态', width: 75, value: row => row.state + 1 },
+    { label: '状态', width: 75, value: row => row.state + 1, note: row => actorContext(row.value) },
     { label: '概率', width: 110, value: row => probability(row.probability) },
-    { label: '时间（秒）', width: 105, value: row => number(row.value.time) },
+    { label: '时间（秒）', width: 105, value: row => number(row.value.time), note: row => row.value.eventContext },
 ]
 const channelColumns = computed<Record<string, StateColumn[]>>(() => ({
     hits: [
@@ -124,7 +145,9 @@ const channelColumns = computed<Record<string, StateColumn[]>>(() => ({
         { label: '清除生命之契', width: 140, value: row => number(sum(row.value.absorbedAmounts)) },
     ],
     effects: [
-        { label: '变化', width: 110, value: row => row.value.kind === 'activate' ? '生效 / 刷新' : '消耗' },
+        { label: '变化', width: 110, value: row => row.value.kind === 'application'
+            ? (row.value.accepted ? '生效' : '未触发')
+            : (row.value.kind === 'activate' ? '生效 / 刷新' : '消耗') },
         { label: '层数', width: 90, value: row => number(row.value.stacks) },
         { label: '消耗次数', width: 115, value: row => number(row.value.used) },
         { label: '剩余次数', width: 140, value: row => number(row.value.before) + ' → ' + number(row.value.after) },

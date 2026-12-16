@@ -342,7 +342,7 @@ function defaultItem(): Omit<IArtifact, "id" | "contentHash"> {
         b { flex: none; white-space: nowrap; font-weight: 600; color: var(--artifact-sub-color, var(--cx-letter)); }
     }
 }
-.sec-tag.recommended { --artifact-sub-color: var(--cx-gold); }
-.recommended-main { color: var(--cx-gold); }
+.sec-tag.recommended { --artifact-sub-color: var(--cx-stat-gold); }
+.recommended-main { color: var(--cx-stat-gold); }
 .sec-tag.recommended > span { color: var(--artifact-sub-color); }
 </style>

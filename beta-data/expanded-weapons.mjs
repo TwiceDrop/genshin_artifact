@@ -1,11 +1,14 @@
 import data from './weapons-expanded-runtime.mjs';
 import silverLight from './silver-light-runtime.mjs';
 
-const catalog=new Map([...data.weapons,silverLight].map(w=>[w.name,w]));
+import snezhnayaSignatures from './snezhnaya-signature-weapons.mjs';
+import {torrentsSettings} from './torrents-of-spring.mjs';
+
+const catalog=new Map([...data.weapons,silverLight,...snezhnayaSignatures].map(w=>[w.name,w]));
 const bool=x=>typeof x==='boolean';
 const pct=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1;
 const count=(x,max)=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=max;
-const nativeRole=name=>['Vesna','Vodyanitsa','Mitya','Valeriy'].includes(name);
+const nativeRole=name=>['Vesna','Vodyanitsa','Mitya','Valeriy','Anastasya','Danica'].includes(name);
 const travelerRole=name=>/^(?:Aether|Lumine|Manekina)(?:Anemo|Geo|Electro|Dendro|Hydro|Pyro|Cryo)$/.test(name||'');
 // Marginal coverages determine overlap only when one state is absent or full.
 // Two partial coverages need timing information; min(a,b) invents nesting.
@@ -22,9 +25,11 @@ const effect=(label,values,source_buff)=>({name:'ExtensionEffect',...(source_buf
 export const isExpandedWeapon=weapon=>catalog.has(weapon?.name);
 export const expandedWeaponCatalog=Object.freeze([...catalog.values()].map(w=>Object.freeze({id:w.id,name:w.name,displayName:w.displayName,type:w.weaponType,rarity:w.rarity,maxRefine:w.refinements.length,availability:w.name==='PrizedIsshinBlade'?'quest-only':'catalog'})));
 
-function config(name,old){
+function config(name,old,character){
   const p=old||{};
   switch(name){
+  case 'Silverdawn': return {silverdawn:p.silverdawn??false};
+  case 'TorrentsOfSpring': return torrentsSettings(p,character?.params?.Danica?.torrents);
   case 'SilverLight': return {stacks:p.stacks??0};
   case 'PrizedIsshinBlade': return null;
   case 'AthameArtis': return {burst_hit:p.burst_hit??(Number(p.rate)>0),secret_rite:p.secret_rite??p.magus??false,rate:p.rate??1};
@@ -45,13 +50,13 @@ function config(name,old){
   }
 }
 
-export function normalizeExpandedWeapon(weapon){
+export function normalizeExpandedWeapon(weapon,character){
   if(!isExpandedWeapon(weapon))return weapon;
   const w=catalog.get(weapon.name);
   if(!Number.isInteger(weapon.level)||weapon.level<1||weapon.level>90)throw Error(`${w.displayName}等级应为1～90`);
   if(!Number.isInteger(weapon.refine)||weapon.refine<1||weapon.refine>w.refinements.length)throw Error(`${w.displayName}精炼应为1～${w.refinements.length}`);
   if(typeof weapon.ascend!=='boolean'||weapon.ascend&&![20,40,50,60,70,80].includes(weapon.level))throw Error(`${w.displayName}突破状态无效`);
-  const p=config(weapon.name,weapon.params?.[weapon.name]);
+  const p=config(weapon.name,weapon.params?.[weapon.name],character);
   if(p){
     for(const [key,value]of Object.entries(p)){
       if(['rate','skill_rate','lunar_rate','charged_rate'].includes(key)&&!pct(value))throw Error(`${w.displayName} ${key} 覆盖率应为0～1`);
@@ -84,6 +89,16 @@ export function expandedWeaponEffects(weapon,{characterName,sourceAttack}={}){
     bloomBonus:0,lunarBloomBonus:0,lunarCrystallizeBonus:0,lunarReactionCriticalDamage:0,stellarReactionCriticalDamage:0,
     teamEffects:[],directEnergy:null,unmodeled:[]};
   switch(w.name){
+  case 'Silverdawn':
+    if(p.silverdawn){fx.attackPercentage=v[0];fx.stellarReactionCriticalDamage=v[1];}
+    fx.directEnergy = {amount:v[5],intervalSeconds:v[7],target:'wielder',trigger:'stellar reaction or stellar damage',offField:true};
+    break;
+  case 'TorrentsOfSpring': {
+    const enhanced=p.standard_active && p.stellar_hit;
+    fx.attackPercentage=v[2]*(enhanced?2:1);
+    fx.activeMemberStellarConductBonus=p.standard_active?v[1]+(enhanced?v[3]:0):0;
+    break;
+  }
   case 'SilverLight':fx.elementalMastery=v[0]*p.stacks;break;
   case 'PrizedIsshinBlade':fx.allDamageBonus=-.5;fx.unmodeled.push('每8秒一次的范围伤害与治疗需轮转模型');break;
   case 'AthameArtis':{
@@ -126,23 +141,36 @@ export function expandedWeaponEffects(weapon,{characterName,sourceAttack}={}){
 }
 
 function normalizeArguments(args){
-  const walk=value=>{
-    if(Array.isArray(value))return value.map(walk);
+  const walk=(value,character)=>{
+    if(Array.isArray(value))return value.map((item,i)=>walk(item,character?.[i]));
     if(!value||typeof value!=='object')return value;
     if(ArrayBuffer.isView(value)||value instanceof ArrayBuffer)return value;
     const prototype=Object.getPrototypeOf(value);
     if(prototype!==Object.prototype&&prototype!==null)return value;
-    if(isExpandedWeapon(value)&&Object.hasOwn(value,'level'))return normalizeExpandedWeapon(value);
-    return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,walk(v)]));
+    if(isExpandedWeapon(value)&&Object.hasOwn(value,'level'))return normalizeExpandedWeapon(value,character);
+    return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,walk(v,k==='weapon'?value.character:k==='weapons'?value.characters:undefined)]));
   };
-  return args.map(walk);
+  return args.map(value=>walk(value));
 }
 
 
 // The release core already implements these weapons at level 90. Translate the
 // UI's newer switch names back to that core instead of replacing an old character.
-function publishedWeapon(w,characterName){
+function publishedWeapon(w,characterName,onField=true){
  const p=w.params?.[w.name]||{},v=catalog.get(w.name).refinements[w.refine-1],buffs=[];
+ if(w.name==='Silverdawn'||w.name==='TorrentsOfSpring'){
+  const bow=w.name==='Silverdawn';
+  const stats=expandedWeaponStats(w),fx=expandedWeaponEffects(w,{characterName});
+  const values={ATKBase:stats.attack-23,ATKPercentage:fx.attackPercentage};
+  if(bow){
+   values.CriticalDamageBase=stats.subStat;
+   values.StellarSwirlCritDamage=values.StellarConductCritDamage=fx.stellarReactionCriticalDamage;
+  }else{
+   values.ATKPercentage+=stats.subStat;
+   if(onField)values.EnhanceStellarSuperconduct=fx.activeMemberStellarConductBonus;
+  }
+  return {weapon:{...w,name:bow?'HuntersBow':'WasterGreatsword',level:1,ascend:false,params:'NoConfig'},buffs:[effect(catalog.get(w.name).displayName,values)]};
+ }
  if(w.name==='SilverLight'){
   // The Flute has the same 510/ATK90 stat family and no panel passive.
   // Keep both old and extension characters on their existing character core.
@@ -218,9 +246,10 @@ function publishedWeapon(w,characterName){
  return {weapon:{...w,level:90,ascend:false,params:cfg?{[w.name]:cfg}:'NoConfig'},buffs};
 }
 function publishedArguments(args,verified){
- const prepare=(character,weapon,buffs)=>{
-  if(weapon?.name==='SilverLight'){
-   const result=publishedWeapon(weapon,character?.name);
+ const prepare=(character,weapon,buffs,teamEffects)=>{
+  if(['SilverLight','Silverdawn','TorrentsOfSpring'].includes(weapon?.name)){
+   const settings=character?.params?.[character?.name];
+   const result=publishedWeapon(weapon,character?.name,settings?.on_field!==false && teamEffects?.recipient_on_field!==false && teamEffects?.on_field!==false);
    return {weapon:result.weapon,buffs:[...(buffs||[]),...result.buffs]};
   }
   if(!isExpandedWeapon(weapon)||verified.has(character?.name))return {weapon,buffs};
@@ -251,7 +280,7 @@ function publishedArguments(args,verified){
   if(!x||typeof x!=='object'||ArrayBuffer.isView(x)||x instanceof ArrayBuffer)return x;
   const prototype=Object.getPrototypeOf(x);if(prototype!==Object.prototype&&prototype!==null)return x;
   const result=Object.fromEntries(Object.entries(x).map(([k,v])=>[k,walk(v)]));
-  if(x.character&&x.weapon)Object.assign(result,prepare(x.character,x.weapon,result.buffs));
+  if(x.character&&x.weapon)Object.assign(result,prepare(x.character,x.weapon,result.buffs,x.team_effects));
   // Legacy multi-character optimizer uses parallel arrays instead of inputs.
   if(Array.isArray(x.characters)&&Array.isArray(x.weapons)){
    const rows=x.weapons.map((weapon,i)=>prepare(x.characters[i],weapon,result.buffs?.[i]));
@@ -285,7 +314,7 @@ export function createExpandedWeaponsFacade(base,original,extension,{verifiedOld
       // This interface has positional character/weapon arguments and no BUFF
       // slot. Translating only object-shaped inputs leaves new config names in
       // the old serde enum; applying a synthetic BUFF here would drop it.
-      if(className==='CommonInterface'&&method==='get_artifacts_rank_by_character'&&oldRole&&!verified.has(role)&&isExpandedWeapon(prepared[1])){
+      if(className==='CommonInterface'&&method==='get_artifacts_rank_by_character'&&((oldRole&&!verified.has(role))||['Silverdawn','TorrentsOfSpring'].includes(prepared[1]?.name))&&isExpandedWeapon(prepared[1])){
         const translated=publishedWeapon(prepared[1],role);
         if(translated.buffs.length)throw Error('此武器效果需要属性 BUFF 补偿，静态圣遗物评分不接收 BUFF；请使用实际单人配装。');
         callArgs=[prepared[0],translated.weapon,...prepared.slice(2)];

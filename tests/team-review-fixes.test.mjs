@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import vm from 'node:vm';
 import * as stellar from '../src/algorithms/stellar-detail.mjs';
@@ -19,7 +20,7 @@ const run=x=>createTeamDpsEvaluator(api,x).evaluate(x.single_interfaces.map(p=>p
 const values=(trace,channel,time)=>trace.events.filter(e=>e.channel===channel).flatMap(e=>e.states).filter(s=>s.value.time===time);
 function detailResult(analysis,enemy,character){
  const code=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
- const env={...stellar,damageReactionOptions,defaultDamageReaction,DamageAnalysisUtil:{},StellarDamageDetail:{},LEVEL_MULTIPLIER:[],console};vm.createContext(env);vm.runInContext(code,env);
+ const env={...stellar,damageReactionOptions,defaultDamageReaction,...damageAnalysisEnvironment,LEVEL_MULTIPLIER:[],console};vm.createContext(env);vm.runInContext(code,env);
  const state={...env.component.data(),enemyConfig:enemy,characterLevel:character.level,characterName:character.name};for(const [k,fn]of Object.entries(env.component.methods))state[k]=fn.bind(state);for(const [k,fn]of Object.entries(env.component.computed))Object.defineProperty(state,k,{get:()=>fn.call(state)});state.setValue(analysis);return state.selectedActualResult;
 }
 
@@ -43,7 +44,7 @@ test('F1 Mona E retains Widsith cast stats across expiry in scalar and Worker sc
 test('F2 Royal hit outcome, current C4 rate and next attack retain their joint state',async()=>{
  const x=royalReviewInput(),native=run(x),trace=nativeEventTrace(native),heals=values(trace,'heals',1),base=Math.min(...heals.map(s=>s.value.rawAmounts[0]));
  near(heals.reduce((p,s)=>p+(s.value.rawAmounts[0]>base*1.5?s.probability:0),0),.242*.242+.758*.322);
- for(const branch of native.trace_outcomes){const hits=branch.output.hits,q=hits.find(h=>h.eventId==='q/burst'),next=hits.find(h=>h.eventId==='n/normal.1');assert.equal(q.contacts.length,1);near(next.crit,q.contacts[0].critical?.242:.322);}
+ for(const branch of native.trace_outcomes){const hits=branch.output.hits,q=hits.find(h=>h.eventId==='q/burst'),next=hits.find(h=>h.eventId==='n/normal.1');assert.equal(q.contacts.length,1);near(next.analysis.critical['双冰共鸣'],.15);near(next.crit,.15+(q.contacts[0].critical?.242:.322));}
  const result=(await nodeTeamDps(x,[],{mode:'evaluate'})).results[0];near(result.expectation,native.expectation);compareEventValues(result.eventTrace,trace);
  // Two actual targets advance the same weapon state regardless of which
  // targets are selected for scoring. Enumerate their critical rolls directly.

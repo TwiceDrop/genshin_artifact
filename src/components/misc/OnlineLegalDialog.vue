@@ -29,7 +29,9 @@ watch(() => props.document, async (kind, _, onCleanup) => {
     onCleanup(() => { current = false })
     try {
         const documents = await loadLegalDocuments()
-        if (current) text.value = documents[kind]
+        // 旧缓存和旧服务只替换协议开头的软件自称，保留原文、署名和缓存。
+        if (current) text.value = documents[kind].replace(
+            /^(欢迎使用|本政策说明)莫娜占卜铺(?=（以下简称「本软件」）)/m, '$1霜月工坊')
     } catch (cause) {
         if (current) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {

@@ -1,23 +1,6 @@
 import axios from "axios"
 import { client } from "./client"
 
-
-export async function createComputeResult(characterInterface, weaponInterface, buffsInterface, targetFunctionInterface, resultArtifacts) {
-    const config = {
-        character: characterInterface,
-        weapon: weaponInterface,
-        buffs: buffsInterface,
-        target_function: targetFunctionInterface
-    }
-
-    const data = {
-        config,
-        result_artifacts: resultArtifacts
-    }
-
-    return await client.post("/compute_result/create", data)
-}
-
 let computeResultCache = null
 let lastComputeResultTime = null
 export async function getComputeResultAnalysis() {

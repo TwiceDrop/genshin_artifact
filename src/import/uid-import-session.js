@@ -6,6 +6,7 @@ import { accountReady, commitUidImport, getImportRevision, useAccountStore } fro
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { createArtifactStore, useArtifactStore, watchContent as artifactContent } from '@/store/pinia/artifact'
 import { createPresetStore, usePresetStore } from '@/store/pinia/preset'
+import { createKumiStore, loadKumiOrDefault, useKumiStore } from '@/store/pinia/kumi'
 import { captureImportState, appendImportRecord } from './import-history.mjs'
 import { accountGameUid, importDifferences, applyRoleReview, slotLabels } from './uid-import-review.mjs'
 import weapons from '@/assets/_gen_weapon'
@@ -126,7 +127,7 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
         checkActive(expected)
         if (accounts.currentAccountId.value !== expected) throw new Error('本地账户已切换，请重新导入')
     }
-    async function run(uid, source, stage, record = true) {
+    async function run(uid, source, stage, record = Boolean(uid)) {
         if (uid && !/^\d{8,10}$/.test(uid)) throw new Error('原神 UID 格式无效')
         await accountReady
         await nextTick()
@@ -146,29 +147,42 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
         }
         checkDestination()
         const presets = createPresetStore(), inventory = createArtifactStore()
-        let old
+        let old, groups = loadKumiOrDefault(null)
         if (target.data) {
-            const [savedPresets, savedInventory] = await Promise.all(['presets', 'artifacts'].map(type =>
+            const [savedPresets, savedInventory, savedGroups] = await Promise.all(['presets', 'artifacts', 'kumi'].map(type =>
                 backend.getItem('mona_account_' + type + '_' + target.id)))
             presets.init(savedPresets)
             inventory.init(savedInventory)
+            groups = loadKumiOrDefault(savedGroups)
             old = { data: target.data, presets: copy(presets.presets.value), inventory: new Map(copy([...inventory.artifacts.value])) }
         } else if (target.name === null) {
             presets.presets.value = copy(usePresetStore().presets.value)
             inventory.init(copy(artifactContent()))
+            groups = useKumiStore().kumi.value
             old = { data: current.data.value, presets: usePresetStore().presets.value, inventory: useArtifactStore().artifacts.value }
         } else {
             old = { data: { entries: [], snapshots: {} }, presets: {}, inventory: new Map() }
         }
         const data = copy(old.data)
-        const before = uid && record && captureImportState(old.data, old.presets, old.inventory)
+        const before = record && captureImportState(old.data, old.presets, old.inventory)
         const roster = { data: ref(data), selectedUid: ref(uid || bound), linkCharacterPreset(key, presetName) {
             const groups = this.data.value.rosterCharacterPresets ??= {}
             const group = groups[key] ??= { names: [], active: null }
             if (!group.names.includes(presetName)) group.names.push(presetName)
             return group
         } }
-        const result = await stage({ roster, inventory, presets })
+        let kumi
+        const draft = { roster, inventory, presets, groups, targetId: target.name === null ? target.id : null,
+            editGroups() {
+                if (!kumi) {
+                    kumi = createKumiStore()
+                    kumi.init(copy(groups))
+                    this.groups = kumi.kumi.value
+                }
+                return kumi
+            }
+        }
+        const result = await stage(draft)
         checkVersion()
         const next = { data: roster.data.value, presets: presets.presets.value, inventory: inventory.artifacts.value }
         if (uid) {
@@ -179,12 +193,38 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
             next.data.boundUid = uid
             next.data.selectedUid = uid
             if (result.imported != null) result.imported -= skipped
-            if (record) next.data = appendImportRecord(next.data, before, next.presets, next.inventory, { source, uids: [uid] })
         }
         checkVersion()
-        expected = await commitUidImport(target.id, target.name, { miyoushe: next.data, presets: next.presets,
-            artifacts: inventory.artifactsByPosition.value }, checkDestination)
+        const content = { miyoushe: next.data, presets: next.presets, artifacts: inventory.artifactsByPosition.value }
+        // Apply the reviewed equipment to the destination account, without mutating live favorites before commit.
+        if (draft.updateKumi) draft.updateKumi(draft.editGroups())
+        if (kumi) content.kumi = kumi.kumi.value
+        if (before) content.miyoushe = appendImportRecord(next.data, before, next.presets, next.inventory, {
+            source, uids: uid ? [uid] : [], groupsBefore: groups, groupsAfter: content.kumi,
+        })
+        expected = await commitUidImport(target.id, target.name, content, checkDestination)
         return result
     }
-    return { run, check }
+    async function askTalents(label) {
+        check()
+        const levels = ref(['','',''])
+        const options = Array.from({length:15},(_,i)=>({value:String(i+1),label:String(i+1)}))
+        const Fields = () => h('div',{style:{display:'grid',gap:'10px'}},[
+            h('p','无法匹配天赋，请手动填写普通攻击、元素战技和元素爆发等级。其他信息沿用导入数据。'),
+            ...['普通攻击','元素战技','元素爆发'].map((name,i)=>h('div',{
+                style:{display:'grid',gridTemplateColumns:'auto 1fr',alignItems:'center',gap:'12px'}
+            },[h('span',name),h(UiSelect,{label:name,options,modelValue:levels.value[i],
+                'onUpdate:modelValue':value=>{levels.value[i]=value}})]))
+        ])
+        try {
+            await dialogs.confirm(h(Fields),label,{closeOnClickModal:false,
+                canConfirm:()=>levels.value.every(Boolean)})
+        } catch (error) {
+            if (error === 'cancel') return null
+            throw error
+        }
+        check()
+        return levels.value.map(Number)
+    }
+    return { run, check, askTalents: dialogs ? askTalents : undefined }
 }

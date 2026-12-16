@@ -8,8 +8,8 @@
                 <button v-for="mode in modes" :key="mode.value" type="button" role="radio" class="mode-option"
                         :aria-checked="colorMode === mode.value" @click="handleSetColorMode(mode.value)">
                     <span class="mode-preview" :class="mode.value" aria-hidden="true">
-                        <span class="pv day"><i></i><span><b></b><b></b><em></em></span></span>
-                        <span class="pv night"><i></i><span><b></b><b></b><em></em></span></span>
+                        <span class="pv day" data-palette="light"><i></i><span><b></b><b></b><em></em></span></span>
+                        <span class="pv night" data-palette="dark"><i></i><span><b></b><b></b><em></em></span></span>
                     </span>
                     <span class="mode-label">{{ t(mode.label) }}</span>
                 </button>
@@ -57,9 +57,9 @@
 
             <div class="setup-row">
                 <span class="setup-row-label">{{ t("setupPage.storage") }}</span>
-                <UiConfirmPopover :title="t('setupPage.confirmClear')" :confirm-text="t('misc.clear')" :cancel-text="t('misc.cancel')"
+                <UiConfirmPopover :title="accountProtection.active ? '将先导出备份，再切换到空白账号。原存档保留，取消导出不会清空。' : t('setupPage.confirmClear')" :confirm-text="t('misc.clear')" :cancel-text="t('misc.cancel')"
                     @confirm="handleClearLocalStorage">
-                    <button type="button" class="setup-danger"><icon-ep-delete aria-hidden="true" />{{ t("setupPage.clear") }}</button>
+                    <button type="button" class="setup-danger" :disabled="transferring || accountProtection.blocked"><icon-ep-delete aria-hidden="true" />{{ t("setupPage.clear") }}</button>
                 </UiConfirmPopover>
             </div>
         </section>
@@ -104,6 +104,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import PhoneTransfer from './PhoneTransfer.vue'
 import localforage from "localforage"
+import {accountProtection} from '@/store/account-protection.mjs'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import backend from '@/store/backend'
 import { accountReady, useAccountStore, reload } from '@/store/pinia/account'
@@ -159,7 +160,7 @@ async function exportAccounts() {
     try {
         await settlePlayerData()
         const pack = await backend.exportBackup(process.env.MONA_VERSION, { locale: locale.value, colorMode: colorMode.value })
-        await downloadString(JSON.stringify(pack), 'application/json', 'mona-backup-' + pack.exportedAt.slice(0, 10) + '.json')
+        await downloadString(JSON.stringify(pack), 'application/json', '霜月工坊-backup-' + pack.exportedAt.slice(0, 10) + '.json')
     } catch (error) { showCalculationNotice('error', '导出失败：' + String(error)) }
     finally { transferring.value = false }
 }
@@ -206,7 +207,19 @@ function handleSetColorMode(mode: string) {
     recordUsage('action.color-mode-change')
 }
 
-function handleClearLocalStorage() {
+async function handleClearLocalStorage() {
+    if (transferring.value || accountProtection.blocked) return
+    if (accountProtection.active) {
+        transferring.value = true
+        try {
+            await settlePlayerData()
+            const switched = await backend.clearAndroidAccounts(pack =>
+                downloadString(JSON.stringify(pack), 'application/json', '霜月工坊-backup-' + pack.backupId + '.json'))
+            if (switched) location.reload()
+        } catch (error) { showCalculationNotice('error', String(error)) }
+        finally { transferring.value = false }
+        return
+    }
     localStorage.clear()
     localforage.clear()
     refreshUsageStatsConsent()
@@ -279,11 +292,12 @@ async function handleSetLocale(lang: string) {
     cursor: pointer;
 
     &:hover {
-        background: var(--cx-step-2);
+        background: var(--cx-picked);
         color: var(--cx-letter);
     }
 
     &[aria-checked=true] {
+        background: var(--cx-picked);
         box-shadow: 0 0 0 2px var(--cx-gold);
         color: var(--cx-letter);
         font-weight: 700;
@@ -300,8 +314,7 @@ async function handleSetLocale(lang: string) {
     font-size: 14px;
 }
 
-// 缩略图：侧栏 + 两条内容卡 + 金色小圆点。颜色固定为两种模式的样子，不随当前模式变化，
-// 所以写成带默认值的 var()（构建时的配色插件不改写 var() 值）。
+// 缩略图通过各自的 data-palette 同时显示两套主题。
 .mode-preview {
     position: relative;
     display: block;
@@ -315,9 +328,11 @@ async function handleSetLocale(lang: string) {
     inset: 0;
     display: flex;
     gap: 8px;
+    background: var(--cx-ground);
 
     i {
         width: 20%;
+        background: var(--cx-picked);
     }
 
     > span {
@@ -331,6 +346,7 @@ async function handleSetLocale(lang: string) {
     b {
         height: 16px;
         border-radius: 4px;
+        background: var(--cx-card);
     }
 
     b + b {
@@ -342,22 +358,7 @@ async function handleSetLocale(lang: string) {
         height: 8px;
         margin-top: auto;
         border-radius: 999px;
-    }
-
-    &.day {
-        background: var(--setup-day-ground, #eef0f6);
-
-        i { background: var(--setup-day-side, #e4e0f2); }
-        b { background: var(--setup-day-card, #ffffff); }
-        em { background: var(--setup-day-gold, #8a6420); }
-    }
-
-    &.night {
-        background: var(--setup-night-ground, #0f1428);
-
-        i { background: var(--setup-night-side, #0a0e20); }
-        b { background: var(--setup-night-card, #1b2343); }
-        em { background: var(--setup-night-gold, #e2c078); }
+        background: var(--cx-gold);
     }
 }
 
@@ -379,14 +380,14 @@ async function handleSetLocale(lang: string) {
     padding: 0 16px;
     border: 0;
     border-radius: 999px;
-    background: var(--cx-step);
-    color: var(--cx-letter);
+    background: color-mix(in srgb, var(--cx-teal) 8%, var(--cx-card));
+    color: var(--cx-teal);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
 
     &:hover:not(:disabled) {
-        background: var(--cx-step-2);
+        background: color-mix(in srgb, var(--cx-teal) 16%, var(--cx-card));
     }
 
     &:disabled {
@@ -395,7 +396,7 @@ async function handleSetLocale(lang: string) {
     }
 
     &:focus-visible {
-        outline: 2px solid var(--cx-gold);
+        outline: 2px solid var(--cx-teal);
         outline-offset: 2px;
     }
 }

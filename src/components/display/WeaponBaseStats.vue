@@ -5,7 +5,8 @@
 <script setup>
 import {computed} from 'vue'
 import {useI18n} from '@/i18n/i18n'
-import {weaponBaseStats} from '@/algorithms/roster-attributes.mjs'
+import { nativeWeaponStats } from '@/native/roster.mjs'
+import { latest } from '@/native/use-result.mjs'
 
 const props = defineProps({weapon: {type: Object, required: true}})
 const {t} = useI18n()
@@ -19,8 +20,10 @@ const secondaryLabels = {
     FIGHT_PROP_CHARGE_EFFICIENCY: 'recharge',
     FIGHT_PROP_ELEMENT_MASTERY: 'elementalMastery',
 }
+const values = latest(async signal => (await nativeWeaponStats([props.weapon], {signal}))[0])
 const stats = computed(() => {
-    const {FIGHT_PROP_BASE_ATTACK: attack, ...secondary} = weaponBaseStats(props.weapon)
+    if (!values.value) return []
+    const {FIGHT_PROP_BASE_ATTACK: attack, ...secondary} = values.value
     const rows = [{key: 'baseAttack', value: String(Math.round(attack))}]
     for (const [prop, value] of Object.entries(secondary)) {
         const amount = prop === 'FIGHT_PROP_ELEMENT_MASTERY' ? Math.round(value) : `${(value * 100).toFixed(1)}%`

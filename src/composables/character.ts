@@ -43,7 +43,11 @@ export function useCharacter() {
     })
 
     const characterConfigConfig = computed(() => {
-        return characterData[characterName.value].config
+        const fields = characterData[characterName.value].config
+        if (characterName.value === 'Danica' && characterConfig.value?.Danica?.form !== 2) {
+            return fields.filter((field: {name: string}) => field.name !== 'cleaning_stacks')
+        }
+        return fields
     })
 
     const characterLocale = computed(() => {

@@ -3,7 +3,7 @@
         <header class="dmg-head">
             <h3 id="dmg-card-title">伤害</h3>
             <slot name="actions" />
-            <button type="button" class="dmg-link" @click="emit('details')">伤害明细 ›</button>
+            <button type="button" class="dmg-link" :disabled="pending" @click="emit('details')">伤害明细 ›</button>
         </header>
         <div class="dmg-body">
             <UiHoverPreview as="nav" target=".dmg-group > button" class="dmg-skills" aria-label="技能">
@@ -25,7 +25,7 @@
 import UiHoverPreview from "@/components/ui/UiHoverPreview.vue"
 import type {SkillGroup} from "@/utils/character-skill-groups"
 
-defineProps<{ groups: SkillGroup[], modelValue: number, directReactionSkills: Set<number> }>()
+defineProps<{ groups: SkillGroup[], modelValue: number, directReactionSkills: Set<number>, pending?: boolean }>()
 const emit = defineEmits<{ (e: "update:modelValue", value: number): void, (e: "details"): void }>()
 </script>
 

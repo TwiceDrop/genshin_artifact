@@ -24,7 +24,7 @@ withDefaults(defineProps<{
   hits?: { text: number; reaction: string; count: number; state?: string }[]
   source: string
   language?: string
-}>(), { language: 'MONA-DSL' })
+}>(), { language: 'kuutar_dsl' })
 
 const { ta } = useI18n()
 </script>

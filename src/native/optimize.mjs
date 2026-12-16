@@ -1,0 +1,97 @@
+import { nativeRequest } from './client.mjs'
+import { nativeInput, panelTotals } from './input.mjs'
+import {
+    invalidOptimizationResult, optimizationAbortError, optimizationErrorMessage, optimizationTrace,
+} from './single-optimize-task.mjs'
+
+const algorithms = new Map([['AStar', 'bounded'], ['Naive', 'exhaustive']])
+
+export function nativeSingleOptimize(config, inventory, options) {
+    const algorithm = algorithms.get(config.algorithm) ?? config.algorithm
+    // Rust decides from the compiled DSL whether missing slots are legal.
+    return search(config, inventory, { goal: config.target_function, algorithm, limit: 100, allow_partial: true }, options)
+}
+
+export function nativePanelOptimize(config, inventory, options) {
+    const { resultLimit, ...criteria } = config.panel_search
+    return search(config, inventory, { goal: { kind: 'panel', ...criteria }, algorithm: 'bounded', limit: resultLimit }, options)
+}
+
+function pageRows(rows, panelMode) {
+    const best = rows[0]?.value
+    return rows.map(({ ids: [flower, feather, sand, goblet, head], value, panel }) => {
+        const row = { flower, feather, sand, goblet, head, value }
+        if (panelMode) return { ...row, panel: panelTotals(panel) }
+        return { ...row, ratio: best > 0 ? value / best : null }
+    })
+}
+
+function pageProgress(progress, elapsedMs, limit) {
+    const { candidates, covered, evaluated, matched, complete } = progress
+    const remainingGroups = candidates - covered
+    // Pruned combinations advance coverage without evaluating a panel.
+    const etaMs = elapsedMs >= 1000 && covered >= 3 ? elapsedMs * remainingGroups / covered : null
+    return {
+        phase: complete ? 'complete' : 'searching', searchStage: 'enumeration',
+        candidateSpace: candidates, covered, evaluated, matched, remainingGroups,
+        totalGroups: candidates, visitedGroups: covered, completedGroups: covered, stageRemainingGroups: remainingGroups, elapsedMs,
+        prunedBySet: progress.pruned_by_set, prunedByStats: progress.pruned_by_stats, prunedByRank: progress.pruned_by_rank,
+        matchedIsExact: complete ? progress.matched_is_exact : progress.pruned_by_rank === 0,
+        retained: complete ? progress.rows.length : Math.min(limit, matched),
+        percent: complete ? 100 : candidates ? covered / candidates * 100 : 0,
+        etaScope: 'total', etaMs: complete ? 0 : etaMs,
+    }
+}
+
+async function search(config, inventory, objective, { signal, onDebug, onProgress, ...options } = {}) {
+    const trace = optimizationTrace(onDebug)
+    const started = performance.now()
+    const panelMode = objective.goal?.kind === 'panel'
+    const publish = progress => onProgress?.(pageProgress(progress, performance.now() - started, objective.limit))
+    let settled = false
+    try {
+        if (signal?.aborted) throw optimizationAbortError()
+        trace({ phase: panelMode ? 'panel-search-started' : 'optimization-started',
+            candidateCount: inventory.length, algorithm: config.algorithm, nativeAlgorithm: objective.algorithm })
+        if (panelMode) onProgress?.({ searchStage: 'panelCompile', candidateSpace: null, evaluated: 0,
+            remainingGroups: null, percent: null, etaMs: null })
+        const { constraint, filter } = config
+        const input = nativeInput({ artifacts: [], ...config })
+        const request = { operation: 'search', input, inventory, constraint, filter, ...objective, verify: false, auto_threads: true }
+        const report = await nativeRequest(request, {
+            ...options, signal,
+            onProgress(progress) {
+                // A channel can finish before or after its IPC result. Publish the final count from the result.
+                if (settled || signal?.aborted || progress.complete || progress.cancelled || progress.timed_out) return
+                publish(progress)
+            },
+        })
+        if (signal?.aborted || report?.cancelled) throw optimizationAbortError()
+        // Preserve the Worker's distinction between a terminal results message and partial data.
+        if (!report?.complete || !Array.isArray(report.rows)) {
+            const field = report?.timed_out ? 'timed_out' : report?.complete ? 'rows' : 'complete'
+            throw Object.assign(new Error('[search] ' + field + ' ' + invalidOptimizationResult),
+                { stage: 'search', field, reason: invalidOptimizationResult })
+        }
+        const { rows, ...summary } = report
+        const results = pageRows(rows, panelMode)
+        publish(report)
+        trace({ phase: 'optimization-finished', elapsedMs: performance.now() - started, resultCount: rows.length, summary })
+        trace({ phase: 'completed', resultCount: results.length })
+        return results
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            const abort = optimizationAbortError()
+            trace({ phase: 'cancelled', message: abort.message })
+            throw abort
+        }
+        const { name, message, stack, stage, field, reason } = error
+        const phase = stage === 'ipc' && field === 'platform' ? 'initialization' : 'optimization'
+        trace({ phase: 'native-error', error: { phase, name, message, stack, stage, field, reason } })
+        const failure = new Error(optimizationErrorMessage(phase, message), { cause: error })
+        trace({ phase: 'failed', message: failure.message })
+        throw Object.assign(failure, { stage, field, reason })
+    } finally {
+        settled = true
+    }
+}

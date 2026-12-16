@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {api} from '../beta-tools/runtime.mjs';
 import {createTeamDpsEvaluator} from '../beta-data/team-dps-evaluator.mjs';
@@ -42,6 +43,12 @@ test('new basic actions preserve native talent totals, phase talent levels, A/B/
   const preview=createSkillMultiplierPreview(api,x.team_dps.axis,x.single_interfaces.map(p=>p.character));
   for(const hit of native[0].hits){
    if(hit.arkheStrike)continue;
+   // Shatter is a separate reaction, with no native talent index.
+   if(hit.category==='reaction'){
+    assert.equal(hit.damageModel,'reaction.shatter');
+    assert.ok(hit.expectation>0);
+    continue;
+   }
    const profile=structuredClone(ev.profiles[hit.role]);
    if(profile.character.name==='Skirk'&&hit.category==='plunge'&&hit.sevenPhase)profile.character.skill1=profile.character.skill2;
    profile.skill={index:hit.index,config:{Skirk:{cunning_stacks:50,seven_phase_mode:false,death_crossing_stacks:0,void_rift_count:0}}};
@@ -71,8 +78,12 @@ test('split ordinary Skirk contacts spend a hit-count weapon effect twice withou
  const x=effectInput();x.single_interfaces.forEach(p=>{p.character.constellation=0;p.weapon.name=['Skirk','Furina'].includes(p.character.name)?'DullBlade':p.weapon.name;});
  x.single_interfaces[0].weapon={name:'RoyalLongsword',level:90,ascend:false,refine:1,params:'NoConfig'};
  x.team_dps.axis.timeline=[action('n','Skirk','normal.3',100),action('c','Skirk','charged',200),action('last','Skirk','normal.1',300)];
- const ev=createTeamDpsEvaluator(api,x),result=ev.evaluate(x.single_interfaces.map(p=>p.artifacts),true),hits=result.hits;
- assert.equal(hits.length,5);assert.deepEqual(hits.map(h=>h.parts),[2,2,2,2,1]);
- assert.ok(hits[1].crit>hits[0].crit);assert.ok(hits[3].crit>hits[2].crit);
- near(hits[0].analysis.atk_ratio['技能倍率'],hits[1].analysis.atk_ratio['技能倍率']);
+ const ev=createTeamDpsEvaluator(api,x),result=ev.evaluate(x.single_interfaces.map(p=>p.artifacts),true);
+ const groups=hitsByContact(result.hits,5);
+ for(const id of [0,1,2]){
+  const hits=groups.map(group=>group.find(h=>h.targetIds[0]===id));
+  assert.deepEqual(hits.map(h=>h.parts),[2,2,2,2,1]);
+  assert.ok(hits[1].crit>hits[0].crit);assert.ok(hits[3].crit>hits[2].crit);
+  near(hits[0].analysis.atk_ratio['技能倍率'],hits[1].analysis.atk_ratio['技能倍率']);
+ }
 });

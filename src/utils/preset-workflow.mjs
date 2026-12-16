@@ -1,9 +1,14 @@
 import {artifactFingerprint, BREAKS, POSITIONS} from '../import/miyoushe.mjs'
+import {torrentsSettings} from '../../beta-data/torrents-of-spring.mjs'
 
 const copy = value => JSON.parse(JSON.stringify(value))
 
 export function presetSource(item) {
     return item.miyousheKey ? 'game' : 'custom'
+}
+
+export function usesPresetGear(item, keepConditions, loadout) {
+    return !keepConditions || (!!item?.miyousheKey && !loadout)
 }
 
 export const gameRosterPresetLabel = uid => `游戏内-${uid}`
@@ -60,8 +65,24 @@ export function snapshotPreset(state) {
     return result
 }
 
+// Called on a copy before character metadata drops retired settings.
+export function moveLegacyWeaponSettings(preset) {
+    const danica = preset.character?.params?.Danica
+    if (preset.weapon?.name === 'TorrentsOfSpring') {
+        preset.weapon.params = {TorrentsOfSpring: torrentsSettings(preset.weapon.params?.TorrentsOfSpring, danica?.torrents)}
+    }
+    if (danica) delete danica.torrents
+    const settings = preset.character?.params?.Anastasya
+    if (preset.character?.name !== 'Anastasya' || settings?.silverdawn === undefined) return
+    if (preset.weapon?.name === 'Silverdawn') {
+        preset.weapon.params = {Silverdawn: {...preset.weapon.params?.Silverdawn, silverdawn: settings.silverdawn}}
+    }
+    delete settings.silverdawn
+}
+
 export function readPresetConfiguration(item, defaults) {
     const result = snapshotPreset(item)
+    moveLegacyWeaponSettings(result)
     for (const field of ['enemy', 'infusion', 'skill']) {
         if (result[field] === undefined) result[field] = copy(defaults[field])
     }

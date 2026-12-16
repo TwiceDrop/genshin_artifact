@@ -5,6 +5,8 @@ import {compileActionAxis} from '../beta-data/team-engine/timeline.mjs';
 import {actionTime} from '../beta-data/team-engine/rule-utils.mjs';
 import {SANDRONE_TIMING} from '../beta-data/team-engine/characters/sandrone.mjs';
 import {sandrone} from '../beta-data/team-engine/characters/sandrone.mjs';
+import {compileEffectPlan} from '../beta-data/team-engine/effect-plan.mjs';
+import {createEffectState} from '../beta-data/team-engine/effect-state.mjs';
 import {scalarMath} from '../beta-data/team-dps-numeric-rules.mjs';
 
 const names=['Odette','Alyosha','Qiqi','Mona'];
@@ -46,7 +48,10 @@ test('Sandrone power state derives three/six rays; C6 fires four separate extras
  const interrupted=sand([action(0,'charged',0),change(1,3.6)],6);
  const delayed=interrupted.events.find(h=>h.index===16),rule=sandrone.create({role:0,profiles:[{character:{constellation:6}}],rotation:()=>interrupted,math:scalarMath});
  assert.equal(delayed.time,3.7);assert.equal(delayed.onField,false);
- assert.equal(rule.attackBuffs(0,delayed)[0].config.ExtensionEffect.values.EnhanceStellarSuperconduct,0);
+ assert.deepEqual(rule.damageBuffs(0,delayed),[]);
+ const stellarAt=e=>rule.damageBuffs(0,{...e,damageModel:'reaction.stellarConduct'},[],()=>({atk:{base:1000}}))[0].config.ExtensionEffect.values.EnhanceStellarSuperconduct;
+ assert.equal(stellarAt(interrupted.events.find(e=>e.sandroneRay)),.3);
+ assert.equal(stellarAt(delayed),0);
 });
 test('Sandrone E cools over time, early cancellation preserves power, and Q consumes internally generated tactics',()=>{
  const prefix=[action(1,'burst',0),action(3,'skill',.5),action(0,'charged',1)];
@@ -75,7 +80,8 @@ test('Qiqi rings keep damage without attachment; coordinated attacks require the
  const coords=rot.events.filter(h=>h.noCoordinate);
  assert.deepEqual(coords.map(h=>h.time),[.55,actionTime(2.1+1/60)]);
  assert.ok(coords.every(h=>h.role===2));
- assert.ok(rot.events.some(h=>h.qiqiRing&&!h.applicationTargets.length));
+ const cryo=time=>rot.reactionAt({time,rootOrder:Infinity}).targets[0].Cryo;
+ assert.equal(cryo(3.85),.8);assert.ok(cryo(4.85)>0&&cryo(4.85)<cryo(3.85));
  assert.equal(rot.heals.filter(h=>h.healing==='qiqi.periodic').length,4);
  assert.ok(rot.heals.every(h=>typeof h.healing==='string'));
  assert.equal(rot.activeRole(4),3);
@@ -92,8 +98,8 @@ test('Odette second E is a separate command; ordinary and star dance damage coex
  assert.equal(dance.time,3.1);
  const star=second.events.find(h=>h.label==='翎舞·星超导');
  assert.equal(star.time,dance.time);
- assert.equal(star.damageKind,'stellarConduct');
- assert.equal(star.applicationTargets.length,0);
+ assert.equal(star.damageModel,'reaction.stellarConduct');
+ assert.ok(!star.application?.gauge);
  assert.equal(second.activeRole(star.time),3);
 });
 
@@ -111,10 +117,14 @@ test('Qiqi burst locks radiance at cast; C6 is four targets shared only by other
  const rows=[action(1,'skill',0),action(0,'skill',.5),action(2,'burst',1),action(0,'skill',2),change(3,4),change(3,7)];
  const rot=run(rows,[0,0,6],{enemy_count:3});
  assert.equal(rot.events.filter(h=>h.index===19&&h.role===2).length,1);
- const empowered=rot.events.filter(h=>h.qiqiFlatTargets?.length);
- assert.deepEqual(empowered.map(h=>h.qiqiFlatTargets.length),[3,1]);
- assert.equal(empowered[0].role,0);
- assert.ok(rot.events.filter(h=>h.role===0&&!h.onField).every(h=>!h.qiqiFlatTargets?.length));
+ const plan=compileEffectPlan(profiles([0,0,6]),rot,{enemy_count:3});
+ const source=plan.sources.find(s=>s.definition.id==='qiqi.c6');
+ const effects=createEffectState(plan,{math:scalarMath,enabled:s=>s===source?1:0,trace:true});
+ const stars=plan.schedule.filter(e=>e.damageModel==='reaction.stellarConduct');
+ const empowered=stars.filter(e=>effects.at(source,e).usage?.used);
+ assert.deepEqual(empowered.map(e=>effects.at(source,e).usage.used),[3,1]);
+ assert.ok(empowered.every(e=>e.role===0&&e.onField));
+ assert.ok(stars.some(e=>e.role===0&&!e.onField));
  const cold=run([action(2,'burst',0),action(1,'skill',.1),action(0,'skill',.5),change(3,3)]);
  assert.equal(cold.events.filter(h=>h.role===2&&h.index===19).length,0);
 });

@@ -1,6 +1,6 @@
 <template>
     <ArtifactPromptDialog ref="prompt" />
-    <UiDialog :title="t('artPage.newArt')" :model-value="props.modelValue" :return-focus="returnFocus"
+    <UiDialog :title="t(initial ? 'artPage.edit' : 'artPage.newArt')" :model-value="props.modelValue" :return-focus="returnFocus"
         content-class="artifact-add-dialog" :width="geSmall ? '1120px' : '520px'"
         :max-width="geSmall ? 'calc(100vw - 32px)' : 'calc(100vw - 20px)'"
         :max-height="geSmall ? 'min(90dvh, 740px)' : '90dvh'"
@@ -33,7 +33,7 @@
             </div>
             <div class="add-main-stat">
                 <h3 class="item-title">{{ t('misc.mainStat') }}</h3>
-                <SelectArtifactMainTag :model-value="mainTag" :position="position" @update:model-value="handleMainTagChange" />
+                <SelectArtifactMainTag v-model="mainTag" :position="position" />
             </div>
             <div ref="substatSection" class="add-sub-stats">
                 <div class="sub-stat-heading">
@@ -72,7 +72,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
+import { artifactMainValue } from '@/import/good'
 import ArtifactIcon from '@/components/display/ArtifactIcon.vue'
 import { useScreen } from '@/composables/screen'
 import UiAlert from '@/components/ui/UiAlert.vue'
@@ -92,7 +93,7 @@ import { randomInitialSubstats, randomSubstatUpgrades } from '@/artifacts_numeri
 import { convertDisplayTagValue } from '@util/utils'
 import { artifactsData } from "@asset/artifacts"
 import { artifactTags } from "@const/artifact"
-import type {ArtifactPosition, ArtifactSetName, ArtifactStatName, IArtifactContentOnly, IArtifactTag} from "@/types/artifact"
+import type {ArtifactPosition, ArtifactSetName, ArtifactStatName, IArtifact, IArtifactContentOnly, IArtifactTag} from "@/types/artifact"
 import { isArtifactExists } from "@/utils/artifacts"
 import { convertArtifactStatName } from '@/utils/converter'
 import { randomElement } from '@/utils/random'
@@ -110,6 +111,7 @@ const { geSmall } = useScreen()
 
 interface Props {
     modelValue: boolean
+    initial?: IArtifact
     returnFocus?: () => void
 }
 
@@ -130,22 +132,46 @@ function convertPercentage(item: IArtifactTag) {
     return item;
 }
 
-const setName: Ref<ArtifactSetName> = ref("archaicPetra")
-const position: Ref<ArtifactPosition> = ref("flower")
+// The edit dialog mounts once per edit. Keep its draft separate from the warehouse and the add dialog.
+const initial = props.initial
+const setName: Ref<ArtifactSetName> = ref(initial?.setName ?? "archaicPetra")
+const position: Ref<ArtifactPosition> = ref(initial?.position ?? "flower")
 
 interface IArtifactTagString {
     name: ArtifactStatName,
     value: string
 }
 
-const mainTag: Ref<IArtifactTagString> = ref({
-    name: "lifeStatic",
-    value: "4780"
-})
-const normalTags = ref<(SubstatDraft | null)[]>([null, null, null, null])
+function enteredValue({ name, value }: IArtifactTag) {
+    return String(artifactTags[name].percentage ? value * 100 : value)
+}
 
-const star = ref(5)
-const level = ref(20)
+const star = ref(initial?.star ?? 5)
+const level = ref(initial?.level ?? 20)
+// Keep the exact imported or table value while the displayed text is untouched.
+let main: IArtifactTag = initial?.mainTag ?? {
+    name: 'lifeStatic', value: artifactMainValue('lifeStatic', star.value, level.value)
+}
+const mainTag: Ref<IArtifactTagString> = ref({
+    name: main.name, value: String(convertDisplayTagValue(main.name, main.value))
+})
+watch([star, level, () => mainTag.value.name], ([quality, currentLevel, name]) => {
+    main = { name, value: artifactMainValue(name, quality, currentLevel) }
+    mainTag.value.value = String(convertDisplayTagValue(name, main.value))
+})
+
+
+const normalTags = ref<(SubstatDraft | null)[]>(Array.from({ length: 4 }, (_, index) => {
+    const tag = initial?.normalTags[index]
+    if (!tag) return null
+    const { name, value } = tag
+    const shown = displayValue(convertArtifactStatName(name), value)
+    return {
+        name, value: String(convertDisplayTagValue(name, shown)),
+        enteredValue: enteredValue(tag),
+    }
+}))
+
 const validationRequested = ref(false)
 const substatSection = ref<HTMLElement | null>(null)
 const parsedSubstats = computed(() => normalTags.value.map(row => row && readSubstatDraft(row)))
@@ -188,18 +214,6 @@ function handleStarChange(e: number) {
     }
 }
 
-function handleMainTagChange(e: IArtifactTagString) {
-    if (e.name !== mainTag.value.name) {
-        // let maxValue = secondaryTags[e.name].max[5];
-        const maxValue = artifactTags[e.name].max[5]
-
-        mainTag.value.value = convertDisplayTagValue(e.name, maxValue);
-        mainTag.value.name = e.name;
-    } else {
-        mainTag.value = e;
-    }
-}
-
 function handleSetNameChange(e: ArtifactSetName) {
     setName.value = e;
     handleStarChange(artifactData.value.maxStar);
@@ -217,6 +231,8 @@ function getArtifact(): IArtifactContentOnly {
 }
 
 function getArtifactMainTag(): IArtifactTag {
+    if (mainTag.value.value === String(convertDisplayTagValue(main.name, main.value))) return { ...main }
+
     let temp: IArtifactTag = {
         name: mainTag.value.name,
         value: parseFloat(mainTag.value.value)
@@ -233,8 +249,11 @@ function getArtifactMainTag(): IArtifactTag {
 function getArtifactNormalTags(): IArtifactTag[] {
     return normalTags.value.flatMap((row, index) => {
         const parsed = parsedSubstats.value[index]
-        return row && parsed && parsed.value !== 0
-            ? [{ name: row.name, value: displayValue(parsed.key, parsed.value) }] : []
+        if (!row || !parsed || parsed.value === 0) return []
+        // An untouched imported stat may carry more precision than the field displays.
+        const original = initial?.normalTags[index]
+        if (original?.name === row.name && row.enteredValue === enteredValue(original)) return [{ ...original }]
+        return [{ name: row.name, value: displayValue(parsed.key, parsed.value) }]
     })
 }
 
@@ -273,7 +292,7 @@ async function onConfirm() {
     validationRequested.value = false
     let result = getArtifact()
 
-    if (isArtifactExists(result)) {
+    if (!initial && isArtifactExists(result)) {
         prompt.value?.confirm(t('artPage.dup'), t('misc.hint'), {
             confirmButtonText: t('misc.cont'),
             cancelButtonText: t('misc.cancel'),

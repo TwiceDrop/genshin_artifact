@@ -49,7 +49,7 @@
                     <div v-for="(slot, index) in slots" :key="slot.position" class="gear-slot">
                         <ArtifactCard v-if="slot.item" :item="slot.item" :icon-src="localPieceIcon(slot.item)" :highlight-tags="highlightedTags"
                             :score="scoresBySlot.get(index)?.score" :grade="scoresBySlot.get(index)?.grade" show-grade readonly
-                            :score-details="() => scoreDetails(slot.item, scoreContext, equippedItems)" :score-side="narrow ? 'bottom' : 'left'">
+                            :score-details="() => equippedMarksDetails(buildScore, slot.item, scoreContext, equippedItems)" :score-side="narrow ? 'bottom' : 'left'">
                             <template #icon>
                                 <UiDropdownMenu>
                                     <template #trigger>
@@ -136,13 +136,15 @@ import ArtifactCard from '@/components/display/ArtifactCard.vue'
 import elementIcons from '@/assets/element-icons'
 import artifacts from '@/assets/_gen_artifact'
 import weapons from '@/assets/_gen_weapon'
-import { equippedScoreContext, scoreBuild, scoreDetails } from '@/algorithms/artifact-score/score.mjs'
+import { equippedScoreContext } from '@/algorithms/artifact-score/score.mjs'
+import { useMarksBuild, equippedMarksDetails } from '@/native/use-marks.mjs'
 import locale from '@/i18n/generated/zh-cn.json'
 import { useI18n } from '@/i18n/i18n'
 import { BREAKS, POSITIONS, createMysConverter } from '@/import/miyoushe.mjs'
 import { characterLevelLabel, highCharacterLevels } from '@/utils/character-level.mjs'
 import { convertArtifact } from '@/utils/converter'
-import { rosterAttributes } from '@/algorithms/roster-attributes.mjs'
+import { nativeRoster } from '@/native/roster.mjs'
+import { latest } from '@/native/use-result.mjs'
 import { displayedTagParts } from '@/utils/artifacts'
 import { equippedSetEffects } from '@/import/character-summary.mjs'
 import { useRosterLoadout } from '@/composables/roster-loadout'
@@ -306,7 +308,7 @@ const slots = computed(() => POSITIONS.map((position, i) => {
     catch (e) { return { position, raw, error: e.message } }
 }))
 const setEffects = computed(() => equippedSetEffects(equippedItems.value, artifacts, ta))
-const panel = computed(() => {
+function readPanel(signal) {
     const preset = displayEntry.value.preset
     if (!preset?.character || !preset.weapon) return {}
     try {
@@ -318,10 +320,11 @@ const panel = computed(() => {
                 return piece + ' · ' + (index === 0 ? '主词条' : '副词条') + '（' + stat + ' ' + amount + '）'
             })
         })
-        return { value: rosterAttributes({ character: preset.character, weapon: preset.weapon, artifacts: items.map(convertArtifact) },
-            (index, line) => sources[index][line]) }
+        const gear = { character: preset.character, weapon: preset.weapon, artifacts: items.map(convertArtifact) }
+        return nativeRoster(gear, {sources, signal}).then(value => ({value}), e => ({error: e.message}))
     } catch (e) { return { error: e.message } }
-})
+}
+const panel = latest(readPanel, {})
 const highlightedStats = computed(() => panelHighlights[props.entry.characterName])
 function sharePreset(title) {
     const {content,equipment} = presetPreview(displayEntry.value.preset,title,equippedItems.value,name=>t('stat',name))
@@ -337,7 +340,7 @@ const scoreContext = computed(() => {
         items: equippedItems.value, sets: artifacts, locale
     })
 })
-const buildScore = computed(() => scoreBuild(equippedItems.value, scoreContext.value))
+const buildScore = useMarksBuild(equippedItems, scoreContext)
 const scoresBySlot = computed(() => new Map(buildScore.value.artifacts.map(piece => [piece.pos, piece])))
 const highlightedTags = computed(() => characterArtifactHighlights(props.entry.characterName))
 const rows = computed(() => [

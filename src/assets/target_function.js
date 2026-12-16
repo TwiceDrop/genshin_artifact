@@ -1,10 +1,25 @@
-import _tfData from "./_gen_tf"
-// import _tfData from "!../../loaders/meta_loader.js?type=tf!./meta"
+import generatedTargets from "./_gen_tf.js"
+import characters from "./_gen_character.js"
 
-Object.freeze(_tfData)
+Object.freeze(generatedTargets)
 
-// export const targetFunctionData = importAll(require.context("./data", true, /\.tf\.js$/))
-export const targetFunctionData = _tfData
+// New presets take the first target for their character. Keep the original
+// key, schema and recipe intact for saved combos.
+const bolt = characters.Cyno.skillMap2.find(skill => skill.index === 11)
+const cynoStellarConduct = {
+    ...generatedTargets.CynoDefault,
+    name: "CynoStellarConduct",
+    nameLocale: bolt.text,
+    description: bolt.text,
+    config: [],
+}
+const nativeTargets = {}
+for (const [key, target] of Object.entries(generatedTargets)) {
+    if (key === 'CynoDefault') nativeTargets.CynoStellarConduct = cynoStellarConduct
+    nativeTargets[key] = target
+}
+export const nativeTargetFunctionData = Object.freeze(nativeTargets)
+export const targetFunctionData = nativeTargetFunctionData
 
 let _tfByCharacterName = {}
 

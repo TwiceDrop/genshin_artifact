@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod native;
+
 use std::{
     error::Error,
     fs::{self, OpenOptions},
@@ -146,7 +148,7 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 fn main() {
-    let result = tauri::Builder::default()
+    let result = native::register(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -162,8 +164,10 @@ fn main() {
             let error_log = data.join("window.log");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(
                 format!("http://127.0.0.1:{PORT}/#/").parse()?))
+                // Warehouse imports use HTML file drops. Tauri's native handler disables them in WebView2.
+                .disable_drag_drop_handler()
                 .initialization_script("window.__MONA_TAURI__ = true;")
-                .title(format!("莫娜占卜铺 {} · Tauri 2 星幕既落，霜月初升。", env!("MONA_DISPLAY_VERSION")))
+                .title(format!("霜月工坊 {}", env!("MONA_DISPLAY_VERSION")))
                 .inner_size(1440.0, 960.0)
                 .min_inner_size(960.0, 640.0)
                 .data_directory(data.join("webview"))
@@ -201,7 +205,7 @@ fn main() {
             }
         }),
         Err(error) => {
-            rfd::MessageDialog::new().set_title("莫娜占卜铺启动失败")
+            rfd::MessageDialog::new().set_title("霜月工坊启动失败")
                 .set_description(error.to_string()).set_level(rfd::MessageLevel::Error).show();
         }
     }

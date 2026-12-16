@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {api} from '../beta-tools/runtime.mjs';
 import {gated,oracle} from './helpers/skirk-sever-gates.mjs';
@@ -31,14 +32,14 @@ test('actual disabled contacts retain Sever for a later command, with no pre-exp
  const original=characterPackages.Skirk.createCombat;
  characterPackages.Skirk.createCombat=context=>{const plugin=original(context);return {...plugin,prepareHit(e){if(e.eventId==='n3/normal.3'){if(missing==='disabled')e.enabled=0;else e.targetIds=[];}return plugin.prepareHit(e);}};};
  let out;try{out=createTeamDpsEvaluator(api,x,{compileRotation:compile}).evaluate(x.single_interfaces.map(p=>p.artifacts),true);}finally{characterPackages.Skirk.createCombat=original;}
- assert.deepEqual(out.hits.filter(h=>h.c6).map(h=>h.eventId),['n5/c6','n5/c6','n5/c6','n3b/c6','n3b/c6','n3b/c6','empty/c6','empty/c6','empty/c6']);
+ assert.deepEqual(hitsByContact(out.hits.filter(h=>h.c6),9).map(group=>group[0].eventId),['n5/c6','n5/c6','n5/c6','n3b/c6','n3b/c6','n3b/c6','empty/c6','empty/c6','empty/c6']);
  assert.equal(out.resources.filter(e=>e.resource==='极恶技·斩'&&e.label==='普攻消耗斩层').length,3);
  }
 });
 test('per-layer expiry and burst consumption keep the existing exact-time boundary and emit resource history',async()=>{
  const x=skirkSeverInput('expiry'),native=createTeamDpsEvaluator(api,x).evaluate(x.single_interfaces.map(p=>p.artifacts),true),rows=native.resources.filter(e=>e.resource==='极恶技·斩');
  assert.deepEqual(rows.map(e=>[e.time,e.before,e.after]),[[0,0,2],[5,2,3],[15,3,2],[15,2,0]]);
- assert.equal(native.hits.filter(e=>e.label==='虚境裂隙·六命爆发追加').length,2);
+ hitsByContact(native.hits.filter(e=>e.label==='虚境裂隙·六命爆发追加'),2);
  const result=(await nodeTeamDps(x,x.single_interfaces.flatMap(p=>p.artifacts),{mode:'evaluate'})).results[0];near(result.expectation,native.expectation);compareEventValues(result.eventTrace,nativeEventTrace(native));
  const low=structuredClone(x);low.single_interfaces[0].character.level=20;low.single_interfaces[0].character.ascend=false;
  assert.ok(!createTeamDpsEvaluator(api,low).evaluate(low.single_interfaces.map(p=>p.artifacts),true).resources.some(e=>e.resource==='极恶技·斩'));

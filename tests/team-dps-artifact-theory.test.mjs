@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -85,7 +86,7 @@ test('artifact theory 2: Echoes path enumeration, trial cooldown, shared window 
  const saved=JSON.stringify(x),ev=createTeamDpsEvaluator(api,x),out=ev.evaluate(builds(x),true),two=structuredClone(builds(x));
  two[0][2]={...two[0][2],id:5002,set_name:'GladiatorsFinale'};two[0][3]={...two[0][3],id:5003,set_name:'ShimenawasReminiscence'};two[0][4]={...two[0][4],id:5004,set_name:'UnfinishedReverie'};
  const base=ev.evaluate(two,true),code=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
- const env={...stellar,damageReactionOptions,defaultDamageReaction,DamageAnalysisUtil:{},StellarDamageDetail:{},LEVEL_MULTIPLIER:[],console};vm.runInNewContext(code,env);
+ const env={...stellar,damageReactionOptions,defaultDamageReaction,...damageAnalysisEnvironment,LEVEL_MULTIPLIER:[],console};vm.runInNewContext(code,env);
  let delta=0;
  for(let i=0;i<out.hits.length;i++){
   const h=out.hits[i],b=base.hits[i];near(h.atk,b.atk);

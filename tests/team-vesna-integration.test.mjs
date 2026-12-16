@@ -1,3 +1,4 @@
+import {validateActionAxis} from '../beta-data/team-engine/action-config.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -97,7 +98,6 @@ test('4 full 19s / 20.5s rotations: equipment, candidate changes and every detai
    const scores=[];
    for(const builds of [A,B,A]){
     const native=createTeamDpsEvaluator(api,x).evaluate(builds,true),compiled=(await cpu.score([builds.map(b=>b.map(g=>g.id))],{detail:true})).results[0];
-    fs.writeFileSync(new URL('../../.work/team-vesna-7203/full-axis-last-details.json',import.meta.url),JSON.stringify({native,compiled},null,2));
     near(compiled.expectation,native.expectation);near(compiled.duration,burst?20.5:19);assert.ok(native.character_damage.every(r=>r.expectation>0));assert.ok(native.heals.length>0);
     compareEventValues(compiled.eventTrace,nativeEventTrace(native));scores.push(compiled.expectation);
     if(builds===A&&scores.length===1){
@@ -108,12 +108,16 @@ test('4 full 19s / 20.5s rotations: equipment, candidate changes and every detai
      assert.ok(v.some(h=>(h.analysis.direct_stellarswirl_compose?.['蝶变·叛弃之风']??0)>.35));
      assert.ok(v.some(h=>(h.analysis.atk?.HymnOfTheMaelstrom??0)>0));
      if(!burst)assert.equal(v.filter(h=>h.index===15).length,3);
-     fs.writeFileSync(new URL('../examples/team-dps/'+x.team_dps.axis.id+'.json',import.meta.url),JSON.stringify(x.team_dps.axis,null,2));
-     fs.writeFileSync(new URL('../../.work/team-vesna-7203/'+x.team_dps.axis.id+'-input.json',import.meta.url),JSON.stringify(x,null,2));
+     const example=new URL('../examples/team-dps/'+x.team_dps.axis.id+'.json',import.meta.url);
+     // The shipped example records the rules at export time. Its commands
+     // must still be valid and identical to the current synthetic rotation.
+     const saved=validateActionAxis(JSON.parse(fs.readFileSync(example,'utf8')));
+     assert.match(saved.rulesVersion,/^mona-team-engine\/[0-9]+$/);
+     assert.deepEqual({...saved,rulesVersion:x.team_dps.axis.rulesVersion},JSON.parse(JSON.stringify(x.team_dps.axis)));
     }
    }
    assert.equal(scores[0],scores[2]);assert.notEqual(scores[0],scores[1]);reports.push({axis:x.team_dps.axis.id,scores,compileMs,nodes:model.program.nodes.length});
   }finally{cpu.dispose();}
  }
- fs.writeFileSync(new URL('../../.work/team-vesna-7203/full-axes.json',import.meta.url),JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));
+ console.log(JSON.stringify(reports));
 });

@@ -12,12 +12,15 @@ const near=(a,b,label)=>assert.ok(Math.abs(a-b)<1e-10*Math.max(1,Math.abs(b)),`$
 test('action engine: module-owned schedules, repeated casts and finite constellation attacks',()=>{
  const input=actionInput(),profiles=input.single_interfaces,axis=input.team_dps.axis,base=compileActionAxis(axis,profiles,input.team_dps);
  assert.equal(axis.coverage,undefined);assert.ok(axis.timeline.every(e=>['action','switch'].includes(e.kind)));
- assert.deepEqual(profiles.map((_,r)=>base.events.filter(e=>e.role===r).length),[33,26,19,5]);
- assert.deepEqual([11,10,12].map(index=>base.events.filter(e=>e.role===1&&e.index===index).length),[13,7,4]);
+ assert.deepEqual(profiles.map((_,r)=>base.events.filter(e=>e.role===r).length),[32,26,19,5]);
+ assert.deepEqual([11,10,12].map(index=>base.events.filter(e=>e.role===1&&e.index===index).length),[12,6,4]);
+ // The final N4 is outside Seven-Phase, so it has only one physical hit.
+ assert.deepEqual(base.events.filter(e=>e.role===0&&e.time===20).map(e=>[e.parts,e.element]),[[1,'Physical']]);
  const one=structuredClone(input);one.team_dps.axis.timeline=one.team_dps.axis.timeline.filter(e=>e.actor==='hydro'&&e.action==='skill');
+ one.team_dps.axis.timeline.push({id:'stop',kind:'switch',actor:'hydro',timeMs:20500});
  const salon=createActionTeamEvaluator(api,one).evaluate(builds(one),true);
- assert.equal(salon.hits.length,25);assert.ok(salon.hits.some(h=>h.time===20.4));assert.ok(salon.health.some(h=>h.ratios.every(v=>v<1)));
- const moved=structuredClone(axis);moved.durationMs+=1000;moved.timeline.forEach(e=>e.timeMs+=1000);
+ assert.equal(salon.hits.length,23);near(salon.hits.at(-1).time,1184/60,'last Salon attack');assert.ok(salon.health.some(h=>h.ratios.every(v=>v<1)));
+ const moved=structuredClone(axis);moved.timeline.forEach(e=>e.timeMs+=1000);
  const shifted=compileActionAxis(moved,profiles,input.team_dps);
  assert.equal(shifted.events.length,base.events.length);base.events.forEach((e,i)=>{near(shifted.events[i].time,e.time+1,'shift');assert.equal(shifted.events[i].index,e.index);});
  const repeated=structuredClone(axis);repeated.timeline.push({id:'second-salon',kind:'action',actor:'hydro',action:'skill',timeMs:10000});
@@ -28,9 +31,9 @@ test('action engine: module-owned schedules, repeated casts and finite constella
  const rehab=compileActionAxis(secondQ,profiles,input.team_dps);assert.equal(rehab.heals.filter(h=>h.role===2&&h.time===10.5).length,0);assert.ok(rehab.heals.some(h=>h.role===2&&h.time===11));
  for(const p of profiles)p.character.constellation=6;
  const c6=compileActionAxis(axis,profiles,input.team_dps);
- assert.equal(c6.events.filter(e=>e.c6).length,15);
+ assert.equal(c6.events.filter(e=>e.c6).length,12);
  assert.equal(c6.events.filter(e=>e.eventId.endsWith('/escoffier.c6')).length,6);
- assert.equal(c6.events.filter(e=>e.label==='一命·追加重击').length,5);
+ assert.deepEqual(c6.events.filter(e=>e.role===0&&e.index===17).map(e=>e.time),[8,8,8,17.5,17.5]);
  for(const key of ['team-dps-evaluator.mjs','team-dps-portable-health.mjs','team-engine/timeline.mjs'])assert.doesNotMatch(fs.readFileSync('beta-data/'+key,'utf8'),/Skirk|Furina|Escoffier|Vodyanitsa/);
 });
 
@@ -38,6 +41,8 @@ test('action engine: character IDs survive reordered slots; candidate HP and equ
  const input=actionInput();input.single_interfaces.forEach(p=>p.character.constellation=6);input.team_dps.initial_hp=[.8,.6,.7,.9];
  input.single_interfaces[3].weapon=weapon('ThrillingTalesOfDragonSlayers');
  input.single_interfaces[2].artifacts=gear(2,'OceanHuedClam');input.single_interfaces[3].artifacts=gear(3,'TenacityOfTheMillelith');
+ // Isolate slot permutations from Escoffier C4's random critical heals.
+ input.single_interfaces[2].artifacts[0].sub_stats.push(['CriticalRate',1]);
  const team=builds(input),out=createActionTeamEvaluator(api,input).evaluate(team,true),perm=[3,0,2,1],reordered=structuredClone(input);
  reordered.single_interfaces=perm.map(r=>input.single_interfaces[r]);reordered.team_dps.axis.members=perm.map(r=>input.team_dps.axis.members[r]);reordered.team_dps.initial_hp=perm.map(r=>input.team_dps.initial_hp[r]);reordered.team_dps.weapon_conditions=perm.map(r=>input.team_dps.weapon_conditions[r]);
  const changed=createActionTeamEvaluator(api,reordered).evaluate(perm.map(r=>team[r]),true);
@@ -49,5 +54,4 @@ test('action engine: character IDs survive reordered slots; candidate HP and equ
  const hit=out.hits.find(h=>h.role===0&&h.time===8.5);
  assert.ok(hit.analysis.atk['讨龙英杰谭']>0);assert.ok(hit.analysis.atk['千岩牢固4']>0);
  assert.ok(out.hits.some(h=>h.category==='equipment'));
- fs.mkdirSync('.build-target/team-engine-feasibility-20261028',{recursive:true});fs.writeFileSync('.build-target/team-engine-feasibility-20261028/V2-actions.json',JSON.stringify({actions:input.team_dps.axis.timeline.length,hits:out.hits.length,health:out.health.length,expectation:out.expectation,reordered:changed.expectation,higherSupportHP:stronger.expectation},null,2));
 });

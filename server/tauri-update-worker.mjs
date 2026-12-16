@@ -1,7 +1,8 @@
 // The Tauri host starts this process outside the backend's kill-on-close Job Object.
 import {spawn} from 'node:child_process'
 import {constants} from 'node:fs'
-import {appendFile, copyFile, mkdtemp, open, readFile, rename, rm, rmdir} from 'node:fs/promises'
+import {appendFile, copyFile, mkdtemp, open, readFile, rm, rmdir} from 'node:fs/promises'
+import {renameUpdate} from './rename-update.mjs'
 import path from 'node:path'
 import {createInterface} from 'node:readline'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -61,7 +62,7 @@ export async function installTauriUpdate({file, target, appPid, serverPid, state
         await Promise.all([waitForExit(appPid), waitForExit(serverPid)])
         let replaced = false, child
         try {
-            await rename(incoming, target)
+            await renameUpdate(incoming, target)
             replaced = true
             child = await start(target)
             await ready(child, stateFile)
@@ -70,7 +71,7 @@ export async function installTauriUpdate({file, target, appPid, serverPid, state
             // A slow but live new process still owns the EXE. Preserve both files.
             if (child && child.exitCode === null && !child.signalCode)
                 throw new Error(error.message + '；旧版保存在 ' + previous)
-            if (replaced) await rename(previous, target)
+            if (replaced) await renameUpdate(previous, target)
             await start(target)
             keepBackup = false
             throw error
@@ -99,7 +100,7 @@ async function main() {
         await appendFile(log, String(error.stack || error) + '\n')
         if (committed) {
             const notice = spawn('powershell.exe', ['-NoProfile', '-Command',
-                'Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.MessageBox]::Show($env:MONA_UPDATE_ERROR,"Mona Update") | Out-Null'],
+                'Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.MessageBox]::Show($env:MONA_UPDATE_ERROR,"霜月工坊更新") | Out-Null'],
                 {windowsHide: true, stdio: 'ignore', env: {...process.env, MONA_UPDATE_ERROR: error.message + '\n' + log}})
             notice.once('error', e => console.error(e.message))
         }

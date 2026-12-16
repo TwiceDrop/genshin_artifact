@@ -4,7 +4,6 @@ import ArtifactsPage from "@page/ArtifactsPage"
 import AccountPage from "@page/AccountPage"
 import SetupPage from "@page/SetupPage"
 
-import { ref } from "vue"
 import { createRouter, createWebHashHistory, createWebHistory } from "vue-router"
 import {getRepo} from "@/api/repo"
 import {importWarehouseFile} from "@/import/warehouse-file"
@@ -12,8 +11,6 @@ import {legacyArtifactShareDialogs} from "@/import/legacy-artifact-share-dialogs
 import {useArtifactStore} from "@/store/pinia/artifact"
 import {accountReady} from "@/store/pinia/account"
 import {followCloudSession, needsLogin} from "@/platform/login-gate.mjs"
-import {isNative} from "@/platform/native.mjs"
-import {shouldShowWebVersionNotice} from "@/platform/web-version.mjs"
 import {profileSync} from "@/cloud/profile-sync"
 
 const IntroPage = () => import(/* webpackChunkName: "intro-page" */ "@page/about/IntroPage")
@@ -22,12 +19,10 @@ const KumiPage = () => import (/* webpackChunkName: "kumi-page" */ "@page/KumiPa
 
 
 const webName = process.env.MONA_TITLE;
-const webMigrationRequired = shouldShowWebVersionNotice({
-    development: process.env.NODE_ENV === 'development',
-    native: isNative,
-    tauri: window.__MONA_TAURI__ === true,
-})
-export const migrationNoticePending = ref(webMigrationRequired)
+
+// Both calculators read the account, inventory and saved presets on entry.
+// The native page can mount before IndexedDB has returned those records.
+const loadCalculationAccount = () => accountReady
 
 const routes = [
     {
@@ -51,9 +46,9 @@ const routes = [
     {
         path: "/team-optimization",
         component: TeamOptimizationPage,
+        beforeEnter: loadCalculationAccount,
         meta: {
             title: "整队优化",
-            requiresLocalProgram: true,
             keepAlive: true,
         }
     },
@@ -68,7 +63,7 @@ const routes = [
     {
         path: "/dsl-management",
         component: () => import("@page/DslManagementPage.vue"),
-        meta: { title: "DSL管理" },
+        meta: { title: "kuutar_dsl 管理" },
     },
     { path: '/feedback', component: () => import(/* webpackChunkName: "feedback-page" */ '@page/FeedbackPage.vue'), meta: { title: '反馈' } },
     {
@@ -124,10 +119,10 @@ const routes = [
         path: "/calculate",
         name: "calculate",
         component: NewArtifactPlanPage,
+        beforeEnter: loadCalculationAccount,
         meta: {
             keepAlive: true,
-            requiresLocalProgram: true,
-            title: "莫娜计算器",
+            title: "霜月工坊计算器",
         }
     },
     {
@@ -143,12 +138,6 @@ const routes = [
 const router = createRouter({
     routes,
     history: process.env.MONA_ROUTE_MODE === "hash" ? createWebHashHistory() : createWebHistory()
-})
-
-router.beforeEach((to, from) => {
-    if (!webMigrationRequired || !to.meta.requiresLocalProgram) return true
-    migrationNoticePending.value = true
-    return from.matched.length ? false : { name: 'home', replace: true }
 })
 
 router.beforeEach((to, from, next) => {
@@ -199,7 +188,7 @@ router.beforeEach(async (to, from, next) => {
                             type: "warning"
                         })
                     }
-                    const result = await importWarehouseFile(content, true, undefined, undefined, legacyArtifactShareDialogs)
+                    const result = await importWarehouseFile(content, content?.format !== 'GOOD', undefined, legacyArtifactShareDialogs)
                     if (result.warning) {
                         await legacyArtifactShareDialogs.alert(result.warning)
                     }

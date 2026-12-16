@@ -68,16 +68,16 @@ const router = useRouter()
     box-sizing: border-box;
     width: 40px;
     height: 40px;
-    border: 1px solid var(--wl-gold-faint);
+    border: 1px solid color-mix(in srgb, var(--cx-teal) 42%, var(--wl-card-ring));
     border-radius: 12px;
     background: var(--wl-badge);
-    color: var(--wl-gold);
+    color: var(--cx-teal);
 }
 .launch-badge svg { width: 22px; height: 22px; }
 .launch-copy { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .launch-title { font-size: 16px; line-height: 1.3; font-weight: 700; }
 .launch-description { font-size: 13px; line-height: 1.5; color: var(--wl-dim); }
-.launch-arrow { width: 14px; color: var(--wl-dim); transition: transform .16s var(--wl-ease); }
+.launch-arrow { width: 14px; color: var(--cx-teal); transition: transform .16s var(--wl-ease); }
 .launch-card:enabled:is(:hover, :focus-visible) {
     transform: translateY(-2px);
     background: var(--wl-card-hover);

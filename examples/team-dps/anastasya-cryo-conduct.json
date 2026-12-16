@@ -1,0 +1,160 @@
+{
+  "format": "mona-action-axis",
+  "formatVersion": 1,
+  "rulesVersion": "mona-team-engine/60",
+  "id": "anastasya-cryo-conduct",
+  "title": "安娜丝塔夏·达妮卡·迪奥娜·冰主",
+  "initialActiveSlot": "member2",
+  "endHit": "include",
+  "members": [
+    {
+      "slot": "member1",
+      "character": "Anastasya"
+    },
+    {
+      "slot": "member2",
+      "character": "Danica"
+    },
+    {
+      "slot": "member3",
+      "character": "Diona"
+    },
+    {
+      "slot": "member4",
+      "character": "AetherCryo"
+    }
+  ],
+  "timeline": [
+    {
+      "id": "anchor",
+      "kind": "action",
+      "actor": "member2",
+      "timeMs": 0,
+      "action": "skill"
+    },
+    {
+      "id": "diona-e",
+      "kind": "action",
+      "actor": "member3",
+      "timeMs": 200,
+      "action": "skill.hold"
+    },
+    {
+      "id": "diona-q",
+      "kind": "action",
+      "actor": "member3",
+      "timeMs": 1317,
+      "action": "burst"
+    },
+    {
+      "id": "traveler-e",
+      "kind": "action",
+      "actor": "member4",
+      "timeMs": 2600,
+      "action": "skill"
+    },
+    {
+      "id": "traveler-q",
+      "kind": "action",
+      "actor": "member4",
+      "timeMs": 3150,
+      "action": "burst"
+    },
+    {
+      "id": "guard",
+      "kind": "switch",
+      "actor": "member2",
+      "timeMs": 4500
+    },
+    {
+      "id": "danica-q",
+      "kind": "action",
+      "actor": "member2",
+      "timeMs": 5000,
+      "action": "burst"
+    },
+    {
+      "id": "hold",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 7500,
+      "action": "skill.hold"
+    },
+    {
+      "id": "normal-before",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 7700,
+      "action": "normal.1"
+    },
+    {
+      "id": "queen-q",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 8400,
+      "action": "burst"
+    },
+    {
+      "id": "normal-1",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 10500,
+      "action": "normal.1"
+    },
+    {
+      "id": "normal-2",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 10900,
+      "action": "normal.2"
+    },
+    {
+      "id": "normal-3",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 11300,
+      "action": "normal.3"
+    },
+    {
+      "id": "normal-4",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 11700,
+      "action": "normal.4"
+    },
+    {
+      "id": "normal-5",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 12300,
+      "action": "normal.5"
+    },
+    {
+      "id": "release-1",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 14200,
+      "action": "skill.release"
+    },
+    {
+      "id": "release-2",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 14600,
+      "action": "skill.release"
+    },
+    {
+      "id": "release-3",
+      "kind": "action",
+      "actor": "member1",
+      "timeMs": 15200,
+      "action": "skill.release"
+    },
+    {
+      "id": "end",
+      "kind": "switch",
+      "actor": "member1",
+      "timeMs": 18000
+    }
+  ]
+}

@@ -13,11 +13,19 @@ export const testEffect={id:'test.model-pool',label:'测试模型次数池',stag
 // resistance only, no defense/bonus/crit. No native damage index or new game rule.
 export const testDamageModel={id:testModelId,randomOutcomes:true,evaluate(e,{math:m,numeric,panelAt,effects,targets,trace,outcomes}){
  const sum=record=>Object.values(record).reduce((n,v)=>m.add(n,v),0),p=panelAt(e.role,e),base=m.mul(sum(p.hp),.01),res=numeric.resistance(.1),cr=e.testCritical?.25:0,cd=e.testCritical?1:0;
- const resolve=ids=>{
-  const buffs=effects('damage',e.role,e,ids),flat=buffs.reduce((n,b)=>m.add(n,b.config.ExtensionEffect.values.ExtraDmgBase??0),0);
-  return {damage:numeric.damage(m.add(base,flat),0,1,res,m.mul(ids.length,e.enabled??1),cr,cd),flat};
+ // The test model is linear in flat damage, but the effect pool is
+ // consumed per target. Resolve each target once in the actual hit order.
+ const ids=targets(e),flats=new Map();
+ for(const id of ids.actual){
+  const buffs=effects('damage',e.role,e,[id]);
+  flats.set(id,buffs.reduce((n,b)=>m.add(n,b.config.ExtensionEffect.values.ExtraDmgBase??0),0));
+ }
+ const resolve=targets=>{
+  const total=targets.reduce((n,id)=>m.add(n,flats.get(id)),0);
+  const flat=targets.length?m.div(total,targets.length):0;
+  return {damage:numeric.damage(m.add(base,flat),0,1,res,m.mul(targets.length,e.enabled??1),cr,cd),flat};
  };
- const ids=targets(e),scored=resolve(ids.scored),actual=ids.scored.length===ids.actual.length?scored:resolve(ids.actual);
+ const scored=resolve(ids.scored),actual=ids.scored.length===ids.actual.length?scored:resolve(ids.actual);
  let contacts;
  if(e.testCritical){
   outcomes.begin(e);contacts=ids.actual.map(id=>outcomes.contact(e,id,cr,resolve([id]).damage));

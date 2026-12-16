@@ -1,17 +1,22 @@
-/* 内容页的夜空配色。根节点提供公共控件与传送到 body 的弹层所需变量，cx-scope 沿用同一份。目的：弹层脱离页面后仍跟随主题。
+/* 霜月配色。根节点提供公共控件与传送到 body 的弹层所需变量，cx-scope 沿用同一份。目的：弹层脱离页面后仍跟随主题。
    变量名避开 script/postcss-mona-colors.cjs 识别的角色词（background、text、line、
    edge、accent、color 等），否则深色模式下会被它再映射一次。
    本文件在 main.ts 全局引入。 */
 html[data-color-mode],
-.cx-scope {
-    --cx-ground: #eef0f6;
-    --cx-card: #ffffff;
-    --cx-step: #f3f5fa;
-    --cx-step-2: #e6eaf3;
-    --cx-letter: #121733;
-    --cx-dim: #5a6380;
-    --cx-gold: #8a6420;
-    --cx-gold-on: #ffffff;
+.cx-scope,
+[data-palette] {
+    --cx-ground: #eff0f7;
+    --cx-card: #fafafd;
+    --cx-step: color-mix(in srgb, var(--cx-card) 45%, var(--cx-ground));
+    --cx-step-2: #b9bed4;
+    --cx-picked: #e3dff1;
+    --cx-letter: #191825;
+    --cx-dim: #696b80;
+    --cx-brand: #8275ad;
+    --cx-gold: #665690;
+    --cx-stat-gold: #8a6420;
+    --cx-gold-on: #fafafd;
+    --cx-teal: #496d83;
     /* 沿用现有约定：涨红跌绿 */
     --cx-up: #c0474f;
     --cx-down: #2f8a5b;
@@ -19,15 +24,18 @@ html[data-color-mode],
 }
 
 html[data-color-mode="dark"],
-html[data-color-mode="dark"] .cx-scope {
-    --cx-ground: #0f1428;
-    --cx-card: #161d38;
-    --cx-step: #1b2343;
-    --cx-step-2: #232c52;
-    --cx-letter: #eeeaf6;
-    --cx-dim: #a3abc6;
-    --cx-gold: #e2c078;
-    --cx-gold-on: #17120a;
+html[data-color-mode="dark"] .cx-scope,
+[data-palette="dark"] {
+    --cx-ground: #191825;
+    --cx-card: #242333;
+    --cx-step-2: #3c3b50;
+    --cx-picked: #363149;
+    --cx-letter: #eff0f7;
+    --cx-dim: #b9bed4;
+    --cx-gold: #a89bd5;
+    --cx-stat-gold: #e2c078;
+    --cx-gold-on: #191825;
+    --cx-teal: #91b3c7;
     --cx-up: #ef8f95;
     --cx-down: #6fcf97;
 }
@@ -59,7 +67,7 @@ html[data-color-mode="dark"] .cx-scope {
     padding: 10px var(--cx-panel-padding);
     border-bottom: 1px solid var(--cx-step-2);
     border-radius: 15px 15px 0 0;
-    background: var(--cx-step-2);
+    background: var(--cx-step);
     color: var(--cx-letter);
 }
 

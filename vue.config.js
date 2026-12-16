@@ -11,7 +11,8 @@ const IconsResolver = require("unplugin-icons/resolver")
 const Icons = require("unplugin-icons/webpack")
 const webpack = require('webpack')
 
-const { displayVersion, updateVersion } = JSON.parse(readFileSync("./package.json").toString())
+const { displayVersion, updateVersion, devPatchBaseVersion } = JSON.parse(readFileSync("./package.json").toString())
+const patchBaseVersion = process.env.NODE_ENV === "development" && devPatchBaseVersion ? devPatchBaseVersion : updateVersion
 const revision = displayVersion
 console.log("revision: ", revision)
 
@@ -82,7 +83,7 @@ module.exports = {
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
                     createLocalRequestHandler(devServer.server, {
                         devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
-                            ? {version: updateVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
+                            ? {version: patchBaseVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
                     }))
                 return localHandler.then(handle => handle(req, res)).catch(next)
             } })
@@ -135,10 +136,7 @@ module.exports = {
                 "@worker": path.resolve(__dirname, "src/workers"),
                 "@const": path.resolve(__dirname, "src/constants"),
                 "@enemy": path.resolve(__dirname, "src/enemies"),
-                "mona": path.resolve(__dirname, "mona_wasm/pkg"),
-                // "monaBg": path.resolve(__dirname, "sub/mona_wasm/pkg")
 
-                "@wasm": path.resolve(__dirname, "src/wasm"),
                 "@character": path.resolve(__dirname, "src/assets/character"),
                 "@weapon": path.resolve(__dirname, "src/assets/weapon"),
                 "@targetFunction": path.resolve(__dirname, "src/assets/target_function"),
@@ -155,13 +153,6 @@ module.exports = {
         },
     },
     chainWebpack: config => {
-        // Let the browser parse the newer release WASM (the old webpack parser
-        // cannot read its data-count section). Keep ordinary Rust builds intact.
-        config.module.rule('release-wasm-asset').resourceQuery(/raw-wasm/).type('asset/resource')
-        config.module.rule('target-rust-source')
-            .test(/\.rs$/)
-            .include.add(path.resolve(__dirname, 'mona_core/src/target_functions/target_functions')).end()
-            .type('asset/source')
         // use custom i18n loader
         config.module.rule("i18n-js")
             .test(/\.i18n$/)
@@ -175,6 +166,7 @@ module.exports = {
                 VUE_APP_MONA_CLOUD_URL: JSON.stringify(process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
                 MONA_VERSION: `"${version}"`,
                 MONA_UPDATE_VERSION: JSON.stringify(updateVersion),
+                MONA_PATCH_BASE_VERSION: JSON.stringify(patchBaseVersion),
                 MONA_BUILD_DATE: `"${buildDate}"`,
                 MONA_REVISION: `"${revision}"`
             })

@@ -114,39 +114,21 @@ const { t } = useI18n()
     }
 }
 
-// 外框（侧栏、手机顶栏、抽屉、底部导航）和计算器角色卡：深色模式用夜空色，浅色模式用淡紫灰
-// （2026-11-15 开发者觉得浅色模式下夜空色对比太强）。变量名避开
-// script/postcss-mona-colors.cjs 识别的角色词，否则深色模式下会被它再映射一次。
+// 外框读取内容页的霜月色板，让侧栏、顶栏和抽屉切换主题时使用相同色值。
 :root {
-    --sh-night: #0b1124;
-    --sh-foot: #0e1530;
-    --sh-hover: #141c3a;
-    --sh-raised: #1d2750;
-    --sh-letter: #eeeaf6;
-    --sh-dim: #a3abc6;
-    --sh-quiet: #6c7596;
-    --sh-gold: #e2c078;
-    --sh-gold-faint: rgba(226, 192, 120, .35);
-    --sh-sheen-1: #fbeecb;
-    --sh-sheen-2: #e6bd6a;
-    --sh-sheen-3: #b996ee;
-    --sh-glow: #1d2750;
-}
-
-html[data-color-mode="light"] {
-    --sh-night: #f4f2fa;
-    --sh-foot: #ebe8f5;
-    --sh-hover: #e6e2f3;
-    --sh-raised: #ddd8ef;
-    --sh-letter: #1b1838;
-    --sh-dim: #5c5878;
-    --sh-quiet: #8a86a3;
-    --sh-gold: #9a6f22;
-    --sh-gold-faint: rgba(154, 111, 34, .35);
-    --sh-sheen-1: #3a2f7a;
-    --sh-sheen-2: #7a4fb0;
-    --sh-sheen-3: #a8782a;
-    --sh-glow: #ffffff;
+    --sh-night: var(--cx-card);
+    --sh-foot: var(--cx-ground);
+    --sh-hover: var(--cx-step);
+    --sh-raised: var(--cx-picked);
+    --sh-letter: var(--cx-letter);
+    --sh-dim: var(--cx-dim);
+    --sh-quiet: var(--cx-dim);
+    --sh-gold: var(--cx-gold);
+    --sh-gold-faint: color-mix(in srgb, var(--cx-brand) 35%, transparent);
+    --sh-sheen-1: var(--cx-gold);
+    --sh-sheen-2: var(--cx-brand);
+    --sh-sheen-3: var(--cx-teal);
+    --sh-glow: var(--cx-picked);
 }
 
 </style>

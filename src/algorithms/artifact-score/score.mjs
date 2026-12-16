@@ -1,4 +1,4 @@
-import data, { analyzeArtifact, createScoreEvaluator, getMarkClass } from './vendor/miao.mjs'
+import data, { getMarkClass, scoreTemplate, rankingVariants } from './vendor/miao.mjs'
 
 export const STAT_KEYS = {
     lifeStatic: 'hpPlus', lifePercentage: 'hp', attackStatic: 'atkPlus', attackPercentage: 'atk',
@@ -9,7 +9,6 @@ export const STAT_KEYS = {
 }
 export const POSITIONS = ['flower', 'feather', 'sand', 'cup', 'head']
 const FLAT = new Set(['lifeStatic', 'attackStatic', 'defendStatic', 'elementalMastery'])
-const round = n => Math.round(n * 10) / 10
 export { getMarkClass }
 
 export const VESNA_SCORE_TEMPLATES = Object.freeze({
@@ -24,7 +23,29 @@ const scoreOptions = context => {
     return { ...context.options, elem: 'anemo', fixedWeights: VESNA_SCORE_TEMPLATES[mode],
         fixedTitle: mode === 'stellar' ? '薇斯纳-直接星扩散·固定词条评分' : '薇斯纳-普通风伤·固定词条评分' }
 }
-const scoreEvaluator = (context, artifacts) => createScoreEvaluator(context.name, artifacts, scoreOptions(context))
+export function selectedScoreProfile(context, artifacts) {
+    if (!context?.name || !supported(context.name)) return null
+    const options = scoreOptions(context)
+    const profile = scoreTemplate(context.name, options)
+    if (options.fixedWeights) return { title: options.fixedTitle || `${context.name}-固定词条评分`,
+        weights: isVesna(context.name) ? profile.weights : null, profile }
+    const weapon = options.weapon || {}
+    profile.rule = {
+        name: context.name, cons: options.cons || 0,
+        weapon: options.weaponName || weapon.name || '', refinement: options.weaponAffix ?? weapon.affix ?? 1,
+        energy_weapon: weapon.bonusKey === 'recharge', attrs: options.charAttrs || {},
+        sets: options.artisSets || [], mains: artifacts.map(a => [a.pos, a.mainKey]),
+    }
+    return { weights: null, profile }
+}
+export function characterScoreProfiles(artifact) {
+    const groups = rankingVariants().filter(group => !isVesna(group[0].name)).map(group =>
+        group.map(({name, elem, label}) => [label, selectedScoreProfile({name, options: {elem}}, [artifact]).profile]))
+    for (const name of ['薇斯纳', '薇斯纳·星扩散']) {
+        groups.push([[name, selectedScoreProfile(rankingContext(name), [artifact]).profile]])
+    }
+    return groups
+}
 const travelerElements = { 风: 'anemo', 岩: 'geo', 雷: 'electro', 草: 'dendro', 水: 'hydro', 火: 'pyro', 冰: 'cryo' }
 export const scoreCharacterNames = Object.keys(data.usefulAttr)
     .filter(name => name !== '薇斯纳')
@@ -43,21 +64,6 @@ export function toScoreArtifact(item) {
     return { pos, mainKey, mainValue, subs: Object.fromEntries(item.normalTags.map(convert)), setName: item.setName }
 }
 
-export function scoreRanking(item) {
-    const a = toScoreArtifact(item)
-    if (!a) return { score: 0, characters: [] }
-    const ranking = analyzeArtifact({ pos: a.pos, main: a.mainKey, value: a.mainValue, subs: a.subs }, { topN: 1000 })
-    ranking.characters = ranking.characters.filter(row => row.name !== '薇斯纳')
-    for (const [name, mode] of [['薇斯纳', 'normal'], ['薇斯纳·星扩散', 'stellar']]) {
-        const evaluator = scoreEvaluator({ name: '薇斯纳', options: { scoreMode: mode } }, [a])
-        ranking.characters.push({ name, score: round(evaluator.score(a)) })
-    }
-    ranking.characters.sort((x, y) => y.score - x.score)
-    const top = ranking.characters.slice(0, Math.ceil(ranking.characters.length / 2))
-    ranking.score = round(top.reduce((sum, row) => sum + row.score, 0) / top.length)
-    return ranking
-}
-
 export function equippedScoreContext({ character, label, element, weaponName, weaponAffix, panel, items, sets, locale }) {
     return { name: /^(Aether|Lumine)/.test(character.name) ? '旅行者' : label, label, options: {
         elem: element.toLowerCase(), cons: character.constellation,
@@ -66,36 +72,10 @@ export function equippedScoreContext({ character, label, element, weaponName, we
     } }
 }
 
-export function scoreBuild(items, context) {
-    const artifacts = items.filter(Boolean).map(toScoreArtifact)
-    if (!context?.name || !supported(context.name)) {
-        return { supported: false, title: '暂无该角色的评分规则', artifacts: [], total: null, grade: '待适配', count: artifacts.length }
-    }
-    const evaluator = scoreEvaluator(context, artifacts)
-    const scores = artifacts.map(a => {
-        const raw = evaluator.score(a)
-        return { pos: a.pos, score: round(raw), grade: getMarkClass(raw) }
-    })
-    const total = round(scores.reduce((s, a) => s + a.score, 0))
-    const complete = artifacts.length === 5 && new Set(artifacts.map(a => a.pos)).size === 5
-    return { supported: true, title: evaluator.title, weights: isVesna(context.name) ? evaluator.weights : null,
-        artifacts: scores, total, average: round(total / 5),
-        grade: complete ? getMarkClass(total / 5) : '未齐装', count: artifacts.length, complete }
-}
-
-export function scoreDetails(item, context, equipped = []) {
-    const a = toScoreArtifact(item)
-    if (!a || !context?.name || !supported(context.name)) return null
-    // Candidate replaces the same slot while all other build conditions stay fixed.
-    const fullSet = equipped.filter(x => x && x.position !== item.position).map(toScoreArtifact).concat(a)
-    const evaluator = scoreEvaluator(context, fullSet)
-    const main = evaluator.score({ ...a, subs: {} })
-    const raw = evaluator.score(a)
-    return { title: evaluator.title, weights: isVesna(context.name) ? evaluator.weights : null,
-        score: round(raw), grade: getMarkClass(raw), main: round(main),
-        subs: item.normalTags.map(tag => ({ name: tag.name, value: tag.value,
-            score: round(evaluator.score({ ...a, subs: { [STAT_KEYS[tag.name]]: a.subs[STAT_KEYS[tag.name]] } }) - main) })) }
-}
+export const incompleteGrade = '未齐装'
+export const unsupportedScore = count => ({
+    supported: false, title: '暂无该角色的评分规则', artifacts: [], total: null, grade: '待适配', count
+})
 
 export function rankingContext(name) {
     if (name === '薇斯纳·星扩散') return { name: '薇斯纳', label: name, options: { elem: 'anemo', scoreMode: 'stellar' } }

@@ -1,7 +1,7 @@
 <template>
     <UiDialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)"
         :title="dynamicResult ? '圣遗物详情 · 动态伤害 / 喵喵评分' : '圣遗物详情 · 喵喵评分'" width="min(1020px, 95vw)" top="6vh">
-        <div v-if="item" class="score-dialog">
+        <div v-if="item && ranking" class="score-dialog">
             <section v-if="context" class="dynamic-detail"><h3>{{ context.label || context.name }} · 动态伤害评分</h3>
                 <UiButton @click="emit('dynamic')">{{ dynamicResult ? '查看动态评分条件与参照' : '启用动态伤害评分' }}</UiButton>
                 <dl v-if="dynamicRow"><dt>动态替换效率 / 70</dt><dd>{{ dynamicRow.score?.toFixed(2) ?? '不可定义' }}</dd><dt>单件替换伤害提升</dt><dd>{{ dynamicRow.replacementPercent===null?'不可定义':(dynamicRow.replacementPercent*100).toFixed(2)+'%' }}</dd><dt>Shapley 增量伤害</dt><dd>{{ dynamicRow.shapleyDamage.toFixed(2) }}</dd><dt>整套参照增伤分 / 350</dt><dd>{{ dynamicResult.score?.toFixed(2) ?? '不可定义' }} · 基准 {{ dynamicResult.basis }} · 未证明全局最优</dd></dl>
@@ -13,7 +13,7 @@
                         <div><h2>{{ locale[piece?.text] || item.setName }}</h2><p>{{ locale[set?.nameLocale] }} · {{ positionLabel }} · {{ item.star }}星 · +{{ item.level }}</p></div>
                     </div>
                     <div class="score-overview">
-                        <div><span>喵喵普通评分</span><strong class="miao-score" :data-grade="getMarkClass(ranking.score)">{{ ranking.score.toFixed(1) }} <small>{{ getMarkClass(ranking.score) }}</small></strong></div>
+                        <div><span>喵喵普通评分</span><strong class="miao-score" :data-grade="ranking.grade">{{ ranking.score.toFixed(1) }} <small>{{ ranking.grade }}</small></strong></div>
                         <div v-if="details"><span>{{ inspection.label || inspection.name }} · 喵喵评分</span><strong class="miao-score" :data-grade="details.grade">{{ details.score.toFixed(1) }} <small>{{ details.grade }}</small></strong></div>
                     </div>
                     <UiButton v-if="context" size="small" @click="rankName = ''">查看当前角色：{{ context.label || context.name }}</UiButton>
@@ -26,7 +26,7 @@
                             </tr>
                         </tbody>
                     </table>
-                    <div v-if="build" class="build-summary">
+                    <div v-if="context && build" class="build-summary">
                         <span>{{ context.label || context.name }} · 喵喵总分</span>
                         <strong class="miao-score" :data-grade="build.grade">{{ build.total === null ? '—' : build.total.toFixed(1) }} <small>{{ build.grade }}</small></strong>
                     </div>
@@ -40,7 +40,7 @@
                             :aria-label="`查看${entry.name}评分`" @click="rankName = entry.name">
                             <span class="rank-number">{{ entry.rank }}</span>
                             <img v-if="portraits[entry.name]" :src="portraits[entry.name]" alt="" loading="lazy" />
-                            <span class="rank-name">{{ entry.name }}</span><strong class="miao-score" :data-grade="getMarkClass(entry.score)">{{ entry.score.toFixed(1) }}</strong><span class="rank-grade miao-score" :data-grade="getMarkClass(entry.score)">{{ getMarkClass(entry.score) }}</span>
+                            <span class="rank-name">{{ entry.name }}</span><strong class="miao-score" :data-grade="entry.grade">{{ entry.score.toFixed(1) }}</strong><span class="rank-grade miao-score" :data-grade="entry.grade">{{ entry.grade }}</span>
                         </UiButton>
                     </div>
                 </section>
@@ -61,7 +61,8 @@ import ArtifactUpgradeCount from './ArtifactUpgradeCount.vue'
 import sets from '@/assets/_gen_artifact'
 import characters from '@/assets/_gen_character'
 import locale from '@/i18n/generated/zh-cn.json'
-import { scoreRanking, scoreDetails, scoreBuild, rankingContext, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import { rankingContext } from '@/algorithms/artifact-score/score.mjs'
+import { useMarksBuild, useMarksRanking, useMarksDetails } from '@/native/use-marks.mjs'
 
 const props = defineProps({ modelValue: Boolean, item: Object, context: Object, dynamicResult: Object, initialCharacter: { type: String, default: '' }, equipped: { type: Array, default: () => [] } })
 const emit = defineEmits(['update:modelValue', 'replace', 'dynamic'])
@@ -72,18 +73,19 @@ const set = computed(() => sets[props.item?.setName])
 const hits = computed(() => props.item ? displayedUpgradeHits(props.item) : [])
 const piece = computed(() => set.value?.[props.item?.position])
 const positionLabel = computed(() => ({ flower: '生之花', feather: '死之羽', sand: '时之沙', cup: '空之杯', head: '理之冠' }[props.item?.position]))
-const ranking = computed(() => scoreRanking(props.item))
-const visibleRanking = computed(() => ranking.value.characters.map((e, i) => ({ ...e, rank: i + 1 })).filter(e => e.name.includes(search.value.trim())))
-const inspection = computed(() => rankName.value ? rankingContext(rankName.value) : props.context || rankingContext(ranking.value.characters[0]?.name || ''))
+const inspectedItem = () => props.modelValue ? props.item : null
+const ranking = useMarksRanking(inspectedItem)
+const visibleRanking = computed(() => ranking.value?.characters.map((e, i) => ({ ...e, rank: i + 1 })).filter(e => e.name.includes(search.value.trim())))
+const inspection = computed(() => rankName.value ? rankingContext(rankName.value) : props.context || rankingContext(ranking.value?.characters[0]?.name || ''))
 const highlightedTags = computed(() => scoreContextHighlights(inspection.value))
-const details = computed(() => scoreDetails(props.item, inspection.value, !rankName.value && props.context ? props.equipped : []))
-const build = computed(() => props.context ? scoreBuild(props.equipped, props.context) : null)
+const details = useMarksDetails(inspectedItem, inspection, () => !rankName.value && props.context ? props.equipped : [])
+const build = useMarksBuild(computed(() => props.equipped), computed(() => props.modelValue ? props.context : null))
 const portraits = Object.fromEntries(Object.values(characters).map(c => [locale[c.nameLocale], c.splash || c.avatar]))
 </script>
 
 <style scoped>
 .score-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.stat-table td.recommended { color: var(--cx-gold); }
+.stat-table td.recommended { color: var(--cx-stat-gold); }
 .dynamic-detail{margin-bottom:20px}.dynamic-detail dl{display:grid;grid-template-columns:180px 1fr;gap:8px;font-size:13px}.dynamic-detail dd{margin:0}.dynamic-detail dt{color:var(--cx-dim)}
 
 .score-dialog{color:var(--cx-letter);max-height:calc(88vh - 160px);padding-right:8px}.score-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}

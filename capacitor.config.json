@@ -1,6 +1,6 @@
 {
   "appId": "com.mona.artifact.local",
-  "appName": "莫娜占卜铺",
+  "appName": "霜月工坊",
   "webDir": "dist",
   "server": { "androidScheme": "https", "hostname": "localhost" },
   "android": { "allowMixedContent": false, "backgroundColor": "#f5f7fb", "webContentsDebuggingEnabled": false },

@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {Worker} from 'node:worker_threads';
 import {api} from '../beta-tools/runtime.mjs';
 import {targetSnapshotInput,targetSnapshotTeams,installTargetSnapshot,targetSnapshotEvaluator} from './helpers/team-target-snapshots.mjs';
@@ -13,7 +14,7 @@ const near=(a,b)=>assert.ok(Object.is(a,b)||Math.abs(a-b)<1e-11*Math.max(1,Math.
 const hits=(result,prefix='target-1')=>result.hits.filter(h=>h.eventId.startsWith(prefix));
 
 for(const mode of ['critical','highest'])test('finite '+mode+' effects resolve each real target before nonlinear damage/group operations',()=>{
- const x=targetSnapshotInput(mode),teams=targetSnapshotTeams(x),base=targetSnapshotEvaluator(api,x).evaluate(teams[0],true),plain=hits(base)[0],n=plain.non_critical/3;
+ const x=targetSnapshotInput(mode),teams=targetSnapshotTeams(x),base=targetSnapshotEvaluator(api,x).evaluate(teams[0],true),plain=hitsByContact(hits(base),1)[0][0],n=plain.non_critical;
  const restore=installTargetSnapshot(mode);
  try{
   for(const damage_scope of ['all','single']){

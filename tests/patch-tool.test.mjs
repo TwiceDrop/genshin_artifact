@@ -5,7 +5,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {generateKeyFiles, buildPatchPackage, nextPatchNumber, parseArguments, main} from '../beta-tools/patch-tool.mjs'
 import {verifyPatchPackage} from '../server/patch-package.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 
 // 临时目录放在被忽略的 .cache/test 下，每个测试用完删除；密钥是现生成的测试密钥
 const base = fileURLToPath(new URL('../.cache/test/patch-tool/', import.meta.url))

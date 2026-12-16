@@ -1,3 +1,5 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -94,8 +96,24 @@ test('remaining V3: real WASM weapon procs, Royal probability, reductions, multi
  assert.equal(es(1).length,1);assert.equal(es(2).length,2);assert.equal(es(4).length,5);near(es(1)[0].ratio,2.4);near(es(1)[0].probability,.5);
  const multi=sample();multi.team_dps.enemy_count=3;multi.team_dps.damage_scope='all';multi.single_interfaces[0].weapon=weapon('SwordOfDescension');const mo=run(multi);
  const uiCode=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
- const ui={...stellar,damageReactionOptions,defaultDamageReaction,DamageAnalysisUtil:{},StellarDamageDetail:{},LEVEL_MULTIPLIER:[],console};vm.runInNewContext(uiCode,ui);
- for(const h of [mo.hits.find(h=>h.role===0),mo.hits.find(h=>h.category==='equipment')]){const d={...ui.component.data(),enemyConfig:mo.enemy,characterLevel:90,characterName:mo.profiles[h.role].character.name};for(const [k,f]of Object.entries(ui.component.methods))d[k]=f.bind(d);for(const [k,f]of Object.entries(ui.component.computed))Object.defineProperty(d,k,{get:()=>f.call(d)});d.setValue(h.analysis);near(d.selectedActualResult.expectation,h.expectation);assert.equal(d.targetCount,3);assert.ok(d.eventProbability<=1);d.setValue({...h.analysis,team_hit:false});assert.equal(d.targetCount,1);}
+ const ui={...stellar,damageReactionOptions,defaultDamageReaction,...damageAnalysisEnvironment,LEVEL_MULTIPLIER:[],console};vm.runInNewContext(uiCode,ui);
+ for(const first of [mo.hits.find(h=>h.role===0),mo.hits.find(h=>h.category==='equipment')]){
+  const rows=mo.hits.filter(h=>h.eventId===first.eventId&&h.part===first.part);
+  // Equipment damage stays aggregated; character damage has a row per target.
+  const equipment=first.category==='equipment';
+  if(equipment)assert.equal(rows.length,1);
+  else hitsByContact(rows,1);
+  for(const h of rows){
+   const d={...ui.component.data(),enemyConfig:mo.enemy,characterLevel:90,characterName:mo.profiles[h.role].character.name};
+   for(const [k,f]of Object.entries(ui.component.methods))d[k]=f.bind(d);
+   for(const [k,f]of Object.entries(ui.component.computed))Object.defineProperty(d,k,{get:()=>f.call(d)});
+   d.setValue(h.analysis);
+   near(d.selectedActualResult.expectation,h.expectation);
+   assert.equal(d.targetCount,equipment?3:1);
+   assert.ok(d.eventProbability<=1);
+   d.setValue({...h.analysis,team_hit:false});assert.equal(d.targetCount,1);
+  }
+ }
  const x=sample();x.single_interfaces[1].weapon=weapon('FinaleOfTheDeep');const saved=JSON.stringify(x),result=await nodeTeamDps(x,builds(x).flat(),{threads:4});
  assert.equal(result.evaluated_teams,4);assert.equal(JSON.stringify(x),saved);compareEventValues(result.baseline.eventTrace,nativeEventTrace(run(x)));
 });

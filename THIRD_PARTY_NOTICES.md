@@ -48,7 +48,7 @@ Windows 安装器的简体中文界面使用 Inno Setup 社区翻译 `installer/
 
 游戏图片、角色/武器/圣遗物名称及资料属于相应权利人，本项目 MIT 许可不覆盖这些权利。
 
-计算器角色卡和角色选择列表共用 `src/images/character-portraits/` 中的竖版立绘。素材来自米游社战绩角色立绘与[《原神》官网角色展示页](https://ys.mihoyo.com/main/character/natlan)的移动端透明立绘。
+计算器角色卡和角色选择列表共用 `src/images/character-portraits/` 中的竖版立绘。素材来自米游社战绩角色立绘与[《原神》官网角色展示页](https://ys.mihoyo.com/main/character/natlan)的移动端透明立绘。安娜丝塔夏和达妮卡采用 HoyoTransparents 根据官方角色介绍制作、标注可用于创作的透明素材。[安娜丝塔夏素材页](https://hoyo-transparents.tumblr.com/post/832505059385442304/genshin-impact-anastasya-tsaritsa-transparent) · [达妮卡素材页](https://hoyo-transparents.tumblr.com/post/832600483510222848/genshin-impact-danica-transparent-render-drip)
 
 ## 本次测试服扩展
 

@@ -2,6 +2,7 @@
 import {buffData} from "@buff"
 import {RandomIDProvider} from "@/utils/idProvider"
 import type {IBuffWasm} from "@/types/preset"
+import { isPrecisionInactive } from '@/algorithms/buff-groups/index.mjs'
 import { polestarFieldState, updatePolestarField } from '@/algorithms/polestar-field.mjs'
 
 export interface BuffEntry {
@@ -78,8 +79,14 @@ export function useBuff() {
 
     function toggleBuff(id: number) {
         const index = buffs.value.findIndex(e => e.id === id)
-        const v = buffs.value[index].lock
-        buffs.value[index].lock = !v
+        const entry = buffs.value[index]
+        // 旧预设可单独关闭猎者之准。只有用户重新开启时才更新这份配置。
+        if (isPrecisionInactive(entry)) {
+            entry.config = { [entry.name]: { ...entry.config[entry.name], effect_active: true } }
+            entry.lock = false
+        } else {
+            entry.lock = !entry.lock
+        }
     }
 
     return {

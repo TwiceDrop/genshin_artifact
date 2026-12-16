@@ -42,6 +42,8 @@ test('every character buff has a reviewed owner and each selectable buff appears
     assert.equal(buffs.MityaSupport.selectable, false)
     const selectable = expected.filter(b => b.selectable !== false).map(b => b.name)
     assert.deepEqual(groups.flatMap(g => g.buffs.map(b => b.name)).sort(), selectable.sort())
+    assert.equal(groups.find(g=>g.character==='Anastasya').buffs.length,6)
+    assert.equal(groups.find(g=>g.character==='Danica').buffs.length,5)
     assert.equal(groups.find(g=>g.character==='Odette').buffs.length,6)
     assert.ok(groups.every(g=>g.character !== 'Unmapped'))
 })

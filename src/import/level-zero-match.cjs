@@ -48,7 +48,7 @@ exports.isPreviewLevelFour = isPreviewLevelFour
 exports.levelZeroMatches = levelZeroMatches
 
 // Read-only reference collection; saved presets and UID ownership are never rewritten.
-function artifactImportContext(presets, groups, data) {
+function artifactImportContext(presets, groups, data, tasks) {
     const protectedIds = new Set(), owners = new Map()
     const protect = ids => { for (const id of ids || []) protectedIds.add(id) }
     const own = (uid, ids) => { for (const id of ids || []) {
@@ -57,6 +57,19 @@ function artifactImportContext(presets, groups, data) {
     } }
     for (const row of Object.values(presets)) protect(row.item?.artifactIds)
     for (const row of groups) protect(row.artifactIds)
+    for (const loadouts of Object.values(data.rosterLoadouts || {})) {
+        protect(loadouts.original)
+        protect(loadouts.draft)
+        for (const loadout of loadouts.configs) protect(loadout.ids)
+    }
+    for (const users of Object.values(tasks || {})) {
+        for (const task of Object.values(users)) {
+            task.fields?.members?.forEach(member => {
+                protect(member.artifactIds)
+                protect(member.originalEquipment?.artifactIds)
+            })
+        }
+    }
     for (const [uid, ids] of Object.entries(data.uidArtifactIds || {})) own(uid, ids)
     for (const row of data.entries || []) { protect(row.artifactIds); own(row.uid, row.artifactIds) }
     for (const row of data.artifactComparison?.history || []) protect(row.items.filter(Boolean).map(a => a.id))

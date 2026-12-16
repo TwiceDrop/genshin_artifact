@@ -87,5 +87,16 @@ export function validateCatalogAxis(c,TEAM_ACTION_CATALOG){
    if(value!==undefined&&(!entry?.parameters?.some(p=>p.key===field.key)||!finite(value)||field.integer&&!Number.isInteger(value)||value<field.min||value>field.max))throw Error(field.error+'：'+e.id);
   }
  }
+ if(Object.hasOwn(c,'selections')){
+  if(!Array.isArray(c.selections))throw Error('[axis] selections: expected array');
+  const actions=new Set(c.timeline.filter(row=>row.kind==='action').map(row=>row.id));
+  const unique=new Set();
+  for(const [index,selection] of c.selections.entries()){
+   const key=JSON.stringify([selection?.action,selection?.part]);
+   if(!actions.has(selection?.action)||typeof selection.part!=='string'||!selection.part||
+      !Array.isArray(selection.reactions)||unique.has(key))throw Error('[axis] selections['+index+'] '+key);
+   unique.add(key);
+  }
+ }
  return c;
 }

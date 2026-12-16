@@ -1,0 +1,108 @@
+{
+  "operation": "search",
+  "input": {
+    "character": {
+      "name": "Citlali",
+      "level": 90,
+      "ascend": false,
+      "constellation": 0,
+      "skill1": 9,
+      "skill2": 9,
+      "skill3": 9,
+      "params": {
+        "Citlali": {
+          "talent1_rate": 1,
+          "c6_stack": 0
+        }
+      }
+    },
+    "weapon": {
+      "name": "ApprenticesNotes",
+      "level": 90,
+      "ascend": false,
+      "refine": 1,
+      "params": "NoConfig"
+    },
+    "artifact_config": null,
+    "enemy": null,
+    "buffs": [],
+    "artifacts": []
+  },
+  "source": "dmg h = Citlali.EShield\nprop a = Citlali.atk\nresult = h.normal.e + 0.1 * a",
+  "inventory": [
+    {
+      "id": 1,
+      "slot": "Flower",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "HPFixed",
+        4780
+      ],
+      "sub_stats": []
+    },
+    {
+      "id": 2,
+      "slot": "Feather",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "ATKFixed",
+        311
+      ],
+      "sub_stats": []
+    },
+    {
+      "id": 3,
+      "slot": "Sand",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "ATKPercentage",
+        0.466
+      ],
+      "sub_stats": []
+    },
+    {
+      "id": 4,
+      "slot": "Goblet",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "CryoBonus",
+        0.466
+      ],
+      "sub_stats": []
+    },
+    {
+      "id": 5,
+      "slot": "Head",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "CriticalRate",
+        0.311
+      ],
+      "sub_stats": []
+    },
+    {
+      "id": 6,
+      "slot": "Sand",
+      "set_name": "GladiatorsFinale",
+      "level": 20,
+      "star": 5,
+      "main_stat": [
+        "ElementalMastery",
+        187
+      ],
+      "sub_stats": []
+    }
+  ],
+  "limit": 2,
+  "verify": true
+}

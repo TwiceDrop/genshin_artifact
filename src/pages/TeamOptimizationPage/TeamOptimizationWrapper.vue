@@ -7,28 +7,30 @@
   </header>
   <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile"/>
   <p v-if="error" class="team-inline-error" role="alert">{{ error }}</p>
+  <p v-if="managing && draftPreview.error.value && !windowsTimeline" class="team-inline-error" role="alert">{{ draftPreview.error.value }}</p>
   <simple-loading v-if="loading"/>
   <template v-else-if="managing">
    <div class="manager">
     <aside><UiButton v-for="entry in library.entries" :key="entry.key" :variant="editingKey===entry.key?'primary':'outline'" :disabled="saving" @click="edit(entry)"><span>{{ entry.axis.title }}<small v-if="share.entryStatus(entry)" class="share-list-status">● {{ share.entryStatus(entry) }}</small></span></UiButton></aside>
     <section v-if="draft" class="editor">
-     <fieldset class="team-fieldset" :disabled="saving">
+     <div v-if="!nativeDraft" class="timeline-toolbar">
+      <span>{{ legacyNotice }}</span>
+      <UiButton variant="primary" :disabled="saving" @click="copyNativeDraft">另存为新轴</UiButton>
+     </div>
+     <fieldset v-else class="team-fieldset" :disabled="saving">
       <div class="config-fields">
        <div class="team-form-item"><label for="team-axis-name">名称</label><UiInput id="team-axis-name" v-model="draft.title"/></div>
-       <div class="team-form-item"><span class="team-field-label">轴长（秒）</span><span v-if="actionDraft" class="duration-value">{{ Number((draftDurationMs/1000).toFixed(3)) }}</span><TeamNumberInput v-else :model-value="draft.durationMs/1000" :min="0.1" :step="0.5" aria-label="轴长（秒）" @update:model-value="draft.durationMs=$event*1000"/></div>
+       <div class="team-form-item"><span class="team-field-label">轴长（秒）</span><span class="duration-value">{{ Number((draftDurationMs/1000).toFixed(3)) }}</span></div>
        <div class="team-form-item"><span class="team-field-label">初始前台</span><UiSelect v-model="draft.initialActiveSlot" label="初始前台" :disabled="saving" :options="draftMemberOptions"/></div>
        <div class="team-form-item"><span class="team-field-label">轴尾命中</span><UiSelect v-model="draft.endHit" label="轴尾命中" :disabled="saving" :options="endHitOptions"/></div>
       </div>
       <TabsRoot v-model="editorTab" class="team-tabs">
        <TabsList class="team-tabs-list" aria-label="动作轴配置">
         <TabsTrigger class="team-tab" value="timeline">动作时间轴</TabsTrigger>
-        <TabsTrigger v-if="!actionDraft" class="team-tab" value="coverage">BUFF覆盖</TabsTrigger>
-        <TabsTrigger v-if="!actionDraft" class="team-tab" value="actions">动作支持</TabsTrigger>
        </TabsList>
        <TabsContent value="timeline">
-        <template v-if="actionDraft">
          <div class="timeline-toolbar"><UiButton @click="addAction">添加动作</UiButton><UiButton @click="draft.timeline.sort((a,b)=>(rowTime(a)??Infinity)-(rowTime(b)??Infinity))">按时间排序</UiButton><UiButton @click="openTimelineJson">编辑 JSON</UiButton><UiButton @click="openMultiplierPreview">倍率预览</UiButton></div>
-         <team-action-timeline v-if="windowsTimeline" :axis="draft" :characters="draftCharacters" :disabled="saving" @update:timeline="draft.timeline=$event"/>
+         <team-action-timeline v-if="windowsTimeline" :axis="draft" :characters="draftCharacters" :disabled="saving" @update:timeline="replaceTimeline(draft,$event)" :native-axis="nativeDraft" @copy="copyAction(draft,$event)" @reactions="reactionAction=$event" @duration="timelineDuration=$event"/>
          <div v-else class="team-table-scroll action-timeline">
           <table class="team-data-table" aria-label="动作时间轴">
            <colgroup><col style="width:125px"/><col style="width:115px"/><col style="width:110px"/><col/><col style="width:145px"/></colgroup>
@@ -46,40 +48,36 @@
                <small v-if="field.help">{{ field.help }}</small>
               </div>
              </td>
-             <td><UiButton size="small" :disabled="index===0" aria-label="上移" @click="moveAction(index,-1)">↑</UiButton><UiButton size="small" :disabled="index===tableRows.length-1" aria-label="下移" @click="moveAction(index,1)">↓</UiButton><UiButton size="small" variant="danger" @click="draft.timeline.splice(draft.timeline.indexOf(row),1)">删除</UiButton></td>
+             <td><UiButton v-if="nativeDraft && row.kind==='action'" size="small" @click="reactionAction=row.id">反应</UiButton><UiButton v-if="nativeDraft" size="small" @click="copyAction(draft,row.id)">复制</UiButton><UiButton size="small" :disabled="index===0" aria-label="上移" @click="moveAction(index,-1)">↑</UiButton><UiButton size="small" :disabled="index===tableRows.length-1" aria-label="下移" @click="moveAction(index,1)">↓</UiButton><UiButton size="small" variant="danger" @click="removeAction(row)">删除</UiButton></td>
             </tr>
             <tr v-if="!tableRows.length"><td class="team-data-empty" colspan="5">暂无数据</td></tr>
            </tbody>
           </table>
          </div>
-        </template>
-        <template v-else><div class="timeline-toolbar"><UiButton @click="convertLegacyDraft">转为动作轴</UiButton></div><textarea v-model="timelineText" class="team-textarea" :rows="19" aria-label="动作时间轴 JSON"></textarea></template>
-       </TabsContent>
-       <TabsContent v-if="!actionDraft" value="coverage"><textarea v-model="coverageText" class="team-textarea" :rows="19" aria-label="BUFF覆盖 JSON"></textarea></TabsContent>
-       <TabsContent v-if="!actionDraft" value="actions">
-        <div class="team-table-scroll">
-         <table class="team-data-table" aria-label="动作支持">
-          <colgroup><col style="width:110px"/><col/><col/></colgroup>
-          <thead><tr><th>角色</th><th>当前动作模板</th><th>后续动作</th></tr></thead>
-          <tbody><tr v-for="row in actionSupport" :key="row.role"><td>{{ row.role }}</td><td>{{ row.supported }}</td><td>{{ row.pending }}</td></tr></tbody>
-         </table>
-        </div>
        </TabsContent>
       </TabsRoot>
      </fieldset>
-     <div class="editor-actions"><UiButton variant="primary" :disabled="saving" @click="saveDraft(false)">保存</UiButton><UiButton :disabled="saving||actionDraft&&draftDurationMs===0" @click="saveDraft(true)">用于计算</UiButton><UiButton :disabled="saving" @click="exportDraft">导出</UiButton><UiButton :disabled="saving" :class="{'share-pending':share.entryStatus(currentEntry || {})==='待更新'}" @click="share.show()">{{ share.entryStatus(currentEntry || {}) || '分享' }}</UiButton><UiButton variant="danger" class="delete-axis" :disabled="saving" @click="confirmRemoveDraft">删除</UiButton></div>
+     <div v-if="pendingReactions" class="timeline-toolbar">
+      <UiButton :disabled="saving" @click="confirmNoReactions">确认无手动反应</UiButton>
+     </div>
+     <div class="editor-actions"><UiButton variant="primary" :disabled="saving||unavailableDraft" @click="saveDraft(false)">保存</UiButton><UiButton :disabled="saving||unavailableDraft||draftDurationMs===0" @click="saveDraft(true)">用于计算</UiButton><UiButton :disabled="saving||pendingReactions" @click="exportDraft">导出</UiButton><UiButton :disabled="saving||unavailableDraft" :class="{'share-pending':share.entryStatus(currentEntry || {})==='待更新'}" @click="share.show()">{{ share.entryStatus(currentEntry || {}) || '分享' }}</UiButton><UiButton variant="danger" class="delete-axis" :disabled="saving" @click="confirmRemoveDraft">删除</UiButton></div>
     </section>
     <div v-else class="empty"><UiButton variant="primary" @click="createDraft">新建动作轴</UiButton><AxisImportMenu :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
    </div>
   </template>
   <template v-else>
    <div v-if="library.entries.length" class="choose-config" data-tour="team.config-select"><UiSelect :model-value="library.selectedId===null?undefined:String(library.selectedId)" label="选择计算配置" placeholder="选择计算配置" :options="library.entries.map(entry=>({value:String(entry.key),label:entry.axis.title}))" :disabled="saving" @update:model-value="choose(Number($event))"/><AxisImportMenu :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
-   <team-dps-page v-if="selected" data-tour="team.workspace" :key="selected.key+'-'+generation" :configuration="selected.axis" :task-key="selected.key" :tasks="tasks[selected.key]||{}" :axis-file-name="selected.sourceFileName||selected.axis.id+'.mona-axis.json'" :history-detail="historyDetail||undefined" @save-task="saveTask"/>
+   <div v-if="selected && !hasSelections(selected.axis)" class="empty" data-tour="team.workspace">
+    <span>{{ legacyNotice }}</span>
+    <UiButton variant="primary" :disabled="saving" @click="copySelectedAxis">另存为新轴</UiButton>
+   </div>
+   <team-dps-page v-else-if="selected" data-tour="team.workspace" :key="selected.key+'-'+generation" :configuration="selected.axis" :task-key="selected.key" :tasks="tasks[selected.key]||{}" :axis-file-name="selected.sourceFileName||selected.axis.id+'.mona-axis.json'" :history-detail="historyDetail||undefined" @save-task="saveTask"/>
    <div v-else class="empty" data-tour="team.workspace"><UiButton variant="primary" class="large-button" :disabled="saving" @click="createDraft">新建动作轴</UiButton><AxisImportMenu class="large-button" :disabled="saving" @local="fileInput?.click()" @online="showOnlineAxes" /></div>
   </template>
   <OnlineTeamAxisDialog v-model="onlineAxesOpen" :disabled="saving" :import-entry="importOnlineAxis" :return-focus="restoreOnlineFocus" />
   <share-axis-dialog v-if="draft && share.open.value" :share="share" :axis="sharePreviewDraft" />
   <team-multiplier-preview v-if="multiplierPreview" :axis="multiplierPreview.axis" :characters="multiplierPreview.characters" @close="multiplierPreview=null"/>
+  <NativeReactionDialog v-if="nativeDraft && reactionAction" :action="reactionAction" :axis="draft" :characters="draftProfiles.map(p=>p.character)" :freezable="draftTargets" @close="reactionAction=''" @apply="applyReactions"/>
   <ArtifactPromptDialog ref="deletePrompt" />
   <TeamDialog v-model="jsonDialog" title="动作时间轴 JSON" width="min(850px,94vw)">
    <div class="team-dialog-content">
@@ -119,6 +117,9 @@ import {useAxisSharing,shareLoginReturn} from './axis-sharing.mjs'
 import TeamDpsPage from './TeamDpsPage.vue'
 import TeamMultiplierPreview from './TeamMultiplierPreview.vue'
 import TeamActionTimeline from './TeamActionTimeline.vue'
+import NativeReactionDialog from './NativeReactionDialog.vue'
+import {useNativePreview} from './native-preview.mjs'
+import {hasSelections,copyAsNativeAxis,copyAction,clearActionSelections,replaceTimeline} from './native-axis.mjs'
 import SimpleLoading from '@/components/loading/SimpleLoading.vue'
 import {useAccountStore} from '@/store/pinia/account'
 import {useMiyousheStore} from '@/store/pinia/miyoushe'
@@ -127,7 +128,7 @@ import {downloadString} from '@/utils/common'
 import {characterData} from '@/assets/character'
 import locale from '@/i18n/generated/zh-cn.json'
 import {createTeamDpsTaskWriter,loadTeamDpsTasks,loadTeamDpsLibrary,saveTeamDpsLibrary,emptyTeamDpsLibrary,importTeamDpsConfiguration,updateTeamDpsConfiguration,deleteTeamDpsConfiguration,exportTeamDpsConfiguration} from '../../../beta-data/team-dps-library.mjs'
-import {TEAM_ACTION_CATALOG,createActionAxis,actionAxisDurationMs} from '../../../beta-data/team-engine/action-config.mjs'
+import {TEAM_ACTION_CATALOG,createActionAxis} from '../../../beta-data/team-engine/action-config.mjs'
 import {usesPrimaryTime} from '../../../beta-data/team-engine/action-timing.mjs'
 import {defaultTeamCharacter} from '../../../beta-data/team-dps-character-rules.mjs'
 import {validateTeamDpsConfiguration} from '../../../beta-data/team-dps-config.mjs'
@@ -145,6 +146,36 @@ const draftMemberOptions=computed(()=>draft.value.members.map((member:any)=>({va
 const endHitOptions=[{value:'include',label:'计入'},{value:'exclude',label:'排除'}]
 const timelineKindOptions=[{value:'action',label:'动作'},{value:'switch',label:'切换至'}]
 const windowsTimeline=/Windows NT/.test(navigator.userAgent)
+const legacyNotice='旧轴已保留。请另存为新轴，在时间轴中手动设置反应后再计算。'
+const nativeDraft=computed(()=>hasSelections(draft.value))
+const convertedDraft=ref(false)
+const pendingReactions=computed(()=>convertedDraft.value && !draft.value?.selections?.length)
+const unavailableDraft=computed(()=>!nativeDraft.value || pendingReactions.value)
+function confirmNoReactions(){convertedDraft.value=false}
+function copySelectedAxis(){
+ if(!selected.value)return
+ edit(selected.value)
+ managing.value=true
+ copyNativeDraft()
+}
+const timelineDuration=ref(0)
+const reactionAction=ref('')
+watch(draft,()=>{reactionAction.value='';timelineDuration.value=0})
+const draftTargets=computed(()=>{
+ const fields=editingKey.value===null?undefined:tasks.value[editingKey.value]?.[mys.selectedUid.value||'']?.fields
+ return Array(fields?.enemyCount??1).fill(fields?.frozen??true)
+})
+function copyNativeDraft(){
+ try {
+  const source=validateTeamDpsConfiguration(currentDraft())
+  const copy=copyAsNativeAxis(actionDraft.value?source:legacyActionAxis(source),'action-axis-'+library.value.nextId)
+  convertedDraft.value=true
+  editingKey.value=null;draft.value=copy;editorTab.value='timeline';savedDraft='';error.value=''
+ } catch(e) {fail(e)}
+}
+function removeAction(row:any){clearActionSelections(draft.value,row.id);draft.value.timeline.splice(draft.value.timeline.indexOf(row),1)}
+function applyReactions(next:any[]){draft.value.selections=next;reactionAction.value=''}
+
 const draftCharacters=computed(()=>editingKey.value===null?undefined:tasks.value[editingKey.value]?.[mys.selectedUid.value||'']?.fields.members.map((m:any)=>m.character))
 const draftProfiles=computed(()=>draft.value?.members.map((m:any,r:number)=>({character:draftCharacters.value?.[r]??defaultTeamCharacter(m.character)})))
 const currentEntry=computed(()=>library.value.entries.find((item:any)=>item.key===editingKey.value))
@@ -164,6 +195,7 @@ async function resumeShare(){
  shareLoginReturn.draft=null
  const same=library.value.entries.find((e:any)=>e.key===pending.key&&e.axis.id===pending.axis.id)
  editingKey.value=same?.key??null
+ convertedDraft.value=false
  draft.value=pending.axis
  timelineText.value=pending.timeline
  coverageText.value=pending.coverage
@@ -177,28 +209,35 @@ const rowTime=(row:any)=>primaryTime(row)?row.timeMs:row.when.otherwiseTimeMs
 const tableRows=computed(()=>draft.value?.timeline.filter((row:any)=>rowTime(row)!==undefined)??[])
 function setRowTime(row:any,seconds:number){if(primaryTime(row))row.timeMs=Math.round(seconds*1000);else row.when.otherwiseTimeMs=Math.round(seconds*1000)}
 function openMultiplierPreview(){try{validateTeamDpsConfiguration(currentDraft());const fields=editingKey.value===null?undefined:tasks.value[editingKey.value]?.[mys.selectedUid.value||'']?.fields;multiplierPreview.value=JSON.parse(JSON.stringify({axis:currentDraft(),characters:fields?.members.map((m:any)=>m.character)}));error.value=''}catch(e){fail(e)}}
-const draftDurationMs=computed(()=>actionDraft.value?actionAxisDurationMs(draft.value,editingKey.value===null?undefined:tasks.value[editingKey.value]?.[mys.selectedUid.value||'']?.fields.members):draft.value?.durationMs)
+// The desktop editor already owns its preview request for the effect tracks.
+const draftPreview=useNativePreview(()=>[managing.value&&!windowsTimeline?draft.value:null,draftCharacters.value])
+const draftDurationMs=computed(()=>{
+ if(hasSelections(draft.value))return (windowsTimeline?timelineDuration.value:draftPreview.preview.value?.duration??0)*1000
+ return 0
+})
 const selectingMembers=ref(false),newMembers=ref<string[]>([]),characterSearch=ref('')
 const selectableCharacters=computed(()=>Object.keys(TEAM_ACTION_CATALOG).filter(name=>(name+' '+locale[characterData[name].nameLocale]).toLowerCase().includes(characterSearch.value.toLowerCase())))
 function toggleMember(name:string){const index=newMembers.value.indexOf(name);if(index<0)newMembers.value.push(name);else newMembers.value.splice(index,1)}
 const actionsFor=(row:any)=>TEAM_ACTION_CATALOG[draft.value.members.find((m:any)=>m.slot===row.actor).character]
 const parametersFor=(row:any)=>row.kind==='action'?(actionsFor(row).find((a:any)=>a.id===row.action)?.parameters||[]):[]
 function createDraft(){newMembers.value=[];characterSearch.value='';selectingMembers.value=true}
-function confirmMembers(){editingKey.value=null;draft.value=createActionAxis('action-axis-'+library.value.nextId,newMembers.value);managing.value=true;selectingMembers.value=false;editorTab.value='timeline';savedDraft='';error.value=''}
+function confirmMembers(){convertedDraft.value=false;editingKey.value=null;draft.value=createActionAxis('action-axis-'+library.value.nextId,newMembers.value);draft.value.selections=[];managing.value=true;selectingMembers.value=false;editorTab.value='timeline';savedDraft='';error.value=''}
 function addAction(){let id=1;const ids=new Set(draft.value.timeline.map((a:any)=>a.id));while(ids.has('action-'+id))id++;const row={id:'action-'+id,kind:'action',actor:draft.value.initialActiveSlot,action:'',timeMs:0};row.action=actionsFor(row)[0].id;draft.value.timeline.push(row)}
-function changeActor(row:any){if(row.kind==='action')row.action=actionsFor(row)[0].id;delete row.params}
-function changeKind(row:any){delete row.params;if(row.kind==='switch')delete row.action;else row.action=actionsFor(row)[0].id}
-function changeAction(row:any){delete row.params}
+function changeActor(row:any){clearActionSelections(draft.value,row.id);if(row.kind==='action')row.action=actionsFor(row)[0].id;delete row.params}
+function changeKind(row:any){clearActionSelections(draft.value,row.id);delete row.params;if(row.kind==='switch')delete row.action;else row.action=actionsFor(row)[0].id}
+function changeAction(row:any){clearActionSelections(draft.value,row.id);delete row.params}
 function setActionParameter(row:any,field:any,value:number|null){if(value===null||value===undefined){if(row.params)delete row.params[field.key]}else row.params={...row.params,[field.key]:value*(field.scale||1)}}
 function moveAction(index:number,offset:number){const rows=draft.value.timeline,a=rows.indexOf(tableRows.value[index]),b=rows.indexOf(tableRows.value[index+offset]);[rows[a],rows[b]]=[rows[b],rows[a]]}
 function openTimelineJson(){timelineText.value=JSON.stringify(draft.value.timeline,null,2);error.value='';jsonDialog.value=true}
-function applyTimelineJson(){try{const timeline=JSON.parse(timelineText.value);validateTeamDpsConfiguration({...draft.value,timeline});draft.value.timeline=timeline;jsonDialog.value=false;error.value=''}catch(e){fail(e)}}
-const actionSupport=[
- {role:'丝柯克',supported:'七相普攻第1～5段、重击、一命与六命追加；凋尽覆盖',pending:'普通形态攻击、直接爆发伤害'},
- {role:'芙宁娜',supported:'荒性泡沫、三位沙龙成员、万众狂欢、普攻第1段、重击、下落、六命乌西亚',pending:'芒性与荒芒切换、普攻第2～4段'},
- {role:'爱可菲',supported:'冻霜芭菲、爆发、治疗、普攻第1段、重击、下落；六命由内核自动追加',pending:'战技施放初击、普攻第2～3段'},
- {role:'沃雅妮莎',supported:'战技施放、唤春角笛、治疗、普攻第1段、重击、下落',pending:'爆发伤害与对应状态、普攻第2～4段'},
-]
+function applyTimelineJson(){
+ try {
+  const axis={...draft.value}
+  replaceTimeline(axis,JSON.parse(timelineText.value))
+  validateTeamDpsConfiguration(axis)
+  draft.value=axis
+  jsonDialog.value=false;error.value=''
+ } catch(e) {fail(e)}
+}
 let taskWrites=Promise.resolve()
 let writeTasks=createTeamDpsTaskWriter(backend,account.currentAccountId.value)
 function saveTask({key,accountId,uid,state,fieldsOnly}:any){
@@ -214,10 +253,9 @@ const selected=computed(()=>historyDetail.value?{key:-historyId.value,axis:histo
 let sequence=0
 let savedDraft=''
 const fail=(e:any)=>{console.error(e);error.value=e.message}
-function edit(entry:any){editingKey.value=entry.key;draft.value=JSON.parse(JSON.stringify(entry.axis));timelineText.value=JSON.stringify(draft.value.timeline,null,2);coverageText.value=JSON.stringify(draft.value.coverage,null,2);editorTab.value='timeline';savedDraft=JSON.stringify(draft.value);error.value=''}
+function edit(entry:any){convertedDraft.value=false;editingKey.value=entry.key;draft.value=JSON.parse(JSON.stringify(entry.axis));timelineText.value=JSON.stringify(draft.value.timeline,null,2);coverageText.value=JSON.stringify(draft.value.coverage,null,2);editorTab.value='timeline';savedDraft=JSON.stringify(draft.value);error.value=''}
 function openManager(){managing.value=true;const entry=selected.value||library.value.entries[0];if(entry)edit(entry)}
 function currentDraft(){return actionDraft.value?draft.value:{...draft.value,timeline:JSON.parse(timelineText.value),coverage:JSON.parse(coverageText.value)}}
-function convertLegacyDraft(){try{draft.value=legacyActionAxis(validateTeamDpsConfiguration(currentDraft()));editorTab.value='timeline';error.value=''}catch(e){fail(e)}}
 function persist(){return saveTeamDpsLibrary(backend,account.currentAccountId.value,library.value)}
 function showOnlineAxes(focus:()=>boolean){onlineTriggerFocus=focus;onlineAxesOpen.value=true}
 function restoreOnlineFocus(){if(!onlineTriggerFocus?.())pageRoot.value?.querySelector<HTMLButtonElement>('[data-axis-import]')?.focus({preventScroll:true})}
@@ -251,6 +289,7 @@ function importOnlineAxis(id:string,signal:AbortSignal){
 }
 async function choose(key:number){historyDetail.value=null;library.value.selectedId=key;generation.value++;saving.value=true;const task=sequence;try{await persist()}catch(e){if(task===sequence)fail(e);else console.error(e)}finally{if(task===sequence)saving.value=false}}
 async function saveDraft(use:boolean,automatic=false,forShare=false){
+ if(unavailableDraft.value)return
  const task=sequence
  saving.value=true
  error.value=''
@@ -266,7 +305,7 @@ async function saveDraft(use:boolean,automatic=false,forShare=false){
     await persist()
     if(task===sequence){
         edit(currentEntry.value)
-        if(use)managing.value=false
+        if(use){historyDetail.value=null;managing.value=false}
         if(!automatic)showCalculationNotice('success', share.entryStatus(currentEntry.value)==='待更新'?'已保存到本地，点「分享」可发布更新。':'保存成功')
     }
  }catch(e){
@@ -274,7 +313,7 @@ async function saveDraft(use:boolean,automatic=false,forShare=false){
     if(forShare)throw e
  }finally{if(task===sequence)saving.value=false}
 }
-async function autoSaveDraft(){if(share.open.value||account.applyingCloud.value||!managing.value||!draft.value||loading.value||saving.value||jsonDialog.value||selectingMembers.value)return;try{if(JSON.stringify(currentDraft())!==savedDraft)await saveDraft(false,true)}catch(e){fail(e)}}
+async function autoSaveDraft(){if(unavailableDraft.value||reactionAction.value||share.open.value||account.applyingCloud.value||!managing.value||!draft.value||loading.value||saving.value||jsonDialog.value||selectingMembers.value)return;try{if(JSON.stringify(currentDraft())!==savedDraft)await saveDraft(false,true)}catch(e){fail(e)}}
 const autosaveTimer=setInterval(autoSaveDraft,15000)
 async function exportDraft(){try{const axis=currentDraft();await downloadString(exportTeamDpsConfiguration(axis),'application/json',axis.id+'.mona-axis.json')}catch(e){fail(e)}}
 async function confirmRemoveDraft(){

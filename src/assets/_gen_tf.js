@@ -3101,5 +3101,23 @@ export default {
     "for": "Valeriy",
     "badge": "/characters/valeriy-avatar.png",
     "config": []
+  },
+  "AnastasyaDefault": {
+    "name": "AnastasyaDefault",
+    "nameLocale": 3853,
+    "description": 3923,
+    "tags": [],
+    "for": "Anastasya",
+    "badge": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "config": []
+  },
+  "DanicaDefault": {
+    "name": "DanicaDefault",
+    "nameLocale": 3873,
+    "description": 3924,
+    "tags": [],
+    "for": "Danica",
+    "badge": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "config": []
   }
 }

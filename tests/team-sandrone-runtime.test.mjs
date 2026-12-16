@@ -20,6 +20,12 @@ test('Sandrone C0/C1 thermal limits, C6 launched tails, cancellation and native 
  const clipped=run(terminalSandroneInput());near(clipped.duration,4.8);assert.ok(clipped.hits.every(e=>e.time<=4.8));assert.equal(clipped.hits.filter(e=>e.yaeSakura).length,1);
  const burst=sandroneInput(0,[a('q',0,'burst',0)]),preview=createSkillMultiplierPreview(api,burst.team_dps.axis,burst.single_interfaces.map(p=>p.character));assert.equal(preview.roles[0].hits.length,4);preview.roles[0].hits.slice(0,3).forEach(e=>near(e.base.atk,4.7637/3));
 });
+test('Sandrone C4 can fire before the first charged sweep',()=>{
+ const input=sandroneInput(4,[a('seed',2,'skill',0),a('oe',1,'skill',.5),a('e',0,'skill',1),end(3)]);
+ const plan=compileActionAxis(input.team_dps.axis,input.single_interfaces,input.team_dps);
+ assert.deepEqual(plan.events.filter(e=>e.sandroneC4).map(e=>e.time),[1.4]);
+ assert.deepEqual(run(input).hits.filter(e=>e.sandroneC4).map(e=>e.time),[1.4]);
+});
 test('E overcharge and Q tactics use pre-cast heat, actual cooling and consumption; interrupted cooling cannot manufacture ten stacks',()=>{
  const prefix=[a('seed',2,'burst',0),a('oe',1,'skill',.5),a('ca',0,'charged',1)],full=sandroneInput(0,[...prefix,a('e',0,'skill',5),a('q',0,'burst',5.7),a('q2',0,'burst',6),end(9)]),short=sandroneInput(0,[...prefix,a('e',0,'skill',5),a('q',0,'burst',5),end(8)]);
  const aOut=run(full),bOut=run(short);assert.equal(aOut.hits.find(e=>e.role===0&&e.index===11).sandroneOvercharge,true);

@@ -19,8 +19,8 @@ $work=Join-Path $sourceRoot '.build-target/tray-launcher'
 New-Item -ItemType Directory -Path $output,$work,(Join-Path $output 'runtime') -Force | Out-Null
 $info=Join-Path $work 'LauncherVersion.cs'
 $source=@"
-[assembly: System.Reflection.AssemblyTitle("莫娜占卜铺 $displayVersion")]
-[assembly: System.Reflection.AssemblyProduct("莫娜占卜铺")]
+[assembly: System.Reflection.AssemblyTitle("霜月工坊 $displayVersion")]
+[assembly: System.Reflection.AssemblyProduct("霜月工坊")]
 [assembly: System.Reflection.AssemblyVersion("$version")]
 [assembly: System.Reflection.AssemblyFileVersion("$version")]
 [assembly: System.Reflection.AssemblyInformationalVersion("$displayVersion")]

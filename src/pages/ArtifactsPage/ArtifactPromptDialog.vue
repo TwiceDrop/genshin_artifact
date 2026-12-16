@@ -33,7 +33,7 @@ function preventAlertEscape(event: KeyboardEvent) {
 
 function submit() {
     const current = request.value
-    if (!current) return
+    if (!current || current.options.canConfirm?.() === false) return
     const { inputPattern, inputErrorMessage, inputValidator } = current.options
     if (current.kind === 'prompt' && inputPattern && !inputPattern.test(value.value)) {
         error.value = inputErrorMessage ?? ''
@@ -66,7 +66,7 @@ defineExpose({ confirm, prompt, alert })
         <template #footer>
             <div class="prompt-actions">
                 <UiButton v-if="shownRequest.kind !== 'alert'" @click="cancel('cancel')">{{ shownRequest.options.cancelButtonText ?? t('misc.cancel') }}</UiButton>
-                <UiButton ref="confirmButton" variant="primary" @click="submit">{{ shownRequest.options.confirmButtonText ?? t('misc.confirm') }}</UiButton>
+                <UiButton ref="confirmButton" variant="primary" :disabled="shownRequest.options.canConfirm?.() === false" @click="submit">{{ shownRequest.options.confirmButtonText ?? t('misc.confirm') }}</UiButton>
             </div>
         </template>
     </UiDialog>

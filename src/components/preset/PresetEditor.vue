@@ -41,7 +41,7 @@
                     <div v-if="!settingsPreset" class="preset-artifacts">
                         <div v-for="(position, i) in positions" :key="position">
                             <strong>{{ t('misc', position) }}</strong>
-                            <artifact-display v-if="a.artifactItems[i]" :item="a.artifactItems[i]" shadcn selectable :buttons="true"
+                            <artifact-display v-if="a.artifactItems[i]" :item="a.artifactItems[i]" :character-name="c.characterName" shadcn selectable :buttons="true"
                                 :delete-button="true" :lock-button="false" @delete="a.removeArtifact(i)" @click="selectSlot = i" />
                             <UiButton @click="selectSlot = i">{{ t('calcPage.selectArt') }}</UiButton>
                         </div>
@@ -57,17 +57,13 @@
                     <item-config v-if="a.artifactNeedConfig4" v-model="a.artifactSingleConfig" shadcn :item-name="a.artifactConfigItemName" :configs="a.artifactConfig4Configs" />
                 </TabsContent>
                 <TabsContent v-show="tab === 'buffs'" value="buffs" force-mount>
-                    <UiButton @click="showBuffs = true">添加BUFF</UiButton>
-                    <div class="polestar-controls">
-                        <label><UiSwitch v-model="b.polestarEnabled" aria-label="启用极星辉域" /><span>启用极星辉域</span></label>
-                        <label><span>极星辉域层数</span><UiNumberInput :key="String(b.polestarEnabled)" v-model="b.polestarStacks" :min="0" :max="12" :step="1" :disabled="!b.polestarEnabled" /></label>
-                    </div>
-                    <selected-buff-groups :buffs="otherBuffs" shadcn>
+                    <selected-buff-groups :buffs="otherBuffs" v-model:polestar-enabled="b.polestarEnabled"
+                        v-model:polestar-stacks="b.polestarStacks" @add="showBuffs = true">
                         <template #character-controls>
                             <team-buff-sources v-model="teamContext" v-model:stellar-mode="stellarMode" shadcn :character="c.characterName" :preset-name="creating ? null : presetName" />
                         </template>
-                        <template #default="{buff}">
-                            <buff-item :buff="buff" v-model:buffConfig="buff.config" shadcn @delete="b.deleteBuff(buff.id)" @toggle="b.toggleBuff(buff.id)" />
+                        <template #default="{buff, owner}">
+                            <buff-item :owner="owner" :buff="buff" v-model:buffConfig="buff.config" @delete="b.deleteBuff(buff.id)" @toggle="b.toggleBuff(buff.id)" />
                             <label v-if="teamContext.length" class="manual-buff-source">手动 BUFF 来源
                                 <span class="manual-buff-select">
                                     <UiSelect v-model="buff.source_id" label="手动 BUFF 来源" placeholder="未关联队友" :options="buffSourceOptions" />
@@ -100,7 +96,8 @@
         <UiDialog :model-value="selectSlot !== null" :title="t('calcPage.selectArt')" :width="mobile ? mobileWidth : 'min(1000px, 96vw)'"
             :max-width="dialogMaxWidth" :max-height="mobile ? viewportHeight : undefined"
             :top="mobileTop ?? '15vh'" @update:model-value="value => { if (!value) selectSlot = null }">
-            <select-artifact v-if="selectSlot !== null" shadcn :position="positions[selectSlot]" @select="handleSelectArtifact" />
+            <select-artifact v-if="selectSlot !== null" shadcn :position="positions[selectSlot]"
+                :highlight-tags="characterArtifactHighlights(c.characterName)" @select="handleSelectArtifact" />
         </UiDialog>
         <UiDialog v-model="showBuffs" :title="t('calcPage.selectBuff')" :width="mobile ? mobileWidth : 'min(800px, 96vw)'"
             :max-width="dialogMaxWidth" :max-height="viewportHeight" :top="mobileTop">
@@ -118,7 +115,6 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiNumberInput from '@/components/ui/UiNumberInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import UiSwitch from '@/components/ui/UiSwitch.vue'
 import {showCalculationNotice} from '@/store/calculation-history'
 import {usePresetStore} from '@/store/pinia/preset'
 import {useCharacterPresetLabel} from '@/composables/character-preset-label'
@@ -130,6 +126,7 @@ import {use5Artifacts} from '@/composables/artifact'
 import {useTargetFunction} from '@/composables/targetFunction'
 import {useComputeConstraint} from '@/composables/constraint'
 import {newDefaultArtifactConfigForWasm} from '@/utils/artifacts'
+import {characterArtifactHighlights} from '@/utils/character-artifact-highlights'
 import {newPanelSearchOptions} from '../../../beta-data/panel-search.mjs'
 import {applyPresetIdentity, restorePresetConfiguration} from '@/utils/preset-view'
 import {snapshotPreset} from '@/utils/preset-workflow.mjs'
@@ -261,8 +258,6 @@ function save() {
 .equipment-effects h3{margin:0 0 8px}
 .equipment-effects strong{color:var(--cx-gold);font-size:13px}
 .equipment-effects p{margin:4px 0 10px;font-size:13px;line-height:1.6;white-space:pre-line}
-.polestar-controls{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}
-.polestar-controls label{display:flex;align-items:center;gap:10px}
 .manual-buff-source{display:flex;align-items:center;gap:8px;margin:8px 0}
 .manual-buff-select{position:relative;display:inline-flex;min-width:0}
 .manual-buff-select .clear-buff-source{position:absolute;inset:0 2px 0 auto;align-self:center;min-height:24px;padding:2px 7px;border:0;background:var(--cx-step);opacity:0}

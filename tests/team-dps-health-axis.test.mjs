@@ -1,3 +1,7 @@
+import {createEffectState} from '../beta-data/team-engine/effect-state.mjs';
+import {createEffectResolver} from '../beta-data/team-engine/effect-resolver.mjs';
+import {equipmentEffects} from '../beta-data/team-engine/equipment-effects.mjs';
+import {scalarMath} from '../beta-data/team-dps-numeric-rules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,8 +11,8 @@ import {api} from '../beta-tools/runtime.mjs';
 import {createTeamDpsEvaluator} from '../beta-data/team-dps-evaluator.mjs';
 import {compileTeamDpsAxis} from '../beta-data/team-dps-rotation.mjs';
 import {createEquipmentAxisRules} from '../beta-data/equipment-axis-rules.mjs';
-import {optimizeTeamDps,evaluateTeamDps} from '../beta-data/team-dps-optimizer.mjs';
-import vm from 'node:vm';
+
+import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
 const folder='.build-target/team-dps-health-axis-20261027';
 const save=(name,data)=>{fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(`${folder}/${name}.json`,JSON.stringify(data,null,2));};
 const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-8*Math.max(1,Math.abs(b)),`${label}: ${a} != ${b}`);
@@ -79,6 +83,16 @@ test('axis health V1: independently replay C0/C1/C2 HP and fanfare at every hit'
  save('V1',summary);
 });
 
+// Marechaussee now publishes HP changes to the shared effect engine.
+// Its legacy native stack must stay zero or the bonus would apply twice.
+function hunterBonus(rotation,role){
+ const definition=equipmentEffects.find(e=>e.id==='artifact.marechaussee.4');
+ const plan={sources:[{definition,role,actorId:role,key:definition.id+'/'+role}],schedule:[],settings:{enemy_count:1},rotation};
+ const state=createEffectState(plan,{math:scalarMath,events:[],enabled:()=>1});
+ const resolver=createEffectResolver(plan,state,scalarMath);
+ rotation.hpEvents.forEach((h,index)=>state.publish({...h,kind:'hp_change',eventId:'hp/'+index,onField:rotation.activeRole(h.time,h.rootOrder)===h.role}));
+ return event=>resolver.resolve('base',role,event).reduce((total,b)=>total+b.config.ExtensionEffect.values.CriticalBase,0);
+}
 test('axis health V2: HP-trigger equipment field gates, refresh, cooldown and native values',()=>{
  const x=input(),p=createTeamDpsEvaluator(api,x).profiles,rows=[],issues=[];
  const change=(time,role,rootOrder=200)=>({time,role,rootOrder,order:0,change:'decrease',ratio:.01,amount:100});
@@ -86,10 +100,11 @@ test('axis health V2: HP-trigger equipment field gates, refresh, cooldown and na
   const profiles=structuredClone(p);profiles[role].weapon=weapon(name);profiles[role].artifacts=gear(role,set);
   const rotation=compileTeamDpsAxis(x.team_dps.axis,profiles,x.team_dps);rotation.hpEvents=hp;
   const rules=createEquipmentAxisRules(profiles,rotation,x.team_dps);
-  for(const [time,expected]of probes){const e={time,rootOrder:1000,order:1000,onField:rotation.activeRole(time,1000)===role},item=rules.prepare(structuredClone(profiles[role]),role,e),w=item.weapon.params[name],actual=set==='MarechausseeHunter'?[item.artifact_config.config_marechaussee_hunter.stack]:name==='SplendorOfTranquilWaters'?[w.stack1,w.stack2]:[w.stack];
+  const hunter=set==='MarechausseeHunter'?hunterBonus(rotation,role):null;
+  for(const [time,expected]of probes){const e={time,rootOrder:1000,order:1000,onField:rotation.activeRole(time,1000)===role},item=rules.prepare(structuredClone(profiles[role]),role,e),w=item.weapon.params[name],actual=hunter?[hunter(e)/.12]:name==='SplendorOfTranquilWaters'?[w.stack1,w.stack2]:[w.stack];
    rows.push({label,time,actual,expected});if(JSON.stringify(actual)!==JSON.stringify(expected))issues.push(rows.at(-1));
    const d=api.CalculatorInterface.get_damage_analysis({...item,skill:{index:role===1?11:4,config:role===1?{Furina:{hp_above50_count:0,c6_after_e:false,c6_pneuma:false}}:'NoConfig'}},null);
-   if(set==='MarechausseeHunter')near(d.critical['逐影猎人4']||0,actual[0]*.12);
+   if(hunter){assert.equal(item.artifact_config.config_marechaussee_hunter.stack,0);near(d.critical['逐影猎人4']||0,0);near(hunter(e),expected[0]*.12);}
    if(name==='SplendorOfTranquilWaters'){near(d.bonus['静水流涌之辉被动']||0,actual[0]*.08);near(d.hp['静水流涌之辉被动']||0,d.hp['角色基础生命']*actual[1]*.14);}
    if(name==='TomeOfTheEternalFlow')near(d.bonus['万世流涌大典被动']||0,actual[0]*.14);
    if(name==='CashflowSupervision')near(d.bonus['金流监督被动']||0,actual[0]*.14);
@@ -154,9 +169,10 @@ test('axis health V4: candidate-dependent HP replay, cache rollback, Worker and 
  const changed=e.evaluate(next,true),fresh=createTeamDpsEvaluator(api,x).evaluate(next,true);
  near(changed.expectation,fresh.expectation);healthNear(changed.health,fresh.health);assert.ok(Math.abs(changed.health.find(h=>h.time===5.5).ratios[0]-base.health.find(h=>h.time===5.5).ratios[0])>1e-6);
  const back=e.evaluate(b,true);near(back.expectation,base.expectation);healthNear(back.health,base.health);
- const messages=[],self={postMessage:m=>messages.push(m)},code=fs.readFileSync('src/workers/team_dps.js','utf8').replace(/^import .*$/mg,'').replace("import('mona')",'Promise.resolve(api)');
- vm.runInNewContext(code,{self,api,optimizeTeamDps,evaluateTeamDps,Promise});await Promise.resolve();self.onmessage({data:{input:x,artifacts:b.flat(),mode:'evaluate'}});
- assert.equal(messages.at(-1).type,'result');near(messages.at(-1).data.results[0].expectation,base.expectation);healthNear(messages.at(-1).data.results[0].health,base.health);
+ const worker=await nodeTeamDps(x,b.flat(),{mode:'evaluate',threads:1});
+ near(worker.results[0].expectation,base.expectation);
+ const health=worker.results[0].eventTrace.events.filter(e=>e.channel==='health');
+ healthNear(health.map(event=>{assert.equal(event.states.length,1);return event.states[0].value;}),base.health);
  assert.equal(JSON.stringify(x),saved);const singleAfter=api.CalculatorInterface.get_damage_analysis(x.single_interfaces[2],null);
  for(const metric of ['expectation','critical','non_critical'])near(singleAfter.normal[metric],singleBefore.normal[metric]);
  assert.deepEqual({...singleAfter,normal:null},{...singleBefore,normal:null});

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {resolveEquipmentHealing} from '../beta-data/equipment-healing-events.mjs';
 import {createTeamDpsEvaluator} from '../beta-data/team-dps-evaluator.mjs';
-import {optimizeTeamDps,evaluateTeamDps} from '../beta-data/team-dps-optimizer.mjs';
+import {optimizeTeamDps} from '../beta-data/team-dps-optimizer.mjs';
 import {sample,builds,run,gear,sum,inspect} from '../beta-tools/team-dps-full-audit.mjs';
 import {weapon} from '../beta-tools/interface-audit-7108.mjs';
 import {api} from '../beta-tools/runtime.mjs';
-import vm from 'node:vm';
+import {nodeTeamDps} from './helpers/team-dps-node-pool.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 const save=(name,data)=>{fs.mkdirSync('.build-target/team-dps-health-20261027',{recursive:true});fs.writeFileSync('.build-target/team-dps-health-20261027/'+name+'.json',JSON.stringify(data,null,2));};
 const event=(kind,time,role=0,data={})=>({kind,time,role,rootOrder:time*100,order:0,...data});
@@ -59,7 +59,7 @@ test('health V2: published WASM fanfare, pet counts, C2 HP, healing and HP equip
  const noHealth=()=>{const x=sample();x.team_dps.axis.timeline=x.team_dps.axis.timeline.filter(h=>h.kind!=='heal'&&!h.action?.startsWith('furina.salon.'));return x;};
  const cases=[{r:0,w:'HarbingerOfDawn',lo:.9,hi:.91,stat:'critical',delta:.14},{r:2,w:'StaffOfHoma',lo:.49,hi:.5,stat:'atk'}, {r:0,set:'Berserker',lo:.69,hi:.7,stat:'critical',delta:-.24}];
  for(const c of cases){const x=noHealth();if(c.w)x.single_interfaces[c.r].weapon=weapon(c.w);if(c.set)x.single_interfaces[c.r].artifacts=gear(c.r,c.set);x.team_dps.initial_hp=[1,1,1,1];x.team_dps.initial_hp[c.r]=c.lo;const lo=run(x);x.team_dps.initial_hp[c.r]=c.hi;const hi=run(x);if(c.delta!==undefined)near(sum(hi.panels[c.r][c.stat])-sum(lo.panels[c.r][c.stat]),c.delta);else near(sum(lo.panels[c.r].atk)-sum(hi.panels[c.r].atk),sum(lo.panels[c.r].hp)*.01);}
- const v=noHealth();v.single_interfaces[3].character.constellation=4;v.team_dps.axis.coverage.fanfare={startMs:10000,endMs:20000};v.team_dps.axis.timeline.push({id:'low-heal',kind:'heal',actor:'support',timeMs:1000,recipients:'active'});v.team_dps.initial_hp=[1,.4,1,1];const low=run(v).heals.find(h=>h.role===3);v.team_dps.initial_hp[1]=.5;const high=run(v).heals.find(h=>h.role===3);near(low.rawAmounts[0]/high.rawAmounts[0],1.5);
+ const v=noHealth();v.single_interfaces[3].character.constellation=4;v.team_dps.axis.coverage.fanfare={startMs:10000,endMs:20000};v.team_dps.axis.timeline.push({id:'low-heal',kind:'heal',actor:'support',timeMs:1000,recipients:'active'});v.team_dps.initial_hp=[1,.39,1,1];const low=run(v).heals.find(h=>h.role===3);v.team_dps.initial_hp[1]=.4;const high=run(v).heals.find(h=>h.role===3);near(low.rawAmounts[0]/high.rawAmounts[0],1.5);
  const native=structuredClone(v.single_interfaces[3]);native.skill={index:10,config:{Vodyanitsa:{low_hp_heal:false,q_song_bonus:false}}};const nativeHigh=api.CalculatorInterface.get_damage_analysis(native,null);native.skill.config.Vodyanitsa.low_hp_heal=true;const nativeLow=api.CalculatorInterface.get_damage_analysis(native,null);near(nativeLow.normal.expectation/nativeHigh.normal.expectation,1.5);
  const mh=noHealth();mh.single_interfaces[0].artifacts=gear(0,'MarechausseeHunter');mh.team_dps.axis.timeline.push({id:'full-heal',kind:'heal',actor:'healer',timeMs:7000,recipients:'team'});const empty=run(mh);mh.team_dps.axis.timeline.push({id:'own-cost',kind:'hp_change',actor:'carry',timeMs:7500,change:'decrease',ratio:.1});const drained=run(mh);near(sum(drained.hits.find(h=>h.role===0).analysis.critical)-sum(empty.hits.find(h=>h.role===0).analysis.critical),.12);
  const recast=sample();recast.team_dps.axis.timeline.push({id:'q-repeat',kind:'cast',actor:'hydro',timeMs:16000,action:'burst'});recast.single_interfaces[1].character.constellation=2;const repeat=run(recast),starts=repeat.health.filter(h=>h.kind==='fanfare_start');assert.equal(starts.length,2);near(starts[1].fanfare,150);assert.ok(repeat.hits.find(h=>h.time===19&&h.role===0).fanfare>0);
@@ -71,7 +71,9 @@ test('health V3: candidate healing changes teammates, cache isolation, joint sco
  near(high.expectation,fresh.expectation);assert.ok(high.hits.some((h,i)=>h.role===0&&Math.abs(h.fanfare-a.hits[i].fanfare)>1));near(e.evaluate(b).expectation,a.expectation);assert.equal(JSON.stringify(x),saved);
  x.team_dps.max_evaluations=6;x.team_dps.result_count=3;const inventory=[...b.flat(),changed[2][0]],lookup=new Map(inventory.map(a=>[a.id,a])),out=optimizeTeamDps(api,x,inventory);
  assert.equal(out.results.length,3);for(const row of out.results){const current=row.artifacts.map(ids=>['flower','feather','sand','goblet','head'].map(k=>lookup.get(ids[k])));const score=createTeamDpsEvaluator(api,x).evaluate(current,true);near(row.expectation,score.expectation);assert.equal(new Set(current.flat().map(a=>a.id)).size,20);assert.deepEqual(inspect(score),[]);}
- const messages=[],self={postMessage:m=>messages.push(m)},code=fs.readFileSync('src/workers/team_dps.js','utf8').replace(/^import .*$/mg,'').replace("import('mona')",'Promise.resolve(api)');vm.runInNewContext(code,{self,api,optimizeTeamDps,evaluateTeamDps,Promise});await Promise.resolve();self.onmessage({data:{input:x,artifacts:inventory,mode:'evaluate'}});assert.equal(messages.at(-1).type,'result');near(messages.at(-1).data.results[0].expectation,a.expectation);assert.ok(messages.at(-1).data.results[0].health.length>0);
+ const worker=await nodeTeamDps(x,inventory,{mode:'evaluate',threads:1});
+ near(worker.results[0].expectation,a.expectation);
+ assert.ok(worker.results[0].eventTrace.events.some(event=>event.channel==='health'));
  const w=sample();w.single_interfaces[3].weapon=weapon('TheWidsith');const average=run(w);assert.equal(average.health_branches.length,3);assert.ok(average.hits.every(h=>h.branches.length===3));
  save('V3',{base:a.expectation,healingCandidate:high.expectation,basePeak:a.fanfare,healingPeak:high.fanfare,evaluated:out.evaluated_teams,retained:out.results.length,worker:true,widsithBranches:average.health_branches.length});
 });

@@ -95,7 +95,7 @@ const working = computed(() => pending.value || sync.state.busy)
 const activeProfiles = computed(() => sync.state.profiles.filter(profile => !profile.deletedAt))
 const binding = computed(() => sync.state.bindings.find(item => item.localAccountId === account.currentAccountId.value))
 // 类别名称为占位文案，待开发者确认（见 docs/specs/online-accounts/issues/09-sync-settings.md）
-const categories = [{ key: 'uid', label: 'UID 数据' }, { key: 'history', label: '历史记录' }, { key: 'artifacts', label: '圣遗物' }, { key: 'characters', label: '角色设置（含 MONA-DSL 手改）' }, { key: 'teams', label: '多人轴和文件' }]
+const categories = [{ key: 'uid', label: 'UID 数据' }, { key: 'history', label: '历史记录' }, { key: 'artifacts', label: '圣遗物' }, { key: 'characters', label: '角色设置（含 kuutar_dsl 手改）' }, { key: 'teams', label: '多人轴和文件' }]
 const settings = ref(sync.getSyncSettings())
 const setCategory = (key, value) => run(async () => { await sync.setSyncSettings({ ...settings.value, [key]: value }); settings.value = sync.getSyncSettings() })
 let disposed = false, generation = 0

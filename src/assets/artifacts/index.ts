@@ -18,6 +18,8 @@ import _data from "../_gen_artifact"
 Object.freeze(_data)
 
 export const artifactsData: any = _data;
+
+export { artifactEffectFields } from "./effect-fields.mjs";
 // export const artifactsData = cache;
 export const artifactsTagMap = _artifactsTagMap;
 export const artifactsSecondaryTag = _artifactsSecondaryTag;

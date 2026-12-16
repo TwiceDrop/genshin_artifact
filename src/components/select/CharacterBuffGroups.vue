@@ -63,7 +63,7 @@
                                     v-bind="{ variant: 'primary' }"
                                     :disabled="!availability(buff,g).allowed" :aria-label="`${selectedNames.includes(buff.name) ? '再次添加' : '添加'}${buff.title}`" @click="add(buff,g)">{{ selectedNames.includes(buff.name) ? '再次添加' : '添加此 BUFF' }}</UiButton>
                             </div>
-                            <p v-if="buff.description" v-html="buff.description" />
+                            <p v-if="buff.description" v-html="formatBuffDescription(buff.name, buff.description, profile(g.character).skill3)" />
                             <details v-if="manualFields(buff,g).length && availability(buff,g).allowed" class="group-buff-params"><summary>调整 BUFF 参数</summary>
                                 <item-config :model-value="config(buff,g)" :item-name="buff.name" :configs="manualFields(buff,g)" :shadcn="true" @update:modelValue="v => setConfig(buff,g,v)" />
                             </details>
@@ -78,7 +78,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'radix-vue'
-import { buffData } from '@/assets/buff'
+import { buffData, formatBuffDescription } from '@/assets/buff'
 import characters from '@/assets/_gen_character'
 import {characterByElement} from '@/assets/character'
 import elementIcons from '@/assets/element-icons'
@@ -90,7 +90,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiNumberInput from '@/components/ui/UiNumberInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import rules from '@/algorithms/buff-groups/ownership.json'
-import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, isBoundBuffField, availableCharacterBuffs } from '@/algorithms/buff-groups/index.mjs'
+import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, editableBuffFields, isBoundBuffField, availableCharacterBuffs } from '@/algorithms/buff-groups/index.mjs'
 const props = defineProps({ buffs: { type: Array, default: () => [] }, search: { type: String, default: '' }, preferredUid: String, selectedNames: { type: Array, default: () => [] }, shadcn: Boolean })
 const emit = defineEmits(['select'])
 const store = useMiyousheStore(), presets = usePresetStore(), { t, ta } = useI18n()
@@ -130,7 +130,7 @@ function orderedBuffs(g) {
     return unlocked.concat(locked)
 }
 function config(buff,g) { return bindBuffConfig(buffData[buff.name],profile(g.character),configs.value[key(g.character)+':'+buff.name]) }
-function manualFields(buff,g) { return buffData[buff.name].config.filter(c => !isBoundBuffField(buffData[buff.name],c.name)).map(c => buff.name === 'AlyoshaHunterPrecision' && c.name === 'stacks' ? { ...c, max: profile(g.character).constellation >= 6 ? 2 : 1 } : c) }
+function manualFields(buff,g) { return editableBuffFields(buffData[buff.name]).filter(c => !isBoundBuffField(buffData[buff.name],c.name)).map(c => buff.name === 'AlyoshaHunterPrecision' && c.name === 'stacks' ? { ...c, max: profile(g.character).constellation >= 6 ? 2 : 1 } : c) }
 function setConfig(buff,g,value) { configs.value[key(g.character)+':'+buff.name] = value }
 function add(buff,g) { if (availability(buff,g).allowed) emit('select',buff.name,{ config: JSON.parse(JSON.stringify(config(buff,g))), keepOpen: true }) }
 function available(g) { return availableCharacterBuffs(g.buffs,rules,profile(g.character),props.selectedNames) }

@@ -5,6 +5,7 @@ type Dismissal = 'cancel' | 'close'
 type PromptResult = { value: string }
 
 interface DialogOptions {
+    canConfirm?: () => boolean
     confirmButtonText?: string
     cancelButtonText?: string
     closeOnClickModal?: boolean

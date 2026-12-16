@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -76,7 +77,7 @@ test('damage table excludes retired reactions while retaining direct labels and 
 test('detail panel preserves stellar results and clears them when opening another skill', () => {
     const component = componentOptions('../src/components/display/DamageAnalysis/DamageAnalysis.vue', {
         ...stellarDetailHelpers, damageReactionOptions, defaultDamageReaction,
-        DamageAnalysisUtil: {}, StellarDamageDetail: {},
+        ...damageAnalysisEnvironment,
     })
     const state = { ...component.data() }
     const analysis = { element: 'Anemo', normal: damage(100), direct_stellarswirl: damage(800), stellarswirl_cryo: damage(500) }

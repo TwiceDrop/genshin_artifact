@@ -1,10 +1,10 @@
 export default {
-    webName: "莫娜占卜铺",
+    webName: "霜月工坊",
     intro: {
         checkForUpdates: "检查更新",
         automaticUpdateCheck: "启动时自动检查更新",
         opensource: "开源地址",
-        opensourceMonaDescription: "- 前端<br>- 莫娜DSL<br>- DSL Book等",
+        opensourceMonaDescription: "- 前端<br>- kuutar_dsl<br>- DSL Book等",
         opensourceYasDescription: "- YAS导出器",
 
         useCase1: "伤害计算器/单人配装",
@@ -24,13 +24,13 @@ export default {
         account: "本地账户",
         artifact: "圣遗物",
         kumi: "圣遗物套装",
-        dslManagement: "DSL管理",
+        dslManagement: "kuutar_dsl 管理",
         preset: "计算预设",
         compute: "计算",
         calculate: "计算器",
         teamOptimize: "多人优化",
         potential: "圣遗物潜力",
-        monaDB: "莫娜数据库",
+        monaDB: "霜月工坊数据库",
         other: "附加功能",
         about: "关于本站",
         copyrightNotice: "版权与免责声明",
@@ -335,7 +335,7 @@ export default {
     },
     usageStats: {
         title: "使用统计",
-        notice: "为了解哪些功能和角色有人在用，莫娜会匿名统计使用次数，不包含 UID、圣遗物或计算数据。可随时在设置中关闭。",
+        notice: "为了解哪些功能和角色有人在用，霜月工坊会匿名统计使用次数，不包含 UID、圣遗物或计算数据。可随时在设置中关闭。",
         gotIt: "知道了",
         turnOff: "关闭统计",
     },

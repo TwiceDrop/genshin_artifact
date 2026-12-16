@@ -1,6 +1,5 @@
 import { goodArtifactSlots, goodArtifactStats } from '../import/data/good-artifact-keys.mjs'
-import { rosterAttributes } from './roster-attributes.mjs'
-import { uniqueArtifactSubstatValue } from './roster-panel-rolls.mjs'
+import { nativeExportPanel } from '../native/roster.mjs'
 
 const slots = Object.fromEntries(Object.entries(goodArtifactSlots).map(([key, slot]) => [slot, key]))
 const stats = Object.fromEntries(Object.entries(goodArtifactStats).map(([key, stat]) => [stat, key]))
@@ -30,19 +29,10 @@ function exportStat(stat) {
 export function createArtifactLoadout({ character, name, weapon, items, artifacts, setLabel }) {
     if (!canExportArtifactLoadout(items)) throw new Error('请选择五件不同部位的圣遗物。')
     const source = '圣遗物词条'
-    const panel = rosterAttributes({
-        character, weapon,
-        artifacts: artifacts.map(item => ({
-            ...item,
-            sub_stats: item.sub_stats.map(([key, value]) => [key, uniqueArtifactSubstatValue(item.star, item.level, key, value)]),
-        })),
-    }, () => source)
+    // Snapshot the visible equipment before waiting for the host. Switching
+    // presets during export cannot mix one build's totals with another's rows.
     const artifactTotals = {}
-    for (const [key, label] of Object.entries(totals)) {
-        const amount = panel[key][source]
-        if (amount) artifactTotals[label] = formatValue(amount, !flatTotals.has(key))
-    }
-    return {
+    const loadout = {
         format: 'artifact-loadout',
         version: 1,
         characters: [{
@@ -62,4 +52,12 @@ export function createArtifactLoadout({ character, name, weapon, items, artifact
             artifactTotals,
         }],
     }
+    function finish(panel) {
+        for (const [key, label] of Object.entries(totals)) {
+            const amount = panel[key][source]
+            if (amount) artifactTotals[label] = formatValue(amount, !flatTotals.has(key))
+        }
+        return loadout
+    }
+    return nativeExportPanel({character, weapon, artifacts}).then(finish)
 }

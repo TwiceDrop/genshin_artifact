@@ -26,7 +26,8 @@ test('Qiqi C6 uses actual target order, source live ATK, four shared charges and
   const input=qiqiInput(6,[a('q',0,'burst',0),a('star1',1,'normal.1',2),a('star2',1,'normal.1',3),a('q2',0,'burst',5),a('star-expiry',1,'normal.1',16.6),end(18)]);input.team_dps.enemy_count=3;
   const builds=input.single_interfaces.map(p=>p.artifacts),out=createTeamDpsEvaluator(api,input).evaluate(builds,true),uses=out.effects.filter(e=>e.effectId==='qiqi.c6'&&e.kind==='consume');
   assert.deepEqual(uses.map(e=>e.used),[3,1]);
-  const hits=out.hits.filter(e=>e.eventId.startsWith('star')),atk=sum(api.CommonInterface.get_attribute(input.single_interfaces[0]).atk);
+  const hits=out.hits.filter(e=>e.eventId.startsWith('star')),atk=287+185; // Qiqi and Dull Blade base ATK, no solo C2 bonus against an unaffected target.
+  near(sum(out.panels[0].atk),atk);
   near(hits[0].flat,6*atk);
   const single=structuredClone(input);single.team_dps.damage_scope='single';const one=createTeamDpsEvaluator(api,single).evaluate(builds,true);
   assert.deepEqual(one.effects.filter(e=>e.effectId==='qiqi.c6'&&e.kind==='consume').map(e=>e.used),[3,1]);

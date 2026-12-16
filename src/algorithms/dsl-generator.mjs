@@ -1,5 +1,5 @@
 import {DAMAGE_REACTION_LABELS,damageReactionOptions} from './reaction-labels.mjs';
-export {applyDslSegmentState as dslGeneratorInput} from '../../beta-data/dsl-segment-target.mjs';
+export {applyDslSegmentState as dslGeneratorInput} from '../../beta-data/dsl-segment-state.mjs';
 
 export const DSL_VALUES=[{key:'e',label:'期望'},{key:'c',label:'暴击'},{key:'n',label:'非暴击'}];
 export const DSL_DAMAGE_TYPES=Object.entries(DAMAGE_REACTION_LABELS).map(([key,label])=>({key,label}));

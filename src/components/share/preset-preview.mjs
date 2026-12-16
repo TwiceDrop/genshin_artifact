@@ -1,7 +1,7 @@
 import { PANEL_STATS, newPanelSearchOptions } from '../../../beta-data/panel-search.mjs'
 import weapons from '@/assets/_gen_weapon'
 import sets from '@/assets/_gen_artifact'
-import targets from '@/assets/_gen_tf'
+import { targetFunctionData as targets } from '@targetFunction'
 import buffs from '@/assets/_gen_buff'
 import locale from '@/i18n/generated/zh-cn.json'
 import { displayedTag } from '@/utils/artifacts'
@@ -29,7 +29,7 @@ export function presetPreview(preset,title,items,statName) {
     const panel = preset.panelSearch ?? newPanelSearchOptions()
     const target = preset.optimizationMode === 'panel' ? '面板 · '+(PANEL_STATS.find(s=>s.key===panel.metric)?.label || panel.metric)+'（'+(panel.direction==='asc'?'最低':'最高')+'）' :
         preset.targetMode === 'dsl' || preset.targetMode === 'generator' || preset.useDSL || targetFunction.use_dsl
-            ? 'MONA-DSL' : label(targets,targetFunction.name)
+            ? 'kuutar_dsl' : label(targets,targetFunction.name)
     const defaults = newEnemyConfig()
     const content = {
         title, character:character.name, level:character.level, constellation:character.constellation ?? 0,

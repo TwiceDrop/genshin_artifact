@@ -14261,5 +14261,370 @@ export default {
       }
     ],
     "configSkill": []
+  },
+  "Anastasya": {
+    "name": "Anastasya",
+    "nameLocale": 3824,
+    "element": "Cryo",
+    "weapon": "Bow",
+    "star": 5,
+    "avatar": "https://cdn.gachabase.net/gi/assets/e5337e123927ed861e5863dcaf027702.png",
+    "splash": "https://cdn.gachabase.net/gi/assets/7d45a97221f1bab0b57a641ff1a25710.png",
+    "config": [
+      {
+        "name": "protection",
+        "title": 3921,
+        "help": 3880,
+        "type": "option",
+        "options": [
+          "未施放战技",
+          "点按-慈爱",
+          "长按-荣耀"
+        ],
+        "default": 0
+      },
+      {
+        "name": "radiance",
+        "title": 3922,
+        "help": 3881,
+        "type": "option",
+        "options": [
+          "无",
+          "星超导",
+          "星扩散"
+        ],
+        "default": 1
+      },
+      {
+        "name": "honors",
+        "title": 3813,
+        "help": 3882,
+        "type": "floatInput",
+        "min": 0,
+        "max": 4,
+        "default": 0
+      },
+      {
+        "name": "burst_active",
+        "title": 3814,
+        "help": 3883,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "configSkill": [],
+    "skillName1": 3825,
+    "skillMap1": [
+      {
+        "index": 0,
+        "text": 150
+      },
+      {
+        "index": 1,
+        "text": 297
+      },
+      {
+        "index": 2,
+        "text": 3826
+      },
+      {
+        "index": 3,
+        "text": 3827
+      },
+      {
+        "index": 4,
+        "text": 319
+      },
+      {
+        "index": 5,
+        "text": 2473
+      },
+      {
+        "index": 6,
+        "text": 2183
+      },
+      {
+        "index": 7,
+        "text": 218
+      },
+      {
+        "index": 8,
+        "text": 3828
+      },
+      {
+        "index": 9,
+        "text": 3829
+      }
+    ],
+    "skillName2": 3830,
+    "skillMap2": [
+      {
+        "index": 10,
+        "text": 2232
+      },
+      {
+        "index": 11,
+        "text": 3213
+      },
+      {
+        "index": 12,
+        "text": 3831
+      },
+      {
+        "index": 13,
+        "text": 3832
+      },
+      {
+        "index": 14,
+        "text": 3833
+      },
+      {
+        "index": 15,
+        "text": 3834
+      },
+      {
+        "index": 16,
+        "text": 3835
+      },
+      {
+        "index": 17,
+        "text": 3836
+      },
+      {
+        "index": 18,
+        "text": 3837
+      },
+      {
+        "index": 19,
+        "text": 3838
+      },
+      {
+        "index": 20,
+        "text": 3839
+      },
+      {
+        "index": 21,
+        "text": 3840
+      },
+      {
+        "index": 22,
+        "text": 3841
+      },
+      {
+        "index": 23,
+        "text": 3842
+      }
+    ],
+    "skillName3": 3843,
+    "skillMap3": [
+      {
+        "index": 24,
+        "text": 3843
+      },
+      {
+        "index": 25,
+        "text": 3844
+      },
+      {
+        "index": 26,
+        "text": 3845
+      },
+      {
+        "index": 27,
+        "text": 3846
+      },
+      {
+        "index": 28,
+        "text": 3847
+      },
+      {
+        "index": 29,
+        "text": 3848
+      },
+      {
+        "index": 30,
+        "text": 3849
+      },
+      {
+        "index": 31,
+        "text": 3850
+      },
+      {
+        "index": 32,
+        "text": 3851
+      },
+      {
+        "index": 33,
+        "text": 3852
+      }
+    ]
+  },
+  "Danica": {
+    "name": "Danica",
+    "nameLocale": 3854,
+    "element": "Electro",
+    "weapon": "Claymore",
+    "star": 5,
+    "avatar": "https://cdn.gachabase.net/gi/assets/86c4cbe06ed7831ea555f4545fd62413.png",
+    "splash": "https://cdn.gachabase.net/gi/assets/511fe3f27cd0857f3d7592d370fabddb.png",
+    "config": [
+      {
+        "name": "form",
+        "help": 3914,
+        "title": 3818,
+        "type": "option",
+        "options": [
+          "无",
+          "后台-御前护卫",
+          "前台-清扫者"
+        ],
+        "default": 0
+      },
+      {
+        "name": "radiance",
+        "help": 3915,
+        "title": 3056,
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "ode",
+        "help": 3917,
+        "title": 3820,
+        "type": "int",
+        "min": 0,
+        "max": 10,
+        "default": 0
+      },
+      {
+        "name": "burst_active",
+        "help": 3918,
+        "title": 3814,
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "cleaning_stacks",
+        "help": 3919,
+        "title": 3821,
+        "type": "int",
+        "min": 0,
+        "max": 3,
+        "default": 0
+      },
+      {
+        "name": "order",
+        "help": 3920,
+        "title": 3822,
+        "type": "bool",
+        "default": false
+      }
+    ],
+    "configSkill": [],
+    "skillName1": 3855,
+    "skillMap1": [
+      {
+        "index": 0,
+        "text": 150
+      },
+      {
+        "index": 1,
+        "text": 297
+      },
+      {
+        "index": 2,
+        "text": 3856
+      },
+      {
+        "index": 3,
+        "text": 796
+      },
+      {
+        "index": 4,
+        "text": 3170
+      },
+      {
+        "index": 5,
+        "text": 3175
+      },
+      {
+        "index": 6,
+        "text": 218
+      },
+      {
+        "index": 7,
+        "text": 3828
+      },
+      {
+        "index": 8,
+        "text": 3829
+      }
+    ],
+    "skillName2": 3857,
+    "skillMap2": [
+      {
+        "index": 9,
+        "text": 3857
+      },
+      {
+        "index": 10,
+        "text": 3858
+      },
+      {
+        "index": 11,
+        "text": 3859
+      },
+      {
+        "index": 12,
+        "text": 3860
+      },
+      {
+        "index": 13,
+        "text": 3861
+      },
+      {
+        "index": 14,
+        "text": 3862
+      },
+      {
+        "index": 15,
+        "text": 3863
+      },
+      {
+        "index": 16,
+        "text": 3864
+      },
+      {
+        "index": 17,
+        "text": 3865
+      }
+    ],
+    "skillName3": 3866,
+    "skillMap3": [
+      {
+        "index": 18,
+        "text": 3867
+      },
+      {
+        "index": 19,
+        "text": 3868
+      },
+      {
+        "index": 20,
+        "text": 3869
+      },
+      {
+        "index": 21,
+        "text": 3870
+      },
+      {
+        "index": 22,
+        "text": 3871
+      },
+      {
+        "index": 23,
+        "text": 3872
+      }
+    ]
   }
 }

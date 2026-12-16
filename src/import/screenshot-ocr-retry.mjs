@@ -77,6 +77,11 @@ function mergeResults(first, second) {
 }
 
 export async function recognizeWithBackup(signal, primary, secondary, names, panelMatches = () => true) {
+    async function matches(result) {
+        const agrees = await panelMatches(result)
+        signal.throwIfAborted()
+        return agrees
+    }
     signal.throwIfAborted()
     let first, failure
     try {
@@ -86,7 +91,7 @@ export async function recognizeWithBackup(signal, primary, secondary, names, pan
         failure = error
     }
     signal.throwIfAborted()
-    if (first && !missingFields(first) && panelMatches(first)) return first
+    if (first && !missingFields(first) && await matches(first)) return first
     let second
     try {
         second = await secondary()
@@ -100,12 +105,12 @@ export async function recognizeWithBackup(signal, primary, secondary, names, pan
     signal.throwIfAborted()
     if (!first) return second
     const merged = mergeResults(first, second)
-    if (!merged.role || merged === first || panelMatches(merged)) return merged
+    if (!merged.role || merged === first || await matches(merged)) return merged
     // Keep the screenshot's original measured totals as the independent check.
     // Replace conflicting readings only if the entire second build matches them.
     if (second.drafts.length === merged.drafts.length && !missingFields(second)) {
         const alternative = {...second, role: {...second.role, stats:merged.role.stats, transcript:merged.role.transcript}}
-        if (panelMatches(alternative)) return alternative
+        if (await matches(alternative)) return alternative
     }
     return merged
 }

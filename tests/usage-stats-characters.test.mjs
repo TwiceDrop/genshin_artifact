@@ -13,7 +13,9 @@ test('the shared character list matches the release character catalog', () => {
 })
 
 test('characters are looked up by id and carry a Chinese name', () => {
-    assert.equal(listUsageCharacters().length, 143)
+    assert.equal(listUsageCharacters().length, buildUsageStatsCharacters().length)
+    assert.deepEqual(getUsageCharacter('Anastasya'), {name: 'Anastasya', zh: '安娜丝塔夏'})
+    assert.deepEqual(getUsageCharacter('Danica'), {name: 'Danica', zh: '达妮卡'})
     assert.deepEqual(getUsageCharacter('Mona'), {name: 'Mona', zh: '莫娜'})
     assert.equal(getUsageCharacter('NotACharacter'), undefined)
     assert.throws(() => { getUsageCharacter('Mona').zh = 'x' }, TypeError)

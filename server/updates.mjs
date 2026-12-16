@@ -124,7 +124,7 @@ export class LocalUpdater {
     }
     async install(port) {
         if (this.starting || this.state.phase !== 'ready') throw new Error('更新包尚未下载完成')
-        if (!this.info().canInstall) throw new Error('请通过莫娜启动 EXE 运行后再安装更新')
+        if (!this.info().canInstall) throw new Error('请通过霜月工坊启动 EXE 运行后再安装更新')
         const job = this.state
         if (this.kind === 'tauri') {
             job.phase = 'installing'

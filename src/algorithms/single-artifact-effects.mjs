@@ -1,6 +1,5 @@
 import characters from '../assets/_gen_character.js'
-import buffs from '../assets/_gen_buff.js'
-import {MOONLIGHT_SETS, prepareLunarEquipmentBuffs} from '../../beta-data/lunar-equipment-rules.mjs'
+import {buffSourceCharacters, moonLevelFor} from '../../beta-data/moonsign.mjs'
 
 const nightsoul = new Set([
     'Kachina', 'Mualani', 'Kinich', 'Xilonen', 'Chasca', 'Ororon', 'Citlali', 'Mavuika',
@@ -10,9 +9,6 @@ const hexerei = new Set([
     'Albedo', 'Durin', 'Fischl', 'Klee', 'Lohen', 'Mona', 'Nicole', 'Prune',
     'Razor', 'Sucrose', 'Varka', 'Venti',
 ])
-const moonsign = new Set([
-    'Aino', 'Columbina', 'Flins', 'Illuga', 'Ineffa', 'Jahoda', 'Lauma', 'Linnea', 'Nefer', 'Zibai',
-])
 const aubadeWearers = new Set(['Columbina', 'Ineffa', 'Linnea'])
 const plungeWearers = new Set(['Varesa', 'Xiao', 'Gaming', 'Xianyun'])
 const troupeWearers = new Set(['Fischl', 'Furina', 'YaeMiko'])
@@ -21,44 +17,19 @@ const huskWearers = new Set([
     'Albedo', 'AratakiItto', 'Chiori', 'Gorou', 'Illuga', 'Kachina',
     'Linnea', 'Noelle', 'Xilonen', 'Yunjin', 'Zibai',
 ])
-// Native character BUFF IDs begin with the owner ID. The two generic Traveler
-// passives have no source element unless the caller supplies a specific owner.
-const characterIds = Object.keys(characters).sort((a, b) => b.length - a.length)
-const buffOwners = new Map(Object.values(buffs).filter(buff => buff.genre === 'Character')
-    .map(buff => [buff.name, characterIds.find(id => buff.name.startsWith(id))]))
 const fieldElements = ['None', 'Electro', 'Pyro', 'Cryo', 'Dendro', 'Geo', 'Anemo', 'Hydro']
-
-function moonlightConfigs(level, buffs) {
-    // An explicitly configured teammate set already owns the shared bonus.
-    // Use the kernel's own preparation to cover both raw and compiled BUFFs.
-    const teammateSets = prepareLunarEquipmentBuffs(buffs.filter(buff =>
-        MOONLIGHT_SETS.includes(buff.name === 'ExtensionEffect' ? buff.source_buff : buff.name)))
-    const shared = teammateSets.some(buff => {
-        const values = buff.config.ExtensionEffect.values
-        return values.EnhanceMoonReaction > 0 || values.ElementalMastery > 0
-    })
-    const sharedSerenade = shared && teammateSets.some(buff => buff.source_buff === 'SpinMoonSerenade')
-    const bonus = Number(level > 0 && !shared)
-    return {
-        config_realm_mirror_night: {moon_state: level, moon_reaction_bonus: bonus},
-        config_spin_moon_serenade: {moon_state: sharedSerenade ? 0 : level, moon_reaction_bonus: bonus},
-    }
-}
 
 export function singleSearchArtifactConfig(manual, character, activeBuffs, linkedSources = []) {
     const element = characters[character].element
-    const owners = new Map(linkedSources.map(source => [source.sourceId, source.characterName]))
-    const sourceCharacters = new Set(activeBuffs.map(buff =>
-        owners.get(buff.source_id) ?? buff.source_character ?? buffOwners.get(buff.source_buff ?? buff.name)))
+    const sourceCharacters = buffSourceCharacters(activeBuffs, linkedSources)
     const sourceElements = new Set([...sourceCharacters].map(name => characters[name]?.element))
     const teammateElements = [...sourceCharacters]
         .filter(name => name !== character && characters[name]?.element)
         .map(name => characters[name].element)
     const sameElementCount = teammateElements.filter(teammate => teammate === element).length
     const differentElementCount = teammateElements.length - sameElementCount
-    const party = new Set([character, ...sourceCharacters])
     const partyElements = new Set([element, ...sourceElements])
-    const moonLevel = Math.min(2, [...party].filter(name => moonsign.has(name)).length)
+    const moonLevel = moonLevelFor(character, sourceCharacters)
     const night = Number(nightsoul.has(character))
     const magic = hexerei.has(character)
     const superconduct = (element === 'Electro' && sourceElements.has('Cryo'))
@@ -92,13 +63,16 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
         config_unfinished_reverie: {rate: Number(partyElements.has('Pyro') && partyElements.has('Dendro'))},
         ...(plungeWearers.has(character) && {config_long_nights_oath: {level: 5}}),
         ...(character === 'Skirk' && {config_finale_of_the_deep_galleries: {rate1: 1, rate2: 1}}),
-        ...moonlightConfigs(moonLevel, activeBuffs),
+        // The kernel activates these independently for each four-piece candidate.
+        config_realm_mirror_night: {moon_state: moonLevel, moon_reaction_bonus: Number(moonLevel > 0)},
+        config_spin_moon_serenade: {moon_state: moonLevel, moon_reaction_bonus: Number(moonLevel > 0)},
         config_aubade_of_morningstar_and_moon: {rate: Number(aubadeWearers.has(character)), is_ascendant_gleam: moonLevel === 2},
         config_a_day_carved_from_rising_winds: {rate: Number(magic), is_completed_witch_homework: magic},
         config_obsidian_codex: {set2_rate: night, set4_rate: night},
         config_heavens_gift: {rate: Number(magic), is_completed_witch_homework: magic,
             is_secret_arts: magic, on_field_element: magic ? fieldElements.indexOf(element) : 0},
         config_disenchantment_in_deep_shadow: {rate: Number(superconduct)},
+        ...(character === 'Anastasya' && {config_epochal_advent: {rate: 1}}),
         config_scarlet_proof: {rate: Number(element === 'Anemo' && sourceElements.has('Cryo'))},
         config_heart_of_the_furnace: {rate: 1},
     }

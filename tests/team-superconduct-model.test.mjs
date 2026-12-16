@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,10 +19,13 @@ test('ordinary superconduct uses current level/EM/bonus/resistance for legacy an
    const a=input.single_interfaces.map(p=>p.artifacts),b=structuredClone(a);b.forEach(build=>build.forEach(item=>{item.id+=10000;}));b[role][0].sub_stats=[['ElementalMastery',500],['ATKFixed',5000]];
    const ev=superconductEvaluator(api,input),teams=[a,b,a],native=teams.map(t=>ev.evaluate(t,true));
    native.forEach((result,i)=>{
-    const hits=result.hits.filter(h=>h.damageModel==='reaction.superconduct');assert.equal(hits.length,2);
-    hits.forEach((h,j)=>{
-     const em=(i===1?500:0)+j*500,n=1446.8535*1.5*(1+16*em/(2000+em)+.5)*(j?1.325:1.225)*3;
-     near(h.em,em);near(h.expectation,n);near(h.critical,n);near(h.non_critical,n);near(h.bonus,.5);assert.equal(h.crit,0);assert.equal(h.contacts,undefined);
+    const hits=result.hits.filter(h=>h.damageModel==='reaction.superconduct');
+    hitsByContact(hits,2).forEach((group,j)=>{
+     const em=(i===1?500:0)+j*500,n=1446.8535*1.5*(1+16*em/(2000+em)+.5)*(j?1.325:1.225);
+     for(const h of group){
+      near(h.em,em);near(h.expectation,n);near(h.critical,n);near(h.non_critical,n);near(h.bonus,.5);assert.equal(h.crit,0);assert.equal(h.contacts,undefined);
+     }
+     near(group.reduce((total,h)=>total+h.expectation,0),3*n);
     });
    });
    const artifacts=[...a.flat(),...b.flat()],model=compileTeamDpsExpression(api,input,artifacts,resources,superconductEvaluator,{trace:true}),computation=createTeamDpsComputation(model,artifacts);

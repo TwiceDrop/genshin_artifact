@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {api} from '../beta-tools/runtime.mjs';
 import {createTeamDpsEvaluator} from '../beta-data/team-dps-evaluator.mjs';
@@ -34,9 +35,11 @@ test('Arkhe cooldown follows actual enabled impacts in scalar and numeric state,
 
 test('initial E grants shred only after damage; Arkhe and projectiles neither recurse into C6 nor spend other-member C2',()=>{
  const solo=escoffierSkillInput(),first=createTeamDpsEvaluator(api,solo).evaluate(solo.single_interfaces.map(p=>p.artifacts),true);
- assert.equal(first.hits[0].analysis.res_minus['爱可菲·灵感浸入调味'],undefined);assert.equal(first.hits[1].analysis.res_minus['爱可菲·灵感浸入调味'],.55);
+ const [initial,arkhe]=hitsByContact(first.hits.filter(h=>['e/initial','e/arkhe'].includes(h.eventId)),2);
+ for(const hit of initial)assert.equal(hit.analysis.res_minus['爱可菲·灵感浸入调味'],undefined);
+ for(const hit of arkhe)assert.equal(hit.analysis.res_minus['爱可菲·灵感浸入调味'],.55);
  const x=escoffierSkillInput('team'),builds=x.single_interfaces.map(p=>p.artifacts),run=scope=>{const input=structuredClone(x);input.team_dps.damage_scope=scope;return createTeamDpsEvaluator(api,input).evaluate(builds,true);},all=run('all'),single=run('single');
- assert.equal(all.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')).length,6);
+ hitsByContact(all.hits.filter(e=>e.eventId.endsWith('/escoffier.c6')),6);
  const used=all.effects.filter(e=>e.effectId==='escoffier.c2'&&e.kind==='consume');assert.deepEqual(used.map(e=>e.used),[3,2]);assert.ok(used.every(e=>e.eventId.startsWith('n')));
  assert.deepEqual(all.effects.filter(e=>e.kind==='consume'),single.effects.filter(e=>e.kind==='consume'));
 });
@@ -46,7 +49,7 @@ test('Escoffier timings, all talent levels and actual Worker calculations agree,
   const x=escoffierSkillInput(mode),teams=escoffierSkillTeams(x),evaluator=createTeamDpsEvaluator(api,x),native=teams.map(team=>evaluator.evaluate(team,true));
   assert.ok(native[1].expectation>native[0].expectation);near(evaluator.evaluate(teams[0]).expectation,native[0].expectation);
   const preview=createSkillMultiplierPreview(api,x.team_dps.axis,x.single_interfaces.map(p=>p.character));
-  assert.equal(preview.roles[2].hits.filter(h=>h.label==='流涌之刃').length,native[0].hits.filter(h=>h.escoArkhe&&(h.enabled??1)).length);
+  hitsByContact(native[0].hits.filter(h=>h.escoArkhe&&(h.enabled??1)),preview.roles[2].hits.filter(h=>h.label==='流涌之刃').length);
   for(const hit of native[0].hits.filter(e=>e.escoArkhe&&(e.enabled??1))){const shown=preview.roles[2].hits.find(e=>e.eventId===hit.eventId);near(hit.analysis.atk_ratio['技能倍率'],.6384);near(shown.base.atk,.6384);}
   for(const [i,team]of teams.entries()){
    const input=structuredClone(x);input.team_dps.initial_ids=team.map(build=>build.map(a=>a.id));

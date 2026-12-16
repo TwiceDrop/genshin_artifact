@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createEffectState} from '../beta-data/team-engine/effect-state.mjs';
 import {createEffectResolver} from '../beta-data/team-engine/effect-resolver.mjs';
@@ -55,7 +56,7 @@ test('real Long Night damage, expiry trace, candidate isolation and 24 role perm
  const compiled=(await nodeTeamDps(x,builds.flat(),{mode:'evaluate'})).results[0];
  for(const metric of ['expectation','critical','non_critical'])near(compiled[metric],native[metric]);compareEventValues(compiled.eventTrace,nativeEventTrace(native));
  assert.ok(native.effects.some(e=>e.effectId===definition.id&&new Set(e.stackExpiries.filter(t=>t>e.time)).size>1));
- const ledger=[];let plunges=0;for(const h of native.hits){if(h.role!==2)continue;const alive=ledger.filter(r=>r.time<h.time||r.time===h.time&&r.rootOrder<h.rootOrder).filter(r=>h.time<r.time+6);if(h.category==='plunge'){plunges++;near(h.analysis.bonus['长夜之誓4']??0,Math.min(5,alive.reduce((n,r)=>n+r.gain,0))*.15);}if(['plunge','charged','skill'].includes(h.category)&&!ledger.some(r=>r.category===h.category&&h.time<r.time+1))ledger.push({...h,gain:h.category==='plunge'?1:2});}assert.equal(plunges,5);
+ const ledger=[];const plunges=[];for(const h of native.hits){if(h.role!==2)continue;const alive=ledger.filter(r=>r.time<h.time||r.time===h.time&&r.rootOrder<h.rootOrder).filter(r=>h.time<r.time+6);if(h.category==='plunge'){plunges.push(h);near(h.analysis.bonus['长夜之誓4']??0,Math.min(5,alive.reduce((n,r)=>n+r.gain,0))*.15);}if(['plunge','charged','skill'].includes(h.category)&&!ledger.some(r=>r.category===h.category&&h.time<r.time+1))ledger.push({...h,gain:h.category==='plunge'?1:2});}hitsByContact(plunges,5);
  const other=structuredClone(builds);other[2].slice(2).forEach(a=>{a.id+=900000;a.set_name='Adventurer';});assert.notEqual(ev.evaluate(other).expectation,native.expectation);near(ev.evaluate(builds).expectation,native.expectation);
  function* permutations(a,p=[]){if(!a.length){yield p;return;}for(let i=0;i<a.length;i++)yield*permutations(a.filter((_,j)=>j!==i),[...p,a[i]]);}
  for(const order of permutations([0,1,2,3])){const y=structuredClone(x);y.single_interfaces=order.map(i=>x.single_interfaces[i]);y.team_dps.axis.members=order.map(i=>x.team_dps.axis.members[i]);y.team_dps.initial_ids=order.map(i=>x.team_dps.initial_ids[i]);y.team_dps.initial_hp=order.map(i=>x.team_dps.initial_hp[i]);near(createTeamDpsEvaluator(api,y).evaluate(order.map(i=>builds[i])).expectation,native.expectation);}

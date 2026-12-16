@@ -13,7 +13,8 @@ function Install-PortablePackage([string]$Archive, [string]$Destination, [string
     $destinationPath=[IO.Path]::GetFullPath($Destination)
     $destinationPrefix=$destinationPath.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
     $work=Join-Path ([IO.Path]::GetDirectoryName($Archive)) 'expanded'
-    Expand-Archive -LiteralPath $Archive -DestinationPath $work
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $work)
     $launcherName='启动'+$DisplayVersion+'.exe'
     $packageRoot=[IO.Path]::GetDirectoryName((Get-ChildItem -LiteralPath $work -Filter $launcherName -File -Recurse | Select-Object -First 1).FullName)
     if(-not (Test-Path -LiteralPath (Join-Path $packageRoot 'dist/index.html'))){throw '更新包缺少网页入口'}
@@ -52,6 +53,6 @@ try {
 }catch{
     $_ | Out-String | Set-Content -LiteralPath ($Package+'.error.log') -Encoding UTF8
     Add-Type -AssemblyName System.Windows.Forms
-    [Windows.Forms.MessageBox]::Show($_.Exception.Message,'莫娜更新失败') | Out-Null
+    [Windows.Forms.MessageBox]::Show($_.Exception.Message,'霜月工坊更新失败') | Out-Null
     exit 1
 }

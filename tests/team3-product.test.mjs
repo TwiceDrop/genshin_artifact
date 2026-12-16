@@ -4,7 +4,17 @@ import {chars,weapons,fixture} from '../beta-tools/interface-audit-7108.mjs';
 import {createSkillMultiplierPreview} from '../beta-data/team-engine/multiplier-preview.mjs';
 import {changeTeamConstellation,defaultTeamCharacter} from '../beta-data/team-dps-character-rules.mjs';
 import {TEAM_ACTION_RULES_VERSION,actionAxisDurationMs} from '../beta-data/team-engine/action-config.mjs';
+import {canRestoreTeamDpsResult,TEAM_DPS_RESULT_VERSION} from '../beta-data/team-dps-result-view.mjs';
 import {characterPackages} from '../beta-data/team-engine/character-packages.mjs';
+
+test('upgrading team rules invalidates scores even when the imported axis is unchanged',()=>{
+ const axis=JSON.parse(fs.readFileSync('examples/team-dps/anastasya-cryo-conduct.json'));
+ assert.equal(axis.rulesVersion,TEAM_ACTION_RULES_VERSION);
+ axis.rulesVersion='mona-team-engine/58';
+ const saved={resultVersion:TEAM_DPS_RESULT_VERSION,engineRulesVersion:axis.rulesVersion,axis:structuredClone(axis)};
+ assert.equal(canRestoreTeamDpsResult(saved,axis,TEAM_ACTION_RULES_VERSION),false);
+ assert.equal(canRestoreTeamDpsResult({...saved,engineRulesVersion:TEAM_ACTION_RULES_VERSION},axis,TEAM_ACTION_RULES_VERSION),true);
+});
 
 test('four-role defaults initialize and the stellar preview applies Polestar Field after talent modifiers',()=>{
  const fresh=fs.readFileSync('src/pages/TeamOptimizationPage/TeamDpsPage.vue','utf8').match(/function fresh[^\n]+/)[0];
@@ -25,6 +35,6 @@ test('four-role defaults initialize and the stellar preview applies Polestar Fie
  assert.ok(Math.abs(skillHit.effective.atk-skillBase*polestarCoefficient)<1e-12);
  assert.ok(Math.abs(burstHit.base.atk-burstBase)<1e-12);
  assert.ok(Math.abs(burstHit.effective.atk-burstBase*polestarCoefficient)<1e-12);
- assert.equal(preview.duration,23);assert.equal(actionAxisDurationMs(axis),23000);assert.equal(TEAM_ACTION_RULES_VERSION,'mona-team-engine/58');
+ assert.equal(preview.duration,23);assert.equal(actionAxisDurationMs(axis),23000);
  const count=preview.roles.flatMap(r=>r.hits).filter(h=>h.time===23).length;assert.ok(count>0);axis.endHit='exclude';const excluded=createSkillMultiplierPreview(api,axis,characters);assert.equal(excluded.duration,23);assert.equal(excluded.roles.flatMap(r=>r.hits).length,preview.roles.flatMap(r=>r.hits).length-count);
 });

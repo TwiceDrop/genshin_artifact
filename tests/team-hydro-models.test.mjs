@@ -1,3 +1,4 @@
+import {hitsByContact} from './helpers/team-target-hits.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {hydroModelInput,hydroModelEvaluator,installHydroModelEffects} from './helpers/team-hydro-model-fixture.mjs';
 import {capturedTeamGraph} from '../beta-data/team-dps-graph-reader.mjs';
@@ -16,7 +17,7 @@ test('Electro-Charged and Shatter use current coefficients, source snapshots and
   const input=hydroModelInput(kind,role),a=input.single_interfaces.map(p=>p.artifacts),b=structuredClone(a);b.forEach(build=>build.forEach(a=>{a.id+=10000;}));b[role][0].sub_stats=[['ElementalMastery',500],['ATKFixed',5000]];
   const teams=[a,b,a],ev=hydroModelEvaluator(api,input),native=teams.map(t=>ev.evaluate(t,true));
   native.forEach((result,i)=>{
-   const hits=result.hits.filter(h=>h.damageModel==='reaction.'+kind);assert.equal(hits.length,kind==='shatter'?9:3);
+   const hits=result.hits.filter(h=>h.damageModel==='reaction.'+kind);hitsByContact(hits,3);
    hits.forEach(h=>{
     const j=Number(h.eventId.match(/^star-(\d)/)[1])-1,em=(i===1?500:0)+(j===2?500:0),bonus=j===2?.75:.5,res=j?resAfter:resBefore,n=1446.8535*coefficient*(1+16*em/(2000+em)+bonus)*res*h.analysis.target_count;
     near(h.em,em);near(h.bonus,bonus);near(h.res,res);near(h.expectation,n);near(h.critical,n);near(h.non_critical,n);assert.equal(h.crit,0);assert.equal(h.def,1);

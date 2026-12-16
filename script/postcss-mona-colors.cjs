@@ -2,7 +2,7 @@
 // gain a dark-mode variable; selectors, geometry, images and content are untouched.
 const valueParser=require('postcss-value-parser');
 const {TinyColor}=require('@ctrl/tinycolor');
-const palette={text:'#e4ebf5',muted:'#afbed0',quiet:'#94a6bc',surface:'#1b2430',inset:'#202c3a',border:'#344457',line:'#2b394a',blue:'#87b7ed',green:'#83c7a3',red:'#ee8c91',gold:'#dbb674',purple:'#bb9be7',cyan:'#81c7d0'};
+const palette={text:'#eff0f7',muted:'#b9bed4',quiet:'#b9bed4',canvas:'#191825',surface:'#242333',inset:'#363149',border:'#3c3b50',line:'#3c3b50',blue:'#91b3c7',green:'#83c7a3',red:'#ee8c91',gold:'#dbb674',purple:'#a89bd5',cyan:'#81c7d0'};
 function role(prop){
  if(prop.startsWith('--')){
   if(/shadow/.test(prop))return 'shadow';
@@ -21,13 +21,13 @@ function mapped(color,kind){
  const {h,s,l,a}=color.toHsl();
  let result;
  const semantic=h<25||h>=345?palette.red:h<75?palette.gold:h<165?palette.green:h<200?palette.cyan:h<250?palette.blue:palette.purple;
- if(kind==='fg')result=l>.91&&s<.12?'#f2f6fc':s<.18||l<.3&&s<.48?(l<.3?palette.text:l<.58?palette.muted:palette.quiet):semantic;
+ if(kind==='fg')result=l>.91&&s<.12?palette.text:s<.18||l<.3&&s<.48?(l<.3?palette.text:l<.58?palette.muted:palette.quiet):semantic;
  else if(kind==='shadow')result='#000000';
  else if(kind==='border')result=s>.4&&l<.75?new TinyColor(semantic).darken(23).toHexString():l>.85?palette.line:palette.border;
- else if(a<.2&&l<.1)result='#d7e5f5';
+ else if(a<.2&&l<.1)result=palette.text;
  else if(a>=.2&&a<1&&l<.1)result='#000000';
  else if(l>.82)result=s>.38?new TinyColor({h,s:Math.min(s,.42),l:.2}).toHexString():l>.975?palette.surface:palette.inset;
- else if(s<.18)result=l<.2?'#111820':'#293647';
+ else if(s<.18)result=l<.2?palette.canvas:palette.inset;
  else result=new TinyColor({h,s:Math.min(s,.5),l:Math.min(l,.36)}).toHexString();
  return new TinyColor(result).setAlpha(a).toRgbString();
 }

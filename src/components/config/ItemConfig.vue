@@ -11,6 +11,7 @@
             :type="config.type"
             :modelValue="value2[config.name]"
             :shadcn="shadcn"
+            :show-integer-value="showIntegerValue"
             @update:modelValue="handleInput(config.name, $event)"
         ></ConfigItem>
     </div>
@@ -38,6 +39,7 @@ export default {
             default: true,
         },
         shadcn: Boolean,
+        showIntegerValue: Boolean,
     },
     emits: ["update:modelValue"],
     computed: {

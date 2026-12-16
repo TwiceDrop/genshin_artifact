@@ -27,7 +27,7 @@
 
         <div class="art-detail-actions">
             <UiButton @click="emit('edit')">编辑</UiButton>
-            <UiButton class="art-detail-lock-action" variant="primary" @click="emit('toggle-lock')">
+            <UiButton class="art-detail-lock-action" :variant="item.omit ? 'primary' : 'outline'" @click="emit('toggle-lock')">
                 <IconEpLock v-if="!item.omit" aria-hidden="true" />
                 <IconEpUnlock v-else aria-hidden="true" />
                 {{ item.omit ? '解锁' : '锁定' }}

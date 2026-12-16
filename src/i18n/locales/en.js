@@ -1,10 +1,10 @@
 export default {
-    webName: "MonaUranai",
+    webName: "霜月工坊",
     intro: {
         checkForUpdates: "Check for updates",
         automaticUpdateCheck: "Check for updates on startup",
         opensource: "Open source",
-        opensourceMonaDescription: "- Frontend<br>- Mona DSL<br>- DSL Book",
+        opensourceMonaDescription: "- Frontend<br>- kuutar_dsl<br>- DSL Book",
         opensourceYasDescription: "- Yas scanner",
 
         useCase1: "Reactive damage calculator/Single Character Artifact Optimization",
@@ -24,13 +24,13 @@ export default {
         account: "Local Account",
         artifact: "Artifact",
         kumi: "Artifact Group",
-        dslManagement: "DSL Management",
+        dslManagement: "kuutar_dsl Management",
         preset: "Preset",
         compute: "Computation",
         calculate: "Calculator",
         teamOptimize: "Team Optimize",
         potential: "Artifact Potential",
-        monaDB: "Mona DB",
+        monaDB: "霜月工坊 DB",
         other: "Other",
         about: "About",
         copyrightNotice: "Copyright & Disclaimer",
@@ -333,7 +333,7 @@ export default {
     },
     usageStats: {
         title: "Usage statistics",
-        notice: "To learn which features and characters are used, Mona counts their use anonymously. No UID, artifacts or calculation data are included. You can turn this off in Settings at any time.",
+        notice: "To learn which features and characters are used, 霜月工坊 counts their use anonymously. No UID, artifacts or calculation data are included. You can turn this off in Settings at any time.",
         gotIt: "Got it",
         turnOff: "Turn off",
     },

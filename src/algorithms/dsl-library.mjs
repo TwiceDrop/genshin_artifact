@@ -55,7 +55,7 @@ function validBuff(value, catalog) {
 function validateGenerator(generator, character, weapon, catalog) {
     if (!fields(generator, ['character', 'entries'], ['states']) || generator.character !== character.name
         || !Array.isArray(generator.entries) || (Object.hasOwn(generator, 'states') && !Array.isArray(generator.states))) {
-        throw new Error('DSL 生成器配置无效')
+        throw new Error('kuutar_dsl 生成器配置无效')
     }
     const names = new Set()
     for (const state of generator.states ?? []) {
@@ -64,7 +64,7 @@ function validateGenerator(generator, character, weapon, catalog) {
             || !state.buffs.every(buff => validBuff(buff, catalog))
             || (Object.hasOwn(state, 'character') && !parameters(state.character, character.config, true))
             || (Object.hasOwn(state, 'weapon') && (!weapon || !parameters(state.weapon, weapon.configs ?? [], true)))) {
-            throw new Error('DSL 命名状态配置无效')
+            throw new Error('kuutar_dsl 命名状态配置无效')
         }
         names.add(state.name)
     }
@@ -77,30 +77,30 @@ function validateGenerator(generator, character, weapon, catalog) {
             || (entry.infusion !== 'None' && !elements.slice(0, -1).includes(entry.infusion))
             || !Number.isInteger(entry.count) || entry.count < 0 || !Number.isFinite(entry.weight) || entry.weight < 0
             || (Object.hasOwn(entry, 'state') && !names.has(entry.state))) {
-            throw new Error('DSL 技能段配置无效')
+            throw new Error('kuutar_dsl 技能段配置无效')
         }
     }
 }
 
 export function validateDslDocument(document, catalog) {
     if (!fields(document, ['name', 'character', 'source', 'generator', 'weapon'], ['description']) || !nonempty(document.name)
-        || !nonempty(document.source)) throw new Error('DSL 条目缺少名称或源码')
+        || !nonempty(document.source)) throw new Error('kuutar_dsl 条目缺少名称或源码')
     if (Object.hasOwn(document, 'description') && typeof document.description !== 'string') {
-        throw new Error('DSL 条目描述必须是文本')
+        throw new Error('kuutar_dsl 条目描述必须是文本')
     }
     if (typeof document.character !== 'string' || !Object.hasOwn(catalog.characters, document.character)
         || !Object.hasOwn(catalog.skillNames, document.character)) {
-        throw new Error('DSL 条目的角色无法识别')
+        throw new Error('kuutar_dsl 条目的角色无法识别')
     }
     const character = catalog.characters[document.character]
     const weapon = document.weapon
     if (weapon !== null && (typeof weapon !== 'string' || !Object.hasOwn(catalog.weapons, weapon)
         || catalog.weapons[weapon].type !== character.weapon || document.generator === null)) {
-        throw new Error('DSL 武器效果配置无效')
+        throw new Error('kuutar_dsl 武器效果配置无效')
     }
     if (document.generator !== null) {
         validateGenerator(document.generator, character, weapon === null ? null : catalog.weapons[weapon], catalog)
-        if (generateDsl(document.generator) !== document.source) throw new Error('DSL 源码与生成器配置不一致')
+        if (generateDsl(document.generator) !== document.source) throw new Error('kuutar_dsl 源码与生成器配置不一致')
     }
     return document
 }
@@ -115,10 +115,10 @@ export function importDslDocument(text, catalog) {
     try {
         file = JSON.parse(text)
     } catch (error) {
-        throw new Error('DSL 文件不是有效的 JSON', { cause: error })
+        throw new Error('kuutar_dsl 文件不是有效的 JSON', { cause: error })
     }
     if (!fields(file, ['format', 'version', 'document']) || file.format !== format || file.version !== version) {
-        throw new Error('DSL 文件格式或版本不受支持')
+        throw new Error('kuutar_dsl 文件格式或版本不受支持')
     }
     return validateDslDocument(file.document, catalog)
 }

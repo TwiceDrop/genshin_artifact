@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { goodRosterSnapshot, validateGoodRoster } from '../src/import/good-roster.mjs'
 import { createMysConverter } from '../src/import/miyoushe.mjs'
 import { exportUidPackage, validateUidPackage } from '../src/import/uid-package.mjs'
+import { captureImportState, appendImportRecord, undoImportRecord } from '../src/import/import-history.mjs'
+import * as taskLibrary from '../beta-data/team-dps-library.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(root, 'package.json'))
 const ts = require('typescript'), vue = require('vue'), compiler = require('@vue/compiler-sfc')
@@ -52,21 +54,40 @@ const { convertArtifact } = load('src/utils/converter.ts')
 const store = load('src/store/pinia/artifact.ts').useArtifactStore()
 const kumi = load('src/store/pinia/kumi.ts').useKumiStore()
 const uid = '999999999'
-const { importWarehouseFile, isWarehouseFile } = load('src/import/warehouse-file.js', {
-    '@/store/pinia/account': { useAccountStore: () => ({ currentAccountId: { value: 1 } }) },
-    './uid-import-session': { uidImportSession: () => ({
-        async run(target, _source, stage) {
-            assert.equal(target, uid)
-            return stage({})
-        }
-    }) },
-    './save-game-snapshot.mjs': { mergeUidWarehouse(target, pieces) {
-        assert.equal(target, uid)
-        for (const piece of pieces) store.addArtifact(piece)
-        return pieces.length
-    } }
+const rosterStore = load('src/store/pinia/miyoushe.ts').useMiyousheStore()
+const presetStore = load('src/store/pinia/preset.ts').usePresetStore()
+let expectedUid = uid
+const account = {
+    useAccountStore: () => ({ currentAccountId: vue.ref(1), reloadGeneration: vue.ref(0), allAccounts: [] }),
+    getImportRevision: () => 0,
+    commitUidImport(id, name, content, check) {
+        check()
+        const saved = JSON.parse(JSON.stringify(content))
+        assert.equal(saved.miyoushe.boundUid, expectedUid)
+        rosterStore.init(saved.miyoushe)
+        store.init(saved.artifacts)
+        presetStore.presets.value = saved.presets
+        if (saved.kumi) kumi.init(saved.kumi)
+        return id
+    },
+}
+const catalog = {
+    '@/assets/_gen_character': characters, '@/assets/_gen_weapon': meta('weapon'), '@targetFunction': { targetFunctionData: meta('tf') },
+}
+load('src/import/uid-import-session.js', {
+    ...catalog, '@/store/pinia/account': account, '@/store/backend': { allReady() {} },
+    '@/components/ui/UiCheckbox.vue': {}, '@/components/ui/UiSelect.vue': {},
 })
-function reset() { store.init(null); kumi.init(null) }
+load('src/import/save-game-snapshot.mjs', { ...catalog, '@/wasm/mona': { useMona: async () => ({}) } })
+const taskStorage = new Map()
+const taskBackend = { getItem: key => taskStorage.get(key) }
+const { importWarehouseFile, isWarehouseFile, undoWarehouseImport } = load('src/import/warehouse-file.js', {
+    '@/store/pinia/account': account, '@/store/backend': taskBackend, '../../beta-data/team-dps-library.mjs': taskLibrary
+})
+const { restoreCharacterFile } = load('src/import/restore-character-file.mjs', {
+    ...catalog, '@/usage-stats/index.mjs': { recordUsage() {} }, './role-presets.js': { isRolePresetFile: () => false },
+})
+function reset() { expectedUid = uid; taskStorage.clear(); store.init(null); kumi.init(null); rosterStore.init(null); presetStore.init(null) }
 const artifact = (slotKey, mainStatKey, extra = {}) => ({
     setKey: 'GladiatorsFinale', slotKey, mainStatKey, rarity: 5, level: 20,
     substats: [{ key: 'critRate_', value: 7 }, { key: 'eleMas', value: 23 }, { key: 'enerRech_', value: 11.7 }, { key: 'def', value: 19 }],
@@ -80,6 +101,109 @@ const fixture = () => good([
     artifact('goblet', 'cryo_dmg_', { setKey: 'SilkenMoonsSerenade' }),
     artifact('circlet', 'critDMG_', { setKey: 'CelestialGift' })
 ])
+
+test('GOOD 仓库导入后，游戏中导入收藏夹按角色和部位引用仓库中的圣遗物', async () => {
+    reset()
+    const raw = { ...fixture(), metadata: { uid } }
+    raw.artifacts.push(artifact('flower', 'hp', { location: '' }))
+    await importWarehouseFile(raw, false, false)
+    const items = kumi.kumisByDirId.value[1]
+    assert.deepEqual(items.map(item => item.title), ['神里绫华'])
+    assert.deepEqual(items[0].artifactIds.map(id => store.getArtifact(id).position), ['flower', 'feather', 'sand', 'cup', 'head'])
+    const group = items[0]
+    await importWarehouseFile(raw, false, false)
+    assert.deepEqual(kumi.kumisByDirId.value[1], [group])
+    const other = { ...good([artifact('plume', 'atk', { location: 'Klee' })]), metadata: { uid } }
+    await importWarehouseFile(other, false, false)
+    const [ayaka, klee] = kumi.kumisByDirId.value[1]
+    assert.deepEqual(ayaka, group)
+    assert.equal(klee.title, '可莉')
+    assert.deepEqual(klee.artifactIds.map(id => id === null ? null : store.getArtifact(id).position),
+        [null, 'feather', null, null, null])
+})
+
+test('GOOD 仓库增量扫描保留同人的未扫槽，全量扫描清空缺席槽', async () => {
+    for (const backup of [false, true]) {
+        reset()
+        await importWarehouseFile({ ...fixture(), metadata: { uid } }, false, false)
+        const saved = kumi.kumisByDirId.value[1][0].artifactIds.slice()
+        const partial = { ...good([artifact('flower', 'hp', { level: 12 })]), metadata: { uid } }
+        await importWarehouseFile(partial, false, backup)
+        const after = kumi.kumisByDirId.value[1][0].artifactIds.slice()
+        assert.notEqual(after[0], saved[0])
+        assert.deepEqual(after.slice(1), saved.slice(1))
+        await importWarehouseFile(partial, true, false)
+        assert.deepEqual(kumi.kumisByDirId.value[1][0].artifactIds, [after[0], null, null, null, null])
+        for (const id of saved) assert.equal(!!store.getArtifact(id), backup)
+    }
+})
+
+test('GOOD 重导只刷新本 UID 的自动组，保留同名手建组，按最终收藏清理旧装', async () => {
+    for (const backup of [false, true]) {
+        reset()
+        const pieces = Object.values(convertGoodArtifacts(fixture())).flat()
+        const manual = pieces.map(piece => store.addArtifact(piece))
+        const manualId = kumi.createKumi(1, '神里绫华')
+        for (const id of manual) kumi.addArtifact(manualId, id)
+        const scan = level => ({ ...good([artifact('flower', 'hp', { level })]), metadata: { uid } })
+        await importWarehouseFile(scan(12), false, false)
+        assert.deepEqual(kumi.itemById(manualId).artifactIds, manual)
+        const auto = kumi.kumisByDirId.value[1].find(item => item.id !== manualId)
+        const oldFlower = auto.artifactIds[0]
+        const result = await importWarehouseFile(scan(16), true, backup)
+        const current = kumi.kumisByDirId.value[1].find(item => item.id !== manualId)
+        assert.equal(store.getArtifact(current.artifactIds[0]).level, 16)
+        assert.deepEqual(kumi.itemById(manualId).artifactIds, manual)
+        assert.equal(result.removed, backup ? 0 : 1)
+        assert.equal(!!store.getArtifact(oldFlower), backup)
+        assert.equal(current.id === auto.id, !backup)
+    }
+})
+
+test('GOOD 角色导入后，游戏中导入收藏夹与角色预设引用同一套装备', async () => {
+    reset()
+    const raw = { ...fixture(), metadata: { uid },
+        characters: [{ key: 'KamisatoAyaka', level: 80, ascension: 6, constellation: 3, talent: { auto: 7, skill: 8, burst: 9 } }],
+        weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'KamisatoAyaka' }] }
+    const restore = dialogs => restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) }, 1, () => {}, dialogs)
+    await restore()
+    const row = rosterStore.data.value.entries[0]
+    const ids = presetStore.getPreset(row.presetName).item.artifactIds
+    assert.equal(ids.filter(id => store.getArtifact(id)).length, 5)
+    const saved = () => kumi.kumisByDirId.value[1].map(item => [item.title, item.artifactIds])
+    assert.deepEqual(saved(), [['神里绫华', ids]])
+    raw.artifacts[0].level = 16
+    await restore({ confirm() { throw 'cancel' } })
+    assert.deepEqual(saved(), [['神里绫华', ids]])
+    await restore({ confirm() {} })
+    const changed = presetStore.getPreset(row.presetName).item.artifactIds
+    assert.notEqual(changed[0], ids[0])
+    assert.deepEqual(saved(), [['神里绫华', changed]])
+    for (const piece of raw.artifacts) piece.location = ''
+    await restore({ confirm() {} })
+    assert.deepEqual(saved(), [['神里绫华', [null, null, null, null, null]]])
+})
+
+test('撤销 GOOD 导入恢复备份前的收藏夹，保留导入后手动修改的套装', async () => {
+    for (const edited of [false, true]) {
+        reset()
+        const old = kumi.addKumi(1, '原来的套装', [null, null, null, null, null])
+        await importWarehouseFile({ ...fixture(), metadata: { uid } }, false, true)
+        const backup = kumi.dirs.value.find(dir => dir.title.startsWith('游戏中导入-'))
+        assert.deepEqual(backup.children, [old])
+        const saved = kumi.kumisByDirId.value[1][0]
+        if (edited) kumi.rename(saved.id, '玩家修改')
+        const data = rosterStore.data.value
+        const undone = undoImportRecord(data.importRecords[0].id, {
+            data, presets: presetStore.presets.value, inventory: store.artifacts.value, groups: kumi.kumi.value,
+            removeArtifact: store.removeArtifact, restoreArtifact: store.restoreArtifact, updateArtifact: store.updateArtifact,
+        })
+        if (undone.groups) kumi.init(undone.groups)
+        assert.equal(store.artifactsCount.value, edited ? 5 : 0)
+        assert.deepEqual(kumi.kumisByDirId.value[1].map(item => item.title), [edited ? '玩家修改' : '原来的套装'])
+        assert.equal(kumi.dirs.value.length, edited ? 3 : 2)
+    }
+})
 
 test('the character file picker forwards warehouse exports and keeps GOOD character scans on the roster path', () => {
     const scan = fixture()
@@ -341,8 +465,8 @@ test('actual file reader and page save callback reach shared import and wait for
     const { chromium } = require('C:/Users/Admin/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')
     const assets = { '/vue.js': fs.readFileSync(require.resolve('vue/dist/vue.global.js')) }
     const html = '<!doctype html><html><body><div id="app"></div><script src="/vue.js"></script><script>' +
-        'const {computed,onActivated,onMounted,ref,shallowRef,watch}=Vue; const useRoute=()=>({path:"/artifacts",query:{}}),useRouter=()=>({}); const UiButton={template:"<button><slot/></button>"}; const ImportBlock={components:{UiButton},props:["file"],emits:["update:file"],template:' + JSON.stringify(upload.template.content) + ',setup(props,{emit,expose}){' +
-        'return (new Function("computed","ref","defineProps","defineEmits","defineExpose",' + JSON.stringify(uploadCode + '\nreturn {isDragover,file,fileInput,handleDragEnter,handleDragLeave,handleDragover,handleClick,handleSelectFile,handleDrop,props};') + '))(computed,ref,()=>props,()=>emit,expose);}};' +
+        'const {computed,onActivated,onMounted,ref,shallowRef,watch}=Vue; const useRoute=()=>({path:"/artifacts",query:{}}),useRouter=()=>({}); const ImportBlock={props:["file","accept","disabled"],emits:["update:file"],template:' + JSON.stringify(upload.template.content) + ',setup(props,{emit,expose}){' +
+        'return (new Function("computed","ref","defineProps","defineEmits","defineExpose",' + JSON.stringify(uploadCode + '\nreturn {isDragover,handleSelectFile,handleDrop};') + '))(computed,ref,()=>props,()=>emit,expose);}};' +
         'Vue.createApp({components:{ImportBlock},setup(){window.events=[];window.messages=[];const showError=e=>window.messages.push(String(e));const showNotice=message=>window.events.push(message);const artifactPrompt=ref(undefined);' +
         'const presetStore={presets:{value:{}}},useKumiStore=()=>({kumi:{value:[]}}),useMiyousheStore=()=>({data:{value:{}}}),useAccountStore=()=>({currentAccountId:ref(1),reloadGeneration:ref(0)}),pendingWarehouseImport=shallowRef(null),artifactImportContext=()=>null,recordUsage=id=>window.events.push("usage:"+id);' +
         pageCode + ';showImportDialog.value=true;watch(showImportDialog,open=>{if(!open)window.events.push("close")});return {fileUploader,selectedImportFile,handleImportJson};},template:\'<import-block ref="fileUploader" v-model:file="selectedImportFile"/><button @click="handleImportJson">导入</button>\'}).mount("#app");</script></body></html>'
@@ -457,6 +581,21 @@ test('review: ambiguous three-to-four upgrades do not reuse an existing artifact
 })
 
 const zeroWithFourth = () => ({ ...initialThreeStats(), unactivatedSubstats: [{ key: 'enerRech_', value: 6.5 }] })
+test('GOOD +1 至 +3 已知第四条可追加到同一件圣遗物，评分前仍只有三条生效', () => {
+    for (const level of [1, 2, 3]) {
+        reset()
+        importMonaJson(good([{ ...initialThreeStats(), level }]), false, false)
+        const id = [...store.artifacts.value.keys()][0]
+        importMonaJson(good([{ ...zeroWithFourth(), level }]), false, false)
+        const item = store.getArtifact(id)
+        assert.equal(item.normalTags.length, 3)
+        assert.equal(item.unactivatedTags.length, 1)
+        assert.equal(item.unactivatedTags[0].name, 'recharge')
+        assert.equal(item.unactivatedTags[0].value, .065)
+        assert.equal(convertArtifact(item).sub_stats.length, 3)
+    }
+})
+
 const previewRecord = () => {
     const a = convertGoodArtifacts(good([zeroWithFourth()])).flower[0]
     return { ...a, level: 4, normalTags: [...a.normalTags, ...a.unactivatedTags], unactivatedTags: [] }
@@ -559,4 +698,140 @@ test('confirmed cleanup: referenced, cross-UID, ambiguous and different-stat equ
         [zero,{...preview,normalTags:preview.normalTags.map(t=>({...t,value:t.value+1}))}],
         [zero,{...preview,mainTag:{name:'lifeStatic',value:1530}}],
     ]) assert.deepEqual(confirmedZeroDuplicates(items,context),[])
+})
+
+async function undoLatest() {
+    const data = rosterStore.data.value
+    const record = data.importRecords.find(row => row.status === 'active')
+    return undoWarehouseImport(record.id)
+}
+
+test('旧莫娜文件清理只移除未引用的散件，未绑定 UID 的账号也能完整撤销', async () => {
+    reset()
+    expectedUid = undefined
+    const [flower, feather, sand, cup, head] = Object.values(convertGoodArtifacts(fixture())).flat().map(piece => store.addArtifact(piece))
+    const manualId = kumi.addKumi(1, '神里绫华', [flower, null, null, null, null])
+    presetStore.addOrOverwrite('手建', { artifactIds: [-1, feather] })
+    taskStorage.set(taskLibrary.teamDpsTasksKey(1), { axis: { '': { fields: {
+        members: [{ artifactIds: [-1, -1, sand], originalEquipment: { artifactIds: [-1, -1, -1, cup] } }]
+    } } } })
+    const before = captureImportState(rosterStore.data.value, presetStore.presets.value, store.artifacts.value)
+    const file = convertGoodArtifacts(good([artifact('flower', 'hp', { level: 12 })]))
+    const result = await importWarehouseFile(file, true, false)
+    assert.equal(result.remove, 1)
+    assert.equal(store.getArtifact(head), undefined)
+    for (const id of [flower, feather, sand, cup]) assert.ok(store.getArtifact(id))
+    assert.deepEqual(kumi.itemById(manualId).artifactIds, [flower, null, null, null, null])
+    assert.equal(kumi.kumisByDirId.value[1].length, 2)
+    assert.equal((await undoLatest()).removed, 1)
+    assert.deepEqual(captureImportState(rosterStore.data.value, presetStore.presets.value, store.artifacts.value), before)
+    assert.deepEqual(kumi.kumisByDirId.value[1].map(item => item.id), [manualId])
+})
+
+test('GOOD 清理和撤销保留多人任务现装、原装和角色搭配的引用', async () => {
+    for (const undo of [false, true]) {
+        reset()
+        const scan = { ...fixture(), metadata: { uid } }
+        for (const piece of scan.artifacts) piece.location = ''
+        await importWarehouseFile(scan, false, false)
+        const [flower, feather, sand, cup, head] = rosterStore.data.value.uidArtifactIds[uid]
+        taskStorage.set(taskLibrary.teamDpsTasksKey(1), {
+            axis: { [uid]: { fields: { members: [{ artifactIds: [head] }] } } },
+            resultsOnly: { [uid]: { output: { results: [] } } }
+        })
+        taskStorage.set(taskLibrary.teamDpsTaskFieldsKey(1), {
+            axis: { [uid]: { members: [{ artifactIds: [flower] }] } },
+            fieldsOnly: { [uid]: { members: [{ originalEquipment: { artifactIds: [-1, feather] } }] } }
+        })
+        rosterStore.data.value.rosterLoadouts = { [uid + ':10000002:Cryo']: {
+            original: [-1, -1, sand], draft: [-1, -1, -1, cup], configs: [{ name: '保存', ids: [-1, -1, sand] }]
+        } }
+        if (undo) await undoLatest()
+        else await importWarehouseFile({ ...scan, artifacts: scan.artifacts.slice(0, 1).map(piece => ({ ...piece, level: 16 })) }, true, false)
+        for (const id of [flower, feather, sand, cup]) assert.ok(store.getArtifact(id))
+        assert.equal(store.getArtifact(head), undefined)
+    }
+})
+
+test('GOOD 连续撤销原样还原预设时间，保留真正的后续编辑', async ({ mock }) => {
+    let now = 1000
+    mock.method(Date, 'now', () => ++now)
+    for (const edited of [false, true]) {
+        reset()
+        const raw = { ...fixture(), metadata: { uid },
+            characters: [{ key: 'KamisatoAyaka', level: 80, ascension: 6, constellation: 3, talent: { auto: 7, skill: 8, burst: 9 } }],
+            weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'KamisatoAyaka' }] }
+        const restore = () => restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) }, 1, () => {}, { confirm() {} })
+        await restore()
+        const name = rosterStore.data.value.entries[0].presetName
+        const first = JSON.parse(JSON.stringify(presetStore.getPreset(name)))
+        raw.characters[0].level = 90
+        await restore()
+        await undoLatest()
+        assert.deepEqual(presetStore.getPreset(name), first)
+        if (edited) presetStore.addOrOverwrite(name, { ...first.item, buffs: [{ name: '合成条件' }] })
+        await undoLatest()
+        assert.equal(!!presetStore.getPreset(name), edited)
+        assert.equal(store.artifactsCount.value, edited ? 5 : 0)
+    }
+})
+
+test('GOOD 全量重导清理同 UID 未引用的重塑前装备，收藏套装和其他 UID 不受影响', async () => {
+    reset()
+    const byUid = artifacts => ({ ...good(artifacts), metadata: { uid } })
+    const { artifacts } = fixture()
+    const anotherHead = { ...artifacts[4], level: 16 }
+    const anotherFeather = { ...artifacts[1], level: 16 }
+    const anotherFlower = { ...artifacts[0], level: 16 }
+    await importWarehouseFile(byUid([...artifacts, anotherHead, anotherFeather, anotherFlower]), false, false)
+    const items = [...store.artifacts.value.values()]
+    const find = (position, level = 20) => items.find(piece => piece.position === position && piece.level === level).id
+    const oldFlower = find('flower'), oldFeather = find('feather'), groupSand = find('sand')
+    const unchangedCup = find('cup'), oldHead = find('head'), sharedHead = find('head', 16)
+    const protectedPreset = find('feather', 16), savedLoadout = find('flower', 16)
+    presetStore.addOrOverwrite('排除用预设', { name: '排除用预设', artifactIds: [null, protectedPreset] })
+    rosterStore.data.value.rosterLoadouts = { [uid + ':10000021:Pyro']: { configs: [{ name: '保存的配装', ids: [savedLoadout] }] } }
+    const groupId = kumi.addKumi(0, '排除用收藏套装', [null, null, groupSand, unchangedCup, null])
+    const otherUid = '999999998'
+    const otherPiece = store.addArtifact(convertGoodArtifacts(byUid([artifacts[4]])).head[0])
+    rosterStore.data.value.uidArtifactIds[otherUid] = [otherPiece, sharedHead]
+    const unassigned = store.addArtifact(convertGoodArtifacts(byUid([artifacts[0]])).flower[0])
+    const changed = artifacts.slice(0, 2).map(piece => ({ ...piece, substats: [
+        { key: 'critRate_', value: 11.7 }, ...piece.substats.slice(1)
+    ] }))
+    const before = captureImportState(rosterStore.data.value, presetStore.presets.value, store.artifacts.value)
+    const result = await importWarehouseFile(byUid([...changed, artifacts[3], artifacts[4]]), true, false)
+
+    assert.deepEqual({ added: result.added, reused: result.reused, removed: result.removed }, { added: 2, reused: 2, removed: 2 })
+    for (const id of [oldFlower, oldFeather]) assert.equal(store.getArtifact(id), undefined)
+    for (const id of [groupSand, unchangedCup, oldHead, otherPiece, unassigned, sharedHead, protectedPreset, savedLoadout])
+        assert.ok(store.getArtifact(id))
+    assert.deepEqual(kumi.itemById(groupId).artifactIds, [null, null, groupSand, unchangedCup, null])
+    assert.equal(rosterStore.data.value.uidArtifactIds[uid].length, 8)
+    assert.deepEqual(rosterStore.data.value.uidArtifactIds[otherUid], [otherPiece, sharedHead])
+
+    const persisted = JSON.parse(JSON.stringify(appendImportRecord(rosterStore.data.value, before,
+        presetStore.presets.value, store.artifacts.value, { source: '合成 GOOD', uids: [uid] })))
+    const undone = undoImportRecord(persisted.importRecords[0].id, { data: persisted, presets: presetStore.presets.value,
+        inventory: store.artifacts.value, addPreset: presetStore.addOrOverwrite, deletePreset: presetStore.deletePreset,
+        removeArtifact: store.removeArtifact, restoreArtifact: store.restoreArtifact, updateArtifact: store.updateArtifact })
+    assert.equal(undone.removed, 2)
+    assert.deepEqual(captureImportState(undone.data, presetStore.presets.value, store.artifacts.value), before)
+    assert.ok(store.isHashExists(before.artifacts[oldFlower].contentHash))
+})
+
+test('GOOD 增量模式或解析失败时保留目标 UID 未扫描到的装备', async ({ mock }) => {
+    mock.method(console, 'warn', () => {})
+    for (const removeUnseen of [false, true]) {
+        reset()
+        const byUid = artifacts => ({ ...good(artifacts), metadata: { uid } })
+        const { artifacts } = fixture()
+        await importWarehouseFile(byUid(artifacts), false, false)
+        const old = [...rosterStore.data.value.uidArtifactIds[uid]]
+        const scan = removeUnseen ? [artifacts[0], { ...artifacts[1], level: 21 }] : [artifacts[0]]
+        const result = await importWarehouseFile(byUid(scan), removeUnseen, false)
+        assert.equal(result.removed, 0)
+        assert.ok(old.every(id => store.getArtifact(id)))
+        assert.deepEqual(rosterStore.data.value.uidArtifactIds[uid], old)
+    }
 })

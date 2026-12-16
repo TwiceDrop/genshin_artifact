@@ -1,8 +1,9 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {api,read} from '../beta-tools/runtime.mjs';
-import {fixture,gear,optimizer,namedBuff,runInterfaceAudit} from '../beta-tools/interface-audit-7108.mjs';
+import {chars,buffs,weapons,sets,fixture,gear,optimizer,namedBuff,runInterfaceAudit} from '../beta-tools/interface-audit-7108.mjs';
 import {normalizeBonusInput} from '../beta-data/interface-contracts.mjs';
 import {defaultDamageReaction,visibleDamageReactionKeys} from '../src/algorithms/reaction-labels.mjs';
 import * as stellar from '../src/algorithms/stellar-detail.mjs';
@@ -14,7 +15,15 @@ test('Catalog matrix: every role/weapon/set/BUFF entry; unavailable contracts re
  const report=runInterfaceAudit();assert.equal(report.observations.length,0);
  const known=f=>(f.group==='character.rank'&&/静态.*评分|静态.*配装/.test(f.error))||(f.group==='character.dsl'&&f.label==='Vesna'&&/DSL/.test(f.error))||(/StellarSwirlDamageMultiplier/.test(f.label)&&/旧角色/.test(f.error))||(/DurinTalent2|DurinC2/.test(f.label)&&/另一元素/.test(f.error));
  assert.deepEqual(report.failures.filter(f=>!known(f)),[]);
- assert.equal(report.counts['skill.display'],2167);assert.equal(report.counts['buff.damage'],810);assert.equal(report.counts['weapon.damage'],257);assert.equal(report.counts['set.damage'],189);
+ const skillCount=Object.values(chars).reduce((count,c)=>{
+  const indexes=[1,2,3].flatMap(i=>c['skillMap'+i].map(row=>row.index));
+  return count+new Set(indexes).size;
+ },0);
+ assert.ok(skillCount>=2167,'historical skill coverage');
+ assert.equal(report.counts['skill.display'],skillCount);
+ for(const [type,catalog,roles] of [['buff',buffs,3],['weapon',weapons,1],['set',sets,3]]){
+  assert.equal(report.counts[type+'.damage'],Object.keys(catalog).length*roles,type);
+ }
  process.stdout.write('Matrix calls: '+Object.values(report.counts).reduce((a,b)=>a+b,0)+'; known restrictions: '+report.failures.length+'\n');
 }));
 
@@ -45,7 +54,7 @@ test('Set config aliases, changing candidates, filters and main/detail/curve bra
  // Evaluate the actual detail component model to ensure it receives the same
  // result and keeps the standard multiplier before flat damage.
  let code=fs.readFileSync('src/components/display/DamageAnalysis/DamageAnalysis.vue','utf8').split('<script>')[1].split('</script>')[0].replace(/^import .*$/gm,'').replace('export default','return');
- const model=new Function('DamageAnalysisUtil','StellarDamageDetail','STELLAR_DETAIL_KEYS','stellarDetail','stellarDetailState','stellarDetailResult','LEVEL_MULTIPLIER','damageReactionOptions','defaultDamageReaction',code)({},{},stellar.STELLAR_DETAIL_KEYS,stellar.stellarDetail,stellar.stellarDetailState,stellar.stellarDetailResult,[],(r)=>visibleDamageReactionKeys(r).map(key=>({key,label:key})),defaultDamageReaction);
+ const model=new Function(...Object.keys(damageAnalysisEnvironment),'STELLAR_DETAIL_KEYS','stellarDetail','stellarDetailState','stellarDetailResult','LEVEL_MULTIPLIER','damageReactionOptions','defaultDamageReaction',code)(...Object.values(damageAnalysisEnvironment),stellar.STELLAR_DETAIL_KEYS,stellar.stellarDetail,stellar.stellarDetailState,stellar.stellarDetailResult,[],(r)=>visibleDamageReactionKeys(r).map(key=>({key,label:key})),defaultDamageReaction);
  const vm={...model.data(),enemyConfig:enemy,characterLevel:90};for(const [key,fn]of Object.entries(model.methods))vm[key]=fn.bind(vm);for(const [key,get]of Object.entries(model.computed))Object.defineProperty(vm,key,{get:()=>get.call(vm)});
  x.buffs=[{name:'IndependentDamageMultiplier',config:{IndependentDamageMultiplier:{p:150}}},{name:'BaseDmg',config:{BaseDmg:{value:500}}}];const result=api.CalculatorInterface.get_damage_analysis(x,null);vm.setValue(result);near(vm.selectedActualResult.expectation,result.normal.expectation);near(vm.damageNormal,result.normal.expectation);
 }));

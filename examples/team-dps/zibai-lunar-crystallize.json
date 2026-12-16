@@ -1,7 +1,7 @@
 {
   "format": "mona-action-axis",
   "formatVersion": 1,
-  "rulesVersion": "mona-team-engine/58",
+  "rulesVersion": "mona-team-engine/60",
   "id": "zibai-lunar-crystallize",
   "title": "兹白 · 队伍1输出轴",
   "endHit": "include",

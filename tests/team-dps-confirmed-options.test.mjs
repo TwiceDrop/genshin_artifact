@@ -63,7 +63,7 @@ test('confirmed V2: field timers, phase timers, aim/weakpoint and declared impor
  const shortSwap=rotation([event(3,1,{kind:'switch'}),event(3.5,0,{kind:'switch'})]);assert.equal(prepared(p,shortSwap,0,event(4.1)).p.weapon.params.SerpentSpine.stack,1);
  const phase=rotation([], [event(0),event(6.9),event(7),event(13.9),event(14)],0);p[0].weapon=weapon('FadingTwilight');const at=t=>prepared(p,phase,0,event(t)).p.weapon.params.FadingTwilight.state;
  assert.equal(at(6.99),0);assert.equal(at(7.01),1);assert.equal(at(14.01),2);
- p[1].weapon=weapon('ForgedByTheGoldenMelody');phase.events.push(event(9,1,{stellar:true}),event(12,1,{stellar:true}));
+ p[1].weapon=weapon('ForgedByTheGoldenMelody');phase.reactionFacts=[9,12].map(t=>event(t,1,{kind:'reaction',reaction:'StellarConduct'}));
  const melody=t=>prepared(p,phase,1,event(t)).p.weapon.params.ForgedByTheGoldenMelody;
  assert.equal(melody(0).state,0);assert.equal(melody(10).state,1);assert.equal(melody(20).state,2);assert.equal(melody(10).counterpoint_state,1);assert.equal(melody(21).counterpoint_active,false);
  const aim=rotation([event(0,0,{kind:'aim',phase:'start'}),event(.2,0,{kind:'aim',phase:'shot'}),event(.4,0,{kind:'aim',phase:'shot'}),event(.7,0,{kind:'aim',phase:'shot'}),event(1,0,{kind:'aim',phase:'end'}),event(5,0,{kind:'aim',phase:'start'}),event(5.1,0,{kind:'aim',phase:'shot'}),event(5.5,0,{kind:'aim',phase:'end'})]);

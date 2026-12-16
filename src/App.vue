@@ -3,10 +3,9 @@
     <CalculationToaster />
     <ArtifactPromptDialog :controller="legacyArtifactShareDialogs" width="min(420px, calc(100vw - 32px))" />
     <main-page></main-page>
-    <usage-stats-notice v-if="!migrationNoticePending" />
-    <OnboardingHubDialog v-if="!migrationNoticePending" />
-    <OnboardingOverlay v-if="!migrationNoticePending" />
-    <web-version-notice v-if="migrationNoticePending" @closed="migrationNoticePending = false" />
+    <usage-stats-notice />
+    <OnboardingHubDialog />
+    <OnboardingOverlay />
     <UiDialog v-model="updateVisible" title="发现新版本" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
         content-class="app-dialog release-update-dialog" focus-container hide-close prevent-outside
         @escape-key-down="$event.preventDefault()">
@@ -74,7 +73,6 @@ import {onMounted, onBeforeUnmount, ref, computed, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {createPatchChecker, startPatchChecks} from '@/platform/patch-update.mjs'
 import {refreshPatchInfo} from '@/platform/patch-info.mjs'
-import {migrationNoticePending} from '@/router/router'
 import {ProgressIndicator, ProgressRoot, RadioGroupIndicator, RadioGroupItem, RadioGroupRoot} from 'radix-vue'
 import {showCalculationNotice} from '@/store/calculation-history'
 import ContentShareDialog from '@/components/share/ContentShareDialog.vue'
@@ -88,7 +86,6 @@ import MainPage from "@page/MainPage"
 import UsageStatsNotice from "@/components/UsageStatsNotice.vue"
 import OnboardingHubDialog from "@/onboarding/OnboardingHubDialog.vue"
 import OnboardingOverlay from "@/onboarding/OnboardingOverlay.vue"
-import WebVersionNotice from "@/components/WebVersionNotice.vue"
 import {recordUsage} from "@/usage-stats/index.mjs"
 import {createReleaseCheckCoordinator, isAutomaticUpdateEnabled, setAutomaticUpdateEnabled,
     MANUAL_UPDATE_EVENT, openReleaseDownload, UPDATE_SOURCES, findReleaseAsset, releaseAsset,
@@ -220,6 +217,7 @@ onMounted(() => {
     window.addEventListener(MANUAL_UPDATE_EVENT, manualCheck)
     refreshPatchInfo()
     patchChecks = startPatchChecks({check: createPatchChecker({onResult: () => refreshPatchInfo()})})
+    if (process.env.NODE_ENV === 'development') return
     if (isAutomaticUpdateEnabled()) checkForUpdates()
     automaticTimer = setInterval(() => {if (isAutomaticUpdateEnabled()) checkForUpdates()}, 60 * 60 * 1000)
 })

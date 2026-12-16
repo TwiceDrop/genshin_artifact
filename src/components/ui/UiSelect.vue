@@ -35,7 +35,8 @@ const groups = computed(() => {
                 <SelectViewport>
                     <SelectGroup v-for="[group, entries] in groups" :key="group">
                         <SelectLabel v-if="group" class="select-group-label">{{ group }}</SelectLabel>
-                        <SelectItem v-for="option in entries" :key="option.value" class="select-item" :value="':' + option.value">
+                        <!-- Radix selects on pointerup. Cancel the following touch-generated click before it hits the row below. -->
+                        <SelectItem v-for="option in entries" :key="option.value" class="select-item" :value="':' + option.value" @touchend.prevent>
                             <img v-if="option.icon" :src="option.icon" class="select-icon" alt="" />
                             <SelectItemText class="select-option-text">{{ option.label }}</SelectItemText>
                             <SelectItemIndicator class="check" aria-hidden="true">✓</SelectItemIndicator>
@@ -59,7 +60,7 @@ const groups = computed(() => {
 .select-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; padding: 4px 10px; box-sizing: border-box; border-radius: 8px; font-size: 14px; cursor: pointer; outline: none; }
 .select-item[data-highlighted] { background: var(--cx-step); }
 .select-option-text { margin-inline-end: auto; }
-.select-item[data-state="checked"] { color: var(--cx-gold); background: color-mix(in srgb, var(--cx-gold) 13%, var(--cx-card)); font-weight: 600; }
+.select-item[data-state="checked"] { color: var(--cx-gold); background: var(--cx-picked); font-weight: 600; }
 .check { font-size: 13px; }
 </style>
 

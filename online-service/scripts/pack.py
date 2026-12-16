@@ -24,6 +24,7 @@ fixed += [
     "beta-data/character-elements.mjs",
     "beta-data/direct-reaction-scope.mjs",
     "beta-data/dsl-segment-source.mjs",
+    "beta-data/dsl-segment-state.mjs",
     "beta-data/dsl-segment-target.mjs",
     "beta-data/dsl-tokens.mjs",
     "beta-data/effect-rule-engine.mjs",

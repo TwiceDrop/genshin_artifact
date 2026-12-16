@@ -43,7 +43,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/help/export-tools',
                 anchor: 'export-tools.list',
                 title: '全仓库导入：先用导出工具',
-                body: '想一次性导入全部圣遗物，先在这里选一款常用扫描器导出 JSON（支持莫娜格式与 GOOD v3）。'
+                body: '想一次性导入全部圣遗物，先在这里选一款常用扫描器导出 JSON（支持霜月工坊格式与 GOOD v3）。'
             },
             {
                 id: 'artifacts.import',
@@ -102,7 +102,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/calculate',
                 anchor: 'calc.target',
                 title: '选择配装目标',
-                body: '点「配装目标」决定优化方向：单技能最高伤害、指定面板阈值，或使用自定义 DSL 表达式。'
+                body: '点「配装目标」决定优化方向：单技能最高伤害、指定面板阈值，或使用自定义 kuutar_dsl 表达式。'
             },
             {
                 id: 'calc.settings',
@@ -257,8 +257,8 @@ export const ONBOARDING_GUIDES = [
     {
         id: 'detail-dsl',
         kind: 'detail',
-        title: 'DSL 手法管理',
-        summary: '按角色管理默认目标与自定义 MONA-DSL 手法，支持导入、分享与配装联动。',
+        title: 'kuutar_dsl 手法管理',
+        summary: '按角色管理默认目标与自定义 kuutar_dsl 手法，支持导入、分享与配装联动。',
         pageRoutes: ['/dsl-management'],
         steps: [
             {
@@ -266,7 +266,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/dsl-management',
                 anchor: 'dsl.character',
                 title: '按角色切换手法列表',
-                body: '先在这里选定角色，页面会展示该角色的内置默认目标，以及你保存或导入的自定义 MONA-DSL 手法。'
+                body: '先在这里选定角色，页面会展示该角色的内置默认目标，以及你保存或导入的自定义 kuutar_dsl 手法。'
             },
             {
                 id: 'dsl.default',
@@ -280,7 +280,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/dsl-management',
                 anchor: 'dsl.actions',
                 title: '新建、导入与在线更新',
-                body: '点「新建手法」可用可视化生成器或手写 DSL 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
+                body: '点「新建手法」可用可视化生成器或手写 kuutar_dsl 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
             },
             {
                 id: 'dsl.list',

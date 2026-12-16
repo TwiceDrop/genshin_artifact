@@ -3,7 +3,6 @@ import {artifactEff, artifactTags} from "@/constants/artifact"
 import objectHash from "object-hash"
 import {artifactsData} from "@/assets/artifacts"
 import { toSnakeCase, deepCopy } from "@/utils/common"
-import { wasmGetArtifactsRankByCharacter } from "@/wasm"
 import {convertArtifact, convertArtifactStatName, convertArtifactStatNameBack} from "@/utils/converter"
 import { artifactUpgradeHits } from '@/algorithms/artifact-upgrade-hits.mjs'
 import type {
@@ -109,6 +108,12 @@ interface ImportJsonResult {
 }
 
 export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupImportDir: boolean, cleanupContext?: any): ImportJsonResult {
+    return mergeMonaWarehouse(rawObj, removeNonExisting, backupImportDir, artifactStore, useKumiStore(), () => cleanupContext)
+}
+
+export function mergeMonaWarehouse(rawObj: any, removeNonExisting: boolean, backupImportDir: boolean,
+    inventory: ReturnType<typeof useArtifactStore>, kumiStore: ReturnType<typeof useKumiStore>,
+    currentReferences: () => any): ImportJsonResult {
     const good = rawObj?.format === 'GOOD' ? convertGoodWarehouse(rawObj) : undefined
     if (good) rawObj = good.artifacts
     const artifactFailures = good?.failures ?? []
@@ -119,7 +124,7 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
     }
     const importFlat = positions.flatMap(position => rawObj?.[position] ?? [])
     if (importFlat.length === 0) throw new Error('文件中没有可导入的圣遗物')
-    const zeroMatches = levelZeroMatches([...artifactStore.artifacts.value.values()], importFlat)
+    const zeroMatches = levelZeroMatches([...inventory.artifacts.value.values()], importFlat)
     const matchesInitialSubstats = (previous: IArtifact, next: IArtifactContentOnly) =>
         previous.level < 4 && previous.normalTags.length === 3 &&
         previous.setName === next.setName && previous.position === next.position &&
@@ -128,7 +133,7 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
             next.normalTags.some(tag => tag.name === oldTag.name && tag.value.toFixed(5) === oldTag.value.toFixed(5)))
     const fourthStatUpgrades = importFlat.map(next => {
         if (isPreviewLevelFour(next) || next.level < 4 || next.normalTags.length !== 4) return undefined
-        const matches = [...artifactStore.artifacts.value.values()].filter(previous => matchesInitialSubstats(previous, next))
+        const matches = [...inventory.artifacts.value.values()].filter(previous => matchesInitialSubstats(previous, next))
         if (matches.length !== 1) return undefined
         const previous = matches[0]
         return importFlat.filter(item => matchesInitialSubstats(previous, item)).length === 1 ? previous : undefined
@@ -141,7 +146,7 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
 
     let equips: Map<string, (number | null)[]> = new Map()
 
-    for (let artifact of artifactStore.artifacts.value.values()) {
+    for (let artifact of inventory.artifacts.value.values()) {
         const h = hash(artifact)
         const hev = hashExceptValue(artifact)
 
@@ -162,8 +167,8 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
         if (hashAll[h]) {
             // this artifacts exists
             const id = hashAll[h].id
-            if (artifact.level === 0 && artifact.unactivatedTags?.length) {
-                updateArtifact(id, { ...hashAll[h], unactivatedTags: artifact.unactivatedTags })
+            if ((artifact.level === 0 || (artifact.star === 5 && artifact.level < 4)) && artifact.unactivatedTags?.length) {
+                inventory.updateArtifact(id, { ...hashAll[h], unactivatedTags: artifact.unactivatedTags })
             }
             skipCount += 1
             existingIds.add(id)
@@ -176,8 +181,8 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
                 delete hashAll[hash(previous)]
                 delete hashEV[hashExceptValue(previous)]
                 const { id: sourceId, contentHash, ...content } = artifact
-                updateArtifact(artifactId, { ...content, omit: previous.omit })
-                const corrected = artifactStore.artifacts.value.get(artifactId)!
+                inventory.updateArtifact(artifactId, { ...content, omit: previous.omit })
+                const corrected = inventory.artifacts.value.get(artifactId)!
                 hashAll[h] = corrected
                 hashEV[hev] = corrected
                 upgradeCount += 1
@@ -186,15 +191,15 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
             }
         } else if (upgraded) {
             const id = upgraded.id
-            const content = { ...artifact, omit: upgraded.omit }
-            updateArtifact(id, content)
+            const { id: sourceId, contentHash, ...content } = artifact
+            inventory.updateArtifact(id, { ...content, omit: upgraded.omit })
             upgradeCount += 1
             existingIds.add(id)
             artifactId = id
         } else {
             // new artifact
             newCount += 1
-            artifactId = newArtifact(artifact, !!artifact.omit)
+            artifactId = inventory.addArtifact(artifact, !!artifact.omit)
         }
 
         if (artifact.equip && artifact.equip !== "") {
@@ -209,41 +214,32 @@ export function importMonaJson(rawObj: any, removeNonExisting: boolean, backupIm
         }
     }
 
+    if (complete && kumiStore.itemById(1)?.dir) {
+        const equipped = new Map([...equips].map(([title, ids]) => [title, { title, ids }] as const))
+        kumiStore.syncImportSets('mona', equipped, { partial: !removeNonExisting, backup: backupImportDir })
+    }
+
+    const cleanupContext = currentReferences()
     let removeCount = 0
     if (complete && removeNonExisting) {
         for (let originalArtifacts of Object.values(hashAll)) {
             const id = originalArtifacts.id
-            if (!existingIds.has(id)) {
+            if (!existingIds.has(id) && !cleanupContext?.protectedIds.has(id)) {
                 removeCount += 1
-                console.log("remove", originalArtifacts)
-                removeArtifact(id)
+                inventory.removeArtifact(id)
             }
         }
     }
 
     if (complete && cleanupContext) {
         for (const ids of equips.values()) for (const id of ids) if (id !== null) cleanupContext.protectedIds.add(id)
-        for (const pair of confirmedZeroDuplicates([...artifactStore.artifacts.value.values()], cleanupContext)) {
-            removeArtifact(pair.removedId)
+        for (const pair of confirmedZeroDuplicates([...inventory.artifacts.value.values()], cleanupContext)) {
+            inventory.removeArtifact(pair.removedId)
             removeCount++
         }
     }
 
     console.log(`import result: skip${skipCount}, upgrade${upgradeCount}, new${newCount}, remove${removeCount}`)
-
-    // add new artifacts groups to store
-    const kumiStore = useKumiStore()
-    if(complete && kumiStore.itemById(1)?.dir)
-    {
-        if(backupImportDir) kumiStore.backupImportDir()
-        else kumiStore.clearDir(1)
-        for (const equipName of equips.keys()) {
-           const artifacts = equips.get(equipName)
-           if (artifacts !== undefined) {
-               kumiStore.addKumi(1, equipName, artifacts)
-           }
-        }   
-    }
 
     return {
         skip: skipCount,

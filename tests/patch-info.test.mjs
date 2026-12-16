@@ -10,15 +10,15 @@ import {PatchStore} from '../server/patch-store.mjs'
 import {PatchUpdater} from '../server/patch-updater.mjs'
 import {createLocalServer} from '../server/local.mjs'
 import {createUsageStatsRecorder} from '../src/usage-stats/recorder.mjs'
-import {PATCHABLE_DATA} from '../beta-data/data-overlay.mjs'
+import {PATCHABLE_DATA} from '../server/patchable-data.mjs'
 import {testKeyPair, makeSignedPackage} from './helpers/patch-signing.mjs'
 
 const reply = (body, ok = true, status = 200) => async () => ({ok, status, json: async () => body})
 const base = fileURLToPath(new URL('../.cache/test/patch-info/', import.meta.url))
 await mkdir(base, {recursive: true})
 
-test('all client patch requests use the update version by default', async t => {
-    const versions = {MONA_VERSION: '1.0.0', MONA_UPDATE_VERSION: '8.0.0.0'}
+test('all client patch requests use the configured patch base version', async t => {
+    const versions = {MONA_VERSION: '7.3.00', MONA_UPDATE_VERSION: '7.3.00', MONA_PATCH_BASE_VERSION: '7.2.06.04'}
     const original = Object.fromEntries(Object.keys(versions).map(key => [key, process.env[key]]))
     t.after(() => {
         for (const [key, value] of Object.entries(original)) {
@@ -38,7 +38,7 @@ test('all client patch requests use the update version by default', async t => {
     await loadPatchOverlay({fetchImpl})
     await refreshPatchInfo({fetchImpl, native: false})
     assert.deepEqual(requests, [
-        ['/api/patch/check', '8.0.0.0'], ['/api/patch/overlay', '8.0.0.0'], ['/api/patch/info', '8.0.0.0'],
+        ['/api/patch/check', '7.2.06.04'], ['/api/patch/overlay', '7.2.06.04'], ['/api/patch/info', '7.2.06.04'],
     ])
 })
 

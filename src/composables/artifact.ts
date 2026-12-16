@@ -1,7 +1,7 @@
 import {useArtifactStore} from "@/store/pinia/artifact"
 import type {ArtifactSetName, IArtifact, IArtifactWasm} from "@/types/artifact"
 // @ts-ignore
-import {artifactsData} from "@artifact"
+import {artifactsData, artifactEffectFields} from "@artifact"
 import {convertArtifact, convertArtifactName} from "@/utils/converter"
 import {toSnakeCase} from "@/utils/common"
 import {newDefaultArtifactConfigForWasm} from "@/utils/artifacts"
@@ -118,7 +118,7 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
     const artifactConfig4Configs = computed(() => {
         if (artifactNeedConfig4.value) {
             const data = artifactsData[artifactNeedConfig4.value]
-            return data.config4
+            return artifactEffectFields(data.config4)
         }
         return []
     })

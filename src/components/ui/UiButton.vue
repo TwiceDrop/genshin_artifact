@@ -8,7 +8,7 @@ withDefaults(defineProps<{ variant?: 'outline' | 'primary' | 'danger'; size?: 's
 </template>
 <style scoped>
 .ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 13px; box-sizing: border-box; border: 1px solid var(--cx-step-2); border-radius: 8px; background: var(--cx-step); color: var(--cx-letter); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.ui-button:hover:enabled { background: var(--cx-step-2); }
+.ui-button:hover:enabled { background: var(--cx-picked); }
 .ui-button[data-variant="primary"] { background: var(--cx-gold); border-color: var(--cx-gold); color: var(--cx-gold-on); }
 .ui-button[data-variant="primary"]:hover:enabled { background: var(--cx-gold); filter: brightness(1.06); }
 .ui-button[data-variant="danger"] { color: var(--cx-up); }

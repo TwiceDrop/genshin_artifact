@@ -1,3 +1,4 @@
+import { damageAnalysisEnvironment } from './helpers/damage-analysis-environment.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import {damageReactionOptions,defaultDamageReaction} from '../src/algorithms/rea
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 const code=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysis.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'').replace('export default','globalThis.component =');
-const env={...stellar,damageReactionOptions,defaultDamageReaction,DamageAnalysisUtil:{},StellarDamageDetail:{},LEVEL_MULTIPLIER:[],console};
+const env={...stellar,damageReactionOptions,defaultDamageReaction,...damageAnalysisEnvironment,LEVEL_MULTIPLIER:[],console};
 vm.createContext(env);vm.runInContext(code,env);
 function dialog(analysis,enemy,character){
  const state={...env.component.data(),enemyConfig:enemy,characterLevel:character.level,characterName:character.name};
@@ -23,7 +24,15 @@ function dialog(analysis,enemy,character){
 }
 function sample(){
  const profiles=TEAM_DPS_ROLES.map((role,r)=>{const p=fixture(role);p.artifacts.forEach(a=>a.id+=r*100);return p;});
- return {profiles,builds:profiles.map(p=>p.artifacts),input:{single_interfaces:profiles,team_dps:{axis:importedAxis(),enemy:{level:100,hydro_res:.1,cryo_res:.1}}}};
+ // Keep the first rotation through split hits and healing. The full 20.5 s
+ // random-healing tree is exercised separately by the Worker pipeline.
+ const axis=importedAxis();axis.durationMs=10000;
+ axis.timeline=axis.timeline.filter(e=>e.timeMs<=axis.durationMs);
+ for(const event of axis.timeline)if(event.repeat){
+  const {count,intervalMs}=event.repeat;
+  event.repeat.count=Math.min(count,1+Math.floor((axis.durationMs-event.timeMs)/intervalMs));
+ }
+ return {profiles,builds:profiles.map(p=>p.artifacts),input:{single_interfaces:profiles,team_dps:{axis,enemy:{level:100,hydro_res:.1,cryo_res:.1}}}};
 }
 
 test('equipment events recompose in the shared dialog with physical resistance and ignored defense',()=>{
@@ -72,9 +81,12 @@ test('shared detail retains native single-hit behavior and team defense/resistan
  near(state.selectedActualResult.non_critical,n);near(state.selectedActualResult.expectation,n*2);
  state.setValue(native);assert.equal(state.teamHit,false);assert.equal(state.atkAdditiveRatioState.length,0);assert.equal(state.selectedActualResult,native[state.damageType]);
  assert.equal(state.formatStellarDamage(1234.56789),'1,234.57');assert.equal(state.formatStellarDamage(12),'12');
- const utilSource=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysisUtil.vue',import.meta.url),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
- const utilEnv={};vm.runInNewContext(utilSource.slice(utilSource.indexOf('export default')).replace('export default','globalThis.component ='),utilEnv);
+ const utilFile=fs.readFileSync(new URL('../src/components/display/DamageAnalysis/DamageAnalysisUtil.vue',import.meta.url),'utf8');
+ const utilSource=utilFile.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const utilEnv={UiCheckbox:{},UiNumberInput:{}};vm.runInNewContext(utilSource.slice(utilSource.indexOf('export default')).replace('export default','globalThis.component ='),utilEnv);
  const methods=utilEnv.component.methods,item={value:.221};assert.equal(methods.formatValue(item.value),'0.22');assert.equal(item.value,.221);
  assert.equal(methods.formatValue(.6000000000000001),'0.6');
- const event={target:{value:'1.23456'}};methods.updateValue.call(methods,item,event);assert.equal(item.value,1.23456);assert.equal(event.target.value,'1.23');
+ const update=utilFile.match(/@update:model-value="([^"]+)"/)[1];
+ vm.runInNewContext(update,{item,$event:1.23456});
+ assert.equal(item.value,1.23456);assert.equal(methods.formatValue(item.value),'1.23');
 });

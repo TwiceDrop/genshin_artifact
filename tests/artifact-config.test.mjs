@@ -8,6 +8,7 @@ import {singleCalculatorInputs} from './helpers/single-calculator-inputs.mjs'
 import {singleSearchArtifactConfig} from '../src/algorithms/single-artifact-effects.mjs'
 import {prepareLunarEquipmentBuffs} from '../beta-data/lunar-equipment-rules.mjs'
 import sets from '../src/assets/_gen_artifact.js'
+import {artifactEffectFields} from '../src/assets/artifacts/effect-fields.mjs'
 import characters from '../src/assets/_gen_character.js'
 
 const snake = name => name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`).replace(/^_/, '')
@@ -252,15 +253,15 @@ test('single searches count distinct Moonsign owners, including the wearer, from
     assert.deepEqual(optimize().artifact_config, JSON.parse(JSON.stringify(manual.value)))
 })
 
-test('explicit teammate moonlight and automatic wearer stats enter the kernel without duplicate claims', () => {
+test('automatic search keeps both candidate effects available until team buffs are resolved', () => {
     const spin = {name: 'SpinMoonSerenade', config: {SpinMoonSerenade: {mode: 2, rate: 0.1}}}
     const realm = {name: 'RealmMirrorNight', config: {RealmMirrorNight: {rate: 0.1}}}
     for (const input of [[spin], prepareLunarEquipmentBuffs([spin]), [realm]]) {
         const buffs = [...input, {name: 'LaumaTalent1'}]
         const config = singleSearchArtifactConfig({}, 'Linnea', buffs)
         assert.equal(config.config_realm_mirror_night.moon_state, 2)
-        assert.equal(config.config_spin_moon_serenade.moon_state, input[0] === realm ? 2 : 0)
-        assert.equal(config.config_realm_mirror_night.moon_reaction_bonus, 0)
+        assert.equal(config.config_spin_moon_serenade.moon_state, 2)
+        assert.equal(config.config_realm_mirror_night.moon_reaction_bonus, 1)
         assert.doesNotThrow(() => prepareLunarEquipmentBuffs(buffs, {artifact_config: config}))
     }
 })
@@ -278,7 +279,7 @@ function harness() {
     const exports = {}
     const modules = {
         '@/store/pinia/artifact': { useArtifactStore: () => ({ artifacts: vue.ref(items) }) },
-        '@artifact': { artifactsData: sets },
+        '@artifact': { artifactsData: sets, artifactEffectFields },
         '@/utils/converter': { convertArtifactName: name => sets[name].name2, convertArtifact: a => ({
             id: a.id, set_name: sets[a.setName].name2, slot: wasmSlots[slots.indexOf(a.position)],
             level: 20, star: 5, main_stat: ['HPFixed', 4780], sub_stats: []
@@ -326,8 +327,13 @@ test('switch Obsidian 4 to Finale 4 without clearing its configuration or crashi
 test('single optimizer and damage preview use edits from both coverage controls, including unequipped sets', () => {
     const a = harness(), config = a.artifactSingleConfig
     const page = fs.readFileSync(new URL('../src/pages/NewArtifactPlanPage/NewArtifactPlanPage.vue', import.meta.url), 'utf8')
-    assert.match(page, /<artifact-config\s+v-model="artifactConfig"/)
-    assert.match(page, /<item-config\s+v-if="artifactEffectMode === 'custom'"\s+v-model="artifactConfig"/i)
+    const controls = page.match(/<(?:artifact-config|item-config)\b[^>]*\bv-model="artifactConfig"[^>]*>/gi)
+    assert.equal(controls.length, 3)
+    assert.ok(controls.every(tag => tag.includes('v-if="artifactEffectMode === \'custom\'"')))
+    assert.ok(controls.some(tag => tag.startsWith('<artifact-config ')))
+    for (const size of [2, 4]) {
+        assert.ok(controls.some(tag => tag.includes(':configs="artifactConfig' + size + 'Configs"')))
+    }
     const {preview, optimize} = singleCalculatorInputs({}, [], config)
     const key = 'config_scarlet_proof'
     config.value = {...config.value, [key]: {rate: 0.5}}

@@ -1,28 +1,27 @@
 {
   "name": "genshin_artifacts",
-  "version": "7.2.7",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "start": "node server/local.mjs",
-    "test:local": "node --test tests/*.test.mjs",
-    "test:evidence": "node --test tests/evidence/*.test.mjs",
-    "smoke:fixtures": "node beta-tools/smoke.mjs && node beta-tools/smoke-beta2.mjs && node beta-tools/smoke-beta3.mjs && node beta-tools/smoke-limited-71.mjs && node beta-tools/smoke-strengthened.mjs && node beta-tools/smoke-stellar-support.mjs",
+    "test:local": "node beta-tools/run-tests.mjs local",
+    "test:current": "node beta-tools/run-tests.mjs current",
+    "test:reference": "node beta-tools/run-tests.mjs reference",
+    "test:evidence": "node beta-tools/run-tests.mjs evidence",
     "setup:release": "node script/prepare-release.cjs",
-    "test:curve": "node --test tests/stat-gain.test.mjs",
+    "test:curve": "node beta-tools/run-tests.mjs reference tests/stat-gain.test.mjs",
     "build:local": "cross-env ENV_FILE=.env.development.yaml vue-cli-service build",
     "serve": "cross-env ENV_FILE=.env.development.yaml vue-cli-service serve",
     "lint": "vue-cli-service lint",
-    "build:wasm": "wasm-pack build mona_wasm",
     "android:sync": "cap sync android",
-    "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File script/build-android.ps1",
-    "build:beta-kernel": "powershell -NoProfile -ExecutionPolicy Bypass -File beta-tools/build-extension.ps1",
-    "build:dsl-expression": "powershell -NoProfile -ExecutionPolicy Bypass -File beta-tools/build-extension.ps1 -DslExpression",
-    "build:effect-bridge": "python script/build-effect-bridge.py"
+    "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File script/build-android.ps1"
   },
   "dependencies": {
     "@capacitor/android": "8.5.1",
     "@capacitor/cli": "8.5.1",
     "@capacitor/core": "8.5.1",
+    "@tauri-apps/api": "2.13.0",
+    "@vueuse/core": "9.13.0",
     "axios": "^0.21.1",
     "core-js": "^3.20.3",
     "echarts": "^5.3.3",
@@ -42,6 +41,7 @@
   "devDependencies": {
     "@babel/core": "^7.16.10",
     "@babel/eslint-parser": "^7.18.2",
+    "@ctrl/tinycolor": "4.2.0",
     "@iconify-json/ep": "^1.1.5",
     "@iconify-json/fa6-brands": "^1.1.3",
     "@iconify-json/fa6-regular": "^1.1.3",
@@ -61,11 +61,13 @@
     "mustache": "^4.2.0",
     "sass": "^1.32.10",
     "sass-loader": "^10.1.1",
+    "tar": "7.5.22",
     "typescript": "~4.5.5",
     "unplugin-auto-import": "^0.8.8",
     "unplugin-icons": "^0.14.5",
     "unplugin-vue-components": "^0.19.6"
   },
-  "displayVersion": "7.2.07",
-  "updateVersion": "7.2.07"
+  "displayVersion": "1.1.0",
+  "updateVersion": "8.0.0.0",
+  "devPatchBaseVersion": "7.2.06.04"
 }

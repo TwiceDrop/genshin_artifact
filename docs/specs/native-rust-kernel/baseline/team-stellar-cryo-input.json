@@ -1,0 +1,773 @@
+{
+  "operation": "team",
+  "team": {
+    "rotation": {
+      "axis": {
+        "format": "mona-action-axis",
+        "formatVersion": 1,
+        "rulesVersion": "mona-team-engine/59",
+        "id": "anastasya-cryo-conduct",
+        "title": "安娜丝塔夏·达妮卡·迪奥娜·冰主",
+        "initialActiveSlot": "member2",
+        "endHit": "include",
+        "members": [
+          {
+            "slot": "member1",
+            "character": "Anastasya"
+          },
+          {
+            "slot": "member2",
+            "character": "Danica"
+          },
+          {
+            "slot": "member3",
+            "character": "Diona"
+          },
+          {
+            "slot": "member4",
+            "character": "AetherCryo"
+          }
+        ],
+        "timeline": [
+          {
+            "id": "anchor",
+            "kind": "action",
+            "actor": "member2",
+            "timeMs": 0,
+            "action": "skill"
+          },
+          {
+            "id": "diona-e",
+            "kind": "action",
+            "actor": "member3",
+            "timeMs": 200,
+            "action": "skill.hold"
+          },
+          {
+            "id": "diona-q",
+            "kind": "action",
+            "actor": "member3",
+            "timeMs": 1317,
+            "action": "burst"
+          },
+          {
+            "id": "traveler-e",
+            "kind": "action",
+            "actor": "member4",
+            "timeMs": 2600,
+            "action": "skill"
+          },
+          {
+            "id": "traveler-q",
+            "kind": "action",
+            "actor": "member4",
+            "timeMs": 3150,
+            "action": "burst"
+          },
+          {
+            "id": "guard",
+            "kind": "switch",
+            "actor": "member2",
+            "timeMs": 4500
+          },
+          {
+            "id": "danica-q",
+            "kind": "action",
+            "actor": "member2",
+            "timeMs": 5000,
+            "action": "burst"
+          },
+          {
+            "id": "hold",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 7500,
+            "action": "skill.hold"
+          },
+          {
+            "id": "normal-before",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 7700,
+            "action": "normal.1"
+          },
+          {
+            "id": "queen-q",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 8400,
+            "action": "burst"
+          },
+          {
+            "id": "normal-1",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 10500,
+            "action": "normal.1"
+          },
+          {
+            "id": "normal-2",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 10900,
+            "action": "normal.2"
+          },
+          {
+            "id": "normal-3",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 11300,
+            "action": "normal.3"
+          },
+          {
+            "id": "normal-4",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 11700,
+            "action": "normal.4"
+          },
+          {
+            "id": "normal-5",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 12300,
+            "action": "normal.5"
+          },
+          {
+            "id": "release-1",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 14200,
+            "action": "skill.release"
+          },
+          {
+            "id": "release-2",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 14600,
+            "action": "skill.release"
+          },
+          {
+            "id": "release-3",
+            "kind": "action",
+            "actor": "member1",
+            "timeMs": 15200,
+            "action": "skill.release"
+          },
+          {
+            "id": "end",
+            "kind": "switch",
+            "actor": "member1",
+            "timeMs": 18000
+          }
+        ]
+      },
+      "characters": [
+        {
+          "name": "Anastasya",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "Danica",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "Diona",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        {
+          "name": "AetherCryo",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        }
+      ],
+      "freezable": [
+        true
+      ],
+      "blizzard_strayer": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "selections": []
+    },
+    "profiles": [
+      {
+        "character": {
+          "name": "Anastasya",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "HuntersBow",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 1,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 2,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 3,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 4,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 5,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "Danica",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "WasterGreatsword",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 101,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 102,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 103,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 104,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 105,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "Diona",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "HuntersBow",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 201,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 202,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 203,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 204,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 205,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      },
+      {
+        "character": {
+          "name": "AetherCryo",
+          "level": 90,
+          "ascend": false,
+          "constellation": 0,
+          "skill1": 9,
+          "skill2": 9,
+          "skill3": 9,
+          "params": {}
+        },
+        "weapon": {
+          "name": "DullBlade",
+          "level": 90,
+          "ascend": false,
+          "refine": 1,
+          "params": "NoConfig"
+        },
+        "artifacts": [
+          {
+            "id": 301,
+            "set_name": "Empty",
+            "slot": "Flower",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "HPFixed",
+              4780
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 302,
+            "set_name": "Empty",
+            "slot": "Feather",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKFixed",
+              311
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 303,
+            "set_name": "Empty",
+            "slot": "Sand",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 304,
+            "set_name": "Empty",
+            "slot": "Goblet",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          },
+          {
+            "id": 305,
+            "set_name": "Empty",
+            "slot": "Head",
+            "level": 20,
+            "star": 5,
+            "main_stat": [
+              "ATKPercentage",
+              0.466
+            ],
+            "sub_stats": [
+              [
+                "Recharge",
+                0.2
+              ],
+              [
+                "ElementalMastery",
+                20
+              ]
+            ]
+          }
+        ],
+        "buffs": [],
+        "enemy": {
+          "level": 100,
+          "electro_res": 0.1,
+          "pyro_res": 0.1,
+          "hydro_res": 0.1,
+          "cryo_res": 0.1,
+          "anemo_res": 0.1,
+          "geo_res": 0.1,
+          "dendro_res": 0.1,
+          "physical_res": 0.1
+        }
+      }
+    ]
+  }
+}

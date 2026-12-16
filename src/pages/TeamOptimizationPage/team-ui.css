@@ -13,7 +13,9 @@
 .team-tab { min-height: 40px; padding: 0 8px; flex-shrink: 0; border: 0; border-bottom: 2px solid transparent; color: var(--cx-dim); background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
 .team-tab[data-state="active"] { border-bottom-color: var(--cx-gold); color: var(--cx-gold); }
 .team-tab:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: -2px; }
-.team-table-scroll { overflow: auto; max-width: 100%; }
+/* Anchor Radix hidden selects inside the scroller. Otherwise their absolute
+   positions inflate the mobile viewport and dialog scroll-lock padding. */
+.team-table-scroll { position: relative; overflow: auto; max-width: 100%; }
 .team-data-table { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--cx-letter); font-size: 15px; }
 .team-data-table th, .team-data-table td { padding: 8px 12px; border-bottom: 1px solid var(--cx-step-2); text-align: left; }
 .team-data-table th { position: sticky; top: 0; z-index: 1; color: var(--cx-dim); background: var(--cx-step); font-weight: 600; }

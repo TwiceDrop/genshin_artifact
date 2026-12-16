@@ -4,11 +4,26 @@
 
 ## 版本
 
+### 霜月工坊 1.1.0 本地候选
+
+- 显示版本 `1.1.0`，更新号 `8.0.0.0`，Android `versionCode 70212`。保留 7.2.07 的应用标识、存储位置与签名。尚未发布。
+- Windows Tauri 与 Android 共用 Kuutar Core。单人配装自动调度，四人轴页面 CPU 使用单线程，Windows 可选 GPU。手机 GPU 暂缓。
+- 四人轴规则 `mona-team-engine/60`，旧规则的结果需重算。旧动作轴保留原件，另存后指定普通反应或确认无手动反应。无法等价转换的事件列出编号和类型。
+- 应用图标采用月鸟，软件内保留哥伦比娅头像。自定义手法显示名为 `kuutar_dsl`，既有手法文件和动作轴文件仍使用原格式。
+- Android 通过 AccountVault 单独保存带校验的备份。启动异常时独立读取可用的存档与备份，停止写入和同步。手动恢复或成功导出后的清空操作创建新库，旧库保留。
+- 角色快照导入遇到主动天赋名称匹配失败时，由玩家选择三项等级。其他导入校验保持不变。升级说明见 [1.1.0](../release-1.1.0-final.md)。
+
+### 历史开发基线
+
+- V3 工作区的[计算入口](../specs/native-rust-kernel/native.md)统一使用 Kuutar Core。旧轴须另存并指定反应。Windows 用 Tauri，Android 调试包用 CPU，手机 GPU 暂缓。未正式发布，版本号与原有存储位置未变。
+
+- 本地开发分支 `7.3.00` 的页面显示 7.3.00。安娜丝塔夏与达妮卡已接入单次、面板、DSL、单人配装和词条收益。战斗状态在角色设置中按单次命中填写。[角色接入记录](../specs/anastasya-danica/mechanics.md)
+- 此分支已合入 7.2.07。显示版本和更新检查版本为 `7.3.00`。开发服务只在手动操作时检查应用更新，内容补丁继续按 `7.2.06.04` 检查兼容性。
 - 仓库改名前的过渡版显示版本与更新版本均为 `7.2.07`，发布标签为 `v7.2.07`。Android `versionCode` 为 `70211`，`versionName` 为 `7.2.07`，npm 与 Tauri 包版本为 `7.2.7`。见 [7.2.07 更新说明](../release-7.2.07-final.md)。
 - 已发布的 7.2.06.04 支持 GOOD v3 导入。详见 [7.2.06.04 更新说明](../release-7.2.06.04-final.md)。
 - 7.2.06.04 发布版的米游社扫码登录入口暂时关闭。当前开发分支已接回扫码按钮和本机登录流程，发行版状态与开发分支分开记录。Enka 公开展柜导入已验证角色、武器和穿戴圣遗物。开发服务已接入本机内容补丁接口。
 - 7.2.07 以 Windows Tauri 桌面版 EXE 和 Android APK 为日常使用入口，同时提供两种 Windows 网页迁移包。新版网页包的「计算器」和「多人优化」会打开迁移通知，可从通知进入设置页导出所有本地账号。
-- TeamDPS 规则 `mona-team-engine/58`，动作轴注册 19 人（见 `beta-data/team-engine/character-packages.mjs`）。兹白、哥伦比娅、莉奈娅、叶洛亚可独立选入自定义队伍。月结晶涵盖角色直伤与月笼谐奏，哥伦比娅的月感电和月绽放尚未接入。可导入的循环样例见 [兹白队伍轴](../../examples/team-dps/zibai-lunar-crystallize.json)，默认 20 秒，兹白一命起 20.5 秒。
+- TeamDPS 规则 `mona-team-engine/59`，动作轴注册 24 个角色条目（见 `beta-data/team-engine/character-packages.mjs`）。兹白、哥伦比娅、莉奈娅、叶洛亚可独立选入自定义队伍。月结晶涵盖角色直伤与月笼谐奏，哥伦比娅的月感电和月绽放尚未接入。可导入的循环样例见 [兹白队伍轴](../../examples/team-dps/zibai-lunar-crystallize.json)，默认 20 秒，兹白一命起 20.5 秒。安娜丝塔夏、达妮卡、迪奥娜与冰旅行者可导入[星超导样例轴](../../examples/team-dps/anastasya-cryo-conduct.json)，空和荧共用冰旅行者的规则。
 - 当前功能：单次伤害、单人配装、四人固定轴 DPS。
 - 使用统计（`docs/specs/usage-stats/`）已接入桌面和 Android。本地发布配置已填写上报地址；2026-11-12 发布准备时服务健康检查返回 200，非法功能请求返回 400 且未写入数据。首次提示选择前不上报，可在设置关闭；本次未做 Android 真机上报验收。部署步骤见 `docs/dev/usage-stats-rollout.md`。
 - 问题反馈（`docs/specs/feedback/`）已写好应用内页面、在线服务接口和后台页面，尚未部署；`MONA_FEEDBACK_URL` 为空，应用里不显示入口。部署步骤见 `online-service/DEPLOY.md`。

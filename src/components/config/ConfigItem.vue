@@ -10,6 +10,7 @@
                     :step="type === 'float' ? 0.1 : 1" @update:model-value="handleChangeValue" />
                 <UiNumberInput v-if="type === 'float'" :model-value="modelValue" :aria-label="title"
                     :min="params.min" :max="params.max" :step="0.1" @update:model-value="handleChangeValue" />
+                <output v-else-if="showIntegerValue">{{ modelValue }}</output>
             </div>
             <UiNumberInput v-else-if="type === 'intInput'" :model-value="modelValue" :aria-label="title" :min="params.min" :max="params.max"
                 :step="1" @update:model-value="handleChangeValue" />
@@ -19,7 +20,7 @@
             </div>
             <label v-else-if="type === 'bool'" class="config-switch">
                 <UiSwitch :model-value="modelValue" :aria-label="title" @update:model-value="handleChangeValue" />
-                <span>是</span>
+                <span>{{ modelValue ? '是' : '否' }}</span>
             </label>
             <SelectElementType v-else-if="type === 'element4' || type === 'element8'" shadcn
                 :model-value="modelValue" :label="title" :elements="type === 'element4' ? elements.slice(0, 4) : elements"
@@ -57,6 +58,7 @@ export default {
         title: {},
         help: String,
         shadcn: Boolean,
+        showIntegerValue: Boolean,
     },
     emits: ["update:modelValue"],
     data() {

@@ -110,19 +110,6 @@ async function main() {
         if (!target.startsWith(path.join(root, 'public/release-assets') + path.sep)) throw new Error('Unsafe asset path')
         write(target, bytes)
     }
-    const pkg = path.join(root, 'mona_wasm/pkg')
-    const glueSource = modules[859].toString()
-    write(path.join(pkg, 'bindings.js'), `// Original generated JS bindings, Mona v5.33.58.\nconst bindings = {};\nconst req = () => ({});\nreq.d = (o, defs) => { for (const [key, get] of Object.entries(defs)) Object.defineProperty(o, key, { get }); };\n(${glueSource})({exports:bindings}, bindings, req);\nexport { bindings };\n`)
-    const bridge = {}, glueStub = new Proxy({}, { get: (_, key) => key })
-    const importReq = () => glueStub
-    importReq.v = (_, id, key, imports) => Object.assign(bridge, imports['./mona_wasm_bg.js'])
-    modules[93339]({ id: 93339 }, {}, importReq)
-    write(path.join(pkg, 'mona_wasm_bg.js'), `import { bindings } from './bindings.js';\n${Object.entries(bridge).map(([name, prop]) => `export const ${name} = bindings.${prop};`).join('\n')}\n`)
-    write(path.join(pkg, 'mona_wasm_bg.wasm'), assets[key])
-    const classes = { BonusPerStat: 'bd', CalcArtifactBestSet: 'uC', CalculatorInterface: 'K2', CommonInterface: 'Ps', DSLInterface: 'ZB', OptimizeSingleWasm: 'E2', PotentialInterface: 'gF', TeamOptimizationWasm: 'B8', TransformativeDamage: 'PX' }
-    write(path.join(pkg, 'index.js'), `import * as bridge from './mona_wasm_bg.js';\nimport { bindings } from './bindings.js';\nconst response = await fetch(new URL('./mona_wasm_bg.wasm?raw-wasm', import.meta.url));\nif (!response.ok) throw new Error('Mona calculation core could not be loaded');\nconst { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), { './mona_wasm_bg.js': bridge });\nbindings.lI(instance.exports);\n${Object.entries(classes).map(([name, prop]) => `export const ${name} = bindings.${prop};`).join('\n')}\n`)
-    write(path.join(pkg, 'package.json'), JSON.stringify({ name: 'mona', version: '5.33.58', module: 'index.js', type: 'module', sideEffects: true }))
-    write(path.join(pkg, 'release.json'), JSON.stringify({ version: '5.33.58', url, sha256: hash, assets: Object.keys(assets).length }, null, 2))
-    console.log(`Prepared Mona v5.33.58 runtime and metadata (${Object.keys(assets).length} assets).`)
+    console.log(`Prepared Mona v5.33.58 metadata (${Object.keys(assets).length} assets).`)
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

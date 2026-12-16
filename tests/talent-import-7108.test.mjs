@@ -86,14 +86,14 @@ test('4 Ambiguous/missing/invalid data reject with specifics and preserve the sa
  assert.match(store.data.value.entries[0].warning,/使用已保存数据.*缺少「星命定轨」/);
  evidence('Invalid data and saved preset',{specificErrors:true,unknownLevelsNotGuessed:true,savedPresetPreserved:true});
 });
-test('5 Bounded catalog metadata check: all 134 characters have three distinct normalized talent names',()=>{
- const names=Object.keys(characters);assert.equal(names.length,134);
+test('5 Bounded catalog metadata check: all registered characters have three distinct normalized talent names',()=>{
+ const names=Object.keys(characters);assert.ok(names.includes('Anastasya')&&names.includes('Danica'));
  const en=read('src/i18n/generated/en.json'),collisions=[];
  for(const [name,c]of Object.entries(characters))for(const [language,dict]of [['zh-cn',locale],['en',en]]){
   const values=[1,2,3].map(i=>dict[c['skillName'+i]]),keys=values.map(normalizeTalentName);
   if(keys.some(v=>!v)||new Set(keys).size!==3)collisions.push({name,language,values});
  }
  assert.deepEqual(collisions,[]);
- evidence('Catalog metadata',{characters:134,talentsPerLanguage:402,languages:['zh-cn','en'],missingOrColliding:0,nativeDamageNotExhaustivelyChecked:true});
+ evidence('Catalog metadata',{characters:names.length,talentsPerLanguage:names.length*3,languages:['zh-cn','en'],missingOrColliding:0,nativeDamageNotExhaustivelyChecked:true});
 });
 

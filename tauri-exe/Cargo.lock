@@ -2097,10 +2097,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "kuutar_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kuutar_gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "kuutar_core",
+ "serde",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
 name = "mona-tauri"
-version = "7.2.7"
+version = "1.1.0"
 dependencies = [
  "flate2",
+ "kuutar_core",
+ "kuutar_gpu",
  "rfd",
  "serde_json",
  "sha2",

@@ -2,7 +2,7 @@
     <section class="dsl-generator" :class="{ 'dsl-workspace': wide }">
         <header class="generator-heading">
             <div>
-                <h3>DSL 目标函数生成器</h3>
+                <h3>kuutar_dsl 目标函数生成器</h3>
                 <p>当前角色：{{ ta(character.nameLocale) }}（{{ state.character }}）</p>
             </div>
             <UiButton v-if="!wide" ref="pickerTrigger" variant="primary" @click="showSkills = true">
@@ -143,6 +143,7 @@
                     <span>显示全部伤害类型</span>
                 </label>
 
+                <p v-if="nativePreview?.error" class="skill-error">{{ nativePreview.error }}</p>
                 <ul class="skill-list" aria-label="技能">
                     <li v-for="row in rows" :key="row.index" class="skill-row">
                         <div class="skill-name">
@@ -191,10 +192,10 @@
                 </li>
             </ul>
             <div class="generated-code">
-                <header class="section-heading"><h4>生成的 MONA-DSL</h4><UiButton size="small" @click="reset">重置</UiButton></header>
+                <header class="section-heading"><h4>生成的 kuutar_dsl</h4><UiButton size="small" @click="reset">重置</UiButton></header>
                 <component :is="hideSourceByDefault ? 'details' : 'div'" class="generated-code-details">
                     <summary v-if="hideSourceByDefault" class="generated-code-summary">查看生成源码</summary>
-                    <textarea class="generator-input code-output" readonly :value="source" aria-label="生成的 MONA-DSL" rows="10" spellcheck="false"></textarea>
+                    <textarea class="generator-input code-output" readonly :value="source" aria-label="生成的 kuutar_dsl" rows="10" spellcheck="false"></textarea>
                 </component>
             </div>
         </section>
@@ -209,7 +210,10 @@ import characters from '@/assets/_gen_character.js';
 import { weaponData } from '@weapon';
 import { buffData } from '@buff';
 import names from '../../../beta-data/dsl-skill-names.json';
-import { DSL_VALUES, DSL_DAMAGE_TYPES, skillRows, availableDamageTypes, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
+import { DSL_VALUES, DSL_DAMAGE_TYPES, skillRows, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
+import { damageReactionOptions } from '@/algorithms/reaction-labels.mjs';
+import { single } from '@/native/single.mjs';
+import { useNativeResult } from '@/native/use-result.mjs';
 import { useI18n } from '@/i18n/i18n';
 import DslParamFields from './DslParamFields.vue';
 import UiDialog from '@/components/ui/UiDialog.vue';
@@ -223,7 +227,7 @@ import IconEpPlus from '~icons/ep/plus';
 const STATE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const BASE_STATE = '@base';
 
-const props = defineProps({ modelValue: Object, input: Object, availableBuffs: Array, mona: Object, wide: Boolean, active: Boolean, hideSourceByDefault: Boolean });
+const props = defineProps({ modelValue: Object, input: Object, availableBuffs: Array, wide: Boolean, active: Boolean, hideSourceByDefault: Boolean });
 const emit = defineEmits(['update:modelValue']);
 const { t, ta } = useI18n();
 
@@ -474,20 +478,38 @@ const selectedDialogState = computed(() =>
 
 const previewInput = computed(() => dslGeneratorInput(props.input, selectedDialogState.value));
 
-const rows = computed(() =>
+const visibleSkills = computed(() =>
     !props.active || !(props.wide || showSkills.value)
         ? []
-        : skillRows(character.value, names[state.value.character]).map(row => {
-              let options = [];
-              let error = '';
-              try {
-                  options = availableDamageTypes(props.mona, previewInput.value, row, skillConfig.value, infusion.value);
-              } catch (e) {
-                  error = e.message || String(e);
-              }
-              return { ...row, options: showAll.value ? DSL_DAMAGE_TYPES : options, error };
-          })
+        : skillRows(character.value, names[state.value.character])
 );
+
+const previewRequest = computed(() => {
+    if (!visibleSkills.value.length) return null;
+    const indices = new Set(visibleSkills.value.map(row => row.index));
+    const skills = [...indices].map(index => ({ index, config: skillConfig.value }));
+    return { input: previewInput.value, skills, infusion: infusion.value };
+});
+
+const nativePreview = useNativeResult(async signal => {
+    const request = previewRequest.value;
+    if (!request) return null;
+    const { hits } = await single.preview(request.input, request.skills, request.infusion, signal);
+    return { request, hits };
+});
+
+const rows = computed(() => {
+    // A new character can render before the post-render watcher starts.
+    // Never use the preceding character's hit indices for this request.
+    const preview = nativePreview?.value.value;
+    if (!preview || preview.request !== previewRequest.value) return [];
+    return visibleSkills.value.map(row => {
+        const hit = preview.hits.get(row.index);
+        const error = hit.error;
+        const options = error ? [] : damageReactionOptions(hit.value);
+        return { ...row, options: showAll.value ? DSL_DAMAGE_TYPES : options, error };
+    });
+});
 
 watch([skillConfig, infusion, showAll, selectedDialogState], () => {
     selection.value = {};

@@ -6,7 +6,7 @@ const focusX = {
     Arlecchino: 78, Baizhu: 54, Bennett: 55, Candace: 45,
     Charlotte: 68, Chasca: 65, Chevreuse: 75, Chiori: 67, Chongyun: 54,
     Citlali: 70, Clorinde: 80, Columbina: 70, Cyno: 55, Dahlia: 65,
-    Dehya: 47, Diluc: 53, Diona: 53, Durin: 60, Emilie: 68,
+    Danica: 46, Dehya: 47, Diluc: 53, Diona: 53, Durin: 60, Emilie: 68,
     Escoffier: 68, Eula: 52, Fischl: 54, Flins: 31, Freminet: 71,
     Furina: 71, Gaming: 75, Gorou: 47, HuTao: 47, Iansan: 68, Ifa: 69,
     Illuga: 77, Ineffa: 58, Jahoda: 62, Kachina: 72, Kaeya: 55,

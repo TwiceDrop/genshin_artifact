@@ -21,12 +21,13 @@
             </template>
         </UiDialog>
 
-        <UiDialog v-model="detailOpen" :title="detailMode === 'edit' ? t('artPage.edit') : '圣遗物详情'" width="min(640px, 94vw)">
+        <add-artifact-dialog v-if="detailMode === 'edit' && openedArtifact" :key="openedArtifact.id"
+            :model-value="detailOpen" :initial="openedArtifact" @update:model-value="detailMode = 'view'"
+            @confirm="handleConfirmEdit" />
+        <UiDialog v-else v-model="detailOpen" title="圣遗物详情" width="min(640px, 94vw)">
             <artifact-detail v-if="openedArtifact && detailMode === 'view'" :item="openedArtifact" :score="openedScore" :highlight-tags="highlightTags"
-                :score-label="scoreCharacter" :grade="openedScore === null ? undefined : getMarkClass(openedScore)"
-                @edit="startEditArtifact" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true" />
-            <edit-artifact v-show="detailMode === 'edit'" ref="editArtifactComponent"
-                @confirm="handleConfirmEdit" @cancel="detailMode = 'view'" />
+                :score-label="scoreCharacter" :grade="openedMarks[0]?.grade"
+                @edit="detailMode = 'edit'" @toggle-lock="toggleArtifact(openedArtifact.id)" @delete="deleteOpenedArtifact" @score="showScore = true" />
         </UiDialog>
 
         <div class="art-bar">
@@ -85,9 +86,9 @@
 
         <Transition v-if="pagedArtifacts.length" name="artifact-page" @leave="removePreviousPage">
             <UiHoverPreview :key="page" target="button.art-card" class="art-grid art-hover-grid" data-tour="artifacts.grid">
-                <artifact-card v-for="{ item, score } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
+                <artifact-card v-for="{ item, score, grade } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
                     short-recharge :hide-fixed-main-stat="hideFixedMainStats" :score="hideMiaoScore ? null : score"
-                    :score-label="scoreCharacter" :grade="hideMiaoScore || score === null ? undefined : getMarkClass(score)"
+                    :score-label="scoreCharacter" :grade="hideMiaoScore ? undefined : grade"
                     :selected="item.id === openedArtifactId" @open="openArtifact(item.id)" />
             </UiHoverPreview>
         </Transition>
@@ -137,16 +138,14 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiDropdownMenuItem from '@/components/ui/UiDropdownMenuItem.vue'
 import ArtifactPromptDialog from './ArtifactPromptDialog.vue'
-import { scoreCharacterNames, rankingContext, scoreBuild, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
+import { scoreCharacterNames, rankingContext } from '@/algorithms/artifact-score/score.mjs'
+import { useMarksInventory } from '@/native/use-marks.mjs'
 import characters from '@/assets/_gen_character'
 import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { scoreContextHighlights } from '@/utils/character-artifact-highlights'
 import { isPickerCharacter } from '@/import/character-summary.mjs'
 import {importWarehouseFile, pendingWarehouseImport} from '@/import/warehouse-file'
 import {exportGoodWarehouse} from '@/import/good'
-import {artifactImportContext} from '@/import/level-zero-match.cjs'
-import {useKumiStore} from '@/store/pinia/kumi'
-import {useMiyousheStore} from '@/store/pinia/miyoushe'
 import {mainStatMap, positions} from '@/constants/artifact'
 import {downloadString} from '@/utils/common'
 import {recordUsage, recordUsageUnlessCancelled} from '@/usage-stats/index.mjs'
@@ -159,7 +158,6 @@ import {
 import {useRoute, useRouter} from "vue-router"
 import {useArtifactStore} from "@/store/pinia/artifact"
 import {useAccountStore} from '@/store/pinia/account'
-import {usePresetStore} from "@/store/pinia/preset"
 import IconEpArrowDown from "~icons/ep/arrow-down"
 
 import flowerIcon from '@image/misc/flower.png';
@@ -174,7 +172,6 @@ import SelectArtifactMainStat from '@c/select/SelectArtifactMainStat';
 import ArtifactCard from '@/components/display/ArtifactCard.vue';
 import ArtifactDetail from './ArtifactDetail.vue';
 import {useScreen} from '@/composables/screen';
-import EditArtifact from './EditArtifact';
 import ImportBlock from '@c/misc/ImportBlock';
 import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifactContentOnly} from "@/types/artifact"
 
@@ -221,7 +218,6 @@ function removePreviousPage(_element: Element, done: () => void) {
 }
 
 const artifactStore = useArtifactStore()
-const presetStore = usePresetStore()
 
 ///////////////////////////////////////////////////////////////////
 // artifact crud
@@ -312,14 +308,8 @@ const filteredArtifacts = computed(() => {
     return results;
 })
 
-const artifactToBeDisplayed = computed(() => {
-    const context = scoreCharacter.value ? rankingContext(scoreCharacter.value) : null
-    const rows = filteredArtifacts.value.map(item => ({
-        item,
-        score: context ? scoreBuild([item], context).artifacts[0].score : null
-    }))
-    return context ? rows.sort((a, b) => b.score! - a.score!) : rows
-})
+const marksContext = computed(() => scoreCharacter.value ? rankingContext(scoreCharacter.value) : null)
+const artifactToBeDisplayed = useMarksInventory(filteredArtifacts, marksContext)
 const pageCount = computed(() => Math.max(1, Math.ceil(artifactToBeDisplayed.value.length / pageSize)))
 const pagedArtifacts = computed(() => artifactToBeDisplayed.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 watch([activeName, filterSet, filterMainStat, filterGe16, scoreCharacter], () => { page.value = 1 }, { deep: true })
@@ -354,17 +344,13 @@ const openedArtifactId = ref(-1)
 const detailOpen = ref(false)
 const detailMode = ref<'view' | 'edit'>('view')
 const openedArtifact = computed(() => artifactStore.artifacts.value.get(openedArtifactId.value))
-const openedScore = computed(() => openedArtifact.value && scoreCharacter.value
-    ? scoreBuild([openedArtifact.value], rankingContext(scoreCharacter.value)).artifacts[0].score : null)
+const openedMarks = useMarksInventory(computed(() => openedArtifact.value ? [openedArtifact.value] : []), marksContext)
+const openedScore = computed(() => openedMarks.value[0]?.score ?? null)
 function openArtifact(id: number) {
     openedArtifactId.value = id
     scoreArtifactId.value = id
     detailMode.value = 'view'
     detailOpen.value = true
-}
-function startEditArtifact() {
-    detailMode.value = 'edit'
-    nextTick(() => editArtifactComponent.value?.setId(openedArtifactId.value))
 }
 function deleteOpenedArtifact() {
     const id = openedArtifactId.value
@@ -424,8 +410,7 @@ watch(() => route.query.import, value => {
 }, {immediate: true})
 
 async function importArtifactData(file: unknown, deleteUnseen: boolean, backupKumiDir: boolean) {
-    const result = await importWarehouseFile(file, deleteUnseen, backupKumiDir, artifactImportContext(
-        presetStore.presets.value, useKumiStore().kumi.value, useMiyousheStore().data.value), artifactPrompt.value ?? undefined)
+    const result = await importWarehouseFile(file, deleteUnseen, backupKumiDir, artifactPrompt.value ?? undefined)
     if ('warning' in result && result.warning) showNotice(result.warning, 'info')
     recordUsage('action.artifact-file-import')
 }
@@ -482,7 +467,7 @@ function getArtifactString(): string {
 
 async function handleOutputJsonClicked() {
     try {
-        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', 'mona-artifacts.good.json'), 'action.data-export')
+        recordUsageUnlessCancelled(await downloadString(getArtifactString(), 'application/json', '霜月工坊-artifacts.good.json'), 'action.data-export')
     } catch (e) {
         showError(e)
     }
@@ -491,18 +476,16 @@ async function handleOutputJsonClicked() {
 
 ///////////////////////////////////////////////////////////////////
 // edit artifacts
-const editArtifactComponent: Ref<InstanceType<typeof EditArtifact> | null> = ref(null)
-
-
-function handleConfirmEdit(id: number) {
-    if (editArtifactComponent.value) {
-        const newArtifact: IArtifactContentOnly = editArtifactComponent.value.getNewArtifact() as IArtifactContentOnly
-        artifactStore.updateArtifact(id, newArtifact)
+function handleConfirmEdit(draft: IArtifactContentOnly) {
+    const item = openedArtifact.value!
+    const pending = item.unactivatedTags?.[0]
+    if (pending && (draft.normalTags.length === 4 || draft.mainTag.name === pending.name ||
+        draft.normalTags.some(tag => tag.name === pending.name))) {
+        draft.unactivatedTags = []
     }
-
+    artifactStore.updateArtifact(item.id, draft)
     detailMode.value = 'view'
 }
-
 
 function confirmClearArtifacts() {
     artifactPrompt.value?.confirm(t('artPage.confirmClear'), t('misc.hint'), {

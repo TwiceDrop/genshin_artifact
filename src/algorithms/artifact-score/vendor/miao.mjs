@@ -69,9 +69,21 @@ function resolveWeights(name, artifacts, options) {
         rule: (title, attrWeight) => ({ title, attrWeight }) }) || def()
 }
 
-export function createScoreEvaluator(name, artifacts = [], options = {}) {
+// The native scorer reads only the static template. The legacy evaluator
+// below continues to use the pinned miao-plugin implementation.
+export function scoreTemplate(name, options) {
+    return { weights: options.fixedWeights || usefulAttr[name], base: baseAttrMap[name],
+        element: elementKey(options.elem), all_elements: options.charId === 10000128 }
+}
+
+function resolveScoreProfile(name, artifacts = [], options = {}) {
     const { title, attrWeight } = resolveWeights(name, artifacts, options)
     const base = baseAttrMap[name] || { hp: 14000, atk: 230, def: 700 }
+    return { title, weights: attrWeight, base, element: elementKey(options.elem), all_elements: options.charId === 10000128 }
+}
+
+export function createScoreEvaluator(name, artifacts = [], options = {}) {
+    const { title, weights: attrWeight, base } = resolveScoreProfile(name, artifacts, options)
     const effective = {}
     for (const [key, meta] of Object.entries(attrMap)) {
         const weight = attrWeight[meta.base || key] || 0
@@ -113,13 +125,17 @@ export function calcArtifactScore(name, artifacts = [], options = {}) {
     return { charName: name, title: evaluator.title, artifacts: scored, totalScore: rounded(sum), avgScore: rounded(average), totalGrade: getMarkClass(average) }
 }
 export const quickScore = (name, artifacts, options) => calcArtifactScore(name, artifacts, options).totalScore
+export function rankingVariants(options = {}) {
+    return Object.keys(usefulAttr).map(name => {
+        const variants = name === '旅行者' ? options.travelerElem && elements[options.travelerElem] ? [options.travelerElem] : Object.keys(elements) : [charElemMap[name]]
+        return variants.map(elem => ({ name, elem, label: name === '旅行者' ? `旅行者（${elements[elem]}）` : name }))
+    })
+}
 export function analyzeArtifact(item, options = {}) {
     const a = { pos: item.pos ?? 0, mainKey: item.main, mainValue: item.value, subs: item.subs }
-    const characters = Object.keys(usefulAttr).map(name => {
-        const variants = name === '旅行者' ? options.travelerElem && elements[options.travelerElem] ? [options.travelerElem] : Object.keys(elements) : [charElemMap[name]]
-        return variants.map(elem => ({ name: name === '旅行者' ? `旅行者（${elements[elem]}）` : name,
-            score: rounded(createScoreEvaluator(name, [a], { elem }).score(a)) })).sort((x, y) => y.score - x.score)[0]
-    }).sort((a, b) => b.score - a.score)
+    const characters = rankingVariants(options).map(group => group.map(({name, elem, label}) => ({
+        name: label, score: rounded(createScoreEvaluator(name, [a], { elem }).score(a))
+    })).sort((x, y) => y.score - x.score)[0]).sort((a, b) => b.score - a.score)
     const top = characters.slice(0, Math.ceil(characters.length / 2))
     return { score: top.length ? rounded(top.reduce((sum, row) => sum + row.score, 0) / top.length) : 0,
         characters: characters.slice(0, options.topN ?? 10) }

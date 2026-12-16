@@ -1465,6 +1465,21 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "NilouC2": {
+    "label": "妮露-「星天的花雨」",
+    "fields": [
+      {
+        "name": "hydro",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "dendro",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  },
   "CandaceQ": {
     "label": "坎蒂丝-「赤冕祝祷」",
     "fields": []
@@ -3601,6 +3616,165 @@ export const BUFF_RULE_SCHEMA={
         "max": 6
       }
     ]
+  },
+  "AnastasyaBlessing": {
+    "label": "安娜丝塔夏－星耀祝礼·无染复临",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      }
+    ]
+  },
+  "AnastasyaHonors": {
+    "label": "安娜丝塔夏－煌夜的明威（荣勋）",
+    "fields": [
+      {
+        "name": "honors",
+        "type": "floatInput",
+        "default": 1,
+        "min": 0
+      },
+      {
+        "name": "c1",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "name": "c4",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  },
+  "AnastasyaMercyBurst": {
+    "label": "安娜丝塔夏－致新世界",
+    "fields": [
+      {
+        "name": "q_level",
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 15
+      }
+    ]
+  },
+  "AnastasyaA4": {
+    "label": "安娜丝塔夏－未挽的悼亡",
+    "fields": []
+  },
+  "AnastasyaC2": {
+    "label": "安娜丝塔夏－致严冬，致同饮苦寒的人",
+    "fields": [
+      {
+        "name": "protection",
+        "type": "option",
+        "default": 1,
+        "optionCount": 3
+      }
+    ]
+  },
+  "AnastasyaC6": {
+    "label": "安娜丝塔夏－仰望吧，无垢的黎明将升",
+    "fields": [
+      {
+        "name": "protection",
+        "type": "option",
+        "default": 1,
+        "optionCount": 3
+      }
+    ]
+  },
+  "DanicaBlessing": {
+    "label": "达妮卡－星耀祝礼·纤毫不遗",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      }
+    ]
+  },
+  "DanicaAnchor": {
+    "label": "达妮卡－古海浪的咏歌",
+    "fields": [
+      {
+        "name": "radiance",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  },
+  "DanicaGuardBurst": {
+    "label": "达妮卡－净世卫仪（御前护卫）",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "q_level",
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 15
+      },
+      {
+        "name": "c1",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  },
+  "DanicaOde": {
+    "label": "达妮卡－炽流砂的静心（祝歌）",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "ode",
+        "type": "int",
+        "default": 10,
+        "min": 0,
+        "max": 10
+      }
+    ]
+  },
+  "DanicaC6": {
+    "label": "达妮卡－醒于晨前之星",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "floatInput",
+        "default": 2000,
+        "min": 0
+      },
+      {
+        "name": "anchor",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "form",
+        "type": "option",
+        "default": 1,
+        "optionCount": 3
+      },
+      {
+        "name": "recipient_on_field",
+        "type": "bool",
+        "default": true
+      }
+    ]
   }
 };
-export const NATIVE_EFFECT_ATTRIBUTES=["HeartOfTheFurnaceTeamBonus","MityaCoreMode","MityaBeacons","ValeriyShieldOverflow","StellarConductFlat","StellarConductFlatElectro","StellarConductFlatCryo","StellarConductCritRate","StellarConductCritDamage","StellarConductCritDamageElectro","StellarConductCritDamageCryo","StellarConductElevation","VodyanitsaSong","VesnaStance","VesnaRadiance","VesnaDiscipline","VesnaFlatInside","StellarSwirlBonus","StellarSwirlFlat","StellarSwirlCritRate","StellarSwirlCritDamage","StellarSwirlElevation","StellarSwirlBaseBonus","USER1","USER2","HealingBonus","IncomingHealingBonus","ElementalMastery","ElementalMasteryExtra","ATKFromSecondaryConversion","ATKExcludingSecondaryConversion","Recharge","ShieldStrength","DefMinus","DefPenetration","ResMinusBase","ResMinusElectro","ResMinusPyro","ResMinusHydro","ResMinusCryo","ResMinusGeo","ResMinusAnemo","ResMinusDendro","ResMinusPhysical","SpeedNormalAttack","SpeedChargedAttack","HPBase","HPFixed","HPPercentage","HP","ATKBase","ATKFixed","ATKPercentage","ATK","DEFBase","DEFFixed","DEFPercentage","DEF","ATKBonusForOther","HealBonusForOther","CriticalBase","CriticalAttacking","CriticalNormalAttack","CriticalChargedAttack","CriticalPlungingAttack","CriticalElementalSkill","CriticalElementalBurst","CriticalElectro","CriticalPyro","CriticalHydro","CriticalCryo","CriticalAnemo","CriticalGeo","CriticalDendro","CriticalPhysical","CriticalDamageBase","CriticalDamageNormalAttack","CriticalDamageChargedAttack","CriticalDamagePlungingAttack","CriticalDamageElementalSkill","CriticalDamageElementalBurst","CriticalDamageElectro","CriticalDamagePyro","CriticalDamageHydro","CriticalDamageCryo","CriticalDamageAnemo","CriticalDamageGeo","CriticalDamageDendro","CriticalDamagePhysical","BonusBase","BonusNormalAttack","BonusChargedAttack","BonusPlungingAttack","BonusPlungingImpact","BonusElementalSkill","BonusElementalBurst","BonusElectro","BonusPyro","BonusHydro","BonusCryo","BonusAnemo","BonusGeo","BonusDendro","BonusPhysical","BonusNormalAndElemental","EnhanceBurgeon","EnhanceHyperbloom","EnhanceBloom","EnhanceOverload","EnhanceBurning","EnhanceShatter","EnhanceElectroCharged","EnhanceSuperconduct","EnhanceSwirlElectro","EnhanceSwirlPyro","EnhanceSwirlHydro","EnhanceSwirlCryo","EnhanceSwirlBase","EnhanceVaporize","EnhanceMelt","EnhanceAggravate","EnhanceSpread","EnhanceMoonfall","EnhanceMoonelectro","EnhanceMoonelectroBase","EnhanceMoonReaction","EnhanceStellarSuperconduct","HPRatioBase","HPRatioNormalAttack","HPRatioChargedAttack","HPRatioPlungingAttack","HPRatioElementalSkill","HPRatioElementalBurst","HPRatioElectro","HPRatioPyro","HPRatioHydro","HPRatioCryo","HPRatioAnemo","HPRatioGeo","HPRatioDendro","HPRatioPhysical","DEFRatioBase","DEFRatioNormalAttack","DEFRatioChargedAttack","DEFRatioPlungingAttack","DEFRatioElementalSkill","DEFRatioElementalBurst","DEFRatioElectro","DEFRatioPyro","DEFRatioHydro","DEFRatioCryo","DEFRatioAnemo","DEFRatioGeo","DEFRatioDendro","DEFRatioPhysical","ATKRatioBase","ATKRatioNormalAttack","ATKRatioChargedAttack","ATKRatioPlungingAttack","ATKRatioElementalSkill","ATKRatioElementalBurst","ATKRatioElectro","ATKRatioPyro","ATKRatioHydro","ATKRatioCryo","ATKRatioAnemo","ATKRatioGeo","ATKRatioDendro","ATKRatioPhysical","ExtraDmgBase","ExtraDmgNormalAttack","ExtraDmgChargedAttack","ExtraDmgPlungingAttack","ExtraDmgPlungingAttackLowHigh","ExtraDmgElementalSkill","ExtraDmgElementalBurst","ExtraDmgElectro","ExtraDmgPyro","ExtraDmgHydro","ExtraDmgCryo","ExtraDmgAnemo","ExtraDmgGeo","ExtraDmgDendro","ExtraDmgPhysical","SwirlExtraDmg","SwirlExpectedBonus","IndependentBaseMultiplier","StellarSwirlIndependentBaseMultiplier","ElevateMoonelectro","ElevateMoonbloom","ElevateMoonCrystallize","CriticalMoonReaction","CriticalDamageMoonReaction","MoonReactionDamageMultiplier","StellarConductBaseMultiplier","StellarSwirlReactionCryoBaseMultiplier","EnhanceMoonbloomBase","EnhanceMoonCrystallizeBase","EnhanceMoonbloom","EnhanceMoonCrystallize","CriticalMoonbloom","CriticalDamageMoonbloom","ExtraDmgMoonbloom","ExtraDmgMoonCrystallize","ExtraDmgDirectMoonCrystallize","BloomFamilyFlat","BloomFamilyCritRate","BloomFamilyCritDamage","LunarElectroEnabled","LunarBloomEnabled","LunarCrystallizeEnabled","NahidaReactionCritRate","StellarConductBaseBonus","StellarConductEnabled","StellarSwirlEnabled"];
+export const NATIVE_EFFECT_ATTRIBUTES=["HeartOfTheFurnaceTeamBonus","MityaCoreMode","MityaBeacons","ValeriyShieldOverflow","StellarConductFlat","StellarConductFlatElectro","StellarConductFlatCryo","StellarConductCritRate","StellarConductCritDamage","StellarConductCritDamageElectro","StellarConductCritDamageCryo","StellarConductElevation","VodyanitsaSong","VesnaStance","VesnaRadiance","VesnaDiscipline","VesnaFlatInside","StellarSwirlBonus","StellarSwirlFlat","StellarSwirlCritRate","StellarSwirlCritDamage","StellarSwirlElevation","StellarSwirlBaseBonus","USER1","USER2","HealingBonus","IncomingHealingBonus","ElementalMastery","ElementalMasteryExtra","ATKFromSecondaryConversion","ATKExcludingSecondaryConversion","Recharge","ShieldStrength","DefMinus","DefPenetration","ResMinusBase","ResMinusElectro","ResMinusPyro","ResMinusHydro","ResMinusCryo","ResMinusGeo","ResMinusAnemo","ResMinusDendro","ResMinusPhysical","SpeedNormalAttack","SpeedChargedAttack","HPBase","HPFixed","HPPercentage","HP","ATKBase","ATKFixed","ATKPercentage","ATK","DEFBase","DEFFixed","DEFPercentage","DEF","ATKBonusForOther","HealBonusForOther","CriticalBase","CriticalAttacking","CriticalNormalAttack","CriticalChargedAttack","CriticalPlungingAttack","CriticalElementalSkill","CriticalElementalBurst","CriticalElectro","CriticalPyro","CriticalHydro","CriticalCryo","CriticalAnemo","CriticalGeo","CriticalDendro","CriticalPhysical","CriticalDamageBase","CriticalDamageNormalAttack","CriticalDamageChargedAttack","CriticalDamagePlungingAttack","CriticalDamageElementalSkill","CriticalDamageElementalBurst","CriticalDamageElectro","CriticalDamagePyro","CriticalDamageHydro","CriticalDamageCryo","CriticalDamageAnemo","CriticalDamageGeo","CriticalDamageDendro","CriticalDamagePhysical","BonusBase","BonusNormalAttack","BonusChargedAttack","BonusPlungingAttack","BonusPlungingImpact","BonusElementalSkill","BonusElementalBurst","BonusElectro","BonusPyro","BonusHydro","BonusCryo","BonusAnemo","BonusGeo","BonusDendro","BonusPhysical","BonusNormalAndElemental","EnhanceBurgeon","EnhanceHyperbloom","EnhanceBloom","EnhanceOverload","EnhanceBurning","EnhanceShatter","EnhanceElectroCharged","EnhanceSuperconduct","EnhanceSwirlElectro","EnhanceSwirlPyro","EnhanceSwirlHydro","EnhanceSwirlCryo","EnhanceSwirlBase","EnhanceVaporize","EnhanceMelt","EnhanceAggravate","EnhanceSpread","EnhanceMoonfall","EnhanceMoonelectro","EnhanceMoonelectroBase","EnhanceMoonReaction","EnhanceStellarSuperconduct","HPRatioBase","HPRatioNormalAttack","HPRatioChargedAttack","HPRatioPlungingAttack","HPRatioElementalSkill","HPRatioElementalBurst","HPRatioElectro","HPRatioPyro","HPRatioHydro","HPRatioCryo","HPRatioAnemo","HPRatioGeo","HPRatioDendro","HPRatioPhysical","DEFRatioBase","DEFRatioNormalAttack","DEFRatioChargedAttack","DEFRatioPlungingAttack","DEFRatioElementalSkill","DEFRatioElementalBurst","DEFRatioElectro","DEFRatioPyro","DEFRatioHydro","DEFRatioCryo","DEFRatioAnemo","DEFRatioGeo","DEFRatioDendro","DEFRatioPhysical","ATKRatioBase","ATKRatioNormalAttack","ATKRatioChargedAttack","ATKRatioPlungingAttack","ATKRatioElementalSkill","ATKRatioElementalBurst","ATKRatioElectro","ATKRatioPyro","ATKRatioHydro","ATKRatioCryo","ATKRatioAnemo","ATKRatioGeo","ATKRatioDendro","ATKRatioPhysical","ExtraDmgBase","ExtraDmgNormalAttack","ExtraDmgChargedAttack","ExtraDmgPlungingAttack","ExtraDmgPlungingAttackLowHigh","ExtraDmgElementalSkill","ExtraDmgElementalBurst","ExtraDmgElectro","ExtraDmgPyro","ExtraDmgHydro","ExtraDmgCryo","ExtraDmgAnemo","ExtraDmgGeo","ExtraDmgDendro","ExtraDmgPhysical","SwirlExtraDmg","SwirlExpectedBonus","IndependentBaseMultiplier","StellarSwirlIndependentBaseMultiplier","ElevateMoonelectro","ElevateMoonbloom","ElevateMoonCrystallize","CriticalMoonReaction","CriticalDamageMoonReaction","MoonReactionDamageMultiplier","StellarConductBaseMultiplier","StellarSwirlReactionCryoBaseMultiplier","EnhanceMoonbloomBase","EnhanceMoonCrystallizeBase","EnhanceMoonbloom","EnhanceMoonCrystallize","CriticalMoonbloom","CriticalDamageMoonbloom","ExtraDmgMoonbloom","ExtraDmgMoonCrystallize","ExtraDmgDirectMoonCrystallize","BloomFamilyFlat","BloomFamilyCritRate","BloomFamilyCritDamage","LunarElectroEnabled","LunarBloomEnabled","LunarCrystallizeEnabled","NahidaReactionCritRate","StellarConductBaseBonus","StellarConductEnabled","StellarSwirlEnabled","AnastasyaProtection","AnastasyaRadiance","AnastasyaBurst","AnastasyaC2","AnastasyaC6","DanicaForm","DanicaRadiance","DanicaAnchor","DanicaOde","DanicaBurst","DanicaOrder","AnastasyaC2Hold","DanicaOnField"];

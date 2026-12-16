@@ -81,8 +81,6 @@ onDeactivated(() => {
 })
 onBeforeUnmount(clearSplash)
 
-// 底图接在 .welcome 的 --wl-art 上，开发者提供后替换。
-
 const githubLinks = [
     { name: "TwiceDrop", url: "https://github.com/TwiceDrop" },
     { name: "SuperWoNiu12138", url: "https://github.com/SuperWoNiu12138" },
@@ -103,9 +101,10 @@ function changeAutomaticUpdates(enabled: boolean) {
 </script>
 
 <style lang="scss" scoped>
-// 颜色在 src/styles/welcome-palette.css 的 .wl-palette 上（登录页共用），这里只放布局变量。
+// 颜色在 src/styles/welcome-palette.css 的 .wl-palette 上（登录页共用）。
 .welcome {
-    --wl-art: none;
+    --wl-art: url("../../../assets/frostmoon-courtyard-light.png");
+    --wl-art-position: center;
     --wl-gap: clamp(20px, 3vw, 40px);
     --wl-dial: clamp(560px, min(78cqi, 104vh), 1000px);
     --wl-splash-center: 41vh;
@@ -134,10 +133,13 @@ function changeAutomaticUpdates(enabled: boolean) {
     color: var(--wl-letter);
     background:
         radial-gradient(circle at 50% 30%, var(--wl-glow) 0, transparent 46%),
-        var(--wl-art) center / cover no-repeat,
+        var(--wl-art) var(--wl-art-position) / cover no-repeat,
         var(--wl-ground);
 }
 
+html[data-color-mode="dark"] .welcome {
+    --wl-art: url("../../../assets/frostmoon-courtyard-dark.png");
+}
 
 .welcome-hero {
     position: absolute;
@@ -358,6 +360,7 @@ function changeAutomaticUpdates(enabled: boolean) {
 // 窄屏：.main 有顶栏和底部导航，内边距也更小
 @media (max-width: 767px) {
     .welcome {
+        --wl-art-position: 78% center;
         --wl-gap: 16px;
         --wl-dial: clamp(560px, 68vh, 720px);
         --wl-launch-gap: 24px;

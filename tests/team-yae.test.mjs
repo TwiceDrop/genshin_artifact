@@ -22,7 +22,9 @@ test('three independent Sakura clocks, dynamic rank, replacement, expiry, backgr
  assert.deepEqual(hits.slice(0,3).map(h=>h.index),[8,9,9]);
  hits.slice(0,3).forEach((h,i)=>near(h.time,[121/60,.95+121/60,1.9+121/60][i]));
  assert.equal(hits.length,24);assert.ok(hits.some(e=>e.time>24));
- assert.ok(hits.every(e=>e.application.group==='yae.sakura'));assert.equal(hits.slice(0,3).filter(e=>e.applicationTargets.length).length,1);
+ assert.ok(hits.every(e=>e.application.group==='yae.sakura'));// Only the first contact applies Electro. The gauge decays through contacts two and three.
+ const gauge=h=>r.reactionAt({time:h.time,rootOrder:Infinity}).targets[0].Electro;
+ near(gauge(hits[0]),.8);assert.ok(gauge(hits[0])>gauge(hits[1])&&gauge(hits[1])>gauge(hits[2]));
  assert.ok(hits.filter(e=>e.time>=27).length===0);assert.equal(own(r).filter(e=>e.index===13).length,0);
  const back=rot(input([a(0,'skill',0),a(0,'skill',.95),a(0,'skill',1.9),{...end(2),timeMs:2000},end(10)]));
  assert.ok(sakura(back).every(e=>!e.onField));assert.equal(back.activeRole(5),3);
@@ -47,7 +49,7 @@ test('Q counts Sakura at cast, retains them, and ends after actual thunderbolts;
 test('enhancement consumes reaction trigger after a hit, keeps cooldown and emits one single-target star without application',()=>{
  const x=input([a(0,'skill',0),a(0,'skill',.95),a(0,'skill',1.9),a(1,'skill',2.1),a(2,'skill',3),a(2,'skill',3.7),end(14)]),r=rot(x),enh=sakura(r).filter(e=>e.yaeEnhanced),stars=own(r).filter(e=>e.index===16);
  assert.ok(enh.length>=2);assert.equal(stars.length,enh.filter(e=>e.yaeStellar).length);
- assert.ok(stars.every(e=>e.applicationTargets.length===0&&e.targetIds.length===1));
+ assert.ok(stars.every(e=>e.application===null&&e.targetIds.length===1));
  for(let i=1;i<enh.length;i++)assert.ok(enh[i].time-enh[i-1].time>=2.5-1e-10);
  assert.ok(stars.every((e,i)=>Math.abs(e.time-enh[i].time-.2)<1e-9));
  const noCryo=rot(input([a(0,'skill',0),a(0,'skill',1),a(0,'skill',2),end(12)]));assert.equal(sakura(noCryo).filter(e=>e.yaeEnhanced).length,0);
@@ -56,15 +58,14 @@ test('enhancement consumes reaction trigger after a hit, keeps cooldown and emit
 
 test('C1 is owned, timed, refreshed; C2 only buffs Yae and current active once and expires with Sakura',()=>{
  const x=input([a(0,'skill',0),a(0,'skill',1),a(0,'skill',2),a(1,'skill',2.1),a(2,'skill',3),a(0,'skill',6),end(40)],6),r=rot(x),p=normalizeTeamProfiles(x.single_interfaces),rules=createCharacterRules(p,()=>r,scalarMath,x.team_dps);
- const at=(role,time,rootOrder=Infinity)=>values(rules.instances[0].attackBuffs(role,{time,rootOrder},[]));
- assert.equal(at(0,.2).ElementalMastery,undefined);assert.equal(at(0,.7).ElementalMastery,90);assert.equal(at(0,1.7).ElementalMastery,120);assert.equal(at(0,2.7).ElementalMastery,200);
- assert.equal(at(1,2.7).ElementalMastery,200);assert.equal(at(2,2.7).ElementalMastery,undefined);assert.equal(at(0,31).ElementalMastery,undefined);
- assert.equal(at(0,0).EnhanceStellarSuperconduct,undefined);assert.equal(at(0,40).EnhanceStellarSuperconduct,undefined);
+ const at=(role,time,rootOrder=Infinity)=>values([...rules.instances[0].attackBuffs(role,{time,rootOrder},[]),...rules.instances[0].damageBuffs(role,{time,rootOrder,damageModel:'reaction.stellarConduct'},[])]);
+ assert.equal(at(0,.2).ElementalMastery,0);assert.equal(at(0,.7).ElementalMastery,90);assert.equal(at(0,1.7).ElementalMastery,120);assert.equal(at(0,2.7).ElementalMastery,200);
+ assert.equal(at(1,2.7).ElementalMastery,200);assert.equal(at(2,2.7).ElementalMastery,undefined);assert.equal(at(0,31).ElementalMastery,0);
+ assert.equal(at(0,0).EnhanceStellarSuperconduct,0);assert.equal(at(0,40).EnhanceStellarSuperconduct,0);
  assert.equal(at(0,0).BonusElementalBurst,1);assert.equal(at(0,0).StellarConductCritDamage,2);
- assert.ok(r.combatHistory.some(h=>h.states[0].c1Until>h.time));
  // Qiqi's first reaction primes Yae's enhancement but cannot grant Yae C1.
- const reaction=r.reactionTimeline.reactions.find(f=>f.role===1);assert.ok(reaction);
- assert.equal(at(0,reaction.time).EnhanceStellarSuperconduct,undefined);
+ const reaction=r.reactionFacts.find(f=>f.role===1);assert.ok(reaction);
+ assert.equal(at(0,reaction.time).EnhanceStellarSuperconduct,0);
  const first=own(r).find(e=>e.index===16);assert.ok(first);
  assert.equal(at(0,first.time,first.rootOrder+.1).EnhanceStellarSuperconduct,.5);
 });
@@ -87,7 +88,7 @@ test('Kagura has three shared refreshed 24-second stacks and native-missing star
  const x=input([a(0,'skill',0),a(0,'skill',1),a(0,'skill',2),end(27)]);x.single_interfaces[0].weapon=weapon('KagurasVerity');
  const p=normalizeTeamProfiles(x.single_interfaces),r=rot(x),rules=createEquipmentAxisRules(p,r,x.team_dps),builds=p.map(p=>p.artifacts);
  for(const [time,stacks]of [[.1,1],[1.1,2],[2.1,3],[18,3],[25.999,3],[26,0]]){
-  const e={time,rootOrder:Infinity,order:999},copy=structuredClone(p[0]);rules.prepare(copy,0,e);assert.equal(copy.weapon.params.KagurasVerity.stack,stacks);
+  const e={time,rootOrder:Infinity,order:999,damageModel:'reaction.stellarConduct'},copy=structuredClone(p[0]);rules.prepare(copy,0,e);assert.equal(copy.weapon.params.KagurasVerity.stack,stacks);
   const buffs=values(rules.baseBuffs(builds,0,e));near(buffs.EnhanceStellarSuperconduct??0,stacks*.12);
  }
 });

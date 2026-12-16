@@ -9,7 +9,6 @@ import {compileEffectPlan} from '../beta-data/team-engine/effect-plan.mjs';
 import {createEffectState} from '../beta-data/team-engine/effect-state.mjs';
 import {createPortableHealth} from '../beta-data/team-dps-portable-health.mjs';
 import {resolveCombatTimeline} from '../beta-data/team-engine/combat-runtime.mjs';
-import {eventKey} from '../beta-data/team-engine/event-order.mjs';
 import {scalarMath} from '../beta-data/team-dps-numeric-rules.mjs';
 import {createNumericProgram,executeNumericProgram} from '../beta-data/team-dps-numeric-program.mjs';
 
@@ -18,9 +17,9 @@ const evaluate=input=>createTeamDpsEvaluator(api,input).evaluate(input.single_in
 test('later same-tick casts do not affect earlier hits or spend their pools',()=>{
  const input=effectInput(),mona=fixture('Mona');mona.artifacts=input.single_interfaces[3].artifacts;
  input.single_interfaces[3]=mona;input.team_dps.axis.members[3]={slot:'Mona',character:'Mona'};input.team_dps.axis.initialActiveSlot='Skirk';
- input.team_dps.axis.timeline=[action('s-e','Skirk','skill',0),action('before','Skirk','normal.1',1000),action('q','Mona','burst',1000),action('after','Skirk','normal.1',1000)];
+ input.team_dps.axis.timeline=[action('s-e','Skirk','skill',0),action('before','Skirk','normal.1',1000),action('q','Mona','burst',1000),action('same','Skirk','normal.1',1000),action('after','Skirk','normal.1',2800)];
  const result=evaluate(input),before=result.hits.find(h=>h.eventId==='before/normal.1'),after=result.hits.find(h=>h.eventId==='after/normal.1');
- assert.equal(before.analysis.bonus['莫娜·星异'],undefined);assert.ok(after.analysis.bonus['莫娜·星异']>0);
+ assert.equal(before.analysis.bonus['莫娜·星异'],undefined);assert.equal(result.hits.find(h=>h.eventId==='same/normal.1').analysis.bonus['莫娜·星异'],undefined);assert.ok(after.analysis.bonus['莫娜·星异']>0);
  const vody=effectInput();vody.team_dps.axis.timeline=[action('before','Vodyanitsa','normal.1',1000),action('e','Vodyanitsa','skill',1000),action('after','Vodyanitsa','normal.1',1000)];
  const scored=evaluate(vody),spent=scored.effects.filter(e=>e.effectId==='vodyanitsa.a4.front'&&e.kind==='consume');
  assert.equal(spent.length,2);assert.ok(!spent.some(e=>e.eventId.startsWith('before/')));assert.deepEqual(spent.map(e=>e.used),[3,3]);
@@ -49,7 +48,8 @@ test('a hit consumes the previous instance before its own on-hit refresh',()=>{
  const plan={sources:[source],schedule:hits,settings:{enemy_count:1},rotation:{model:'actions',activeRole:()=>0}},state=createEffectState(plan,{math:scalarMath,enabled:()=>1,trace:true});
  assert.deepEqual(hits.map(h=>state.at(source,h).usage.used),[0,1,1]);
  assert.deepEqual(state.changes.filter(e=>e.time===2).map(e=>e.kind),['consume','activate']);
- assert.equal(state.changes.find(e=>e.time===2&&e.kind==='consume').instanceId,'synthetic.hit.pool/1');
+ const prior=state.changes.find(e=>e.time===2&&e.kind==='consume');
+ assert.equal(prior.instanceKey,source.key);assert.equal(prior.generation,1);
 });
 
 test('front and back Vodyanitsa pools spend actual targets independently of scoring scope',()=>{
@@ -57,7 +57,7 @@ test('front and back Vodyanitsa pools spend actual targets independently of scor
  const outputs=['all','single'].map(damage_scope=>{input.team_dps.damage_scope=damage_scope;return evaluate(input);});
  const consume=out=>out.effects.filter(e=>e.effectId.startsWith('vodyanitsa.a4.')&&e.kind==='consume');
  assert.deepEqual(consume(outputs[0]),consume(outputs[1]));
- const burst=outputs[0].hits.filter(h=>h.skirkBurst),uses=burst.map(h=>consume(outputs[0]).find(e=>e.eventId===eventKey(h))?.used??0);
+ const burst=new Set(outputs[0].hits.filter(h=>h.skirkBurst).map(h=>h.hitEventId)),uses=[...burst].map(id=>consume(outputs[0]).find(e=>e.eventId===id)?.used??0);
  assert.deepEqual(uses,[3,3,3,3,1,0]);
  for(const out of outputs)assert.equal(out.hits.filter(h=>h.skirkBurst).at(-1).analysis.extra_damage['沃雅妮莎·十二弦的泪歌'],undefined);
 });

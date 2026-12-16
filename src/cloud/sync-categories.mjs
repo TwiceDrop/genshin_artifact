@@ -45,3 +45,41 @@ export function mergeForDownload(localData, remoteData, settings) {
     for (const field of disabledFields(settings)) merged[field] = clone(localData[field])
     return merged
 }
+
+// JSONB can return keys in a different order. Keep only a digest of the category's
+// last common value, never a second copy of the inventory in sync metadata.
+async function categoryDigest(data, fields) {
+    const values = fields.map(field => data?.[field] ?? null)
+    const json = JSON.stringify(values, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
+    return Array.from(new Uint8Array(digest)).join('.')
+}
+
+// On the first skipped upload the remote value is the baseline. On an automatic
+// pull the local value was clean. A conflict has no such guarantee on either side.
+export async function pausedCategories(binding, local, remote, settings, direction) {
+    const paused = {}
+    for (const { key, fields } of SYNC_CATEGORIES) {
+        if (settings[key] || !fields.length) continue
+        const [here, there] = await Promise.all([categoryDigest(local, fields), categoryDigest(remote, fields)])
+        if (here === there) continue
+        const prior = binding.paused?.[key]
+        const base = prior ? prior.base : direction === 'upload' ? there : direction === 'download' ? here : null
+        paused[key] = { base, upload: here !== base }
+        if (there !== base) paused[key].downloadFrom = prior?.downloadFrom ?? binding.baseRevision
+    }
+    return paused
+}
+
+// If both sides changed, submit against the last common revision. The profile
+// service then retains the local branch as a conflict copy without changing HEAD.
+export function resumedCategories(binding, settings) {
+    let upload = false, baseRevision = binding.baseRevision
+    for (const [key, change] of Object.entries(binding.paused || {})) {
+        if (!settings[key]) continue
+        if (change.upload) upload = true
+        if (change.downloadFrom !== undefined) baseRevision = Math.min(baseRevision, change.downloadFrom)
+    }
+    return { upload, baseRevision }
+}
