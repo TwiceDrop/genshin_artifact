@@ -6,7 +6,7 @@ import { compileScript, parse } from '@vue/compiler-sfc'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { CloudGateway } from '../server/cloud.mjs'
 import { publicAccount } from '../server/cookie.mjs'
-import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
+import { isPublicDslPath, withDefaultCloudUrl } from '../server/cloud-config.mjs'
 import { followCloudSession } from '../src/platform/login-gate.mjs'
 
 // 合成数据：令牌、用户和服务地址都是虚构的。
@@ -214,7 +214,7 @@ test('Android forwards register and password login and saves the session in its 
     let vault = JSON.stringify({ url: 'https://cloud.example.test' })
     const paths = []
     globalThis.__loginRoutesMock = {
-        publicAccount, withDefaultCloudUrl,
+        publicAccount, isPublicDslPath, withDefaultCloudUrl,
         MonaLocal: { readCloudVault: async () => ({ text: vault }), writeCloudVault: async ({ text }) => { vault = text } },
         CapacitorHttp: { request: async request => {
             const path = new URL(request.url).pathname
@@ -223,7 +223,7 @@ test('Android forwards register and password login and saves the session in its 
         } },
     }
     const source = fs.readFileSync(new URL('../src/platform/cloud-mobile.mjs', import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '')
-    const { mobileCloudApi: api } = await import('data:text/javascript;base64,' + Buffer.from(`const { MonaLocal, CapacitorHttp, publicAccount, withDefaultCloudUrl } = globalThis.__loginRoutesMock;\n${source}`).toString('base64'))
+    const { mobileCloudApi: api } = await import('data:text/javascript;base64,' + Buffer.from(`const { MonaLocal, CapacitorHttp, publicAccount, isPublicDslPath, withDefaultCloudUrl } = globalThis.__loginRoutesMock;\n${source}`).toString('base64'))
     delete globalThis.__loginRoutesMock
     for (const path of sessionRoutes) {
         vault = JSON.stringify({ url: 'https://cloud.example.test' })

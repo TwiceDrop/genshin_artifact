@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { publicAccount } from '../server/cookie.mjs'
-import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
+import { isPublicDslPath, withDefaultCloudUrl } from '../server/cloud-config.mjs'
 
 process.env.VUE_APP_MONA_CLOUD_URL = 'https://cloud.example.test'
 
@@ -15,7 +15,7 @@ test('cloud mobile keeps sessions and the derived Cookie key in its native vault
     const requests = [], token = '00000000-0000-4000-8000-000000000001.synthetic-session-secret'
     const user = { id: 'synthetic-user', email: 'synthetic@example.test' }
     const mock = {
-        publicAccount, withDefaultCloudUrl,
+        publicAccount, isPublicDslPath, withDefaultCloudUrl,
         MonaLocal: { readCloudVault: async () => ({ text: vault }), writeCloudVault: async ({ text }) => { vault = text }, readVault: async () => ({ text: originalGameVault }) },
         CapacitorHttp: { request: async request => {
             requests.push(request)
@@ -32,7 +32,7 @@ test('cloud mobile keeps sessions and the derived Cookie key in its native vault
     }
     globalThis.__cloudMobileMock = mock
     const source = fs.readFileSync(new URL('../src/platform/cloud-mobile.mjs', import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '')
-    const { mobileCloudApi: api } = await import('data:text/javascript;base64,' + Buffer.from(`const { MonaLocal, CapacitorHttp, publicAccount, withDefaultCloudUrl } = globalThis.__cloudMobileMock;\n${source}`).toString('base64'))
+    const { mobileCloudApi: api } = await import('data:text/javascript;base64,' + Buffer.from(`const { MonaLocal, CapacitorHttp, publicAccount, isPublicDslPath, withDefaultCloudUrl } = globalThis.__cloudMobileMock;\n${source}`).toString('base64'))
     delete globalThis.__cloudMobileMock
     assert.equal((await api('config')).url, 'https://cloud.example.test')
     await api('v1/auth/email/request', 'POST', { email: 'synthetic@example.test' })

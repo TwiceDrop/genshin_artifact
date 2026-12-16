@@ -6,7 +6,7 @@ import ts from 'typescript'
 import { computed, effectScope, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { CloudGateway } from '../server/cloud.mjs'
 import { accountProtection } from '../src/store/account-protection.mjs'
-import { withDefaultCloudUrl } from '../server/cloud-config.mjs'
+import { isPublicDslPath, withDefaultCloudUrl } from '../server/cloud-config.mjs'
 import { dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
 import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
 
@@ -35,8 +35,8 @@ function load(path, modules, globals = {}) {
     return exports
 }
 
-function createGateway(platform, events, operation) {
-    let saved = { url:firstService }
+function createGateway(platform, events, operation, session = {}) {
+    let saved = { url:firstService, ...session }
     const storage = new Map()
     const localStorage = { getItem:key => storage.get(key) ?? null, setItem:(key, value) => storage.set(key, value) }
     events.localStorage = localStorage
@@ -45,25 +45,34 @@ function createGateway(platform, events, operation) {
     const delivery = gate()
     const path = operation === 'catalog' ? 'v1/dsl-catalog/Amber' : 'v1/dsl-shares/' + shareId
     async function serve(url, headers) {
+        if (session.sessionToken) {
+            const profile = url === firstService + '/v1/me'
+            if (!profile) assert.equal(url, firstService + '/' + path)
+            assert.equal(headers.Authorization, profile ? 'Bearer ' + session.sessionToken : undefined)
+            return {error:{code:'UNAUTHORIZED', message:'synthetic 401'}}
+        }
         assert.equal(url, firstService + '/' + path)
         assert.equal(headers.Authorization, undefined)
         reached.resolve()
         await remote.promise
         return operation === 'catalog' ? { character:'Amber', revision:3, entries:[{ id:shareId, document }] } : { document }
     }
+    const status = session.sessionToken ? 401 : 200
     const desktop = new CloudGateway({
-        sessionStore:{ get:async () => saved, upsert:async value => { saved=value } },
-        fetcher:async (url, options) => Response.json(await serve(url, options.headers)),
+        sessionStore:{ get:async () => saved, upsert:async value => { saved=value },
+            update:async (_,patch) => { saved={...saved,...patch} } },
+        fetcher:async (url, options) => Response.json(await serve(url, options.headers), {status}),
     })
     const { mobileCloudApi } = load('src/platform/cloud-mobile.mjs', {
-        '@capacitor/core':{ CapacitorHttp:{ request:async options => ({ status:200, data:await serve(options.url, options.headers) }) } },
+        '@capacitor/core':{ CapacitorHttp:{ request:async options => ({ status, data:await serve(options.url, options.headers) }) } },
         './native.mjs':{ MonaLocal:{
             readCloudVault:async () => ({ text:JSON.stringify(saved) }),
             writeCloudVault:async ({ text }) => { saved=JSON.parse(text) },
         } },
-        '../../server/cookie.mjs':{}, '../../server/cloud-config.mjs':{ withDefaultCloudUrl },
+        '../../server/cookie.mjs':{}, '../../server/cloud-config.mjs':{ isPublicDslPath, withDefaultCloudUrl },
     }, { URL, Error })
     const cloudFor = window => load('src/platform/cloud.mjs', {
+        '../../server/cloud-config.mjs':{ isPublicDslPath },
         '../store/account-protection.mjs':{ accountProtection },
         './native.mjs':{ isNative:platform === 'android' },
         './cloud-mobile.mjs':{ mobileCloudApi:async (...args) => {
@@ -321,6 +330,32 @@ test('viewing a saved target in the hand-written tab keeps its source account an
 })
 
 for (const platform of ['windows', 'android']) {
+    for (const operation of ['catalog','link']) {
+        test(platform+' '+operation+' public 401 preserves login and Cookie key until a signed profile request fails', async () => {
+            const events = new EventTarget()
+            let changes = 0
+            events.addEventListener('mona-cloud-context-change',()=>changes++)
+            const session = {user:{id:'test'}, sessionToken:'synthetic-token', expiresAt:'2099-01-01',
+                cookieKey:{userId:'test', key:'synthetic-key', salt:'test', kdf:'test'}}
+            const gateway = createGateway(platform,events,operation,session)
+            gateway.delivery.resolve()
+            const api = gateway.cloudApi
+            const before = await api('config')
+            const revision = gateway.cloudContextRevision()
+            const publicPath = operation === 'catalog' ? 'v1/dsl-catalog/Amber' : 'v1/dsl-shares/'+shareId
+            const unauthorized = error => error.status === 401 && error.message === 'synthetic 401'
+            await assert.rejects(api(publicPath,'GET',undefined,{url:firstService,userId:'test'}),unauthorized)
+            assert.deepEqual(await api('config'),before)
+            assert.equal((await api('cookie-key')).cookieKey.key,session.cookieKey.key)
+            assert.equal(gateway.cloudContextRevision(),revision)
+            assert.equal(changes,0)
+            await assert.rejects(api('v1/me'),unauthorized)
+            assert.equal((await api('config')).user,null)
+            assert.equal(changes,1)
+            assert.notEqual(gateway.cloudContextRevision(),revision)
+            await assert.rejects(api('cookie-key'),error=>error.status===401)
+        })
+    }
     test('link import ignores an old service response after a queued service change on ' + platform, { timeout:3000 }, async t => {
         const f = await fixture(t, platform)
         // A config write from another renderer does not dispatch this page's event.

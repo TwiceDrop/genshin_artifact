@@ -1,5 +1,5 @@
 import { CredentialStore, publicAccount } from './credentials.mjs'
-import { withDefaultCloudUrl } from './cloud-config.mjs'
+import { isPublicDslPath, withDefaultCloudUrl } from './cloud-config.mjs'
 import desktopCloudUrl from './desktop-cloud-url.cjs'
 
 export function cloudServiceUrl(value) {
@@ -63,7 +63,7 @@ export class CloudGateway {
         const remoteUrl = new URL(route, 'https://local.invalid')
         if (!remoteRoute.test(remoteUrl.pathname) || remoteUrl.origin !== 'https://local.invalid') return { status: 404, data: { error: '接口不存在' } }
         const headers = { 'Content-Type': 'application/json' }
-        const readingPublicDsl = /^\/v1\/dsl-(?:catalog|shares)\//.test(remoteUrl.pathname)
+        const readingPublicDsl = isPublicDslPath(remoteUrl.pathname)
         if (readingPublicDsl && method !== 'GET') return { status: 405, data: { error: '接口不支持此操作' } }
         if (saved.sessionToken && !readingPublicDsl) headers.Authorization = `Bearer ${saved.sessionToken}`
         const response = await this.fetcher(saved.url + remoteUrl.pathname + remoteUrl.search, {
@@ -88,7 +88,8 @@ export class CloudGateway {
         // 读取或修改个人信息（如用户名）后刷新缓存的登录用户，与 Android 的 cloud-mobile.mjs 一致
         if (response.ok && ((route === '/v1/me' && method !== 'DELETE') || route === '/v1/me/email')) await this.store.update('online', { user: data.user })
         // 退出登录、撤销本机会话、注销账号成功后，清掉本机保存的会话和 Cookie 密钥
-        if ((response.ok && (route === '/v1/auth/logout' || (method === 'DELETE' && route === '/v1/me') || (method === 'DELETE' && route === `/v1/sessions/${saved.sessionToken?.split('.')[0]}`))) || (response.status === 401 && !route.startsWith('/v1/auth/email/'))) {
+        const sessionRejected = response.status === 401 && !readingPublicDsl && !route.startsWith('/v1/auth/email/')
+        if ((response.ok && (route === '/v1/auth/logout' || (method === 'DELETE' && route === '/v1/me') || (method === 'DELETE' && route === `/v1/sessions/${saved.sessionToken?.split('.')[0]}`))) || sessionRejected) {
             await this.store.update('online', { sessionToken: null, user: null, expiresAt: null, cookieKey: null })
         }
         return { status: response.status, data }
