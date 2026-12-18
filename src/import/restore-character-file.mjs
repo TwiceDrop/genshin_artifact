@@ -1,4 +1,4 @@
-import { goodRosterSnapshot, validateGoodRoster } from '@/import/good-roster.mjs'
+import { goodRosterSnapshot, prepareGoodGear, validateGoodRoster } from '@/import/good-roster.mjs'
 import { convertGoodArtifacts } from '@/import/good'
 import characters from '@/assets/_gen_character'
 import weapons from '@/assets/_gen_weapon'
@@ -25,13 +25,13 @@ async function restoreGood(file, store, source, session, dialogs) {
             uid = input.value
             session.check()
         }
-        const warehouse = file.artifacts ? Object.values(convertGoodArtifacts(file)).flat() : []
+        const gear = prepareGoodGear(file, convertGoodArtifacts)
         return await savePreparedSnapshot(uid, async draft => {
             const traveler = await travelerForGood(file, uid, draft.roster.data.value.entries, dialogs)
             return goodRosterSnapshot(file, uid, { traveler, catalog: { characters, weapons, artifacts, locale },
                 data: draft.roster.data.value, presets: draft.presets.presets.value, inventory: draft.inventory.artifacts.value,
-                convertArtifacts: convertGoodArtifacts })
-        }, source, session, file.artifacts == null, warehouse)
+                gear })
+        }, source, session, file.artifacts == null, gear.warehouse)
     } catch (e) {
         if (e === 'cancel' || e === 'close') return
         throw e

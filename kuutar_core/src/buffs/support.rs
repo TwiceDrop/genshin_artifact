@@ -127,6 +127,14 @@ pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()
                 add(BonusBase, if off { value * 0.5 } else { value });
             }
         }
+        "TorrentsOfSpringSupport" => {
+            if allowed {
+                add(
+                    EnhanceStellarSuperconduct,
+                    crate::equipment::torrents_bonus(0.75 + 0.25 * r(), flag("stellar_hit")),
+                );
+            }
+        }
         "SymphonistOfScents" => add(ATKPercentage, (0.24 + 0.08 * r()) * rate()),
         "Instructor4" => add(ElementalMastery, 120.),
         "NoblesseOblige4" => add(ATKPercentage, 0.2),

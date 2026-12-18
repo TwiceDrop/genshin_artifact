@@ -1690,14 +1690,7 @@ export default {
     "description": 2155,
     "badge": "https://upload-bbs.mihoyo.com/game_record/genshin/character_icon/UI_AvatarIcon_Venti.png",
     "genre": "Character",
-    "config": [
-      {
-        "default": false,
-        "name": "levitating",
-        "title": 2806,
-        "type": "bool"
-      }
-    ]
+    "config": []
   },
   "VentiC6": {
     "name": "VentiC6",
@@ -5420,5 +5413,28 @@ export default {
       }
     ],
     "from": "Danica"
+  },
+  "TorrentsOfSpringSupport": {
+    "name": "TorrentsOfSpringSupport",
+    "nameLocale": 3949,
+    "description": 3877,
+    "badge": "https://cdn.gachabase.net/gi/assets/605176a218e52bb70a54892735796cae.png",
+    "genre": "Weapon",
+    "config": [
+      {
+        "name": "refine",
+        "title": 3630,
+        "type": "intInput",
+        "min": 1,
+        "max": 5,
+        "default": 1
+      },
+      {
+        "name": "stellar_hit",
+        "title": 3913,
+        "type": "bool",
+        "default": false
+      }
+    ]
   }
 }

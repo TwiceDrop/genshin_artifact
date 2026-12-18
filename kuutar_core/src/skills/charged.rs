@@ -7,6 +7,10 @@ fn veil(s: &State<'_>) -> f64 {
     s.params.n("veil_stacks").min(limit)
 }
 
+pub(super) fn nefer_bonuses(s: &State<'_>) -> (f64, f64) {
+    (if s.c.constellation >= 1 { 0.6 } else { 0. }, veil(s) * 0.08)
+}
+
 pub(super) fn passives(s: &State<'_>, p: &mut Panel) -> Result<()> {
     let c = s.c;
     let co = c.constellation;
@@ -109,11 +113,32 @@ pub(super) fn conversion(s: &State<'_>, conv: &mut Conversion) {
     }
 }
 
-pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, _row: &Row, h: &mut Prepared) -> Result<()> {
+pub(super) fn skill(
+    s: &State<'_>,
+    opt: &Fields<'_>,
+    input: &Input,
+    h: &mut Prepared,
+) -> Result<()> {
     let c = s.c;
     let co = c.constellation;
     match c.name.as_str() {
         "Cyno" => {
+            if co >= 2
+                && h.direct.is_some()
+                && s.params.flag("after_q")
+                && s.params.flag("stellar_conduct_state")
+                && !input.buffs.iter().any(|b| {
+                    b.name == "CynoC2StellarConduct"
+                        && crate::buffs::selected(b, &c.name)
+                        && b.config[&b.name]["effect_active"] != false
+                })
+            {
+                // Presets predating the separate reaction counter have only the Electro stack count.
+                let stacks = c.params["Cyno"]["c2_stellar_stack"]
+                    .as_f64()
+                    .unwrap_or_else(|| s.params.n("c2_stack"));
+                h.lunar_bonus += 0.16 * stacks;
+            }
             if c.talent1() && h.index == 9 && opt.flag("under_judication") {
                 h.adj.bonus += 0.35;
             }
@@ -131,6 +156,16 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, _row: &Row, h: &mut Prepare
             }
         }
         "Wriothesley" => {
+            let stellar = s.params.flag("stellar_conduct_state");
+            let enhanced = h.direct.is_some() || opt.flag("under_chilling_penalty");
+            if co >= 1 && stellar && opt.flag("c1_active") {
+                match h.index {
+                    4 if enhanced => h.adj.bonus += 0.5,
+                    14 => h.adj.bonus += 0.5,
+                    13 | 15 => h.lunar_bonus += 0.5,
+                    _ => (),
+                }
+            }
             if h.index == 6 && c.talent1() {
                 h.adj.bonus += if co >= 1 { 2. } else { 0.5 };
             }
@@ -142,15 +177,20 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, _row: &Row, h: &mut Prepare
                 if stacks == 5. {
                     // The full-stack multiplier composes multiplicatively
                     // with the common ordinary damage multiplier.
-                    h.hit.def.atk *= match h.index {
-                        0..=4 => 1.25,
-                        5 | 6 | 14 => 1.3,
-                        12 | 13 | 15 => 1.5,
+                    h.hit.def.atk *= match (stellar, h.index) {
+                        (false, 0..=4) => 1.25,
+                        (false, 5 | 6) => 1.3,
+                        (true, 12 | 13 | 15) => 1.5,
                         _ => 1.,
                     };
                 }
             }
-            if co >= 6 && ((h.index == 6 && c.talent1()) || matches!(h.index, 12..=15)) {
+            let crit_buff = if stellar {
+                (enhanced && h.index <= 4) || matches!(h.index, 12..=15)
+            } else {
+                h.index == 6 && c.talent1()
+            };
+            if co >= 6 && crit_buff {
                 h.adj.critical_rate += 0.1;
                 h.adj.critical_damage += 0.8;
             }
@@ -158,10 +198,8 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, _row: &Row, h: &mut Prepare
         "Nefer" if h.direct == Some(DirectKind::LunarBloom) => {
             // C1 adds 60% EM to the hit before Veil multiplies the body.
             // A donor's flat prayer stays separate.
-            if co >= 1 {
-                h.hit.def.em += 0.6;
-            }
-            h.hit.def.em *= 1. + veil(s) * 0.08;
+            let (c1, veil_bonus) = nefer_bonuses(s);
+            h.hit.def.em = (h.hit.def.em + c1) * (1. + veil_bonus);
         }
         _ => (),
     }

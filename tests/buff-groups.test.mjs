@@ -2,9 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import buffs from '../src/assets/_gen_buff.js'
+import weapons from '../src/assets/_gen_weapon.js'
 import characters from '../src/assets/_gen_character.js'
 import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, availableCharacterBuffs, groupSelectedBuffs } from '../src/algorithms/buff-groups/index.mjs'
 const rules = JSON.parse(fs.readFileSync(new URL('../src/algorithms/buff-groups/ownership.json',import.meta.url)))
+
+test('春潮可从武器 BUFF 选择，默认精一初段，沿用武器描述和强化开关', () => {
+    const zh = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url)))
+    const item = Object.values(buffs).find(b => b.genre === 'Weapon' && b.selectable !== false && zh[b.nameLocale] === '春潮·侍者的律准')
+    assert.ok(item)
+    assert.equal(item.description, weapons.TorrentsOfSpring.effect)
+    assert.equal(item.badge, weapons.TorrentsOfSpring.url)
+    assert.deepEqual(item.config.map(c => [zh[c.title], c.name, c.type, c.default]), [
+        ['精炼等级', 'refine', 'intInput', 1],
+        ['触发星超导或星超导直伤命中', 'stellar_hit', 'bool', false],
+    ])
+    assert.deepEqual([item.config[0].min, item.config[0].max], [1, 5])
+})
 
 test('bulk addition excludes locked constellations and existing buffs, including repeat clicks', () => {
     const odette = groupCharacterBuffs(Object.values(buffs),rules).find(g => g.character === 'Odette').buffs

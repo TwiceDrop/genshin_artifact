@@ -1,5 +1,6 @@
 import { gameCharacters } from './roster-identities.mjs'
 import mapping from './data/good-character-mapping.mjs'
+import { goodArtifactSlots } from './data/good-artifact-keys.mjs'
 import { constellationTalentBonuses, travelerBonuses } from './constellation-talents.mjs'
 import { canonicalGameElement } from './character-summary.mjs'
 import { POSITIONS, snapshotRelic, snapshotWeapon } from './miyoushe.mjs'
@@ -23,12 +24,13 @@ function inRange(value, min, max, label) {
     return value
 }
 
-function byWearer(rows) {
+function byWearer(rows, wearer = row => row?.location) {
     const groups = new Map()
     for (const row of rows || []) {
-        if (!row?.location) continue
-        if (!groups.has(row.location)) groups.set(row.location, [])
-        groups.get(row.location).push(row)
+        const key = wearer(row)
+        if (!key) continue
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key).push(row)
     }
     return groups
 }
@@ -49,13 +51,19 @@ function snapshotSkills(row, name, meta, locale) {
     return levels.map((level, i) => ({ level, skill_type: 1, name: locale[meta['skillName' + (i + 1)]] }))
 }
 
-export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, convertArtifacts, traveler }) {
+export function prepareGoodGear(file, convertArtifacts) {
+    const failures = [], wearers = new Map()
+    const warehouse = file.artifacts == null ? [] : Object.values(convertArtifacts(file, failures, wearers)).flat()
+    return { warehouse, failures, equipped: byWearer(warehouse, piece => wearers.get(piece)) }
+}
+
+export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, gear, traveler }) {
     const declared = validateGoodRoster(file)
     if (!/^\d{8,10}$/.test(uid) || (declared && declared !== uid)) throw new Error('导入目标 UID 无效或与文件不符')
     const { characters, weapons, artifacts, locale } = catalog
     const weaponGroups = byWearer(file.weapons), relicGroups = byWearer(file.artifacts)
     const previous = data.snapshots[uid]?.characters || []
-    const roles = [], failures = [], seen = new Set()
+    const roles = [], failures = [...gear.failures], seen = new Set()
     const encodeGear = a => snapshotRelic(a, locale[artifacts[a.setName].nameLocale])
     for (const row of file.characters) {
         try {
@@ -79,19 +87,24 @@ export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventor
             } else {
                 weapon = preset?.weapon ? snapshotWeapon(preset.weapon, locale[weapons[preset.weapon.name].nameLocale]) : old?.weapon
             }
-            const equipped = relicGroups.get(row.key) || []
-            let relics
-            if (file.artifacts != null) {
-                relics = Object.values(convertArtifacts({ ...file, artifacts: equipped })).flat().map(encodeGear)
-                if (new Set(relics.map(r => r.pos)).size !== relics.length) throw new Error('同一角色的圣遗物部位重复')
-            } else {
+            const equipped = gear.equipped.get(row.key) || []
+            const scanned = relicGroups.get(row.key) || []
+            let relics = equipped.map(encodeGear)
+            if (new Set(relics.map(r => r.pos)).size !== relics.length) throw new Error('同一角色的圣遗物部位重复')
+            if (file.artifacts == null || scanned.length > equipped.length) {
                 const ids = preset?.artifactIds ?? entry?.artifactIds
+                let previousRelics
                 if (ids && entry?.equippedArtifacts) {
-                    relics = POSITIONS.map((position, i) => inventory.get(ids[i]) ?? entry.equippedArtifacts.find(a => a.position === position))
+                    previousRelics = POSITIONS.map((position, i) => inventory.get(ids[i]) ?? entry.equippedArtifacts.find(a => a.position === position))
                         .filter(Boolean).map(encodeGear)
                 } else {
-                    relics = old?.relics ?? (entry?.equippedArtifacts || (ids || []).map(id => inventory.get(id)).filter(Boolean)).map(encodeGear)
+                    previousRelics = old?.relics ?? (entry?.equippedArtifacts || (ids || []).map(id => inventory.get(id)).filter(Boolean)).map(encodeGear)
                 }
+                // Only a scanned slot without a usable replacement keeps its previous piece.
+                const missing = new Set(scanned.map(a => goodArtifactSlots[a.slotKey]))
+                for (const piece of equipped) missing.delete(piece.position)
+                relics = file.artifacts == null ? previousRelics :
+                    [...relics, ...previousRelics.filter(r => missing.has(POSITIONS[r.pos - 1]))]
             }
             roles.push({ base: { id: identity.id, name: locale[meta.nameLocale], element: old?.base.element ?? entry?.key.split(':')[2] ?? identity.element,
                 level, promote_level: ascension, actived_constellation_num: constellation }, skills, weapon, relics })

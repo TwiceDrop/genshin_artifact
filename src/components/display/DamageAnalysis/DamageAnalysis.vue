@@ -2,7 +2,12 @@
     <template v-if="nativeResults.nativeResults">
         <UiSegmentedControl v-model="damageType" class="damage-type-control"
             label="伤害类型" :options="nativeChoices" />
-        <template v-if="nativeResults.nativeResults[damageType]">
+        <lunar-damage-detail v-if="selectedLunar" :state="selectedLunar" :calculation="lunarPreview" />
+        <template v-else-if="selectedStellarDetail">
+            <DamageMetrics :result="selectedActualResult" :format="formatStellarDamage" />
+            <stellar-damage-detail :state="selectedStellarDetail" :kind="damageType" />
+        </template>
+        <template v-else-if="nativeResults.nativeResults[damageType]">
             <span v-if="nativeResults.nativeResults[damageType].event_probability != null">
                 触发概率 {{ formatStellarDamage(nativeResults.nativeResults[damageType].event_probability * 100) }}%
             </span>
@@ -278,6 +283,16 @@ export default {
             this.isShield = analysis.is_shield
             this.isDamage = !this.isHeal && !this.isShield
             if (analysis.nativeResults) {
+                this.lunarStates = {}
+                this.stellarDetailStates = {}
+                for (const [key, row] of Object.entries(analysis.nativeResults)) {
+                    if (!row.detail?.sources) continue
+                    if (STELLAR_DETAIL_KEYS.includes(key)) {
+                        this.stellarDetailStates[key] = stellarDetailState(stellarDetail(analysis, key, row.panel.recipient))
+                    } else if (key.startsWith('direct_moon')) {
+                        this.lunarStates[key] = lunarDetailState(analysis, key, row.panel.recipient, this.enemyConfig)
+                    }
+                }
                 this.damageType = defaultDamageReaction(analysis) || Object.keys(analysis.nativeResults)[0]
                 return
             }

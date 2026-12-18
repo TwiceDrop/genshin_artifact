@@ -538,15 +538,20 @@ impl Prepared {
                 target_res,
             } => {
                 let stats = self.moonbloom_modifiers(p, prayer);
-                direct(
+                let mut trace = detail;
+                let damage = direct(
                     DirectKind::LunarBloom,
                     p[ReactionMastery],
                     ratio,
                     0.,
                     stats,
                     target_res - p[ResMinusBase] - p[ResMinusDendro],
-                    detail,
-                )
+                    trace.as_deref_mut(),
+                );
+                if let Some(out) = trace {
+                    out["prayer_ratio"] = json!(prayer);
+                }
+                damage
             }
         };
         for (key, x) in [

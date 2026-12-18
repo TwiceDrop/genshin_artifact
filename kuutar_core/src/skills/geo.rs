@@ -139,15 +139,18 @@ fn albedo(s: &State<'_>, h: &mut Prepared) {
             h.adj.bonus += 0.25 * chalk;
         }
     }
-    if co >= 2 && h.index >= 12 {
+    if co >= 2 && matches!(h.index, 12 | 13) {
         h.def += 0.3 * f.n("fatal_count");
+    }
+    if co >= 2 && h.index == 14 {
+        h.def += 3.;
     }
     if co >= 4 && h.hit.def.category == BonusPlungingAttack {
         h.adj.bonus += 0.3 * f.n("c4_rate") * factor;
     }
     if co >= 6 {
-        h.adj.bonus += 0.17 * f.n("c6_rate") * factor;
-        if h.index >= 12 {
+        h.adj.bonus += 0.17 * f.n("c6_rate");
+        if matches!(h.index, 13 | 14) {
             h.def += 2.5 * f.n("c6_rate");
         }
     }

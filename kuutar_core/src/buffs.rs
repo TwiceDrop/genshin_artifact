@@ -10,7 +10,7 @@ use crate::{
 use serde_json::Value;
 use std::collections::HashSet;
 
-fn selected(b: &Buff, recipient: &str) -> bool {
+pub(crate) fn selected(b: &Buff, recipient: &str) -> bool {
     b.lock != Some(true)
         && b.config[&b.name]["active"] != false
         && b.recipient.as_ref().is_none_or(|r| r == recipient)

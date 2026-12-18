@@ -9,6 +9,25 @@ import * as generator from '../src/algorithms/dsl-generator.mjs'
 import * as reactions from '../src/algorithms/reaction-labels.mjs'
 import { createSingleCalculator } from '../src/native/single.mjs'
 import { useNativeResult } from '../src/native/use-result.mjs'
+import { validateDslDocument } from '../src/algorithms/dsl-library.mjs'
+import characters from '../src/assets/_gen_character.js'
+import buffs from '../src/assets/_gen_buff.js'
+
+test('旧温迪与莱欧斯利技能声明可原样导入，保留旧减抗参数', () => {
+    const skillNames = JSON.parse(readFileSync(new URL('../beta-data/dsl-skill-names.json', import.meta.url)))
+    for (const [name, index, params] of [['Venti', 15, {}], ['Wriothesley', 0, {under_chilling_penalty: true}]]) {
+        const {text, token} = generator.skillRows(characters[name], skillNames[name]).find(row => row.index === index)
+        const state = {name:'wind', buffs:[{name:'VentiC2', config:{VentiC2:{levitating:true}}}]}
+        const entry = {index, text, token, params, reaction:'normal', value:'e', infusion:'None', count:1, weight:1, state:'wind'}
+        const data = {character:name, states:[state], entries:[entry]}
+        const document = {name, character:name, generator:data, source:generator.generateDsl(data), weapon:null}
+        const before = structuredClone(document)
+        assert.deepEqual(validateDslDocument(document, {characters, buffs, skillNames}), before)
+        entry.params = {unknown: true}
+        document.source = generator.generateDsl(data)
+        assert.throws(() => validateDslDocument(document, {characters, buffs, skillNames}))
+    }
+})
 
 function compile(name) {
     const filename = 'src/pages/' + name + '.vue'
@@ -36,8 +55,10 @@ function fixture(t, {native = true, wide = true} = {}) {
     const character = {config:[], configSkill:[], skillMap1:[{index:0}, {index:1}], skillMap2:[], skillMap3:[]}
     const modules = {
         vue, 'radix-vue':{}, '@weapon':{weaponData:{HuntersBow:{}}}, '@buff':{buffData:{}},
-        '@/assets/_gen_character.js':{Amber:character, Mona:{...character, skillMap1:[{index:9}]}},
-        '../../../beta-data/dsl-skill-names.json':{Amber:['Normal11','Normal12'], Mona:{9:'Q1'}},
+        '@/assets/_gen_character.js':{Amber:character, Mona:{...character, skillMap1:[{index:9}]},
+            Anastasya:{...character, skillMap1:[], skillMap2:[12,13,14].map(index => ({index}))}},
+        '../../../beta-data/dsl-skill-names.json':{Amber:['Normal11','Normal12'], Mona:{9:'Q1'},
+            Anastasya:{12:'Crown', 13:'CrownFinal', 14:'Lance1'}},
         '@/algorithms/dsl-generator.mjs':generator, '@/algorithms/reaction-labels.mjs':reactions,
         '@/native/client.mjs':{nativeEnabled:() => native}, '@/native/single.mjs':{single},
         '@/native/use-result.mjs':{useNativeResult}, '@/i18n/i18n':{useI18n:() => ({t:x => x, ta:x => x})},
@@ -68,6 +89,24 @@ function fixture(t, {native = true, wide = true} = {}) {
 
 test('DSL manager and generator scripts and templates compile', () => {
     compile('DslManagementPage')
+})
+
+test('技能列表只预览当前加护可用的技能，分段未指定加护时继承基础设置', async t => {
+    const {props, view, calls} = fixture(t)
+    props.modelValue.character = 'Anastasya'
+    props.input.character = {name:'Anastasya', constellation:0,
+        params:{Anastasya:{protection:2, radiance:1, honors:4, burst_active:true}}}
+    await tick()
+    view.dialogState.value = 'phase'
+    props.modelValue.states[0].character = {radiance:2}
+    await tick()
+    assert.deepEqual(calls.at(-1).request.skills.map(hit => hit.index), [14])
+    props.modelValue.states[0].character.protection = 1
+    await tick()
+    assert.deepEqual(calls.at(-1).request.skills.map(hit => hit.index), [12,13])
+    calls.at(-1).resolve({analyses:[normal, normal]})
+    await tick()
+    assert.deepEqual(Array.from(view.rows.value, row => row.token), ['Crown','CrownFinal'])
 })
 
 test('native generator batches hits, surfaces each error and preserves state overrides in generated DSL', async t => {

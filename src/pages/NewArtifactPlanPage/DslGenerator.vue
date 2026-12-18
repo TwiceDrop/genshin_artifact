@@ -210,7 +210,7 @@ import characters from '@/assets/_gen_character.js';
 import { weaponData } from '@weapon';
 import { buffData } from '@buff';
 import names from '../../../beta-data/dsl-skill-names.json';
-import { DSL_VALUES, DSL_DAMAGE_TYPES, skillRows, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
+import { DSL_VALUES, DSL_DAMAGE_TYPES, availableSkillRows, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
 import { damageReactionOptions } from '@/algorithms/reaction-labels.mjs';
 import { single } from '@/native/single.mjs';
 import { useNativeResult } from '@/native/use-result.mjs';
@@ -481,7 +481,7 @@ const previewInput = computed(() => dslGeneratorInput(props.input, selectedDialo
 const visibleSkills = computed(() =>
     !props.active || !(props.wide || showSkills.value)
         ? []
-        : skillRows(character.value, names[state.value.character])
+        : availableSkillRows(character.value, names[state.value.character], previewInput.value.character)
 );
 
 const previewRequest = computed(() => {

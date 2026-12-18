@@ -172,6 +172,7 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, h: &mut Prepared) {
                 h.element = infusion(f);
             }
         }
+        "Venti" if co >= 2 && i == 15 && opt.flag("wind_active") => h.hit.def.atk *= 3.,
         "Venti" if i == 17 => h.hit.def.atk *= 1. + 0.35 * f.n("song_of_time_rate"),
         "Venti" if co >= 1 && i == 22 => h.hit.def.atk *= 1.4,
         "Wanderer" => {

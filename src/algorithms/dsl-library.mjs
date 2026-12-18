@@ -34,9 +34,9 @@ function parameterValue(value, config) {
     }
 }
 
-function parameters(value, configs, partial = false) {
+function parameters(value, configs, partial = false, optional) {
     const names = configs.map(config => config.name)
-    return fields(value, partial ? [] : names, partial ? names : [])
+    return fields(value, partial ? [] : names.filter(name => name !== optional), names)
         && configs.every(config => !Object.hasOwn(value, config.name) || parameterValue(value[config.name], config))
 }
 
@@ -46,8 +46,10 @@ function configured(value, name, configs) {
 }
 
 function validBuff(value, catalog) {
-    if (!fields(value, ['name', 'config']) || typeof value.name !== 'string' || !Object.hasOwn(catalog.buffs, value.name)
-        || !configured(value.config, value.name, catalog.buffs[value.name].config)) return false
+    if (!fields(value, ['name', 'config']) || typeof value.name !== 'string' || !Object.hasOwn(catalog.buffs, value.name)) return false
+    const configs = value.name === 'VentiC2' && value.config !== 'NoConfig'
+        ? [{name: 'levitating', type: 'bool'}] : catalog.buffs[value.name].config
+    if (!configured(value.config, value.name, configs)) return false
     normalizeBuffParameters(value.name, value.config === 'NoConfig' ? {} : value.config[value.name])
     return true
 }
@@ -69,10 +71,12 @@ function validateGenerator(generator, character, weapon, catalog) {
         names.add(state.name)
     }
     const skills = skillRows(character, catalog.skillNames[character.name])
+    // Validate older declarations without inserting defaults into their saved source.
+    const optional = {Venti: 'wind_active', Wriothesley: 'c1_active'}[character.name]
     for (const entry of generator.entries) {
         if (!fields(entry, ['index', 'text', 'token', 'params', 'reaction', 'value', 'infusion', 'count', 'weight'], ['state'])
             || !skills.some(skill => skill.index === entry.index && skill.token === entry.token && skill.text === entry.text)
-            || !parameters(entry.params, character.configSkill)
+            || !parameters(entry.params, character.configSkill, false, optional)
             || !DSL_DAMAGE_TYPES.some(type => type.key === entry.reaction) || !DSL_VALUES.some(type => type.key === entry.value)
             || (entry.infusion !== 'None' && !elements.slice(0, -1).includes(entry.infusion))
             || !Number.isInteger(entry.count) || entry.count < 0 || !Number.isFinite(entry.weight) || entry.weight < 0

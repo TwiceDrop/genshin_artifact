@@ -769,6 +769,7 @@ import {characterDamageModes} from '@/utils/character-damage-mode.mjs'
 import {weaponData} from '@weapon'
 import {attributeComparison} from '@/algorithms/attribute-comparison.mjs'
 import {generateDsl} from '@/algorithms/dsl-generator.mjs'
+import {selectedAlgorithm} from '@/native/optimize.mjs'
 import {directReactionSkillIndices} from '@/algorithms/direct-reaction-skills.mjs'
 import {useTargetFunction} from "@/composables/targetFunction"
 import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifact, IArtifactWasm} from "@/types/artifact"
@@ -1375,7 +1376,7 @@ function usePreset(name: string, historyItem?: IPreset, conditions: 'preset' | '
     }
 
     // use compute mode
-    algorithm.value = item.algorithm ?? "AStar"
+    algorithm.value = selectedAlgorithm(item.algorithm ?? "AStar")
     // disable heuristic algorithm in 5.11
     if (algorithm.value === "Heuristic") {
         algorithm.value = "AStar"

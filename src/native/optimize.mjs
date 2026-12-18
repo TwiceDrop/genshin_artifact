@@ -6,8 +6,12 @@ import {
 
 const algorithms = new Map([['AStar', 'bounded'], ['Naive', 'exhaustive']])
 
+export function selectedAlgorithm(name) {
+    return name === 'AStarV2' ? 'AStar' : name
+}
+
 export function nativeSingleOptimize(config, inventory, options) {
-    const algorithm = algorithms.get(config.algorithm) ?? config.algorithm
+    const algorithm = algorithms.get(selectedAlgorithm(config.algorithm)) ?? config.algorithm
     // Rust decides from the compiled DSL whether missing slots are legal.
     return search(config, inventory, { goal: config.target_function, algorithm, limit: 100, allow_partial: true }, options)
 }

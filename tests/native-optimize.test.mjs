@@ -33,6 +33,19 @@ function host(t, handle) {
     })
 }
 
+test('AStarV2 is displayed as AStar and sent as bounded without rewriting the preset', async t => {
+    const config = Object.freeze({ ...damage, algorithm: 'AStarV2' })
+    host(t, (_, {request}) => {
+        assert.equal(request.algorithm, 'bounded')
+        return {complete:true, rows:[]}
+    })
+    await nativeSingleOptimize(config, inventory)
+    const {selectedAlgorithm} = await import('../src/native/optimize.mjs')
+    assert.equal(selectedAlgorithm(config.algorithm), 'AStar')
+    assert.equal(selectedAlgorithm('unknown'), 'unknown')
+    assert.equal(config.algorithm, 'AStarV2')
+})
+
 test('single search passes the saved target, inventory and constraints to Rust and preserves ranked slots', async t => {
     const filter = { reserved_ids: [11], excluded_owners: ['Amber'], sand_main_stat: ['ATKPercentage'] }
     const constraint = { ...input.constraint, panel_max: { critical: 0.9 } }

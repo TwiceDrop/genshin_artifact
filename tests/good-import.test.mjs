@@ -5,7 +5,7 @@ import path from 'node:path'
 import http from 'node:http'
 import { createRequire, Module } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { goodRosterSnapshot, validateGoodRoster } from '../src/import/good-roster.mjs'
+import { goodRosterSnapshot, prepareGoodGear, validateGoodRoster } from '../src/import/good-roster.mjs'
 import { createMysConverter } from '../src/import/miyoushe.mjs'
 import { exportUidPackage, validateUidPackage } from '../src/import/uid-package.mjs'
 import { captureImportState, appendImportRecord, undoImportRecord } from '../src/import/import-history.mjs'
@@ -78,7 +78,11 @@ load('src/import/uid-import-session.js', {
     ...catalog, '@/store/pinia/account': account, '@/store/backend': { allReady() {} },
     '@/components/ui/UiCheckbox.vue': {}, '@/components/ui/UiSelect.vue': {},
 })
-load('src/import/save-game-snapshot.mjs', { ...catalog, '@/wasm/mona': { useMona: async () => ({}) } })
+load('src/import/save-game-snapshot.mjs', {
+    ...catalog,
+    // GOOD fixtures supply ascension explicitly and need no native HP lookup.
+    '@/native/ascension.mjs': { prepareAscensionInference: async () => () => { throw new Error('Unexpected HP inference') } },
+})
 const taskStorage = new Map()
 const taskBackend = { getItem: key => taskStorage.get(key) }
 const { importWarehouseFile, isWarehouseFile, undoWarehouseImport } = load('src/import/warehouse-file.js', {
@@ -184,6 +188,28 @@ test('GOOD 角色导入后，游戏中导入收藏夹与角色预设引用同一
     assert.deepEqual(saved(), [['神里绫华', [null, null, null, null, null]]])
 })
 
+test('GOOD 角色导入跳过未穿戴和已穿戴的未知套装，保留受影响的原槽位并更新其他装备', async () => {
+    reset()
+    const raw = { ...fixture(), metadata: { uid },
+        characters: [{ key: 'KamisatoAyaka', level: 80, ascension: 6, constellation: 3, talent: { auto: 7, skill: 8, burst: 9 } }],
+        weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'KamisatoAyaka' }] }
+    const restore = () => restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) }, 1, () => {}, { confirm() {} })
+    await restore()
+    const ids = () => presetStore.getPreset(rosterStore.data.value.entries[0].presetName).item.artifactIds
+    const before = [...ids()]
+    raw.artifacts[0].setKey = 'GlacierAndSnowfield'
+    raw.artifacts[1].level = 16
+    raw.artifacts[2].location = ''
+    raw.artifacts.unshift(artifact('circlet', 'critDMG_', { setKey: 'GlacierAndSnowfield', location: '' }))
+    const result = await restore()
+    assert.equal(result.imported, 1)
+    assert.deepEqual(result.warnings, ['GOOD 第 1 件圣遗物：未知套装 GlacierAndSnowfield', 'GOOD 第 2 件圣遗物：未知套装 GlacierAndSnowfield'])
+    assert.equal(ids()[0], before[0])
+    assert.equal(store.getArtifact(ids()[1]).level, 16)
+    assert.ok(!store.getArtifact(ids()[2]))
+    assert.deepEqual(ids().slice(3), before.slice(3))
+})
+
 test('撤销 GOOD 导入恢复备份前的收藏夹，保留导入后手动修改的套装', async () => {
     for (const edited of [false, true]) {
         reset()
@@ -255,7 +281,7 @@ test('GGScanner roster imports linked equipment, preserves partial scans and arc
         metadata: {uid, nickname: '合成角色档案'} }
     function run(input, traveler) {
         const snapshot = goodRosterSnapshot(input, uid, { catalog, traveler, data: roster.data.value, presets: presets.presets.value,
-            inventory: store.artifacts.value, convertArtifacts: convertGoodArtifacts })
+            inventory: store.artifacts.value, gear: prepareGoodGear(input, convertGoodArtifacts) })
         return roster.importSnapshot(snapshot, converter, '扫描文件', input.artifacts == null)
     }
     assert.equal(validateGoodRoster(file), uid)

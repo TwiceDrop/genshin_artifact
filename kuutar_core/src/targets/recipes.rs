@@ -780,9 +780,13 @@ pub(super) fn source(input: &Input, goal: &Value) -> Result<String> {
                 stars.extend(["Normal5C6IceConeStellar", "TianhuiVaultC6IceConeStellar"]);
             }
             for token in stars {
+                let mut options = boosted.clone();
+                if token == "TianhuiVaultStellar" && co >= 1 {
+                    options["c1_active"] = json!(true);
+                }
                 parts.push(format!(
                     "{}.direct_stellarconduct.e",
-                    s.with(token, boosted.clone())
+                    s.with(token, options)
                 ));
             }
             parts.join("+")

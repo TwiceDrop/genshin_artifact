@@ -21,12 +21,20 @@
 
 <script>
 import artifacts from '@/assets/_gen_artifact'
+import characters from '@/assets/_gen_character'
+import weapons from '@/assets/_gen_weapon'
+import buffs from '@/assets/_gen_buff'
 import {useI18n} from '@/i18n/i18n'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiNumberInput from '@/components/ui/UiNumberInput.vue'
 const artifactSources = Object.fromEntries(Object.values(artifacts).flatMap(set =>
-    [2, 4].map(count => [set.name2 + count, {index: set.nameLocale, count}])
+    [0, 2, 4].map(count => [set.name2 + (count || ''), {index: set.nameLocale, count}])
 ))
+const laumaSources = {
+    'Lauma.base': '基础属性', 'Lauma.skill_res_minus_active': '元素战技',
+    'Lauma.full_moon': '满辉', 'Lauma.C2': '二命', 'Lauma.C6': '六命',
+    'Lauma.talent1_active': '固有天赋',
+}
 
 export default {
     name: "DamageAnalysisUtil",
@@ -41,8 +49,11 @@ export default {
     setup() {
         const {ta} = useI18n()
         return {sourceName(name) {
+            if (Object.hasOwn(laumaSources, name)) return `${ta(characters.Lauma.nameLocale)}·${laumaSources[name]}`
             const source = artifactSources[name]
-            return source ? `${ta(source.index)}${source.count}件套` : name
+            if (source?.count) return `${ta(source.index)}${source.count}件套`
+            const index = source?.index ?? buffs[name]?.nameLocale ?? characters[name]?.nameLocale ?? weapons[name]?.nameLocale
+            return index === undefined ? name : ta(index)
         }}
     },
     methods: {

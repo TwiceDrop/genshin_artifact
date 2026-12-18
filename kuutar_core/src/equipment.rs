@@ -7,6 +7,10 @@ mod weapons;
 
 pub(crate) use sets::{Equipped, SetName};
 
+pub(crate) fn torrents_bonus(refinement_factor: f64, upgraded: bool) -> f64 {
+    refinement_factor * if upgraded { 0.4 } else { 0.2 }
+}
+
 use crate::{
     catalog,
     input::Input,

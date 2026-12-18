@@ -3331,6 +3331,23 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "TorrentsOfSpringSupport": {
+    "label": "春潮·侍者的律准",
+    "fields": [
+      {
+        "name": "refine",
+        "type": "intInput",
+        "min": 1,
+        "max": 5,
+        "default": 1
+      },
+      {
+        "name": "stellar_hit",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  },
   "BreezeborneRefrainSupport": {
     "label": "柔风游弦·蛇信的死毒",
     "fields": [

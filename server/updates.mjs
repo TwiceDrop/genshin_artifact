@@ -5,6 +5,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
+import {renameUpdate} from './rename-update.mjs'
 import {fetchReleaseMetadata, releaseAsset, sourceUrl, UPDATE_SOURCES} from './update-sources.mjs'
 
 export class LocalUpdater {
@@ -97,8 +98,7 @@ export class LocalUpdater {
             if (job.downloaded !== job.total) throw new Error('下载不完整：收到 ' + job.downloaded + '／' + job.total + ' 字节')
             if (hash && 'sha256:' + hash.digest('hex') !== digest.toLowerCase()) throw new Error('下载文件的 SHA-256 与发布附件不一致')
             await output.close(); output = null
-            const {rename} = await import('node:fs/promises')
-            await rename(job.file + '.part', job.file)
+            await renameUpdate(job.file + '.part', job.file)
             job.phase = 'ready'; job.speed = 0
         } catch (error) {
             job.phase = signal.aborted ? 'cancelled' : 'error'

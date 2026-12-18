@@ -739,6 +739,10 @@ export default {
       {
         "index": 13,
         "text": 2423
+      },
+      {
+        "index": 14,
+        "text": 3947
       }
     ],
     "config": [
@@ -1949,6 +1953,14 @@ export default {
         "name": "stellar_conduct_state",
         "title": 3058,
         "type": "bool"
+      },
+      {
+        "default": 4,
+        "max": 5,
+        "min": 0,
+        "name": "c2_stellar_stack",
+        "title": 3948,
+        "type": "float"
       }
     ],
     "configSkill": [
@@ -7069,7 +7081,14 @@ export default {
         "type": "bool"
       }
     ],
-    "configSkill": []
+    "configSkill": [
+      {
+        "default": false,
+        "name": "wind_active",
+        "title": 3946,
+        "type": "bool"
+      }
+    ]
   },
   "Wanderer": {
     "name": "Wanderer",
@@ -7290,6 +7309,12 @@ export default {
         "default": true,
         "name": "under_chilling_penalty",
         "title": 83,
+        "type": "bool"
+      },
+      {
+        "default": false,
+        "name": "c1_active",
+        "title": 3945,
         "type": "bool"
       }
     ]

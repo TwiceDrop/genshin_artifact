@@ -86,6 +86,13 @@ export function readPresetConfiguration(item, defaults) {
     for (const field of ['enemy', 'infusion', 'skill']) {
         if (result[field] === undefined) result[field] = copy(defaults[field])
     }
+    const cyno = result.character?.params?.Cyno
+    if (cyno && cyno.c2_stellar_stack === undefined) cyno.c2_stellar_stack = cyno.c2_stack
+    if (result.character?.name === 'Venti' && result.skill.config === 'NoConfig') {
+        result.skill.config = copy(defaults.skill.config)
+    }
+    const wrio = result.skill.config?.Wriothesley
+    if (wrio && wrio.c1_active === undefined) wrio.c1_active = false
     // Older presets saved the preview and optimization controls separately.
     // The explicit optimizer settings were in use for custom and panel runs.
     const configs = result.artifactEffectMode === 'custom' || result.optimizationMode === 'panel'
