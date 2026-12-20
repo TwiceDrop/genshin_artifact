@@ -76,7 +76,7 @@ test('DSL management and removed page IDs are accepted and listed in usage stati
     assert.equal(posted.body.accepted, 3)
     const { status, body } = await f.request('/v1/usage-stats/summary', { token:TOKEN })
     assert.equal(status, 200)
-    assert.equal(body.features.find(feature => feature.id === 'page.dsl-management').name, 'DSL管理')
+    assert.equal(body.features.find(feature => feature.id === 'page.dsl-management').name, 'kuutar_dsl 管理')
     for (const id of pageIds) assert.deepEqual(pick(body, id), { total:1, last7:1, last30:1, share30:1 })
 })
 

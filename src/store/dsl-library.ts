@@ -1,4 +1,5 @@
 import backend from './backend'
+import { ref } from 'vue'
 import type { DslLibraryEntry } from '@/types/dsl-library'
 
 export const dslLibraryKey = (accountId: number) => `mona_account_dsl_library_${accountId}`
@@ -22,13 +23,15 @@ export function removeDslEntry(accountId: number, id: string) {
     return backend.updateAccountItem<DslLibraryEntry[]>(accountId, dslLibraryKey(accountId), entries => (entries ?? []).filter(item => item.id !== id))
 }
 
-export function updateDistributedDslEntries(accountId: number, character: string, service: string, revision: number,
+export const distributedDslRevision = ref(0)
+
+export function updateDistributedDslEntries(accountId: number, service: string, revisions: Map<string, number>,
     incoming: DslLibraryEntry[], guard: { isCurrent: () => boolean; checkService: () => Promise<boolean> }) {
     return backend.updateAccountItem<DslLibraryEntry[]>(accountId, dslLibraryKey(accountId), value => {
         if (!guard.isCurrent()) return undefined
         const entries = value ?? []
-        const fromCatalog = (entry: DslLibraryEntry) => entry.character === character && entry.distribution?.service === service
-        if (entries.some(entry => fromCatalog(entry) && entry.distribution!.revision > revision)) return entries
+        const fromCatalog = (entry: DslLibraryEntry) => revisions.has(entry.character) && entry.distribution?.service === service
+        if (entries.some(entry => fromCatalog(entry) && entry.distribution!.revision > revisions.get(entry.character)!)) return undefined
         return [...entries.filter(entry => !fromCatalog(entry)), ...incoming]
     }, guard.checkService)
 }

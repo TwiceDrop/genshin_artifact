@@ -15,9 +15,9 @@
                 class="back"
             ></div>
 
-            <span class="name">
-                {{ displayedTitle }}
-            </span>
+            <slot name="header">
+                <span class="name">{{ displayedTitle }}</span>
+            </slot>
 
             <div class="buttons" v-if="props.buttons">
 
@@ -44,7 +44,10 @@
                 >
             </div>
             <div class="detail-div">
-                <p class="main-tag"><span :class="{ 'recommended-main': highlightedMainStat(props.item, recommendedTags) }">{{ mainDisplayTag }}</span></p>
+                <p class="main-tag">
+                    <span v-if="$slots.header" class="piece-title">{{ displayedTitle }}</span>
+                    <span :class="{ 'recommended-main': highlightedMainStat(props.item, recommendedTags) }">{{ mainDisplayTag }}</span>
+                </p>
                 <div v-if="props.twoColumn" class="secondary-grid">
                     <p v-for="(tag, index) in secTagParts" :key="index" class="sec-tag" :class="{ recommended: recommendedTags.includes(props.item.normalTags[index].name) }">
                         <span>{{ tag[0] }}<ArtifactUpgradeCount :count="hits[index]" /></span><b>{{ tag[1] }}</b>

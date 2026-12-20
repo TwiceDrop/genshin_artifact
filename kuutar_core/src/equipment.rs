@@ -197,10 +197,14 @@ impl Loadout {
         };
         crate::buffs::apply(input, &mut p)?;
         let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
+        let mut sets = sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?;
+        if !team {
+            sets.moon_override = crate::buffs::moon_override(input);
+        }
         Ok(Self {
             base: p,
             weapon: passive,
-            sets: sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?,
+            sets,
             role_conversion: crate::characters::conversion(c)?,
             conversion: crate::branches::conversion(c)?,
         })

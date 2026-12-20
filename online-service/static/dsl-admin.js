@@ -185,11 +185,11 @@ file.addEventListener('change', () => {
     void perform(async () => {
         if (selected.size > 524288) throw Error('请求内容过大')
         const data = JSON.parse(await selected.text())
-        if (data?.format !== 'mona-dsl-entry' || data.version !== 1) throw Error('DSL 文件格式或版本不受支持')
+        if (data?.format !== 'mona-dsl-entry' || data.version !== 1) throw Error('kuutar_dsl 文件格式或版本不受支持')
         const document = data.document
-        if (document?.character !== current.character) throw Error('DSL 条目的角色与当前角色不一致')
+        if (document?.character !== current.character) throw Error('kuutar_dsl 条目的角色与当前角色不一致')
         if (typeof document.name !== 'string' || !document.name.trim() || typeof document.source !== 'string' || !document.source.trim()) {
-            throw Error('DSL 条目缺少名称或源码')
+            throw Error('kuutar_dsl 条目缺少名称或源码')
         }
         const entry = { id: replacement || crypto.randomUUID(), document }
         draft = replacement ? draft.map(item => item.id === replacement ? entry : item) : [...draft, entry]

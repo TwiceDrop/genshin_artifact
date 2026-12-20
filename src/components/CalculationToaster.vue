@@ -8,7 +8,7 @@ const timeLabel = ' 用时：'
 
 <template>
     <ToastProvider :duration="3500" swipe-direction="right">
-        <ToastRoot v-for="notice in calculationNotices" :key="notice.id" class="calc-toast" :data-tone="notice.type" default-open
+        <ToastRoot v-for="notice in calculationNotices" :key="notice.id" class="calc-toast" :data-tone="notice.type" :duration="notice.duration" default-open
             @update:open="$event || dismissCalculationNotice(notice.id)">
             <i-ep-circle-check-filled v-if="notice.type === 'success'" class="calc-toast-icon" aria-hidden="true" />
             <i-ep-info-filled v-else-if="notice.type === 'info'" class="calc-toast-icon" aria-hidden="true" />

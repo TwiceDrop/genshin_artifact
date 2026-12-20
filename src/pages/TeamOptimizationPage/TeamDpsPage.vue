@@ -155,7 +155,11 @@
       <div class="team-form-item"><span class="team-field-label">套装</span><TeamSearchChoice v-model="members[settingsRole].constraint.setNames" label="套装" placeholder="任意套装"
        :options="artifactSetChoices" :limit="2" :disabled="busy"/></div>
       <div v-for="[field,pos,title] in mainFilters" :key="field" class="team-form-item"><span class="team-field-label">{{ title }}</span><select-artifact-main-stat shadcn v-model="members[settingsRole].filter[field]" :position="pos" :multiple="true" :include-any="false" placeholder="任意主词条"/></div>
-      <div v-for="[field,title,factor] in statFilters" :key="field" class="team-form-item"><span class="team-field-label">{{ title }}</span><TeamNumberInput :model-value="members[settingsRole].constraint[field]*factor" :min="0" :aria-label="title" @update:model-value="members[settingsRole].constraint[field]=$event/factor"/></div>
+      <div v-for="[field,title,factor] in statFilters" :key="field" class="team-form-item">
+       <span class="team-field-label">{{ title }}</span>
+       <TeamNumberInput :model-value="factor===100 ? Number((members[settingsRole].constraint[field]*factor).toPrecision(15)) : members[settingsRole].constraint[field]"
+        :min="0" :aria-label="title" @update:model-value="members[settingsRole].constraint[field]=$event/factor"/>
+      </div>
      </TabsContent>
      <TabsContent value="effects"><artifact-config :key="settingsRole" v-model="members[settingsRole].artifactConfig" :exclude-sets="excludedArtifactConfigs"/></TabsContent>
     </TabsRoot>

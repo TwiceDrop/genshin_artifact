@@ -206,7 +206,7 @@
 import { ref, computed, toRaw, watch } from 'vue';
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
     CheckboxIndicator, CheckboxRoot, RadioGroupItem, RadioGroupRoot } from 'radix-vue';
-import characters from '@/assets/_gen_character.js';
+import { characterData as characters, characterSettingFields } from '@character';
 import { weaponData } from '@weapon';
 import { buffData } from '@buff';
 import names from '../../../beta-data/dsl-skill-names.json';
@@ -234,7 +234,7 @@ const { t, ta } = useI18n();
 const state = computed(() => props.modelValue);
 const statesList = computed(() => state.value.states ?? []);
 const character = computed(() => characters[state.value.character]);
-const characterConfigs = computed(() => character.value.config);
+const characterConfigs = computed(() => characterSettingFields(character.value));
 const weaponConfigs = computed(() => weaponData[props.input.weapon.name].configs ?? []);
 const effectGroups = computed(() => [
     { kind: 'character', label: '角色参数', configs: characterConfigs.value },

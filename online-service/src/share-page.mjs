@@ -15,7 +15,7 @@ function portrait(member) {
     return `<span class="portrait ${escape(role.element)}"><span>${escape(role.name.slice(0,1))}</span>${image}</span>`
 }
 function page(title, main, type = '四人轴分享') {
-    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${escape(title)} · 莫娜占卜铺</title><link rel="stylesheet" href="/share-assets/share.css"><script src="/share-assets/share.js" defer></script></head><body><header><img src="/share-assets/mona.png" alt=""><b>莫娜占卜铺</b><span>${escape(type)}</span></header>${main}</body></html>`
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${escape(title)} · 霜月工坊</title><link rel="icon" href="/share-assets/app-icon.png"><link rel="stylesheet" href="/share-assets/share.css"><script src="/share-assets/share.js" defer></script></head><body><header><img src="/share-assets/app-icon.png" alt=""><b>霜月工坊</b><span>${escape(type)}</span></header>${main}</body></html>`
 }
 function describeEvent(row, member, members, legacy) {
     const action = metadata[member.character].actions.find(item => item.id === row.action)
@@ -54,7 +54,7 @@ export function renderShare(published, id) {
     if (published.kind === 'dsl' || published.kind === 'preset') {
         const { kind, content } = published
         const role = roles[content.character]
-        return page(content.title, renderContent(kind, content, role, portrait(content), escape), kind === 'dsl' ? 'MONA-DSL' : '角色预设')
+        return page(content.title, renderContent(kind, content, role, portrait(content), escape), kind === 'dsl' ? 'kuutar_dsl' : '角色预设')
     }
     const { axis, publishedAt } = published
     const legacy = axis.format === 'mona-team-axis'
@@ -98,7 +98,7 @@ export function renderShare(published, id) {
     const end = axis.durationMs ?? rows.reduce((max,row)=>Math.max(max,row.timeMs),0)
     const overview = timelineOverview(members, rows, end)
     const download = `<a class="download" href="/s/${id}/download" download>↓ 下载轴文件</a>`
-    const importHelp = '下载后，打开莫娜占卜铺，在「多人优化」中点「导入计算配置」，选择轴文件。'
+    const importHelp = '下载后，打开霜月工坊，在「多人优化」中点「导入计算配置」，选择轴文件。'
     return page(axis.title, `<main><aside><h1>${escape(axis.title)}</h1><p>4 名角色 · <strong>${axisSummary(axis)}</strong></p><div class="roster">${roster}</div><div class="download-box">${download}<small>${importHelp}</small></div><small>上次发布 <time datetime="${new Date(publishedAt).toISOString()}">${new Date(publishedAt).toISOString().slice(0,10)}</time></small></aside><section><nav><h2>${legacy?'事件顺序':'操作顺序'}</h2><button id="clear" hidden>显示全部</button>${overview?'<div class="modes"><button id="sequence-tab" aria-pressed="true">分段视图</button><button id="overview-tab" aria-pressed="false">时间轴总览</button></div>':''}</nav><div id="sequence">${cards}</div><div id="overview" hidden>${overview}</div></section></main><footer>${download}<small>${importHelp}</small></footer>`)
 }
 export function renderShareError(code) {
@@ -113,7 +113,7 @@ export function renderShareError(code) {
 export const shareHeaders = { 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer',
     'Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'" }
 export async function shareAsset(name) {
-    const fixed = { 'mona.png':'image/png', 'share.css':'text/css', 'share.js':'text/javascript', 'brand.woff2':'font/woff2' }
+    const fixed = { 'app-icon.png':'image/png', 'mona.png':'image/png', 'share.css':'text/css', 'share.js':'text/javascript', 'brand.woff2':'font/woff2' }
     if (['slot-flower.png','slot-feather.png','slot-sand.png','slot-cup.png','slot-head.png'].includes(name)) {
         return { type:'image/png', body:await readFile(new URL('../static/'+name,import.meta.url)) }
     }

@@ -34,7 +34,7 @@
           <UiButton variant="outline" :disabled="vm.loading || vm.busy" @click="openFrom($event, vm.openLinkImport)">
             导入链接
           </UiButton>
-          <UiButton variant="outline" :disabled="vm.loading || vm.busy" @click="vm.updateOnline">
+          <UiButton variant="outline" :loading="vm.dslUpdating" :disabled="vm.loading || vm.busy" @click="vm.updateOnline">
             在线更新
           </UiButton>
           <span role="status">{{ vm.onlineStatus }}</span>

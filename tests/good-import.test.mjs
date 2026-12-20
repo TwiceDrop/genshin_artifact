@@ -188,6 +188,54 @@ test('GOOD 角色导入后，游戏中导入收藏夹与角色预设引用同一
     assert.deepEqual(saved(), [['神里绫华', [null, null, null, null, null]]])
 })
 
+test('GOOD 同元素旅行者合并重复记录，冲突时按选择导入整条养成，取消不写入', async () => {
+    reset()
+    const first = { key: 'Traveler', element: 'Cryo', level: 80, ascension: 5, constellation: 1,
+        talent: { auto: 2, skill: 3, burst: 4 } }
+    const second = { ...first, level: 90, ascension: 6, constellation: 6, talent: { auto: 6, skill: 7, burst: 8 } }
+    const raw = { ...good([artifact('flower', 'hp', { location: 'Traveler' })]), metadata: { uid },
+        characters: [first, { ...first, element: 'cryo' }, second],
+        weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'Traveler' }] }
+    const restore = confirm => restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) },
+        1, () => {}, { prompt: async () => ({ value: '荧' }), confirm })
+    assert.equal(await restore(() => { throw 'cancel' }), undefined)
+    assert.equal(rosterStore.data.value.entries.length, 0)
+    assert.equal(store.artifacts.value.size, 0)
+    const result = await restore((message, title, dialog) => {
+        assert.equal(title, '荧-冰 有多条记录，请选择要导入的一条')
+        const select = message.type().props
+        assert.deepEqual(select.options.map(o => o.label), [
+            '80 级 · 突破 5 · 1 命 · 基础天赋 2 / 3 / 4',
+            '90 级 · 突破 6 · 6 命 · 基础天赋 6 / 7 / 8',
+        ])
+        assert.equal(dialog.canConfirm(), false)
+        select['onUpdate:modelValue'](select.options[1].value)
+        assert.equal(dialog.canConfirm(), true)
+    })
+    assert.equal(result.imported, 1)
+    const snapshot = rosterStore.data.value.snapshots[uid]
+    assert.equal(snapshot.total, 1)
+    const [role] = snapshot.characters
+    assert.deepEqual([role.base.level, role.base.promote_level, role.base.actived_constellation_num], [90, 6, 6])
+    assert.deepEqual(role.skills.map(s => s.level), [6, 10, 11])
+    assert.equal(role.relics.length, 1)
+    assert.equal(role.weapon.affix_level, 5)
+})
+
+test('GOOD 相同养成无需选择，旅行者的不同元素分别保存', async () => {
+    reset()
+    const traveler = { key: 'Traveler', element: 'Geo', level: 70, ascension: 4, constellation: 0,
+        talent: { auto: 1, skill: 2, burst: 3 } }
+    const ayaka = { ...traveler, key: 'KamisatoAyaka', element: undefined }
+    const raw = { format: 'GOOD', version: 3, metadata: { uid },
+        characters: [traveler, ayaka, { ...traveler, element: 'Cryo' }, traveler, ayaka] }
+    const result = await restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) },
+        1, () => {}, { prompt: async () => ({ value: '空' }), confirm: assert.fail })
+    assert.equal(result.imported, 3)
+    assert.deepEqual(rosterStore.data.value.snapshots[uid].characters.map(r => [r.base.id, r.base.element]),
+        [[10000005, 'Rock'], [10000002, 'Ice'], [10000005, 'Ice']])
+})
+
 test('GOOD 角色导入跳过未穿戴和已穿戴的未知套装，保留受影响的原槽位并更新其他装备', async () => {
     reset()
     const raw = { ...fixture(), metadata: { uid },
@@ -266,7 +314,7 @@ test('GOOD v3 warehouse export keeps set aliases, stat units, and a pending four
     assert.deepEqual(exportGoodWarehouse([]).artifacts, [])
 })
 
-test('GGScanner roster imports linked equipment, preserves partial scans and archives a new character without a weapon', () => {
+test('GGScanner roster imports linked equipment, preserves partial scans and archives a new character without a weapon', async () => {
     const uid = '999999999'
     const catalog = { characters, artifacts, locale, weapons: meta('weapon'), targets: meta('tf') }
     store.init(null)
@@ -279,13 +327,13 @@ test('GGScanner roster imports linked equipment, preserves partial scans and arc
     const file = { ...good([artifact('flower', 'hp'), artifact('plume', 'atk', {location: ''})]), characters: [ayaka],
         weapons: [{key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: ayaka.key}],
         metadata: {uid, nickname: '合成角色档案'} }
-    function run(input, traveler) {
-        const snapshot = goodRosterSnapshot(input, uid, { catalog, traveler, data: roster.data.value, presets: presets.presets.value,
+    async function run(input, traveler) {
+        const snapshot = await goodRosterSnapshot(input, uid, { catalog, traveler, data: roster.data.value, presets: presets.presets.value,
             inventory: store.artifacts.value, gear: prepareGoodGear(input, convertGoodArtifacts) })
         return roster.importSnapshot(snapshot, converter, '扫描文件', input.artifacts == null)
     }
     assert.equal(validateGoodRoster(file), uid)
-    assert.deepEqual([run(file).added, run(file).added], [1, 0])
+    assert.deepEqual([(await run(file)).added, (await run(file)).added], [1, 0])
     const first = roster.data.value.entries[0], item = () => presets.getPreset(first.presetName).item
     const ids = [...item().artifactIds]
     assert.deepEqual([item().character.skill1, item().character.skill2, item().character.skill3], [6, 7, 11])
@@ -293,7 +341,7 @@ test('GGScanner roster imports linked equipment, preserves partial scans and arc
     assert.equal(item().weapon.refine, 5)
     const partial = {format: 'GOOD', version: 3, characters: [{...ayaka, level: 90}, {...ayaka, key: 'Traveler', element: 'geo'}]}
     assert.equal(validateGoodRoster(partial), '')
-    assert.equal(run(partial, 'Lumine').imported, 2)
+    assert.equal((await run(partial, 'Lumine')).imported, 2)
     assert.deepEqual(item().artifactIds, ids)
     assert.equal(store.artifacts.value.size, 1)
     assert.equal(item().character.level, 90)
@@ -305,11 +353,11 @@ test('GGScanner roster imports linked equipment, preserves partial scans and arc
     assert.equal(validateUidPackage(pack, catalog).snapshot.source, 'good')
     assert.equal(pack.characters.find(row => row.entry.id === 10000007).preset, null)
     const restored = {...partial, characters: [partial.characters[1]], weapons: [{...file.weapons[0], location: 'Traveler'}]}
-    assert.equal(run(restored, 'Lumine').imported, 1)
+    assert.equal((await run(restored, 'Lumine')).imported, 1)
     const traveler = roster.data.value.entries.find(e => e.id === 10000007)
     assert.equal(presets.getPreset(traveler.presetName).item.character.name, 'LumineGeo')
     assert.equal(roster.data.value.entries.length, 2)
-    assert.throws(() => goodRosterSnapshot(file, '999999998', {}), /UID/)
+    await assert.rejects(goodRosterSnapshot(file, '999999998', {}), /UID/)
     assert.throws(() => validateGoodRoster({...file, characters: []}), /没有角色/)
 })
 const contents = () => JSON.stringify([...store.artifacts.value.values()])

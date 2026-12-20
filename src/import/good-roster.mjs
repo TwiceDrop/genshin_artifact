@@ -57,13 +57,13 @@ export function prepareGoodGear(file, convertArtifacts) {
     return { warehouse, failures, equipped: byWearer(warehouse, piece => wearers.get(piece)) }
 }
 
-export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, gear, traveler }) {
+export async function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, gear, traveler, chooseRole }) {
     const declared = validateGoodRoster(file)
     if (!/^\d{8,10}$/.test(uid) || (declared && declared !== uid)) throw new Error('导入目标 UID 无效或与文件不符')
     const { characters, weapons, artifacts, locale } = catalog
     const weaponGroups = byWearer(file.weapons), relicGroups = byWearer(file.artifacts)
     const previous = data.snapshots[uid]?.characters || []
-    const roles = [], failures = [...gear.failures], seen = new Set()
+    const groups = new Map(), failures = [...gear.failures]
     const encodeGear = a => snapshotRelic(a, locale[artifacts[a.setName].nameLocale])
     for (const row of file.characters) {
         try {
@@ -106,15 +106,20 @@ export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventor
                 relics = file.artifacts == null ? previousRelics :
                     [...relics, ...previousRelics.filter(r => missing.has(POSITIONS[r.pos - 1]))]
             }
-            roles.push({ base: { id: identity.id, name: locale[meta.nameLocale], element: old?.base.element ?? entry?.key.split(':')[2] ?? identity.element,
-                level, promote_level: ascension, actived_constellation_num: constellation }, skills, weapon, relics })
+            const role = { base: { id: identity.id, name: locale[meta.nameLocale], element: old?.base.element ?? entry?.key.split(':')[2] ?? identity.element,
+                level, promote_level: ascension, actived_constellation_num: constellation }, skills, weapon, relics }
+            const key = identity.id + ':' + canonicalGameElement(role.base.element)
+            if (!groups.has(key)) groups.set(key, new Map())
+            // Compare the imported data, but keep the original base talents for the picker.
+            groups.get(key).set(JSON.stringify(role), { row, role })
         } catch (e) { failures.push((row?.key || '未知角色') + '：' + e.message) }
     }
-    if (!roles.length) throw new Error(failures.join('；'))
-    for (const role of roles) {
-        const key = role.base.id + ':' + role.base.element
-        if (seen.has(key)) throw new Error('GOOD 文件含重复角色：' + role.base.name)
-        seen.add(key)
+    if (!groups.size) throw new Error(failures.join('；'))
+    const roles = []
+    for (const group of groups.values()) {
+        const choices = [...group.values()]
+        const index = choices.length === 1 ? 0 : await chooseRole(choices[0].role.base.name, choices.map(c => c.row))
+        roles.push(choices[index].role)
     }
     const role = { uid }
     if (typeof file.metadata?.nickname === 'string' && file.metadata.nickname) role.nickname = file.metadata.nickname

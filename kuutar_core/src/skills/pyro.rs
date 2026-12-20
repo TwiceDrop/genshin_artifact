@@ -242,13 +242,7 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, h: &mut Prepared) {
                 h.hit.def.atk += 3.;
             }
             if co >= 4 && i <= 9 && i != 8 {
-                let local = opt.n("c4_atk_buff_ratio");
-                let rate = if local > 0. {
-                    local
-                } else {
-                    f.n("c4_atk_buff_ratio")
-                };
-                h.hit.def.atk += 0.7 * rate;
+                h.hit.def.atk += 0.7 * opt.n("c4_atk_buff_ratio");
             }
         }
         "Thoma" if c.talent2() && i == 11 => h.hp += 0.022,

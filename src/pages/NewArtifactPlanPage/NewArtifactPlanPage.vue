@@ -561,19 +561,18 @@
                                 <div class="artifact-toolbar">
                                     <artifact-score-mode v-model="dynamicScoreEnabled" :disabled="optimizationRunning || dynamicScoreState.running"
                                         @settings="openScoreSettings" />
-                                    <div class="artifact-tool">
-                                        <preset-picker shadcn :character="characterName" @select="applyArtifactsToPreset" @create="createPresetFromResult" />
-                                        <UiButton class="export-artifact-loadout" size="small" :disabled="!canExportLoadout" @click="exportArtifactLoadout">导出圣遗物配装JSON</UiButton>
-
-                                        <UiButton v-if="useNewScore && dynamicScore" class="score-basis-button" size="small" @click="openScoreBasis">评分依据</UiButton>
-                                        <span v-else-if="useNewScore && dynamicScoreState.running" class="score-status" role="status">{{ dynamicScoreState.status }}</span>
-                                        <span v-else-if="useNewScore && dynamicScoreState.error" class="score-error" role="alert">{{ dynamicScoreState.error }}</span>
-                                    </div>
-                                </div>
-                                <div class="artifact-score-summary">
+                                    <UiButton v-if="useNewScore && dynamicScore" class="score-basis-button" size="small" @click="openScoreBasis">评分依据</UiButton>
+                                    <span v-else-if="useNewScore && dynamicScoreState.running" class="score-status" role="status">{{ dynamicScoreState.status }}</span>
+                                    <span v-else-if="useNewScore && dynamicScoreState.error" class="score-error" role="alert">{{ dynamicScoreState.error }}</span>
                                     <UiButton v-if="useNewScore" class="calculate-artifact-score" variant="primary" size="small"
                                         :disabled="optimizationRunning || dynamicScoreState.running || nativePending" :loading="dynamicScoreState.running"
                                         @click="dynamicScoreController?.start()">计算当前圣遗物新评分</UiButton>
+                                    <div class="artifact-tool">
+                                        <preset-picker shadcn :character="characterName" @select="applyArtifactsToPreset" @create="createPresetFromResult" />
+                                        <UiButton class="export-artifact-loadout" size="small" :disabled="!canExportLoadout" @click="exportArtifactLoadout">导出圣遗物配装JSON</UiButton>
+                                    </div>
+                                </div>
+                                <div class="artifact-score-summary">
                                     <div class="artifact-grade-summary" aria-label="角色圣遗物评分">
                                         <div v-if="useNewScore"><span>{{ artifactScoreContext.label }} · 新评分 · 单件合计</span><strong class="miao-score" :data-grade="dynamicTotalGrade">{{ displayedScoreTotal }}</strong></div>
                                         <div v-else><span>{{ artifactScoreContext.label }} · 喵喵总分</span><strong class="miao-score" :data-grade="artifactBuildScore.grade">{{ artifactBuildScore.total === null ? '—' : artifactBuildScore.total.toFixed(1) }}</strong><b class="miao-score" :data-grade="artifactBuildScore.grade">{{ artifactBuildScore.grade }}</b></div>
@@ -587,7 +586,7 @@
                                     class="artifact-item-or-button"
                                     :data-slot="index"
                                 >
-                                    <span class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
+                                    <span v-if="!artifactItems[index]" class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
                                     <artifact-display shadcn
                                         v-if="artifactItems[index]"
                                         :item="artifactItems[index]"
@@ -603,6 +602,9 @@
                                         @click="scoreArtifactIndex = index; showArtifactScore = true"
                                         class="artifact-display"
                                     >
+                                        <template #header>
+                                            <span class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
+                                        </template>
                                         <template #footer><div class="artifact-piece-score"><span v-if="useNewScore">新评分：<span class="miao-score" :data-grade="dynamicPieceGrade(index)">{{ displayedPieceScore(index) }}</span></span><span v-else>喵喵评分：<span class="miao-score" :data-grade="artifactPieceScore(index).split(' ').pop()">{{ artifactPieceScore(index) }}</span></span><span v-if="artifactChanges[index]" class="artifact-change-marker">{{ artifactChanges[index] }}</span></div></template>
                                     </artifact-display>
                                     <button v-else type="button" class="add-button"
@@ -614,14 +616,18 @@
                                 </div>
                             </div>
                             <div class="artifact-bottom-actions">
-                                <UiButton size="small" @click="handleClickArtifactAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statAnalysis') }}</UiButton>
-                                <UiButton size="small" @click="handleClickSaveAsKumi"><i-ep-star-filled aria-hidden="true" />{{ t('calcPage.saveKumi') }}</UiButton>
-                                <UiButton size="small" @click="handleClickUseKumi"><i-ep-folder aria-hidden="true" />{{ t('calcPage.useKumi') }}</UiButton>
-                                <UiButton v-show="artifactCount > 0" size="small" @click="isAllLocked ? handleUnlockAll() : handleLockAll()">
-                                    <i-ep-unlock v-if="isAllLocked" aria-hidden="true" /><i-ep-lock v-else aria-hidden="true" />
-                                    {{ isAllLocked ? t('calcPage.unlockAll') : t('calcPage.lockAll') }}
-                                </UiButton>
-                                <UiButton size="small" :disabled="artifactCount === 0" @click="clearArtifacts(); recordUsage('action.clear-selected')">清空已选</UiButton>
+                                <div class="loadout-actions">
+                                    <UiButton size="small" @click="handleClickUseKumi"><i-ep-folder aria-hidden="true" />{{ t('calcPage.useKumi') }}</UiButton>
+                                    <UiButton size="small" @click="handleClickSaveAsKumi"><i-ep-star-filled aria-hidden="true" />{{ t('calcPage.saveKumi') }}</UiButton>
+                                    <UiButton size="small" @click="handleClickArtifactAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statAnalysis') }}</UiButton>
+                                </div>
+                                <div class="selection-actions">
+                                    <UiButton v-show="artifactCount > 0" size="small" @click="isAllLocked ? handleUnlockAll() : handleLockAll()">
+                                        <i-ep-unlock v-if="isAllLocked" aria-hidden="true" /><i-ep-lock v-else aria-hidden="true" />
+                                        {{ isAllLocked ? t('calcPage.unlockAll') : t('calcPage.lockAll') }}
+                                    </UiButton>
+                                    <UiButton size="small" variant="danger" :disabled="artifactCount === 0" @click="clearArtifacts(); recordUsage('action.clear-selected')"><i-ep-delete aria-hidden="true" />清空已选</UiButton>
+                                </div>
                             </div>
                         </section>
                     </template>
@@ -632,18 +638,19 @@
                                 <button type="button" class="damage-mode" @click="openHeroSection('character')">当前模式：{{ damageMode.label }}（点击切换）</button>
                             </template>
                             <UiAlert v-if="comparisonDamage.error" tone="warning">{{ comparisonDamage.error }}</UiAlert>
-                            <damage-panel v-if="!betaCalculationError && displayDamage" layout="feature"
-                                :analysis-from-wasm="displayDamage" :baseline="displayComparisonDamage"
-                            ></damage-panel>
-                            <div v-if="characterNeedSkillConfig" style="margin-bottom: 16px;">
-                                <h3 class="common-title2">{{ t("calcPage.skillConfig") }}</h3>
-                                <item-config shadcn
-                                    v-model="characterSkillConfig"
-                                    :item-name="characterName"
-                                    :configs="characterSkillConfigConfig"
-                                ></item-config>
+                            <div class="damage-overview">
+                                <damage-panel v-if="!betaCalculationError && displayDamage" layout="feature"
+                                    :analysis-from-wasm="displayDamage" :baseline="displayComparisonDamage"
+                                ></damage-panel>
+                                <div v-if="characterNeedSkillConfig" class="damage-settings">
+                                    <h3 class="common-title2">{{ t("calcPage.skillConfig") }}</h3>
+                                    <item-config shadcn
+                                        v-model="characterSkillConfig"
+                                        :item-name="characterName"
+                                        :configs="characterSkillConfigConfig"
+                                    ></item-config>
+                                </div>
                             </div>
-
                             <details class="transformative-damage" @toggle="showTransformativeDamage = ($event.target as HTMLDetailsElement).open">
                                 <summary class="common-title2">{{ t("calcPage.dmg2") }}</summary>
                                 <transformative-damage v-if="showTransformativeDamage && !betaCalculationError && characterTransformativeDamage"
@@ -799,7 +806,7 @@ import {useAccountStore} from "@/store/pinia/account"
 import {artifactsData} from "@/assets/artifacts"
 
 import {buffData} from '@buff'
-import {onDeactivated, reactive} from 'vue'
+import {onDeactivated, provide, reactive} from 'vue'
 import {calculationHistory,calculationState,showCalculationNotice} from '@/store/calculation-history'
 import {historyMembers,buildIds} from '@/algorithms/calculation-history.mjs'
 import SelectElementType from "@/components/select/SelectElementType.vue";
@@ -1087,17 +1094,21 @@ const {
 } = use5Artifacts()
 const canExportLoadout = computed(() => canExportArtifactLoadout(artifactItems.value))
 
+function currentLoadout() {
+    return {
+        character: characterInterface.value,
+        name: scoreLocale[scoreCharacters[characterName.value].nameLocale],
+        weapon: weaponInterface.value,
+        items: artifactItems.value,
+        artifacts: artifactWasmFormat.value,
+        setLabel: (setName: string) => scoreLocale[artifactsData[setName].nameLocale],
+    }
+}
+
 async function exportArtifactLoadout() {
     if (!canExportLoadout.value) return
     try {
-        const plan = await createArtifactLoadout({
-            character: characterInterface.value,
-            name: scoreLocale[scoreCharacters[characterName.value].nameLocale],
-            weapon: weaponInterface.value,
-            items: artifactItems.value,
-            artifacts: artifactWasmFormat.value,
-            setLabel: (setName: string) => scoreLocale[artifactsData[setName].nameLocale],
-        })
+        const plan = await createArtifactLoadout(currentLoadout())
         await downloadString(JSON.stringify(plan, null, 2), 'application/json', 'plan.json')
     } catch (error: any) {
         showCalculationNotice('error', error.message || String(error))
@@ -1427,6 +1438,7 @@ const teamContextResult = computed(() => {
         team_context: [], effectiveArtifactConfig: null}
 })
 const effectiveBuffs = computed(() => teamContextResult.value.buffs)
+provide('damageSourceBuffs', effectiveBuffs)
 const effectiveArtifactConfig = computed(() => 'effectiveArtifactConfig' in teamContextResult.value
     ? teamContextResult.value.effectiveArtifactConfig
     : artifactEffectMode.value === 'auto'
@@ -2554,7 +2566,31 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
     .attributes-body :deep(.attribute-item .value > span) { white-space: normal; }
 }
 
-.transformative-damage{margin-top:24px}.transformative-damage summary{cursor:pointer}
+.damage-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px 32px;
+}
+.damage-settings { min-width: 0; }
+.damage-settings .common-title2 { margin: 0 0 8px; }
+.damage-settings .config-root { border-radius: 12px; }
+.damage-settings :deep(.config-title) { text-wrap: balance; }
+@container damage-results (min-width: 740px) {
+    .damage-overview:has(.damage-feature + .damage-settings) {
+        grid-template-columns: minmax(0, 1fr) min(44%, 460px);
+    }
+    .damage-feature + .damage-settings { grid-area: 1 / 2; }
+}
+.transformative-damage { border-top: 1px solid var(--cx-step-2); }
+.transformative-damage summary {
+    cursor: pointer;
+    padding: 12px 0;
+    margin: 0;
+    color: var(--cx-dim);
+}
+.transformative-damage summary:hover { color: var(--cx-gold); }
+.transformative-damage summary:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
 .preset-menu { width: 360px; max-width: calc(100vw - 32px); }
 .preset-menu-filters { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--cx-step-2); }
 .preset-menu-list { max-height: min(55vh, 480px); overflow-y: auto; }

@@ -11,7 +11,22 @@ import { createSingleCalculator } from '../src/native/single.mjs'
 import { useNativeResult } from '../src/native/use-result.mjs'
 import { validateDslDocument } from '../src/algorithms/dsl-library.mjs'
 import characters from '../src/assets/_gen_character.js'
+import {characterSettingFields} from '../src/assets/character.js'
 import buffs from '../src/assets/_gen_buff.js'
+
+test('角色设置只保留独立字段，重复滑块由技能设置提供', () => {
+    const shared = {
+        Nicole:['c4_atk_buff_ratio'], Zibai:['c1_rate'], Chasca:['element_count','c6_rate'],
+        Linnea:['c1_record_mooncrystallize_rate','c1_record_mega_layers'], Lauma:['grass_count'],
+    }
+    for (const [name, character] of Object.entries(characters)) {
+        const skillNames = character.configSkill.map(field => field.name)
+        const fields = characterSettingFields(character)
+        assert.deepEqual(fields.filter(field => skillNames.includes(field.name)), [], name)
+        assert.deepEqual(character.config.filter(field => !fields.includes(field)).map(field => field.name),
+            shared[name] ?? [], name)
+    }
+})
 
 test('旧温迪与莱欧斯利技能声明可原样导入，保留旧减抗参数', () => {
     const skillNames = JSON.parse(readFileSync(new URL('../beta-data/dsl-skill-names.json', import.meta.url)))
@@ -55,8 +70,8 @@ function fixture(t, {native = true, wide = true} = {}) {
     const character = {config:[], configSkill:[], skillMap1:[{index:0}, {index:1}], skillMap2:[], skillMap3:[]}
     const modules = {
         vue, 'radix-vue':{}, '@weapon':{weaponData:{HuntersBow:{}}}, '@buff':{buffData:{}},
-        '@/assets/_gen_character.js':{Amber:character, Mona:{...character, skillMap1:[{index:9}]},
-            Anastasya:{...character, skillMap1:[], skillMap2:[12,13,14].map(index => ({index}))}},
+        '@character':{characterSettingFields, characterData:{Amber:character, Mona:{...character, skillMap1:[{index:9}]},
+            Anastasya:{...character, skillMap1:[], skillMap2:[12,13,14].map(index => ({index}))}}},
         '../../../beta-data/dsl-skill-names.json':{Amber:['Normal11','Normal12'], Mona:{9:'Q1'},
             Anastasya:{12:'Crown', 13:'CrownFinal', 14:'Lance1'}},
         '@/algorithms/dsl-generator.mjs':generator, '@/algorithms/reaction-labels.mjs':reactions,

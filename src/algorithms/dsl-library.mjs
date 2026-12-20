@@ -114,6 +114,16 @@ export function exportDslDocument(document) {
     return JSON.stringify({ format, version, document: { name, description, character, source, generator, weapon } }, null, 2) + '\n'
 }
 
+// Android 的 JSON 桥可能重排对象字段。只比较手法正文，忽略本地 ID 和分发元数据。
+export async function dslDocumentDigest(document) {
+    const { name, description, character, source, generator, weapon } = document
+    const json = JSON.stringify({ name, description, character, source, generator, weapon }, (_, value) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(json))
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 export function importDslDocument(text, catalog) {
     let file
     try {

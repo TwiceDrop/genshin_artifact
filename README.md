@@ -10,15 +10,15 @@
 
 ## 下载与安装
 
-准备升级的玩家可先阅读 [1.1.1 更新说明](docs/release-1.1.1-final.md) 和 [存档备份与恢复指南](docs/user-guide.md)。升级前请导出所有本地账号并保留备份文件。
+准备升级的玩家可先阅读 [1.1.3 更新说明](docs/release-1.1.3-final.md) 和 [存档备份与恢复指南](docs/user-guide.md)。升级前请导出所有本地账号并保留备份文件。
 
-| 平台 | 下载 1.1.1 | 安装说明 |
+| 平台 | 下载 1.1.3 | 安装说明 |
 | --- | --- | --- |
-| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
-| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
-| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.1/genshin_artifact_V1.1.1_mobiletest_android.apk) | 可与正式版并存。两版的本地账号和存档相互独立。 |
+| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
+| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
+| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.0.3/genshin_artifact_V1.1.3_mobiletest_android.apk) | 可与正式版并存。两版的本地账号和存档相互独立。 |
 
-完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.0.1) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.0.1)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
+完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.0.3) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.0.3)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
 
 <details>
 <summary>还在用 Windows 网页版？展开查看旧存档迁移步骤和下载链接</summary>
@@ -46,7 +46,13 @@
 2. **设定目标。** 在计算器中选择香菱，以旋火轮的期望伤害为目标，填入队伍需要的最低元素充能效率，并设置队友提供的增益。
 3. **比较结果。** 查看候选搭配与当前装备的面板和伤害差异。想单独比较两只沙漏，可以固定其余四件，查看替换后的收益。
 
-## 霜月工坊 1.1.1 有哪些功能？
+## 1.1.3 更新亮点
+
+- 伤害页可按列对比不同反应的期望、暴击和非暴击伤害。圣遗物词条分析只合计已勾选的词条。
+- 尼可等五名角色的重复滑块合并至「技能设置」，修正月兆套装加成和联合配装属性下限判断。
+- GOOD 角色记录重复时可选择保留哪一条。云端手法支持启动时增量更新。
+
+## 主要功能
 
 ### 单人配装与评分
 
@@ -64,7 +70,7 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 
 ## 从莫娜占卜铺升级
 
-1.1.1 沿用 7.2.07 的应用标识和存储位置。升级前建议先在「设置 → 导出数据」备份全部账号。原有手法文件仍可使用。
+1.1.3 沿用 7.2.07 的应用标识和存储位置。升级前建议先在「设置 → 导出数据」备份全部账号。原有手法文件仍可使用。
 
 **旧四人轴需要重新计算。** 打开旧轴，点击「另存为新轴」，在新轴的时间轴中指定普通反应。如果这套手法无需手动指定反应，点击「确认无手动反应」后再计算。原轴会保留。
 
@@ -74,4 +80,4 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 - **计算报错**时可开启 Debug，复现后在刷新前导出调试包。包内含角色、装备和计算配置，请勿在公开 Issue 中上传含个人数据的文件。
 - **存档与统计**可在设置中管理。统计内容包括功能和角色的使用情况，不含 UID、圣遗物或计算配置。
 
-[1.1.1 更新说明](docs/release-1.1.1-final.md) · [1.1.0 更新说明](docs/release-1.1.0-final.md) · [7.2.07 更新日志](docs/release-7.2.07-final.md) · [开源许可](LICENSE) · [第三方模块说明](THIRD_PARTY_NOTICES.md)
+[1.1.3 更新说明](docs/release-1.1.3-final.md) · [1.1.2 更新说明](docs/release-1.1.2-final.md) · [1.1.1 更新说明](docs/release-1.1.1-final.md) · [1.1.0 更新说明](docs/release-1.1.0-final.md) · [7.2.07 更新日志](docs/release-7.2.07-final.md) · [开源许可](LICENSE) · [第三方模块说明](THIRD_PARTY_NOTICES.md)

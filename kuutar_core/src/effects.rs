@@ -109,6 +109,10 @@ pub fn parameters(b: &Buff) -> Result<Value> {
             continue;
         }
         let accepted = match k.as_str() {
+            // Both sets use the same selector, which omits mode in automatic mode.
+            "mode" if name == "RealmMirrorNight" => entry("SpinMoonSerenade")
+                .and_then(|effect| effect.fields.iter().find(|field| field.name == "mode"))
+                .is_some_and(|field| field.accepts(v)),
             "active" | "recipient_is_magus" | "recipient_on_field" | "recipient_is_wielder" => {
                 v.is_boolean()
             }

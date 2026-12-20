@@ -135,6 +135,8 @@ export function createApi(options) {
                 if (id && method === 'DELETE') return send(200, await axisCatalog.remove(id, await bodyOf(request)))
                 return send(404, { error: { code: 'NOT_FOUND' } })
             }
+            if (method === 'GET' && path === '/v1/dsl-catalog/manifest') return send(200, await dslCatalog.manifest())
+            if (method === 'GET' && path === '/v1/dsl-catalog/batch') return send(200, await dslCatalog.batch(url.searchParams.get('ids')))
             if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
             if (catalogPath && method === 'PUT') {
                 dslCatalog.authorize(request.headers.authorization)
@@ -176,7 +178,7 @@ export function createApi(options) {
             const dslShare = /^\/v1\/dsl-shares\/([^/]+)$/.exec(path)
             if (method === 'GET' && dslShare) {
                 const published = await shares.read(dslShare[1])
-                if (published.kind !== 'dsl') throw new ApiError(404, 'SHARE_NOT_FOUND', '此链接没有分享 MONA-DSL')
+                if (published.kind !== 'dsl') throw new ApiError(404, 'SHARE_NOT_FOUND', '此链接没有分享 kuutar_dsl')
                 const { title, character, source, description } = published.content
                 return send(200, { document: { name:title, character, source, description, generator:null, weapon:null } })
             }

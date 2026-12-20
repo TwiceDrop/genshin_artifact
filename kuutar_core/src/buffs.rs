@@ -16,6 +16,25 @@ pub(crate) fn selected(b: &Buff, recipient: &str) -> bool {
         && b.recipient.as_ref().is_none_or(|r| r == recipient)
 }
 
+// Match the shared selector before schema defaults erase the distinction
+// between automatic (missing mode) and an explicit zero.
+pub(crate) fn moon_override(input: &Input) -> Option<f64> {
+    input.buffs.iter().find_map(|b| {
+        if !matches!(b.name.as_str(), "SpinMoonSerenade" | "RealmMirrorNight")
+            || !selected(b, &input.character.name)
+        {
+            return None;
+        }
+        let raw = &b.config[&b.name];
+        let mode = raw["mode"].as_f64()?;
+        // Legacy zero with a rate only suppresses the donor's mastery.
+        if raw["effect_active"] == false || (mode == 0. && raw.get("rate").is_some()) {
+            return None;
+        }
+        Some(mode)
+    })
+}
+
 fn repeatable(name: &str) -> bool {
     matches!(
         name,

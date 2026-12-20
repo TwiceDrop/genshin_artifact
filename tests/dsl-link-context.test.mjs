@@ -7,12 +7,19 @@ import { computed, effectScope, nextTick, onScopeDispose, reactive, ref, shallow
 import { CloudGateway } from '../server/cloud.mjs'
 import { accountProtection } from '../src/store/account-protection.mjs'
 import { isPublicDslPath, withDefaultCloudUrl } from '../server/cloud-config.mjs'
-import { dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
+import { dslDocumentDigest, dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
 import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
 
 const firstService = 'https://first.example.test'
 const secondService = 'https://second.example.test'
 const shareId = '10203040-1234-1234-1234-123412341234'
+const lisaId = '10203040-1234-1234-1234-123412341235'
+const publicPaths = {
+    role: 'v1/dsl-catalog/Amber',
+    catalog: 'v1/dsl-catalog/manifest',
+    batch: 'v1/dsl-catalog/batch?ids=' + shareId,
+    link: 'v1/dsl-shares/' + shareId,
+}
 const document = { name:'合成链接手法', character:'Amber', source:'result = 1', generator:null, weapon:null }
 const existing = { ...document, id:'existing', name:'原有手法' }
 const reloaded = { ...document, id:'reloaded', name:'重载手法' }
@@ -43,7 +50,9 @@ function createGateway(platform, events, operation, session = {}) {
     const reached = gate()
     const remote = gate()
     const delivery = gate()
-    const path = operation === 'catalog' ? 'v1/dsl-catalog/Amber' : 'v1/dsl-shares/' + shareId
+    const requests = []
+    const catalog = [{id:shareId, document, revision:3}]
+    const path = publicPaths[operation]
     async function serve(url, headers) {
         if (session.sessionToken) {
             const profile = url === firstService + '/v1/me'
@@ -51,11 +60,26 @@ function createGateway(platform, events, operation, session = {}) {
             assert.equal(headers.Authorization, profile ? 'Bearer ' + session.sessionToken : undefined)
             return {error:{code:'UNAUTHORIZED', message:'synthetic 401'}}
         }
-        assert.equal(url, firstService + '/' + path)
         assert.equal(headers.Authorization, undefined)
+        const route = url.slice(firstService.length + 1)
+        requests.push(route)
         reached.resolve()
         await remote.promise
-        return operation === 'catalog' ? { character:'Amber', revision:3, entries:[{ id:shareId, document }] } : { document }
+        if (route === 'v1/dsl-catalog/manifest') {
+            const roles = new Map()
+            for (const {id, document, revision, digest} of catalog) {
+                const character = document.character
+                if (!roles.has(character)) roles.set(character, {character, revision, entries:[]})
+                if (!id) continue
+                roles.get(character).entries.push({id, digest:digest ?? await dslDocumentDigest(document)})
+            }
+            return {roles:[...roles.values()]}
+        }
+        if (route.startsWith('v1/dsl-catalog/batch?ids=')) {
+            return {entries:route.split('=')[1].split(',').map(id => catalog.find(entry => entry.id === id))}
+        }
+        assert.equal(url, firstService + '/' + path)
+        return { document }
     }
     const status = session.sessionToken ? 401 : 200
     const desktop = new CloudGateway({
@@ -95,7 +119,7 @@ function createGateway(platform, events, operation, session = {}) {
     otherWindow.localStorage = localStorage
     const changeFromAnotherWindow = () => cloudFor(otherWindow).cloudApi('config', 'PUT', { url:secondService })
     const changeOnlineUser = () => { saved = { ...saved, user:{ id:'other-user' } } }
-    return { ...cloudFor(events), changeServiceFromOutside, changeFromAnotherWindow, changeOnlineUser, reached, remote, delivery }
+    return { ...cloudFor(events), changeServiceFromOutside, changeFromAnotherWindow, changeOnlineUser, reached, remote, delivery, requests, catalog }
 }
 
 async function fixture(t, platform = 'windows', operation = 'link', nativeRequest = async () => true) {
@@ -106,7 +130,8 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
     const rows = new Map([[1,[existing]],[2,[{ ...existing, id:'other', name:'另一个账号的手法' }]]])
     const queued = gate(), checked = gate(), committed = gate(), allowCheck = gate()
     const beforeWrite = gate(), finishMirror = gate()
-    const { listDslEntries, saveDslEntry, updateDistributedDslEntries } = load('src/store/dsl-library.ts', {
+    const library = load('src/store/dsl-library.ts', {
+        vue:{ref},
         './backend':{
             getItem:async key => rows.get(Number(key.split('_').at(-1))),
             async updateAccountItem(id, key, update, confirmContext) {
@@ -128,10 +153,11 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
             },
         },
     })
-    const { useDslManagement } = load('src/pages/dsl-management/useDslManagement.ts', {
-        vue:{ computed, onActivated() {}, onScopeDispose, reactive, shallowRef, watch },
+    const notices = []
+    const data = {
+        vue:{ computed, onActivated() {}, onScopeDispose, reactive, ref, shallowRef, watch },
         '@vueuse/core':{ useMediaQuery:() => ref(false) },
-        '@/assets/character':{ characterData:{ Amber:{ name:'Amber', weapon:'Bow' } } },
+        '@/assets/character':{ characterData:{ Amber:{ name:'Amber', weapon:'Bow' }, Lisa:{name:'Lisa',weapon:'Catalyst'} } },
         '@/assets/weapon':{ weaponByType:{ Bow:[{ name:'TestBow' }] } }, '@/assets/buff':{}, '@/assets/target_function':{},
         '@/i18n/i18n':{ useI18n:() => ({ ta:x => x }) },
         '@/composables/character':{ useCharacter:() => ({ characterName:ref('Amber') }) },
@@ -143,13 +169,27 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
             return { DSLInterface:{ validateSource:source => legacy.sources.push(source) } }
         } },
         '@/native/client.mjs':{ nativeEnabled:() => !!nativeRequest, nativeRequest },
-        '@/store/pinia/account':{ useAccountStore:() => account },
+        '@/store/pinia/account':{ useAccountStore:() => account, accountReady:Promise.resolve() },
+        '@/store/calculation-history':{
+            showCalculationNotice:(_, message) => notices.push(message),
+            showProgressNotice(message) {
+                notices.push(message)
+                return { update:text => notices.push(text), close() {} }
+            },
+        },
         '@/platform/cloud.mjs':{ cloudApi:gateway.cloudApi, cloudContextRevision:gateway.cloudContextRevision }, '@/components/share/content-share.mjs':{},
-        '@/store/dsl-library':{ listDslEntries, saveDslEntry, updateDistributedDslEntries }, '@/algorithms/dsl-generator.mjs':{ generateDsl },
-        '@/algorithms/dsl-library.mjs':{ dslShareId, importDslDocument, validateDslDocument },
+        '@/store/dsl-library':library, '@/algorithms/dsl-generator.mjs':{ generateDsl },
+        '@/algorithms/dsl-library.mjs':{ dslDocumentDigest, dslShareId, importDslDocument, validateDslDocument },
         './default-target-preview':{ defaultTargetPreview:() => ({ hits:[], source:'', language:'Rust' }) },
-        '../../../beta-data/dsl-skill-names.json':{ Amber:[] },
-    }, { window:events, Error, AbortController })
+        '../../../beta-data/dsl-skill-names.json':{ Amber:[], Lisa:[] },
+        '../../beta-data/dsl-skill-names.json':{ Amber:[], Lisa:[] },
+    }
+    const globals = { window:events, Error, AbortController }
+    const service = load('src/cloud/dsl-service.ts', data, globals)
+    const sync = load('src/cloud/dsl-catalog.ts', {...data, './dsl-service':service}, globals)
+    const { useDslManagement } = load('src/pages/dsl-management/useDslManagement.ts', {
+        ...data, '@/cloud/dsl-service':service, '@/cloud/dsl-catalog':sync,
+    }, globals)
     const scope = effectScope()
     t.after(() => scope.stop())
     const vm = scope.run(useDslManagement)
@@ -161,7 +201,7 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
     }
     const importing = operation === 'catalog' ? vm.updateOnline() : vm.importLink()
     await gateway.reached.promise
-    return { ...gateway, vm, account, rows, importing, queued, checked, allowCheck, committed, beforeWrite, finishMirror,
+    return { ...gateway, vm, account, rows, notices, sync, importing, queued, checked, allowCheck, committed, beforeWrite, finishMirror,
         finishRequest() { gateway.remote.resolve(); gateway.delivery.resolve() },
     }
 }
@@ -234,6 +274,79 @@ test('editing an available BUFF leaves identical instances in existing named sta
     assert.deepEqual(vm.draft.generator.states.map(state => state.buffs[0].config.BennettQ.base_atk), [800, 800])
 })
 
+test('one manual check syncs all characters, reuses existing documents and skips a second download', async t => {
+    const f = await fixture(t, 'android', 'catalog')
+    const simultaneous = f.sync.updateOnlineDsl()
+    f.catalog.push({id:lisaId, document:{...document, character:'Lisa'}, revision:1})
+    const local = { ...document, id:'online:' + firstService + ':' + shareId, distribution:{service:firstService, revision:2} }
+    f.rows.get(1).push(local)
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    f.finishRequest()
+    await Promise.all([f.importing, simultaneous])
+    assert.equal(f.vm.error, '')
+    assert.deepEqual(f.notices, ['正在检查云端手法更新','正在更新云端手法数据库','云端手法数据库已更新'])
+    assert.deepEqual(f.requests, ['v1/dsl-catalog/manifest', 'v1/dsl-catalog/batch?ids=' + lisaId])
+    assert.equal(f.rows.get(1).length, 3)
+    assert.equal(f.rows.get(1).find(entry => entry.id === local.id).distribution.revision, 3)
+    f.vm.selectCharacter('Lisa')
+    assert.equal(f.vm.entries.length, 1)
+    const saved = f.rows.get(1)
+    await f.vm.updateOnline()
+    assert.equal(f.requests.length, 3)
+    assert.equal(f.requests[2], 'v1/dsl-catalog/manifest')
+    assert.equal(f.rows.get(1), saved)
+    assert.equal(f.notices.at(-1), '云端手法数据库已是最新')
+})
+
+test('an inconsistent second batch cannot partially replace the account library', async t => {
+    const f = await fixture(t, 'windows', 'catalog')
+    for (let i = 1; i < 50; i++) f.catalog.push({id:crypto.randomUUID(), document, revision:3})
+    f.catalog.push({id:lisaId, document:{...document, character:'Lisa'}, revision:1, digest:'0'.repeat(64)})
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    f.finishRequest()
+    await f.importing
+    assert.match(f.vm.error, /清单不一致.*Lisa/)
+    assert.equal(f.requests.length, 3)
+    assert.match(f.notices.at(-1), /云端手法更新失败/)
+    assert.deepEqual(f.rows.get(1), [existing])
+})
+
+test('startup sync replaces changed and withdrawn entries only for the current service', async t => {
+    const f = await fixture(t, 'windows', 'catalog')
+    const other = {...document, id:'online:' + secondService + ':' + shareId, distribution:{service:secondService, revision:1}}
+    const old = {...document, source:'result = 2', id:'online:' + firstService + ':' + shareId, distribution:{service:firstService, revision:2}}
+    f.rows.get(1).push(other, old, {...old, id:'withdrawn'})
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    f.finishRequest()
+    await f.importing
+    assert.deepEqual(f.rows.get(1).map(entry => entry.id).join(','), [existing.id,other.id,old.id].join(','))
+    assert.equal(f.rows.get(1)[2].source, document.source)
+    f.catalog[0] = {id:shareId, document:{...document,source:'result = 4'}, revision:4}
+    await f.sync.updateOnlineDsl()
+    await nextTick()
+    assert.equal(f.vm.entries[2].source, 'result = 4')
+    f.catalog[0] = {document, revision:5}
+    await f.sync.updateOnlineDsl()
+    assert.deepEqual(Array.from(f.rows.get(1), entry => entry.id), [existing.id, other.id])
+    assert.equal(f.requests.at(-1), 'v1/dsl-catalog/manifest')
+})
+
+test('duplicate manifest IDs fail before downloading or overwriting data', async t => {
+    const f = await fixture(t, 'windows', 'catalog')
+    f.catalog.push({...f.catalog[0]})
+    f.finishRequest()
+    await f.importing
+    assert.match(f.vm.error, /重复项/)
+    assert.deepEqual(f.requests, [publicPaths.catalog])
+    assert.deepEqual(f.rows.get(1), [existing])
+})
+
 for (const scenario of ['unchanged', 'service while queued', 'online user while queued', 'service in another window after check',
     'account after check', 'same account reload after check']) {
     test('online catalog write: ' + scenario, { timeout:3000 }, async t => {
@@ -302,7 +415,7 @@ test('visiting the DSL generator preserves a hand-written draft and its saved so
 test('viewing a saved target in the hand-written tab keeps its source account and role', async t => {
     const { useSavedDslTarget } = load('src/pages/NewArtifactPlanPage/useSavedDslTarget.ts', {
         vue: { computed, ref, shallowRef, watch },
-        '@/store/dsl-library': { listDslEntries: async () => [existing] },
+        '@/store/dsl-library': { distributedDslRevision:ref(0), listDslEntries: async () => [existing] },
     })
     for (const context of ['role', 'account']) {
         const scope = effectScope()
@@ -330,7 +443,7 @@ test('viewing a saved target in the hand-written tab keeps its source account an
 })
 
 for (const platform of ['windows', 'android']) {
-    for (const operation of ['catalog','link']) {
+    for (const [operation, publicPath] of Object.entries(publicPaths)) {
         test(platform+' '+operation+' public 401 preserves login and Cookie key until a signed profile request fails', async () => {
             const events = new EventTarget()
             let changes = 0
@@ -342,7 +455,6 @@ for (const platform of ['windows', 'android']) {
             const api = gateway.cloudApi
             const before = await api('config')
             const revision = gateway.cloudContextRevision()
-            const publicPath = operation === 'catalog' ? 'v1/dsl-catalog/Amber' : 'v1/dsl-shares/'+shareId
             const unauthorized = error => error.status === 401 && error.message === 'synthetic 401'
             await assert.rejects(api(publicPath,'GET',undefined,{url:firstService,userId:'test'}),unauthorized)
             assert.deepEqual(await api('config'),before)

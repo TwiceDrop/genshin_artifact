@@ -815,7 +815,7 @@ fn danica_guard_converts_attack_before_the_shield_and_ode() {
 
 #[test]
 fn cyno_keeps_the_extra_mastery_inside_the_stellar_body_and_outside_ordinary_scaling() {
-    let input = naked(
+    let mut input = naked(
         "Cyno",
         "BeginnersProtector",
         2,
@@ -835,10 +835,19 @@ fn cyno_keeps_the_extra_mastery_inside_the_stellar_body_and_outside_ordinary_sca
         &bolt["normal"]["non_critical"],
         (503. + 2.5 * em) * 1.4 * 0.45,
     );
+    let stellar_body = 503. * 2. + 6. * em;
+    let mastery_bonus = 6. * em / (2000. + em);
+    // A legacy preset inherits four stacks only when the separate counter is absent.
     let star = attack(&input, 11, "direct_stellarconduct", config.clone());
     near(
         &star["direct_stellarconduct"]["non_critical"],
-        (503. * 0.8 + 6. * em) * (1. + 6. * em / (2000. + em)) * 0.9,
+        stellar_body * (1. + mastery_bonus + 4. * 0.16) * 0.9,
+    );
+    input["character"]["params"]["Cyno"]["c2_stellar_stack"] = json!(0);
+    let no_stacks = attack(&input, 11, "direct_stellarconduct", config.clone());
+    near(
+        &no_stacks["direct_stellarconduct"]["non_critical"],
+        stellar_body * (1. + mastery_bonus) * 0.9,
     );
     let normal = attack(&input, 12, "normal", config);
     near(
@@ -877,17 +886,23 @@ fn wriothesley_c6_critical_applies_to_the_original_punch_and_not_the_extra_cone(
     input["character"]["params"]["Wriothesley"]["talent2_stack"] = json!(5);
     input["buffs"] = json!([{"name":"IndependentDamageMultiplier","config":{"IndependentDamageMultiplier":{"p":165}}}]);
     let atk = 496. * 1.3;
+    let normal = atk * 1.79642988 * 1.65 * 0.45;
     near(
         &attack(&input, 0, "normal", config.clone())["normal"]["non_critical"],
-        atk * 1.79642988 * 1.25 * 1.65 * 0.45,
+        normal,
     );
     near(
         &attack(&input, 15, branch, config.clone())[branch]["non_critical"],
         atk * 2.7533 * 1.5 * 1.3 * 0.9,
     );
     near(
-        &attack(&input, 17, branch, config)[branch]["non_critical"],
+        &attack(&input, 17, branch, config.clone())[branch]["non_critical"],
         atk * 0.55066 * 1.3 * 0.9,
+    );
+    input["character"]["params"]["Wriothesley"]["stellar_conduct_state"] = json!(false);
+    near(
+        &attack(&input, 0, "normal", config)["normal"]["non_critical"],
+        normal * 1.25,
     );
 }
 

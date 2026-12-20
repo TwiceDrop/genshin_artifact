@@ -12,6 +12,100 @@ fn close(x: &Value, y: f64) {
     assert!((x.as_f64().unwrap() - y).abs() < 1e-8, "{x} != {y}");
 }
 
+// Old presets can carry a second, conflicting copy of each slider in params.
+fn slider_hit(input: &Value, index: usize, config: Value, branch: &str) -> Value {
+    run(
+        json!({"operation":"hit","input":input,"skill":{"index":index,"config":config},"branch":branch}),
+    )
+}
+
+#[test]
+fn nicole_skill_slider_includes_zero() {
+    let mut input = sample(
+        "Nicole",
+        "ApprenticesNotes",
+        json!({"Nicole":{"c4_atk_buff_ratio":1}}),
+    );
+    input["character"]["constellation"] = json!(4);
+    for rate in [0., 0.5, 1.] {
+        let hit = slider_hit(
+            &input,
+            0,
+            json!({"Nicole":{"c4_atk_buff_ratio":rate}}),
+            "normal",
+        );
+        close(
+            &hit["detail"]["scaling"],
+            hit["panel"]["atk"].as_f64().unwrap() * (0.6332 + 0.7 * rate),
+        );
+    }
+}
+
+#[test]
+fn chasca_skill_sliders_can_decrease_independently() {
+    let mut input = sample(
+        "Chasca",
+        "HuntersBow",
+        json!({"Chasca":{"element_count":3,"c6_rate":1}}),
+    );
+    input["character"]["constellation"] = json!(6);
+    for (count, rate, bonus, cd) in [(0, 0.5, 0., 1.1), (1, 0., 0.15, 0.5), (3, 1., 0.65, 1.7)] {
+        let hit = slider_hit(
+            &input,
+            12,
+            json!({"Chasca":{"element_count":count,"c6_rate":rate}}),
+            "normal",
+        );
+        close(&hit["detail"]["bonus"], bonus);
+        close(&hit["detail"]["critical_damage"], cd);
+    }
+}
+
+#[test]
+fn zibai_skill_slider_includes_zero() {
+    let mut input = sample("Zibai", "DullBlade", json!({"Zibai":{"c1_rate":1}}));
+    input["character"]["constellation"] = json!(1);
+    for rate in [0., 0.5, 1.] {
+        let hit = slider_hit(
+            &input,
+            15,
+            json!({"Zibai":{"c1_rate":rate}}),
+            "direct_mooncrystallize",
+        );
+        close(&hit["detail"]["skill_bonus"], 2.2 * rate);
+    }
+}
+
+#[test]
+fn linnea_skill_sliders_separate_record_coverage_from_mega_consumption() {
+    let mut input = sample(
+        "Linnea",
+        "HuntersBow",
+        json!({"Linnea":{
+            "c1_record_mooncrystallize_rate":1,"c1_record_mega_layers":5,"c4_mode":0
+        }}),
+    );
+    for (co, index, rate, layers, ratio) in [
+        (1, 9, 0., 5, 0.),
+        (1, 9, 0.5, 0, 0.375),
+        (6, 9, 1., 0, 2.25),
+        (1, 10, 1., 0, 0.),
+        (1, 10, 0., 2, 3.),
+        (6, 10, 1., 5, 22.5),
+    ] {
+        input["character"]["constellation"] = json!(co);
+        let hit = slider_hit(
+            &input,
+            index,
+            json!({"Linnea":{
+                "c1_record_mooncrystallize_rate":rate,"c1_record_mega_layers":layers
+            }}),
+            "direct_mooncrystallize",
+        );
+        close(&hit["detail"]["modifiers"]["flat"], 906.89 * ratio);
+    }
+}
+
 #[test]
 fn mona_recharge_is_candidate_dependent_and_used_by_all_five_entrances() {
     let input = sample("Mona", "ApprenticesNotes", json!("NoConfig"));

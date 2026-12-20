@@ -16,7 +16,7 @@ test('DSL and presets publish immutable, anonymous snapshots and honor expiry an
         const rejected = await post({ ...dsl, content:{ ...dsl.content, description:invalidDescription } })
         assert.equal(rejected.status, 400)
         assert.equal(rejected.body.error.code, 'INVALID_INPUT')
-        assert.equal(rejected.body.error.message, 'DSL 手法描述含有无法发布的字符，请编辑描述后重试。')
+        assert.equal(rejected.body.error.message, 'kuutar_dsl 手法描述含有无法发布的字符，请编辑描述后重试。')
     }
     const created=await post(dsl)
     assert.equal(created.status,200,JSON.stringify(created.body))
@@ -29,7 +29,7 @@ test('DSL and presets publish immutable, anonymous snapshots and honor expiry an
     assert.equal(downloaded.status, 200)
     assert.deepEqual(downloaded.body, { document: { name:'合成目标', character:'Amber', source, description, generator:null, weapon:null } })
     const html=await (await fetch(publicUrl(id))).text()
-    assert.match(html,/一键复制 DSL 源码/)
+    assert.match(html,/一键复制 kuutar_dsl 源码/)
     assert.match(html,/&lt;合成&gt;/)
     assert.doesNotMatch(html,/PRIVATE/)
     assert.equal((await fetch(publicUrl(id)+'/download')).status,404)

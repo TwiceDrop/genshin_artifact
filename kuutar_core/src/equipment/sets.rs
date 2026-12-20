@@ -147,6 +147,7 @@ impl SetPrefix {
 /// object (including {}). A missing config has separate combat defaults.
 pub(super) struct Sets {
     pub(super) team: bool,
+    pub(super) moon_override: Option<f64>,
     explicit: bool,
     melee: bool,
     element: Element,
@@ -167,6 +168,7 @@ impl Sets {
     pub(super) fn prepare(value: Option<&Value>, melee: bool, element: Element) -> Result<Self> {
         let mut out = Self {
             team: false,
+            moon_override: None,
             explicit: value.is_some(),
             melee,
             element,
@@ -463,12 +465,14 @@ impl Sets {
             }
             "ResolutionOfSojourner" => add(CriticalChargedAttack, 0.3),
             "RealmMirrorNight" | "SpinMoonSerenade" => {
-                let state = n("moon_state");
+                let state = self.moon_override.unwrap_or_else(|| n("moon_state"));
                 if name == "RealmMirrorNight" {
                     add(CriticalRate, 0.15 * state)
                 }
                 // Old presets may declare both distinct moonlight effects.
-                let count = if n("moon_reaction_bonus") == 2. {
+                let count = if self.moon_override == Some(0.) {
+                    0.
+                } else if n("moon_reaction_bonus") == 2. {
                     2.
                 } else if state > 0. {
                     1.

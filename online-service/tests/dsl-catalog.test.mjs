@@ -6,6 +6,41 @@ import { generateDsl, skillRows } from '../../src/algorithms/dsl-generator.mjs'
 import characters from '../../src/assets/_gen_character.js'
 import skillNames from '../../beta-data/dsl-skill-names.json' with { type: 'json' }
 
+test('public DSL manifest covers all published roles and downloads only requested entries', async t => {
+    const f = await fixture()
+    t.after(() => f.close())
+    const token = f.config.dslAdminToken = 'synthetic-admin-token'
+    const base = '/v1/dsl-catalog/'
+    const publish = async (character, revision, entries) => {
+        const result = await f.request(base + character, { method:'PUT', token, body:{revision, entries} })
+        assert.equal(result.status, 200, JSON.stringify(result.body))
+    }
+    const entry = character => ({ id:randomUUID(), document:{
+        name:'合成手法', character, source:'result = 1', generator:null, weapon:null,
+    } })
+    const a = entry('Amber'), b = entry('Amber'), c = entry('Lisa')
+    await publish('Amber', 0, [a,b])
+    await publish('Lisa', 0, [c])
+    const manifest = async () => (await f.request(base + 'manifest')).body.roles
+    const roles = await manifest()
+    assert.deepEqual(await manifest(), roles)
+    assert.deepEqual(roles.map(role => role.character), ['Amber','Lisa'])
+    assert.deepEqual(roles[0].entries.map(item => item.id), [a.id,b.id])
+    assert.equal(JSON.stringify(roles).includes('result ='), false)
+    const download = await f.request(base + 'batch?ids=' + [b.id,c.id].join(','))
+    assert.deepEqual(download.body.entries, [{...b,revision:1},{...c,revision:1}])
+    assert.equal((await f.request(base + 'batch?ids=x')).status, 400)
+
+    b.document.source = 'result = 2'
+    await publish('Amber', 1, [a,b])
+    await publish('Lisa', 1, [])
+    const [amber, lisa] = await manifest()
+    assert.equal(amber.revision, 2)
+    assert.equal(amber.entries[0].digest, roles[0].entries[0].digest)
+    assert.notEqual(amber.entries[1].digest, roles[0].entries[1].digest)
+    assert.deepEqual(lisa, {character:'Lisa', revision:2, entries:[]})
+})
+
 test('DSL catalogs require the admin token and preserve generated documents through updates', async t => {
     const f = await fixture()
     t.after(() => f.close())

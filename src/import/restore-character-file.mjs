@@ -28,7 +28,7 @@ async function restoreGood(file, store, source, session, dialogs) {
         const gear = prepareGoodGear(file, convertGoodArtifacts)
         return await savePreparedSnapshot(uid, async draft => {
             const traveler = await travelerForGood(file, uid, draft.roster.data.value.entries, dialogs)
-            return goodRosterSnapshot(file, uid, { traveler, catalog: { characters, weapons, artifacts, locale },
+            return goodRosterSnapshot(file, uid, { traveler, chooseRole: session.chooseGoodRole, catalog: { characters, weapons, artifacts, locale },
                 data: draft.roster.data.value, presets: draft.presets.presets.value, inventory: draft.inventory.artifacts.value,
                 gear })
         }, source, session, file.artifacts == null, gear.warehouse)

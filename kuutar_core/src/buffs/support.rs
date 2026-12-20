@@ -172,14 +172,21 @@ pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()
             if ![0., 0.1, 0.2].iter().any(|v| (claim - v).abs() < 1e-9) {
                 return Err(Failure::unsupported("rate", claim));
             }
-            if flag("effect_active") {
-                let mastery = if name == "SpinMoonSerenade" {
-                    60. * n("mode")
-                } else {
-                    0.
-                };
-                panel.moon_claim(name, claim, mastery);
+            let choice = super::moon_override(input);
+            if !flag("effect_active") || choice == Some(0.) {
+                return Ok(());
             }
+            let raw = &b.config[name];
+            let mastery = if name == "SpinMoonSerenade" && raw["mode"].as_f64() != Some(0.) {
+                let mode = choice.or_else(|| {
+                    input.artifact_config.as_ref()?["config_spin_moon_serenade"]["moon_state"]
+                        .as_f64()
+                });
+                60. * mode.unwrap_or_else(|| n("mode"))
+            } else {
+                0.
+            };
+            panel.moon_claim(name, claim, mastery);
         }
         "HeartOfTheFurnace4"
         | "BreezeborneRefrainSupport"

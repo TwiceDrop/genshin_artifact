@@ -205,6 +205,20 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
         expected = await commitUidImport(target.id, target.name, content, checkDestination)
         return result
     }
+    async function chooseGoodRole(name, rows) {
+        check()
+        const selected = ref('')
+        const title = name + ' 有多条记录，请选择要导入的一条'
+        const options = rows.map(({ level, ascension, constellation, talent }, i) => ({
+            value: String(i),
+            label: `${level} 级 · 突破 ${ascension} · ${constellation} 命 · 基础天赋 ${talent.auto} / ${talent.skill} / ${talent.burst}`,
+        }))
+        const Picker = () => h(UiSelect, { label: title, placeholder: '请选择要导入的一条', options,
+            style: { width: '100%' }, modelValue: selected.value, 'onUpdate:modelValue': value => { selected.value = value } })
+        await dialogs.confirm(h(Picker), title, { closeOnClickModal: false, canConfirm: () => selected.value !== '' })
+        check()
+        return Number(selected.value)
+    }
     async function askTalents(label) {
         check()
         const levels = ref(['','',''])
@@ -226,5 +240,5 @@ export function uidImportSession(accountId, checkActive = () => {}, dialogs) {
         check()
         return levels.value.map(Number)
     }
-    return { run, check, askTalents: dialogs ? askTalents : undefined }
+    return { run, check, chooseGoodRole, askTalents: dialogs ? askTalents : undefined }
 }

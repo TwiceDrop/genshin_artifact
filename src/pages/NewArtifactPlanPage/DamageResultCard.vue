@@ -76,6 +76,8 @@ const emit = defineEmits<{ (e: "update:modelValue", value: number): void, (e: "d
     gap: 2px;
     max-height: 520px;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cx-dim) 45%, transparent) transparent;
 }
 
 .dmg-skills > :deep(.ui-hover-preview) { z-index: -1; }
@@ -125,6 +127,7 @@ const emit = defineEmits<{ (e: "update:modelValue", value: number): void, (e: "d
 }
 
 .dmg-main {
+    container: damage-results / inline-size;
     display: flex;
     flex-direction: column;
     gap: 18px;

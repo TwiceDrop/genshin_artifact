@@ -1,25 +1,38 @@
 <template>
-    <div>
+    <div :class="{ 'damage-feature': layout === 'feature' && tableData.length }">
         <!-- 计算器伤害卡用的大字布局：第一行（直伤或治疗）放大，其余反应行列在下面 -->
-        <div v-if="layout === 'feature' && tableData.length" class="damage-feature">
-            <div class="feature-main">
-                <span class="feature-label">{{ t('dmg.expect') }}</span>
-                <span v-if="tableData[0].expectation.before !== null" class="feature-before">{{ tableData[0].expectation.before }} →</span>
-                <span class="feature-number" :class="tableData[0].expectation.direction">{{ tableData[0].expectation.current }}</span>
-                <span v-if="tableData[0].expectation.before !== null" class="feature-change" :class="tableData[0].expectation.direction">{{ tableData[0].expectation.delta }}（{{ tableData[0].expectation.percent }}）</span>
-                <span class="feature-tag" :class="{ 'direct-reaction-tag': isDirectDamageReaction(tableData[0].key) }">{{ tableData[0].name }}</span>
-            </div>
-            <div class="feature-sub">
-                <div v-for="key in ['critical', 'nonCritical']" :key="key">
-                    <span>{{ t(key === 'critical' ? 'dmg.crit' : 'dmg.nonCrit') }}</span>
-                    <b :class="tableData[0][key].direction"><template v-if="tableData[0][key].before !== null"><s>{{ tableData[0][key].before }}</s> → </template>{{ tableData[0][key].current }}</b>
+        <template v-if="layout === 'feature' && tableData.length">
+            <div class="feature-result">
+                <div class="feature-label">
+                    {{ t('dmg.expect') }}
+                    <span class="feature-tag" :class="{ 'direct-reaction-tag': isDirectDamageReaction(tableData[0].key) }">{{ tableData[0].name }}</span>
+                </div>
+                <div class="feature-number" :class="tableData[0].expectation.direction">{{ tableData[0].expectation.current }}</div>
+                <div v-if="tableData[0].expectation.before !== null" class="feature-change">
+                    <span>{{ tableData[0].expectation.before }} → {{ tableData[0].expectation.current }}</span>
+                    <b :class="tableData[0].expectation.direction">{{ tableData[0].expectation.delta }}（{{ tableData[0].expectation.percent }}）</b>
+                </div>
+                <div class="feature-sub">
+                    <div v-for="column in damageColumns.slice(1)" :key="column.key">
+                        <span>{{ t(column.label) }}</span>
+                        <b :class="tableData[0][column.key].direction"><template v-if="tableData[0][column.key].before !== null"><s>{{ tableData[0][column.key].before }}</s> → </template>{{ tableData[0][column.key].current }}</b>
+                    </div>
                 </div>
             </div>
-            <div v-for="row in tableData.slice(1)" :key="row.name" class="feature-row">
-                <span class="feature-row-name" :class="{ 'feature-tag direct-reaction-tag': isDirectDamageReaction(row.key) }">{{ row.name }}</span>
-                <span v-for="column in damageColumns" :key="column.key"><small>{{ t(column.label) }}</small><b :class="row[column.key].direction"><template v-if="row[column.key].before !== null"><s>{{ row[column.key].before }}</s> → </template>{{ row[column.key].current }}</b></span>
-            </div>
-        </div>
+            <table v-if="tableData.length > 1" class="feature-reactions">
+                <thead><tr>
+                    <th scope="col">{{ t('misc.type1') }}</th>
+                    <th v-for="column in damageColumns" :key="column.key" scope="col">{{ t(column.label) }}</th>
+                </tr></thead>
+                <tbody><tr v-for="row in tableData.slice(1)" :key="row.key">
+                    <th scope="row"><span :class="{ 'feature-tag direct-reaction-tag': isDirectDamageReaction(row.key) }">{{ row.name }}</span></th>
+                    <td v-for="column in damageColumns" :key="column.key">
+                        <s v-if="row[column.key].before !== null">{{ row[column.key].before }} →</s>
+                        <b :class="row[column.key].direction">{{ row[column.key].current }}</b>
+                    </td>
+                </tr></tbody>
+            </table>
+        </template>
         <div v-else class="damage-table-wrap" tabindex="0" role="region" :aria-label="t('misc.dmg')">
             <table class="damage-table">
                 <thead><tr>
@@ -115,12 +128,11 @@ export default {
 </script>
 
 <style scoped lang="scss">
-.damage-feature { display: flex; flex-direction: column; gap: 18px; font-variant-numeric: tabular-nums; }
-.feature-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.feature-label { flex-basis: 100%; color: var(--cx-dim); }
-.feature-before { color: var(--cx-dim); font-size: 22px; }
-.feature-number { font: 800 72px/1 "Noto Serif SC", "Source Han Serif SC", serif; letter-spacing: -.01em; color: var(--cx-letter); }
-.feature-change { font-size: 16px; font-weight: 600; }
+.damage-feature { display: contents; font-variant-numeric: tabular-nums; }
+.feature-result { container-type: inline-size; min-width: 0; overflow-wrap: anywhere; }
+.feature-label, .feature-change { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--cx-dim); }
+.feature-number { margin: 6px 0; font: 750 clamp(38px, 15cqi, 68px)/1.05 var(--sans); letter-spacing: -.025em; }
+.feature-change { font-size: 14px; }
 .feature-tag { align-self: center; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--cx-step-2); color: var(--cx-dim); font-size: 12px; }
 .direct-reaction-tag {
     box-sizing: border-box;
@@ -128,13 +140,46 @@ export default {
     background: var(--cx-gold);
     color: var(--cx-gold-on);
 }
-.feature-sub { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.feature-sub { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 16px; }
 .feature-sub span { display: block; color: var(--cx-dim); font-size: 13px; }
-.feature-sub b { font-size: 28px; color: var(--cx-letter); }
-.feature-sub s, .feature-row s { color: var(--cx-dim); text-decoration: none; font-weight: 400; font-size: .75em; }
-.feature-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 12px 16px; border-radius: 12px; background: var(--cx-step); }
-.feature-row-name { min-width: 6em; font-weight: 600; }
-.feature-row small { margin-right: 6px; color: var(--cx-dim); }
+.feature-sub b { font-size: clamp(20px, 6cqi, 28px); }
+.damage-feature s { display: inline-block; color: var(--cx-dim); text-decoration: none; font-weight: 400; font-size: .8em; }
+.feature-reactions {
+    grid-column: 1 / -1;
+    order: 1;
+    table-layout: fixed;
+    width: 100%;
+    border-spacing: 0;
+    background: var(--cx-step);
+    border-radius: 12px;
+    overflow: hidden;
+    th, td { padding: 10px 16px; text-align: right; overflow-wrap: anywhere; }
+    th:first-child { text-align: left; }
+    thead th { color: var(--cx-dim); font-size: 13px; font-weight: 500; }
+    tbody tr > * { border-top: 1px solid var(--cx-step-2); }
+    td b { display: inline-block; }
+    td s { margin-right: 6px; }
+}
+@container damage-results (max-width: 560px) {
+    .feature-reactions {
+        font-size: 13px;
+        th, td { padding: 9px 4px; }
+        thead th { font-size: 12px; }
+        td s { display: block; margin: 0; }
+        .feature-tag { padding: 2px 4px; height: auto; }
+    }
+}
+@container damage-results (max-width: 360px) {
+    .feature-reactions {
+        display: block;
+        thead, tbody { display: block; }
+        tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        thead th:first-child { display: none; }
+        tbody th { grid-column: 1 / -1; padding: 8px 9px 0; }
+        th:not(:first-child), td { text-align: center; }
+        tbody td { border: 0; padding-top: 4px; }
+    }
+}
 .damage-feature .increase { color: var(--cx-up); }
 .damage-feature .decrease { color: var(--cx-down); }
 .damage-table-wrap { overflow: auto; border: 1px solid var(--cx-step-2); border-radius: 8px; }

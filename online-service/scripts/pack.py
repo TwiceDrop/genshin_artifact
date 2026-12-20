@@ -31,6 +31,9 @@ fixed += [
     "beta-data/traveler-model.mjs",
     "beta-data/dsl-skill-names.json",
     "src/algorithms/dsl-generator.mjs",
+    "beta-data/preview-7201-config.mjs",
+    "src/utils/character-damage-mode.mjs",
+    "src/utils/anastasya-damage-state.mjs",
     "src/algorithms/dsl-library.mjs",
     "src/algorithms/reaction-labels.mjs",
     "src/assets/_gen_character.js",
@@ -48,7 +51,7 @@ for path in files:
         raise RuntimeError(f"Missing or linked package source: {path}")
 if not any(path.parent == service / "src" for path in files):
     raise RuntimeError("Backend source is missing")
-root_name = "mona-online-service-1.1.2"
+root_name = "mona-online-service-1.1.3"
 name = f"{root_name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.zip"
 archive = output / name
 manifest = [{"path": path.relative_to(source).as_posix(), "bytes": path.stat().st_size} for path in files]

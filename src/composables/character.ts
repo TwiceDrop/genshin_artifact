@@ -1,6 +1,6 @@
 import type {WeaponType} from "@/types/weapon"
 // @ts-ignore
-import { characterData } from "@character"
+import { characterData, characterSettingFields } from "@character"
 import {type Ref} from "vue"
 import type {CharacterName} from "@/types/character"
 import {useI18n} from "@/i18n/i18n"
@@ -37,18 +37,14 @@ export function useCharacter() {
         return data.splash
     })
 
-    const characterNeedConfig = computed(() => {
-        let temp = characterData[characterName.value].config
-        return temp && temp.length > 0
-    })
-
     const characterConfigConfig = computed(() => {
-        const fields = characterData[characterName.value].config
+        const fields = characterSettingFields(characterData[characterName.value])
         if (characterName.value === 'Danica' && characterConfig.value?.Danica?.form !== 2) {
             return fields.filter((field: {name: string}) => field.name !== 'cleaning_stacks')
         }
         return fields
     })
+    const characterNeedConfig = computed(() => characterConfigConfig.value.length > 0)
 
     const characterLocale = computed(() => {
         return ta(characterData[characterName.value].nameLocale)
@@ -73,12 +69,10 @@ export function useCharacter() {
     watch(() => characterName.value, name => {
         characterName.value = name
 
-        const hasConfigData = characterData[name].config.length > 0;
+        const configs = characterSettingFields(characterData[name])
 
         // change config
-        if (hasConfigData) {
-            const configs = characterData[name].config
-
+        if (configs.length) {
             let defaultConfig: any = {}
             for (let c of configs) {
                 defaultConfig[c.name] = c.default

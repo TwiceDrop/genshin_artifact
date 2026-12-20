@@ -386,6 +386,11 @@ const rows = computed(() => [
 .set-effects strong { font-size: 12px; color: var(--cx-gold); }
 .set-effects p { margin: 3px 0 0; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .gear-slot :deep(.art-card), .empty { height: 100%; box-sizing: border-box; background: var(--cx-step); border-radius: 9px; }
+.gear-slot :deep(.art-stats) { gap: 10px; }
+.gear-slot :deep(.art-main), .gear-slot :deep(.art-subs) { padding: 0; border: 0; background: transparent; }
+.gear-slot :deep(.art-subs) { row-gap: 7px; }
+.gear-slot :deep(.art-card .art-subs .art-sub) { padding: 0; border: 0; }
+.gear-slot :deep(.art-score) { border-top-color: color-mix(in srgb, var(--cx-step-2) 50%, transparent); }
 .empty { display: grid; align-content: center; gap: 5px; min-height: 90px; padding: 12px; border: 1px dashed var(--cx-step-2); }
 @media (max-width: 1080px) {
     .character-sheet { grid-template-columns: minmax(140px, .7fr) minmax(240px, 1.3fr); }

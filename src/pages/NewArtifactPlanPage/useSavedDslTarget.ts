@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
-import { listDslEntries } from '@/store/dsl-library'
+import { distributedDslRevision, listDslEntries } from '@/store/dsl-library'
 import type { DslLibraryEntry } from '@/types/dsl-library'
 
 type TargetMode = 'normal' | 'dsl' | 'generator'
@@ -62,7 +62,7 @@ export function useSavedDslTarget({ open, character, accountId, reloadGeneration
         if (!visible && !activeSavedTarget.value) browsingSavedTargets.value = false
     })
 
-    watch([open, browsingSavedTargets, character, accountId, reloadGeneration], async ([visible, browsing, role, owner], _, onCleanup) => {
+    watch([open, browsingSavedTargets, character, accountId, reloadGeneration, distributedDslRevision], async ([visible, browsing, role, owner], _, onCleanup) => {
         savedTargets.value = []
         savedTargetsError.value = ''
         savedTargetsLoading.value = visible && browsing
