@@ -35,7 +35,7 @@ export function createSingleCalculator(transport) {
             return rows.map(row => row.error ? {error: message(row.error)} :
                 {analysis: nativeAnalysis(row), attributes: row.attributes, recharge: row.recharge})
         },
-        async dslScore(config, artifacts, signal) {
+        async targetScore(config, artifacts, signal) {
             const goal = config.target_function
             const {value} = await run({operation:'score', goal, input:nativeInput({...config,artifacts})}, {signal})
             return value

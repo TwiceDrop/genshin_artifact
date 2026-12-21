@@ -113,7 +113,7 @@ impl<'a> Families<'a> {
     /// reuse each input piece and each worker has substantial work.
     /// No arithmetic here participates in the proof of any bound.
     pub fn accepts(pools: &[Vec<&Piece>; 5], mode: &SetMode, threads: usize) -> bool {
-        if !matches!(mode, SetMode::Any) {
+        if !matches!(mode, SetMode::Any | SetMode::Selection(_)) {
             return false;
         }
         let mut fixed = true;

@@ -19,7 +19,7 @@ export function singleCalculatorInputs(input, artifacts, artifactConfig, artifac
     const js = ts.transpileModule(body, {compilerOptions: {target: ts.ScriptTarget.ESNext}}).outputText
     return vm.runInNewContext(js, {
         computed, artifactConfig, artifactEffectMode, singleSearchArtifactConfig, characterName: ref(input.character?.name),
-        constraintSetMode: ref({}), panelSearchOptions: ref({}), artifactWasmFormat: ref(artifacts), deepCopy: x => JSON.parse(JSON.stringify(x)),
+        constraintSetMode: ref(input.constraint?.set_mode), panelSearchOptions: ref({}), artifactWasmFormat: ref(artifacts), deepCopy: x => JSON.parse(JSON.stringify(x)),
         characterInterface: ref(input.character), characterSkillInterface: ref(input.skill),
         weaponInterface: ref(input.weapon), effectiveBuffs: ref(input.buffs), enemyInterface: ref(input.enemy),
         targetFunctionInterface: ref(input.target_function), constraintInterface: ref(input.constraint),

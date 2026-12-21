@@ -32,6 +32,12 @@
 
         <SidebarFooter>
             <SidebarMenu>
+                <SidebarMenuItem v-if="loadouts.entries.length || running">
+                    <SidebarMenuButton aria-label="换装队列" @click="emit('close'); queueOpen = true">
+                        <i-ep-list class="sb-icon" aria-hidden="true" />
+                        <span class="sb-label">换装队列 · {{ loadouts.entries.length }}</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem v-for="item in accountItems" :key="item.path">
                     <SidebarMenuButton :is-active="isActive(item.path)" :aria-label="item.label" @click="go(item.to || item.path)">
                         <img v-if="item.avatar" :src="item.avatar" alt="" class="sb-avatar" />
@@ -67,6 +73,7 @@ import IconEpSetting from "~icons/ep/setting"
 import IconEpAvatar from "~icons/ep/avatar"
 
 import {computed} from "vue"
+import {loadouts, queueOpen, running} from "@/store/artifact-loadout.mjs"
 import {onlineUser, avatarUrl} from "@/cloud/online-user.mjs"
 import {useRoute, useRouter} from "vue-router"
 import {useI18n} from "@/i18n/i18n"

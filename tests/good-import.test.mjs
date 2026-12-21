@@ -222,6 +222,28 @@ test('GOOD 同元素旅行者合并重复记录，冲突时按选择导入整条
     assert.equal(role.weapon.affix_level, 5)
 })
 
+test('望月角色导入按 TravelerAnemo 识别元素，用 Traveler 关联武器和圣遗物', async () => {
+    reset()
+    const raw = { format: 'GOOD', version: 3, source: 'Moongazer',
+        characters: [{ key: 'TravelerAnemo', level: 70, ascension: 4, constellation: 0,
+            talent: { auto: 1, skill: 2, burst: 3 } }],
+        weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'Traveler', lock: true }],
+        artifacts: [artifact('flower', 'hp', { location: 'Traveler' })], materials: { Mora: 123 } }
+    const restore = () => restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) },
+        1, () => {}, { prompt: () => ({ value: answers.shift() }), confirm: assert.fail })
+    const answers = [uid, '荧', uid]
+    for (let i = 0; i < 2; i++) {
+        const result = await restore()
+        assert.equal(result.imported, 1)
+        const preset = presetStore.getPreset(rosterStore.data.value.entries[0].presetName).item
+        assert.equal(preset.character.name, 'LumineAnemo')
+        assert.equal(preset.weapon.name, 'HarbingerOfDawn')
+        assert.equal(store.getArtifact(preset.artifactIds[0]).position, 'flower')
+    }
+    assert.equal(store.artifacts.value.size, 1)
+    assert.deepEqual(answers, [])
+})
+
 test('GOOD 相同养成无需选择，旅行者的不同元素分别保存', async () => {
     reset()
     const traveler = { key: 'Traveler', element: 'Geo', level: 70, ascension: 4, constellation: 0,
@@ -289,6 +311,64 @@ test('the character file picker forwards warehouse exports and keeps GOOD charac
     assert.equal(isWarehouseFile({ ...scan, artifacts: undefined }), false)
     assert.equal(isWarehouseFile({ format: 'mona-uid', artifacts: [] }), false)
     assert.equal(isWarehouseFile({ role: { uid }, characters: [] }), false)
+})
+
+test('望月仓库重导同步穿戴和游戏锁，保留本地锁和初始词条，撤销还原原件', async () => {
+    reset()
+    const piece = artifact('flower', 'hp', { level: 0, lock: false, totalRolls: 3, astralMark: true, elixirCrafted: false,
+        substats: [{ key: 'critRate_', value: 3.9, initialValue: 3.9 }, { key: 'eleMas', value: 23, initialValue: 23 },
+            { key: 'def', value: 19, initialValue: 19 }],
+        unactivatedSubstats: [{ key: 'enerRech_', value: 6.5, initialValue: 6.5 }] })
+    const raw = { format: 'GOOD', version: 3, source: 'Moongazer', artifacts: [piece] }
+    const readWarehouse = () => importWarehouseFile(raw, false, false, { prompt: () => ({ value: uid }) })
+    const old = artifact('flower', 'hp', { level: 0, location: '', substats: piece.substats.map(({ key, value }) => ({ key, value })) })
+    const id = store.addArtifact(convertGoodArtifacts(good([old])).flower[0], true)
+    const original = contents()
+    const exported = () => JSON.parse(JSON.stringify(exportGoodWarehouse([...store.artifacts.value.values()]))).artifacts
+    assert.equal((await readWarehouse()).reused, 1)
+    assert.deepEqual(exported(), [piece])
+    const roundTrip = JSON.parse(JSON.stringify(exportGoodWarehouse([store.getArtifact(id)])))
+    const decoded = convertGoodArtifacts(roundTrip).flower
+    assert.deepEqual(exportGoodWarehouse(decoded).artifacts, [piece])
+    assert.equal(store.getArtifact(id).omit, true)
+    assert.equal(convertArtifact(store.getArtifact(id)).sub_stats.length, 3)
+    const changed = { ...piece, location: '', lock: true, astralMark: false, elixirCrafted: true }
+    raw.artifacts = [{ ...changed, substats: [...piece.substats, { key: '', value: 0 }] }]
+    assert.equal((await readWarehouse()).reused, 1)
+    assert.deepEqual(exported(), [changed])
+    await undoLatest()
+    assert.deepEqual(exported(), [piece])
+    await undoLatest()
+    assert.equal(contents(), original)
+    raw.artifacts[0].substats.at(-1).value = 7
+    await assert.rejects(readWarehouse, /副词条无法识别/)
+    raw.artifacts = [piece]
+    await readWarehouse()
+    raw.artifacts = [{ ...piece, level: 1 }]
+    assert.equal((await readWarehouse()).added, 1)
+    assert.deepEqual(exported().map(a => [a.level, a.location]), [[0, ''], [1, 'KamisatoAyaka']])
+})
+
+test('望月角色导入同词条散件和已穿戴件时，导出的初始值和锁定跟随角色实际引用', async () => {
+    reset()
+    const worn = artifact('flower', 'hp', { totalRolls: 8, astralMark: false, elixirCrafted: true,
+        substats: [{ key: 'critRate_', value: 7.8, initialValue: 3.9 }, { key: 'atk_', value: 11.7, initialValue: 5.8 },
+            { key: 'eleMas', value: 42, initialValue: 23 }, { key: 'def', value: 42, initialValue: 19 }],
+        unactivatedSubstats: [] })
+    const spare = { ...worn, location: '', lock: false, elixirCrafted: false,
+        substats: worn.substats.map(s => s.key === 'def' ? { ...s, initialValue: 23 } : s) }
+    const raw = { format: 'GOOD', version: 3, source: 'Moongazer', artifacts: [worn, spare],
+        characters: [{ key: 'KamisatoAyaka', level: 80, ascension: 6, constellation: 3, talent: { auto: 7, skill: 8, burst: 9 } }],
+        weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'KamisatoAyaka' }] }
+    for (let i = 0; i < 2; i++) {
+        await restoreCharacterFile({ name: 'GOOD.json', text: async () => JSON.stringify(raw) },
+            1, () => {}, { prompt: () => ({ value: uid }), confirm: assert.fail })
+        const id = rosterStore.data.value.entries[0].artifactIds[0]
+        assert.equal(store.getArtifact(id).omit, false)
+        const items = [...store.artifacts.value.values()].sort((a, b) => Number(b.id === id) - Number(a.id === id))
+        assert.deepEqual(exportGoodWarehouse(items).artifacts, [worn, spare])
+        raw.artifacts.reverse()
+    }
 })
 
 test('GOOD v3 warehouse export keeps set aliases, stat units, and a pending fourth substat', () => {

@@ -50,7 +50,7 @@ pub(super) struct Space<'a> {
     pools: Pools,
     preferred: Option<Pools>,
     order: [Position; 20],
-    sets: HashMap<u64, [u8; 4]>,
+    sets: HashMap<u64, ([u8; 4], &'a str)>,
     mask: [[u8; 5]; 4],
     allowed: HashMap<u64, u8>,
     counts: [Matches; 5],
@@ -58,7 +58,7 @@ pub(super) struct Space<'a> {
 }
 
 impl<'a> Space<'a> {
-    pub fn new(request: &'a JointRequest, catalog: &Catalog<'_>) -> Result<Self> {
+    pub fn new(request: &'a JointRequest, catalog: &Catalog<'a>) -> Result<Self> {
         let mut required = [[None; 5]; 4];
         let mut reserved = HashMap::new();
         let profiles = &request.team.profiles;
@@ -126,7 +126,7 @@ impl<'a> Space<'a> {
                 mask[r][slot] |= bits[r];
                 eligible |= 1 << r;
             }
-            sets.insert(a.id, bits);
+            sets.insert(a.id, (bits, a.set_name.as_str()));
             allowed.insert(a.id, eligible);
             counts[slot].with(eligible);
         }
@@ -194,10 +194,21 @@ impl<'a> Space<'a> {
         if matches!(mode, SetMode::Any) {
             return true;
         }
+        if let SetMode::Selection(selection) = mode {
+            let mut names = [""; 5];
+            let mut used = 0;
+            for &(r, k) in &self.order[..depth] {
+                if r == role {
+                    names[used] = self.sets[&ids[r][k]].1;
+                    used += 1;
+                }
+            }
+            return selection.reachable(names[..used].iter().copied(), 5 - used);
+        }
         let mut masks = self.mask[role];
         for &(r, k) in &self.order[..depth] {
             if r == role {
-                masks[k] = self.sets[&ids[r][k]][role];
+                masks[k] = self.sets[&ids[r][k]].0[role];
             }
         }
         mode.reachable(masks)

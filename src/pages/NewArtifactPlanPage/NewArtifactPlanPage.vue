@@ -54,7 +54,7 @@
         <optimization-results-dialog v-if="showOptimizationResults && !panelResultSnapshot && !linkedTeam?.pending" v-model="showOptimizationResults" :results="optimizationResults" :input="damageAnalysisWasmInterface" :infusion="fumo" :get-artifact="getResultArtifact" :selected-index="reviewIndex"
             :charge-min="resultSearchInput?.constraint?.recharge_min" :objective-label="resultObjectiveLabel" :objective-before="reviewDsl?.before"
             :baseline-analysis="comparisonDamage.value" :baseline-label="reviewBaselineLabel" :skill-label="reviewSkill" @select="applyReviewCandidate" />
-        <panel-results-dialog v-if="showOptimizationResults && panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :snapshot="panelResultSnapshot" :selected-index="optimizationResultIndex" @select="applyReviewCandidate" />
+        <panel-results-dialog v-if="showOptimizationResults && panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :snapshot="panelResultSnapshot" :selected-index="reviewIndex" @select="applyReviewCandidate" />
         <artifact-score-dialog v-if="showArtifactScore" v-model="showArtifactScore"
             :item="artifactItems[scoreArtifactIndex]" :context="artifactScoreContext" :equipped="artifactItems" :dynamic-result="useNewScore ? dynamicScore : null" @dynamic="showArtifactScore=false;openDynamicScore()"
             @replace="replaceScoredArtifact" />
@@ -141,7 +141,8 @@
                 </section>
                 <section class="calculation-settings-section">
                     <h3>{{ t('calcPage.constSet') }}</h3>
-                    <select-artifact-set shadcn multiple v-model="constraintArtifactSet" :placeholder="t('calcPage.constSet')" />
+                    <select-artifact-set shadcn multiple separate-chips v-model="constraintArtifactSet" :placeholder="t('calcPage.constSet')" />
+                    <ArtifactSetModeCheckboxes v-model="constraintSetTypes" :named="constraintArtifactSet.length > 0" />
                     <h3>{{ t('calcPage.constMain') }}</h3>
                     <div class="calculation-stat-row">
                         <span>{{ t('misc.sand') }}</span>
@@ -364,17 +365,17 @@
                         <UiAlert tone="success">保留{{ optimizationResults.length }}组圣遗物搭配</UiAlert>
                         <UiButton class="view-optimization-results" @click="optimizeSettingsOpen = false; showOptimizationResults = true">点开查看所有搭配</UiButton>
                         <UiNumberField
-                            :model-value="optimizationResultIndex"
+                            :model-value="reviewIndex || null"
                             label="配装结果"
                             :min="1"
                             :max="optimizationResults.length"
                             @update:model-value="$event !== null && handleUseNthOptimizationResult($event)"
                         />
                         <value-display
-                            v-if="!panelResultSnapshot"
+                            v-if="!panelResultSnapshot && reviewIndex"
                             class="optimization-result-value"
-                            :value="optimizationResults[0].value > 0 ? optimizationResults[optimizationResultIndex - 1].ratio : null"
-                            :extra="optimizationResults[optimizationResultIndex - 1].value.toFixed(1)"
+                            :value="optimizationResults[0].value > 0 ? optimizationResults[reviewIndex - 1].ratio : null"
+                            :extra="optimizationResults[reviewIndex - 1].value.toFixed(1)"
                         ></value-display>
                     </div>
 
@@ -616,6 +617,10 @@
                                 </div>
                             </div>
                             <div class="artifact-bottom-actions">
+                                <div class="queue-actions">
+                                    <UiButton size="small" variant="primary" :loading="addingLoadout" :disabled="!canExportLoadout || loadoutBusy" @click="enqueueBuilds([currentLoadout()])"><i-ep-plus />加入换装队列</UiButton>
+                                    <UiButton size="small" @click="queueOpen=true"><i-ep-list />换装队列 · <span class="queue-count">{{ loadouts.entries.length }}</span></UiButton>
+                                </div>
                                 <div class="loadout-actions">
                                     <UiButton size="small" @click="handleClickUseKumi"><i-ep-folder aria-hidden="true" />{{ t('calcPage.useKumi') }}</UiButton>
                                     <UiButton size="small" @click="handleClickSaveAsKumi"><i-ep-star-filled aria-hidden="true" />{{ t('calcPage.saveKumi') }}</UiButton>
@@ -673,6 +678,7 @@ import ArtifactScoreMode from '@/components/display/ArtifactScoreMode.vue'
 import PresetPicker from '@/components/preset/PresetPicker.vue'
 import TeamBuffSources from '@/components/preset/TeamBuffSources.vue'
 import {applyPresetIdentity, restorePresetConfiguration} from '@/utils/preset-view'
+import {artifactSetSelectionError} from '@/utils/preset'
 import {useSingleCalculationRecovery} from '@/composables/singleCalculationRecovery'
 import {characterArtifactHighlights} from '@/utils/character-artifact-highlights'
 import {snapshotPreset, customPresetNameError, assertPresetArtifacts, presetEquipmentChanges, usesPresetGear} from '@/utils/preset-workflow.mjs'
@@ -694,6 +700,7 @@ import scoreWeapons from '@/assets/_gen_weapon'
 import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { equippedScoreContext, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
 import { useMarksBuild } from '@/native/use-marks.mjs'
+import {loadouts, queueOpen, enqueueBuilds, adding as addingLoadout, busy as loadoutBusy} from '@/store/artifact-loadout.mjs'
 import {canExportArtifactLoadout, createArtifactLoadout} from '@/algorithms/artifact-loadout-export.mjs'
 import {convertArtifact} from "@util/converter"
 import {deepCopy, downloadString} from "@/utils/common"
@@ -701,7 +708,7 @@ import {createOptimizationDebug} from "@/native/optimization-debug.mjs"
 import CalcErrorDialog from "@/components/CalcErrorDialog.vue"
 import {usageStatsDebugInfo, recordUsage, recordUsageUnlessCancelled, recordCharacterUsage} from "@/usage-stats/index.mjs"
 import {patchDebugInfo} from "@/platform/patch-info.mjs"
-import { nativeSingleOptimize, nativePanelOptimize } from '@/native/optimize.mjs'
+import { optimizeWithBaseline, selectedAlgorithm } from '@/native/optimize.mjs'
 import {newPanelSearchOptions} from '../../../beta-data/panel-search.mjs'
 import PanelSearchConfig from './PanelSearchConfig.vue'
 import PanelRangeFields from './PanelRangeFields.vue'
@@ -709,6 +716,7 @@ import PanelResultsDialog from './PanelResultsDialog.vue'
 import {useMediaQuery} from "@vueuse/core"
 import SelectArtifact from "@/components/select/SelectArtifact.vue"
 import SelectArtifactSet from "@c/select/SelectArtifactSet"
+import ArtifactSetModeCheckboxes from '@/components/select/ArtifactSetModeCheckboxes.vue'
 import SelectCharacterLevel from "@/components/select/SelectCharacterLevel.vue"
 import CharacterWeaponPicker from "@/components/select/CharacterWeaponPicker.vue"
 import {characterSignatureWeapons} from '@/utils/weapon'
@@ -724,7 +732,7 @@ import AttributePanel from "@c/display/AttributePanel"
 import ItemConfig from "@c/config/ItemConfig"
 import BuffItem from "./BuffItem"
 import SelectedBuffGroups from '@/components/display/SelectedBuffGroups.vue'
-import { excludedPresetArtifactIds, artifactGroupCharacterNames } from '@/algorithms/artifact-ownership.mjs'
+import { singleSearchReservedIds, artifactGroupCharacterNames } from '@/algorithms/artifact-ownership.mjs'
 import WeaponDisplay from "@/components/display/WeaponDisplay.vue"
 import {weaponEffectSummary} from '@/algorithms/weapon-effect-summary.mjs'
 import SaveAsKumi from "./SaveAsKumi.vue"
@@ -776,7 +784,6 @@ import {characterDamageModes} from '@/utils/character-damage-mode.mjs'
 import {weaponData} from '@weapon'
 import {attributeComparison} from '@/algorithms/attribute-comparison.mjs'
 import {generateDsl} from '@/algorithms/dsl-generator.mjs'
-import {selectedAlgorithm} from '@/native/optimize.mjs'
 import {directReactionSkillIndices} from '@/algorithms/direct-reaction-skills.mjs'
 import {useTargetFunction} from "@/composables/targetFunction"
 import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifact, IArtifactWasm} from "@/types/artifact"
@@ -824,7 +831,7 @@ const selectedGamePresetGear = computed(() => {
     return selection?.source === 'saved' && usesPresetGear(presetStore.getPreset(selection.name)?.item, true, selection.loadout)
 })
 const calculationPrompt = createArtifactPrompt()
-// 配装前穿着的五件（圣遗物 ID），供「恢复原装备」使用；从计算历史恢复的结果没有这份记录
+// 配装前穿着的五件（圣遗物 ID），供「恢复原装备」使用
 const preOptimizationIds = ref<number[] | null>(null)
 const optimizeSettingsOpen = ref(false)
 const characterDrawerOpen = ref(false)
@@ -1173,6 +1180,8 @@ const panelRangeTrigger = ref<{ $el: HTMLButtonElement } | null>(null)
 const {
     algorithm,
     constraintArtifactSet,
+    constraintSetTypes,
+    restoreSetConstraint,
     constraintSandMainStats,
     constraintGobletMainStats,
     constraintHeadMainStats,
@@ -1373,9 +1382,7 @@ function usePreset(name: string, historyItem?: IPreset, conditions: 'preset' | '
 
     // use constraint
     const constraint = item.constraint
-    if (constraint) {
-        constraintArtifactSet.value = constraint.setNames ?? []
-    }
+    restoreSetConstraint(constraint)
     restorePanelBounds(constraint)
 
     // use filter
@@ -1781,7 +1788,11 @@ const panelResultSnapshot = shallowRef<any>(null)
 const optimizationResultIndex = ref(0)
 const resultHistoryId = ref<number | null>(null)
 const resultSearchInput=shallowRef<any>(null)
+// A search started from history can have two versions of the same artifact ID.
+type ArtifactItems = Record<number, IArtifact>
+const frozenRerun = ref<{originalItems: ArtifactItems, items: ArtifactItems} | null>(null)
 const reviewIndex=computed(()=>{
+    if (artifactSnapshot.value === frozenRerun.value?.originalItems) return 0
     const matches=(r:ResultEntry)=>buildIds(r).every((id:number|null,i:number)=>(id??-1)===artifactIds.value[i])
     const current=optimizationResults.value[optimizationResultIndex.value-1]
     if(current&&matches(current))return optimizationResultIndex.value
@@ -1893,9 +1904,10 @@ const comparisonEntry = computed(() => {
 const comparisonKey = computed(() => comparisonEntry.value?.key || `manual:${characterName.value}`)
 const ownershipUid = computed(() => comparisonEntry.value?.uid || miyousheStore.selectedUid.value)
 const exclusionGroups = computed(() => artifactExclusionGroups(miyousheStore.data.value, presetStore.presets.value, ownershipUid.value))
-const excludedPresets = computed(() => exclusionGroups.value.flatMap(group =>
-    group.choices.filter(choice => miyousheStore.data.value.excludedArtifactPresets?.[group.key]?.includes(choice.key))))
-const reservedArtifactIds = computed(() => excludedPresetArtifactIds(excludedPresets.value, artifactStore.artifacts.value))
+const reservedArtifactIds = computed(() => singleSearchReservedIds(
+    exclusionGroups.value, miyousheStore.data.value.excludedArtifactPresets,
+    comparisonEntry.value, artifactStore.artifacts.value,
+))
 const ownershipFilterKey = computed(() => JSON.stringify([ownershipUid.value, comparisonKey.value,
     [...reservedArtifactIds.value].sort((a,b) => a-b),
     [...selectedTeamArtifactIds.value].sort((a,b) => a-b),teamContextKey.value]))
@@ -1965,8 +1977,8 @@ const nativeDslReview = useNativeResult(async (signal: AbortSignal) => {
         !linkedTeam?.value.value || teamContextError.value) return null
     const input = getOptimizeArtifactWasmInterface()
     const [current, before] = await Promise.all([
-        single.dslScore(input, artifactWasmFormat.value, signal),
-        comparisonBaseline.value ? single.dslScore(input, comparisonArtifactsWasm.value, signal) : null,
+        single.targetScore(input, artifactWasmFormat.value, signal),
+        comparisonBaseline.value ? single.targetScore(input, comparisonArtifactsWasm.value, signal) : null,
     ])
     return {current, before, error: ''}
 })
@@ -2000,6 +2012,7 @@ function saveComparisonHistory() {
 function resetCharacterResults() {
     resetComparisonBaseline()
     preOptimizationIds.value = null
+    frozenRerun.value = null
     resultSearchInput.value = null
     showOptimizationResults.value = false
     panelResultSnapshot.value = null
@@ -2033,7 +2046,11 @@ const heroResult = computed(() => {
 })
 async function handleResultAction(action: string) {
     if (action === 'compare') showOptimizationResults.value = true
-    else if (action === 'restore' && preOptimizationIds.value) artifactIds.value = [...preOptimizationIds.value]
+    else if (action === 'restore' && preOptimizationIds.value) {
+        if (frozenRerun.value) artifactSnapshot.value = frozenRerun.value.originalItems
+        artifactIds.value = [...preOptimizationIds.value]
+        optimizationResultIndex.value = 0
+    }
     else if (action === 'prev' || action === 'next') {
         const current = reviewIndex.value || (action === 'next' ? 0 : 2)
         await applyReviewCandidate(current + (action === 'next' ? 1 : -1))
@@ -2061,6 +2078,7 @@ async function handleUseNthOptimizationResult(n: number) {
     temp.push(m(result.goblet))
     temp.push(m(result.head))
 
+    if (frozenRerun.value) artifactSnapshot.value = frozenRerun.value.items
     artifactIds.value = temp
     recordComparisonHistory(`计算结果 ${n}`)
 
@@ -2169,7 +2187,10 @@ function getArtifactsToBeCalculated(): IArtifactWasm[] {
 }
 
 const showOptimizationResults = ref(false)
-const getResultArtifact = (id: number) => artifactSnapshot.value ? artifactSnapshot.value[id] : artifactStore.artifacts.value.get(id)
+function getResultArtifact(id: number) {
+    const items = frozenRerun.value?.items ?? artifactSnapshot.value
+    return items ? items[id] : artifactStore.artifacts.value.get(id)
+}
 const showOptimizationProgress = ref(false)
 const backgroundButton = ref<InstanceType<typeof UiButton> | null>(null)
 const progressConfirmButton = ref<InstanceType<typeof UiButton> | null>(null)
@@ -2220,6 +2241,8 @@ async function exportOptimizationDebug() {
 function handleOptimizeArtifact() {
     if (optimizationRunning.value || dynamicScoreState.value.running || linkedTeam?.value.pending) return
     if (calculationState.active) { showCalculationNotice('info', '当前有计算线程正在进行'); return }
+    const setError = artifactSetSelectionError(constraintSetMode.value)
+    if (setError) return showCalculationNotice('warning', setError)
     const invalidBounds = optimizationMode.value === 'panel'
         ? invalidPanelSearchRange.value : invalidPanelRange.value
     if (invalidBounds) {
@@ -2244,12 +2267,15 @@ function handleOptimizeArtifact() {
     const start = new Date()
     const originalEquipment = snapshotEquipment(artifactItems.value)
     const originalIds = [...artifactIds.value]
+    const originalItems = artifactSnapshot.value
+        ? Object.fromEntries(originalEquipment.filter(Boolean).map((item: IArtifact) => [item.id, item]))
+        : null
     const originalKey = comparisonKey.value, originalAccount = accountStore.currentAccountId.value
     const originalGeneration = accountStore.reloadGeneration.value
     const originalPreset = miscCurrentPresetName.value
     const originalOwnershipFilter = ownershipFilterKey.value
     const panelMode = optimizationMode.value === 'panel'
-    const originalGear = panelMode ? deepCopy(artifactWasmFormat.value) : null
+    const originalGear = deepCopy(artifactWasmFormat.value)
     let panelSnapshot: any
 
     let optimizeInterface: any, artifacts: IArtifactWasm[]
@@ -2280,13 +2306,23 @@ function handleOptimizeArtifact() {
     activeOptimizationMode.value=panelMode?'panel':'damage'
     optimizationClock=setInterval(()=>{optimizationElapsed.value=Date.now()-start.getTime()},250)
 
-    const runOptimize = panelMode ? nativePanelOptimize : nativeSingleOptimize
     const items=Object.fromEntries([...artifactStore.artifacts.value.values()].map(a=>[a.id,deepCopy(a)]))
     const historyDetail={input:optimizeInterface,items,artifacts,view:{preset:getPresetItem(),skill:deepCopy(characterSkillInterface.value),enemy:deepCopy(enemyConfig.value),infusion:fumo.value,singleConfig:deepCopy(artifactConfig.value)}}
     const job=calculationHistory.start({accountId:originalAccount,kind:'single',label:characterLocale.value,members:historyMembers([optimizeInterface],items,[[]])},historyDetail,async ({signal,onProgress}:any)=>{
-        if (panelMode) panelSnapshot.baseline = await single.panelBaseline(optimizeInterface, originalGear, signal)
-        const results=await runOptimize(optimizeInterface,artifacts,{signal,onDebug:debug?debugEvent:undefined,onProgress:(progress:any)=>{onProgress(progress);optimizationProgress.value=progress;optimizationProgressReceivedElapsed.value=Date.now()-start.getTime()}})
-        return {detail:{...historyDetail,results,panelSnapshot:panelMode?panelSnapshot:null},summary:{members:historyMembers([optimizeInterface],items,[results.length?buildIds(results[0]):[]])}}
+        const {results, panelBaseline, keepOriginal} = await optimizeWithBaseline(optimizeInterface, artifacts, originalGear, {
+            signal, onDebug: debug ? debugEvent : undefined,
+            onProgress(progress:any) {
+                onProgress(progress)
+                optimizationProgress.value = progress
+                optimizationProgressReceivedElapsed.value = Date.now() - start.getTime()
+            },
+        })
+        if (panelMode) panelSnapshot.baseline = panelBaseline
+        const appliedIds = keepOriginal ? originalIds : results.length ? buildIds(results[0]) : []
+        return {
+            detail: {...historyDetail, results, keepOriginal, originalItems, panelSnapshot: panelMode ? panelSnapshot : null},
+            summary: {members: historyMembers([optimizeInterface], keepOriginal && originalItems ? originalItems : items, [appliedIds])},
+        }
     })
     const controller=job.controller
     optimizationAbortController=controller
@@ -2315,11 +2351,13 @@ function handleOptimizeArtifact() {
         resultSearchInput.value=panelMode?null:optimizeInterface
         resultHistoryId.value = entry.id
         optimizationResults.value = results
-        artifactSnapshot.value = null
+        frozenRerun.value = originalItems ? {originalItems, items} : null
+        artifactSnapshot.value = detail.keepOriginal ? originalItems : null
         panelResultSnapshot.value = panelMode ? panelSnapshot : null
         beginArtifactComparison(originalEquipment)
         preOptimizationIds.value = originalIds
-        await handleUseNthOptimizationResult(1)
+        if (detail.keepOriginal) optimizationResultIndex.value = 0
+        else await handleUseNthOptimizationResult(1)
         if (controller.signal.aborted) { optimizationCancelled.value=true; return }
         if (optimizationInBackground || !calculationPageActive) {
             saveBackgroundResult()
@@ -2383,6 +2421,7 @@ watch(() => [accountStore.currentAccountId.value, accountStore.reloadGeneration.
     miscCurrentPresetName.value = null
     artifactIds.value = [-1, -1, -1, -1, -1]
     artifactSnapshot.value = null
+    frozenRerun.value = null
     restoredTeamContext.value = null
 })
 
@@ -2405,17 +2444,21 @@ async function restoreCalculationHistory(id:string) {
         fumo.value=detail.view.infusion
         await nextTick()
         restoredTeamContext.value=deepCopy(detail.input.team_context||null)
-        artifactSnapshot.value=deepCopy(detail.items)
+        const items = deepCopy(detail.items)
+        const originalItems = detail.originalItems ?? items
+        frozenRerun.value = detail.originalItems ? {originalItems, items} : null
+        artifactSnapshot.value = detail.keepOriginal ? originalItems : items
         resultSearchInput.value=detail.panelSnapshot?null:deepCopy(detail.input)
-        if(detail.view.preset.artifactIds)restoreSessionBaseline(detail.view.preset.artifactIds.map((id:number)=>detail.items[id]||null))
+        if(detail.view.preset.artifactIds)restoreSessionBaseline(detail.view.preset.artifactIds.map((id:number)=>originalItems[id]||null))
         resultHistoryId.value=Number(id)
         optimizationResults.value=deepCopy(detail.results||[])
         panelResultSnapshot.value=deepCopy(detail.panelSnapshot||null)
-        if (optimizationResults.value.length) {
+        optimizationResultIndex.value = 0
+        if (optimizationResults.value.length && !detail.keepOriginal) {
             artifactIds.value=buildIds(optimizationResults.value[0])
             optimizationResultIndex.value=1
         }
-        preOptimizationIds.value=null
+        preOptimizationIds.value = detail.keepOriginal ? [...artifactIds.value] : null
         showCalculatedEquipment()
         await nextTick()
     } catch(error:any) { showCalculationNotice('error', '读取计算历史失败：'+error.message) }
@@ -2429,6 +2472,7 @@ function captureDraft() {
         filteredKumi: [...filteredKumiIds.value], team: restoredTeamContext.value,
         historyId: optimizationResults.value.length ? resultHistoryId.value : null,
         candidate: optimizationResultIndex.value, originalIds: preOptimizationIds.value,
+        usingOriginalSnapshot: artifactSnapshot.value === frozenRerun.value?.originalItems,
         frozen: !!artifactSnapshot.value,
     }
 }
@@ -2449,13 +2493,16 @@ async function restoreDraft(draft: ReturnType<typeof captureDraft>) {
         }
         await nextTick()
         if (detail) {
+            frozenRerun.value = detail.originalItems ? {originalItems:detail.originalItems, items:detail.items} : null
+            if (draft.usingOriginalSnapshot) artifactSnapshot.value = detail.originalItems
             resultHistoryId.value = draft.historyId
             resultSearchInput.value = detail.panelSnapshot ? null : detail.input
             panelResultSnapshot.value = detail.panelSnapshot || null
             optimizationResults.value = detail.results
             optimizationResultIndex.value = draft.candidate
             preOptimizationIds.value = draft.originalIds
-            restoreSessionBaseline((draft.originalIds || detail.view.preset.artifactIds || []).map((id:number) => detail.items[id] || null))
+            const originalItems = detail.originalItems ?? detail.items
+            restoreSessionBaseline((draft.originalIds || detail.view.preset.artifactIds || []).map((id:number) => originalItems[id] || null))
             await nextTick()
         }
     } finally { restoringHistory = false }

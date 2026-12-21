@@ -93,6 +93,7 @@ export interface IConstraint {
     minElementalMastery: number,
     minRecharge: number,
     setNames: string[]
+    setTypes?: {four: boolean, pairs: boolean, loose: boolean}
 }
 
 export interface IPresetArtifactFilter {

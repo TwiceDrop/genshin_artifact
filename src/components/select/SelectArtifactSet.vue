@@ -1,6 +1,6 @@
 <template>
     <UiMultiSelect v-if="props.multiple" :model-value="props.modelValue as string[]" :options="uiOptions"
-        :label="props.placeholder" :disabled="props.disabled" :limit="props.multipleLimit"
+        :label="props.placeholder" :disabled="props.disabled" :limit="props.multipleLimit" :separate-chips="props.separateChips"
         @update:model-value="emits('update:modelValue', $event)" />
     <UiSelect v-else :model-value="props.modelValue as string" :options="uiOptions"
         :label="props.placeholder" :placeholder="props.placeholder" :disabled="props.disabled"
@@ -44,6 +44,7 @@ interface Props {
     anyOption?: boolean,
     multiple?: boolean,
     multipleLimit?: number,
+    separateChips?: boolean,
     placeholder?: string
 }
 
@@ -52,7 +53,6 @@ const props = withDefaults(defineProps<Props>(), {
     disabled: false,
     anyOption: false,
     multiple: false,
-    multipleLimit: 2,
     placeholder: "Select"
 })
 

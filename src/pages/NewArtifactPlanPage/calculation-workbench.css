@@ -71,13 +71,16 @@
 .hero-equipment .artifact-toolbar :deep(.score-help-button) { width: var(--tool-height); height: var(--tool-height); padding: 0; border-color: transparent; background: transparent; }
 .artifact-bottom-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--tool-rule); }
 .artifact-bottom-actions > div { display: flex; align-items: center; gap: 6px; }
+.artifact-bottom-actions .queue-actions { gap: 4px; }
+.queue-count { font-variant-numeric: tabular-nums; }
 .selection-actions { margin-left: auto; }
 .artifact-bottom-actions .ui-button { min-height: var(--tool-height); }
 .loadout-actions .ui-button:not(:hover), .selection-actions .ui-button:not(:hover) { background: transparent; border-color: var(--tool-rule); }
 @container single-gear (min-width: 560px) {
-    .artifact-tool::before, .loadout-actions .ui-button:last-child::before {
+    .artifact-tool::before, .loadout-actions::before, .loadout-actions .ui-button:last-child::before {
         content: ''; width: 1px; height: 18px; background: var(--hairline);
     }
+    .loadout-actions::before { margin-right: 8px; }
     .loadout-actions .ui-button:last-child { position: relative; margin-left: 22px; }
     .loadout-actions .ui-button:last-child::before { position: absolute; left: -15px; pointer-events: none; }
 }
@@ -89,6 +92,7 @@
     .hero-equipment .artifact-grade-summary { grid-column: 2; grid-row: 1; justify-self: end; }
     .hero-equipment .calculate-artifact-score { grid-column: 1 / -1; justify-self: start; }
     .artifact-toolbar > * { grid-column: 1 / -1; }
+    .artifact-bottom-actions .selection-actions { width: 100%; justify-content: flex-end; }
 }
 @container single-gear (560px <= width < 900px) {
     .hero-equipment .card-heading { grid-template-columns: auto auto minmax(0, 1fr); }

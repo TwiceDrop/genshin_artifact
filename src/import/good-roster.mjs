@@ -35,6 +35,12 @@ function byWearer(rows, wearer = row => row?.location) {
     return groups
 }
 
+// Moongazer puts the element in the character key, but equipment still uses Traveler.
+export function goodCharacterRow(row) {
+    const element = Object.keys(travelerBonuses).find(e => row?.key === 'Traveler' + e)
+    return element ? { ...row, key: 'Traveler', element } : row
+}
+
 function resolveRole(row, traveler) {
     if (row.key !== 'Traveler') return mapping.characterAliases[row.key] || row.key
     const element = Object.keys(travelerBonuses).find(e => e.toLowerCase() === row.element?.toLowerCase())
@@ -65,7 +71,8 @@ export async function goodRosterSnapshot(file, uid, { catalog, data, presets, in
     const previous = data.snapshots[uid]?.characters || []
     const groups = new Map(), failures = [...gear.failures]
     const encodeGear = a => snapshotRelic(a, locale[artifacts[a.setName].nameLocale])
-    for (const row of file.characters) {
+    for (const input of file.characters) {
+        const row = goodCharacterRow(input)
         try {
             const name = resolveRole(row, traveler), identity = gameCharacters.get(name), meta = characters[name]
             if (!identity || !meta) throw new Error('此角色尚未适配')

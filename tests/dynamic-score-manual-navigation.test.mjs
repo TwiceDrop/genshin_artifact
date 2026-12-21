@@ -5,6 +5,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import {ref,computed,watch,reactive,nextTick,effectScope} from 'vue'
 import {createScoreWorkerClient} from '../src/algorithms/artifact-score/worker-client.mjs'
+import {buildIds} from '../src/algorithms/calculation-history.mjs'
 
 const input = id => ({character:{name:'synthetic'},weapon:{name:'fixture',refine:1},artifacts:[{id}],buffs:[],skill:{index:0}})
 function workerHarness() {
@@ -81,15 +82,57 @@ test('score controller restores matching results on navigation, without computin
     } finally {unmount();scope.stop()}
 })
 
-test('applying a candidate changes its equipment without requesting a new score',async()=>{
+function calculatorFunctions(env, names) {
     const source=fs.readFileSync('src/pages/NewArtifactPlanPage/NewArtifactPlanPage.vue','utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
     const parsed=ts.createSourceFile('calculator.ts',source,ts.ScriptTarget.Latest,true)
-    const fn=parsed.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='handleUseNthOptimizationResult')
+    const code=names.map(name=>parsed.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text===name).getText(parsed)).join('\n')
+    vm.runInNewContext(ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None}}).outputText,env)
+}
+
+test('applying a candidate changes its equipment without requesting a new score',async()=>{
     let calls=0
     const env={optimizationResults:ref(Array.from({length:100},(_,i)=>({flower:i+1,feather:null,sand:null,goblet:null,head:null}))),
-        artifactIds:ref([]),optimizationResultIndex:ref(0),panelResultSnapshot:ref(null),nextTick,
+        artifactIds:ref([]),optimizationResultIndex:ref(0),panelResultSnapshot:ref(null),frozenRerun:ref(null),nextTick,
         recordComparisonHistory:()=>{},useNewScore:ref(true),dynamicScoreController:ref({start(){calls++}})}
-    vm.runInNewContext(ts.transpileModule(fn.getText(parsed)+'\nglobalThis.select=handleUseNthOptimizationResult',{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None}}).outputText,env)
-    for(const index of [1,2,100,99,1]){await env.select(index);assert.equal(env.artifactIds.value[0],index);assert.equal(env.optimizationResultIndex.value,index)}
+    calculatorFunctions(env,['handleUseNthOptimizationResult'])
+    for(const index of [1,2,100,99,1]){await env.handleUseNthOptimizationResult(index);assert.equal(env.artifactIds.value[0],index);assert.equal(env.optimizationResultIndex.value,index)}
     assert.equal(calls,0)
+})
+
+test('reopening a worse result retains the original equipment and allows trying and undoing a candidate',async()=>{
+    const ids=[1,2,3,4,5]
+    const detail={
+        view:{preset:{artifactIds:ids},skill:{index:0,config:{}},enemy:{}},input:{buffs:[]},
+        keepOriginal:true,originalItems:{1:{id:1,level:16}},items:{1:{id:1,level:20}},
+        results:[{flower:1,feather:2,sand:3,goblet:4,head:6}],
+    }
+    let baseline
+    const env={
+        nextTick,buildIds,deepCopy:structuredClone,restoringHistory:false,
+        accountStore:{currentAccountId:ref(1)},route:{query:{history:'7'}},calculationHistory:{read:async()=>detail},
+        usePreset:(_,preset)=>{env.artifactIds.value=[...preset.artifactIds]},
+        restoreSessionBaseline:items=>{baseline=items},recordComparisonHistory(){},showCalculatedEquipment(){},
+        showCalculationNotice(_,message){assert.fail(message)},
+    }
+    for(const key of ['artifactIds','characterSkillIndex','characterSkillConfig','enemyConfig','fumo','restoredTeamContext',
+        'artifactSnapshot','frozenRerun','resultSearchInput','resultHistoryId','optimizationResults','panelResultSnapshot',
+        'optimizationResultIndex','preOptimizationIds']) env[key]=ref(null)
+    calculatorFunctions(env,['restoreCalculationHistory','getResultArtifact','handleUseNthOptimizationResult','handleResultAction'])
+    await env.restoreCalculationHistory('7')
+    assert.equal(env.optimizationResultIndex.value,0)
+    assert.deepEqual([...env.artifactIds.value],ids)
+    assert.equal(baseline[0].level,16)
+    assert.equal(env.artifactSnapshot.value[1].level,16)
+    assert.equal(env.getResultArtifact(1).level,20)
+    await env.handleUseNthOptimizationResult(1)
+    assert.equal(env.artifactIds.value[4],6)
+    assert.equal(env.artifactSnapshot.value[1].level,20)
+    await env.handleResultAction('restore')
+    assert.deepEqual([...env.artifactIds.value],ids)
+    assert.equal(env.artifactSnapshot.value[1].level,16)
+    delete detail.keepOriginal
+    delete detail.originalItems
+    await env.restoreCalculationHistory('7')
+    assert.equal(env.optimizationResultIndex.value,1)
+    assert.equal(env.artifactIds.value[4],6)
 })

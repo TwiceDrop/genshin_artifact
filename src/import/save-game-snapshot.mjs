@@ -29,15 +29,17 @@ export async function savePreparedSnapshot(uid, build, source, session, preserve
             snapshot = {...snapshot,characters:rows}
         }
         const result = useMiyousheStore().importSnapshot(snapshot, converter, source, preserveEquipped, draft)
-        result.added += mergeUidWarehouse(uid, warehouse, draft).added
         if (snapshot.source === 'good' && !preserveEquipped) {
             // A character scan may cover only part of the roster. Use the final IDs after the player's review.
             const wearers = new Map()
+            const equippedIds = new Map()
             for (const row of draft.roster.data.value.entries) {
                 if (!Object.hasOwn(result.equipment, row.key)) continue
                 const key = row.gender ? 'Traveler' : draft.presets.presets.value[row.presetName].item.character.name
                 wearers.set(row.key, key)
+                equippedIds.set(key, result.equipment[row.key])
             }
+            result.added += mergeUidWarehouse(uid, warehouse, draft, false, { equippedIds }).added
             draft.updateKumi = kumi => {
                 const equipped = new Map()
                 for (const row of draft.roster.data.value.entries) {

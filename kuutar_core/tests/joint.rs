@@ -84,6 +84,38 @@ fn selected(q: &Value, ids: &Ids) -> Value {
 }
 
 #[test]
+fn set_selection_is_independent_for_each_role_and_survives_swaps() {
+    let mut q = six();
+    let a = "GladiatorsFinale";
+    let b = "EmblemOfSeveredFate";
+    let c = "WanderersTroupe";
+    for (r, sets) in [[a, a, a, a, b], [b, b, b, a, c]].iter().enumerate() {
+        for (k, name) in sets.iter().enumerate() {
+            q["inventory"][r * 5 + k]["set_name"] = json!(name);
+            q["team"]["profiles"][r]["artifacts"][k]["set_name"] = json!(name);
+        }
+    }
+    q["inventory"][20]["set_name"] = json!(c);
+    q["roles"][0]["constraint"] = json!({"set_mode":{"Selection":{
+        "names":[],"four":false,"pairs":false,"loose":true
+    }}});
+    q["roles"][1]["constraint"] = json!({"set_mode":{"Selection":{
+        "names":[a,b,"NoblesseOblige"],"four":false,"pairs":true,"loose":true
+    }}});
+    let mut expected = CURRENT;
+    expected[0][2] = 403;
+    expected[1][2] = 3;
+    for timed in [false, true] {
+        if timed {
+            q["time_limit_ms"] = json!(10000);
+        }
+        let result = run(&q);
+        assert_eq!(result["legal_teams"], 1);
+        assert_eq!(result["results"][0]["ids"], json!(expected));
+    }
+}
+
+#[test]
 fn every_legal_team_matches_independent_enumeration_and_the_unchanged_baseline() {
     let mut q = six();
     let mut scores = Vec::new();

@@ -140,7 +140,16 @@ impl<'a> Worker<'a> {
         if !self.job.grouped {
             return self.builds(0, count);
         }
-        if !self.job.request.constraint.set_mode.reachable(masks) {
+        let reachable = match &self.job.request.constraint.set_mode {
+            super::SetMode::Selection(selection) => {
+                let sets = (0..depth)
+                    .filter(|&i| !self.layout.domains[i].is_empty())
+                    .map(|i| &*self.domain(i).pieces[0].set);
+                selection.reachable(sets, 5 - depth)
+            }
+            mode => mode.reachable(masks),
+        };
+        if !reachable {
             self.pending.pruned_by_set += count;
             self.covered(count);
             return Ok(());
@@ -386,6 +395,18 @@ impl<'a> Worker<'a> {
                 break;
             }
             let mut remaining = family.size;
+            if let super::SetMode::Selection(selection) = &self.job.request.constraint.set_mode {
+                // Free slots have distinct, unused sets. Only the fixed slots
+                // can contribute a repeated set within this entire family.
+                let repeated = (0..5)
+                    .filter(|&i| family.free & (1 << i) == 0)
+                    .map(|i| &*index.nodes[family.roots[i]].item.set);
+                if !selection.reachable(repeated, 0) {
+                    self.pending.pruned_by_set += remaining;
+                    self.covered(remaining);
+                    continue;
+                }
+            }
             stack.push(family.roots);
             while let Some(roots) = stack.pop() {
                 if self.job.monitor.stop() {
@@ -477,11 +498,16 @@ impl<'a> Worker<'a> {
         self.select(5, false);
         let mode = &self.job.request.constraint.set_mode;
         if !self.job.grouped && !matches!(mode, super::SetMode::Any) {
-            let mut masks = [0; 5];
-            for piece in &self.gear {
-                masks[piece.slot as usize] = mode.mask(&piece.set);
-            }
-            if !mode.reachable(masks) {
+            let allowed = if let super::SetMode::Selection(selection) = mode {
+                selection.reachable(self.gear.iter().map(|piece| &*piece.set), 0)
+            } else {
+                let mut masks = [0; 5];
+                for piece in &self.gear {
+                    masks[piece.slot as usize] = mode.mask(&piece.set);
+                }
+                mode.reachable(masks)
+            };
+            if !allowed {
                 self.pending.pruned_by_set += 1;
                 self.covered(1);
                 return Ok(());

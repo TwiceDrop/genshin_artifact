@@ -4,6 +4,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
+import UiSelectedChips from '@/components/ui/UiSelectedChips.vue'
 import { useI18n } from '@/i18n/i18n'
 
 const props = defineProps<{
@@ -53,7 +54,7 @@ function atLimit(value: string) {
                 <UiButton class="team-choice-trigger" :aria-label="label" :disabled="disabled">
                     <span v-if="!selected.length">{{ placeholder || label }}</span>
                     <span v-else-if="typeof modelValue === 'string'">{{ selected[0].label }}</span>
-                    <span v-else aria-hidden="true">&nbsp;</span>
+                    <span v-else>{{ label }} · {{ selected.length }}</span>
                     <i-ep-arrow-down aria-hidden="true" />
                 </UiButton>
             </template>
@@ -71,23 +72,15 @@ function atLimit(value: string) {
                 <p v-if="!visible.length" class="team-choice-empty">{{ locale === 'en' ? 'No Data' : '暂无数据' }}</p>
             </div>
         </UiPopover>
-        <template v-if="Array.isArray(modelValue)">
-            <UiButton v-for="option in selected" :key="option.value" class="team-choice-chip" size="small"
-                :disabled="disabled" :aria-label="option.label + ' · ×'" @click="select(option.value)">
-                {{ option.label }} <i-ep-close aria-hidden="true" />
-            </UiButton>
-        </template>
+        <UiSelectedChips v-if="Array.isArray(modelValue)" :options="selected" :disabled="disabled" @remove="select"/>
     </div>
 </template>
 
 <style scoped>
-.team-search-choice { display: flex; flex: 1; position: relative; align-items: center; flex-wrap: wrap; min-width: 0; gap: 4px; }
-.team-search-choice:has(.team-choice-chip) { min-height: 36px; box-sizing: border-box; padding: 4px 30px 4px 7px; }
-.team-search-choice:has(.team-choice-chip) .team-choice-trigger { position: absolute; inset: 0; }
+.team-search-choice { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; gap: 4px; }
 .team-choice-trigger[data-slot="button"] { width: 100%; min-width: 0; text-align: left; justify-content: space-between; font-weight: 400; }
 .team-choice-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-choice-trigger svg, .team-choice-chip svg { flex: none; }
-.team-choice-chip[data-slot="button"] { min-height: 24px; height: auto; padding: 2px 6px; z-index: 1; max-width: 100%; white-space: normal; }
+.team-choice-trigger svg { flex: none; }
 .team-choice-list { display: grid; gap: 3px; margin-top: 6px; }
 .team-choice-item { min-width: 0; justify-content: flex-start; text-align: left; white-space: normal; }
 .team-choice-item:has([role="checkbox"]) { padding: 5px 7px; }

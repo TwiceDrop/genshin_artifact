@@ -1,4 +1,4 @@
-import { goodRosterSnapshot, prepareGoodGear, validateGoodRoster } from '@/import/good-roster.mjs'
+import { goodCharacterRow, goodRosterSnapshot, prepareGoodGear, validateGoodRoster } from '@/import/good-roster.mjs'
 import { convertGoodArtifacts } from '@/import/good'
 import characters from '@/assets/_gen_character'
 import weapons from '@/assets/_gen_weapon'
@@ -39,7 +39,7 @@ async function restoreGood(file, store, source, session, dialogs) {
 }
 
 async function travelerForGood(file, uid, entries, dialogs) {
-    if (!file.characters.some(c => c?.key === 'Traveler')) return
+    if (!file.characters.some(c => goodCharacterRow(c)?.key === 'Traveler')) return
     const saved = entries.find(e => e.uid === uid && [10000005, 10000007].includes(e.id))
     if (saved) return saved.id === 10000005 ? 'Aether' : 'Lumine'
     const input = await dialogs.prompt('此 UID 的旅行者是空还是荧？', '导入 GOOD v3', {

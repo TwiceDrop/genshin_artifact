@@ -4,9 +4,9 @@ import { artifactImportContext } from './level-zero-match.cjs'
 import mapping from './data/good-character-mapping.mjs'
 
 // GOOD includes unequipped pieces. Matching consumes each existing piece at most once.
-export function mergeUidWarehouse(uid, pieces, draft, removeUnseen = false, sets) {
+export function mergeUidWarehouse(uid, pieces, draft, removeUnseen = false, sets = {}) {
     const { roster, presets, inventory, groups } = draft
-    const equipped = sets && new Map()
+    const equipped = sets.wearers && new Map()
     if (!pieces.length) return { added: 0, reused: 0, removed: 0 }
     const data = roster.data.value, ownership = data.uidArtifactIds ??= {}
     const owned = new Set(ownership[uid])
@@ -24,17 +24,46 @@ export function mergeUidWarehouse(uid, pieces, draft, removeUnseen = false, sets
         if (!pool.has(key)) pool.set(key, [])
         pool.get(key).push(piece.id)
     }
+    // A roster scan already assigned inventory IDs. Reserve those copies before a
+    // loose piece with identical stats can take the wearer's lock and roll history.
+    const reserved = new Map(), wornSlots = new Set()
+    for (const piece of pieces) {
+        const wearer = piece.good?.location
+        if (!wearer) continue
+        const key = mapping.characterAliases[wearer] || wearer
+        wornSlots.add(wearer + ':' + piece.position)
+        const ids = pool.get(artifactFingerprint(piece))
+        if (!ids) continue
+        const preferred = sets.equippedIds?.get(key)?.[POSITIONS.indexOf(piece.position)]
+        const index = sets.equippedIds ? ids.indexOf(preferred)
+            : ids.findIndex(id => inventory.artifacts.value.get(id).good?.location === wearer)
+        if (index >= 0) reserved.set(piece, ids.splice(index, 1)[0])
+    }
     const seen = new Set()
     let added = 0
     for (const piece of pieces) {
-        let id = pool.get(artifactFingerprint(piece))?.pop()
+        let id = reserved.get(piece) ?? pool.get(artifactFingerprint(piece))?.pop()
         if (id === undefined) { id = inventory.addArtifact(piece); added++ }
+        else if (piece.good) {
+            const stored = inventory.artifacts.value.get(id)
+            stored.good = piece.good
+            stored.equip = piece.equip
+            if (piece.unactivatedTags.length) stored.unactivatedTags = piece.unactivatedTags
+        }
         seen.add(id)
         if (equipped && piece.equip) {
             const wearer = sets.wearers.get(piece)
             const key = mapping.characterAliases[wearer] || wearer
             if (!equipped.has(key)) equipped.set(key, { title: piece.equip, ids: POSITIONS.map(() => null) })
             equipped.get(key).ids[POSITIONS.indexOf(piece.position)] = id
+        }
+    }
+    // An incremental import can retain the old piece when a slot has changed.
+    for (const piece of candidates) {
+        if (owned.has(piece.id) && !seen.has(piece.id) && piece.good?.location &&
+            wornSlots.has(piece.good.location + ':' + piece.position)) {
+            piece.good.location = ''
+            piece.equip = ''
         }
     }
     if (equipped?.size && sets.complete) {

@@ -1,5 +1,6 @@
 import { nativeRequest } from './client.mjs'
 import { nativeInput, panelTotals } from './input.mjs'
+import { single } from './single.mjs'
 import {
     invalidOptimizationResult, optimizationAbortError, optimizationErrorMessage, optimizationTrace,
 } from './single-optimize-task.mjs'
@@ -19,6 +20,19 @@ export function nativeSingleOptimize(config, inventory, options) {
 export function nativePanelOptimize(config, inventory, options) {
     const { resultLimit, ...criteria } = config.panel_search
     return search(config, inventory, { goal: { kind: 'panel', ...criteria }, algorithm: 'bounded', limit: resultLimit }, options)
+}
+
+// Candidate constraints never change the score of the gear already worn.
+export async function optimizeWithBaseline(config, inventory, originalGear, options) {
+    const panel = config.panel_search
+    const panelBaseline = panel ? await single.panelBaseline(config, originalGear, options.signal) : null
+    const before = panel ? panelBaseline[panel.metric] : await single.targetScore(config, originalGear, options.signal)
+    const optimize = panel ? nativePanelOptimize : nativeSingleOptimize
+    const results = await optimize(config, inventory, options)
+    const keepOriginal = results.length > 0 && (panel?.direction === 'asc'
+        ? results[0].value > before
+        : results[0].value < before)
+    return { results, panelBaseline, keepOriginal }
 }
 
 function pageRows(rows, panelMode) {

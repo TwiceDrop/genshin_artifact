@@ -1,5 +1,6 @@
 <template>
 <!--    <div class="root-div">-->
+    <ArtifactLoadoutQueue />
     <aside v-if="geSmall && !bare" class="nav-bar">
         <side-bar collapsible />
     </aside>
@@ -64,6 +65,7 @@
 
 <script setup lang="ts">
 import SideBar from "./SideBar.vue"
+import ArtifactLoadoutQueue from "@/components/ArtifactLoadoutQueue.vue"
 import SidebarSheet from "@/components/ui/sidebar/SidebarSheet.vue"
 import {onMounted, watch} from "vue"
 import {loadOnlineUser} from "@/cloud/online-user.mjs"

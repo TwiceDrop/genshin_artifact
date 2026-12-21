@@ -1,6 +1,6 @@
 [package]
 name = "mona-tauri"
-version = "1.1.3"
+version = "1.1.4"
 edition = "2021"
 description = "霜月工坊 Tauri 2"
 license = "MIT"
@@ -11,6 +11,7 @@ tauri-build = { version = "=2.7.3", features = [] }
 serde_json = "1"
 
 [dependencies]
+sha2 = "0.10.9"
 kuutar_core = { path = "../kuutar_core" }
 kuutar_gpu = { path = "../kuutar_gpu" }
 tauri = { version = "=2.12.4", features = [] }
@@ -19,7 +20,7 @@ serde_json = "1"
 flate2 = "=1.1.10"
 tar = "0.4"
 rfd = "=0.15.4"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tauri = { version = "=2.12.4", features = ["test"] }

@@ -97,7 +97,7 @@ export function undoImportRecord(id, { data, presets, inventory, deletePreset, r
         else deletePreset(change.key)
     }
     for (const [id, artifact] of restorations) {
-        if (inventory.has(id)) updateArtifact(id, { ...artifact, unactivatedTags: artifact.unactivatedTags })
+        if (inventory.has(id)) updateArtifact(id, { ...artifact, unactivatedTags: artifact.unactivatedTags, good: artifact.good, equip: artifact.equip })
         else restoreArtifact(artifact)
     }
     for (const id of deletions) removeArtifact(id)

@@ -151,7 +151,9 @@ impl SearchRequest {
         // Exhaustive search still visits every build, even if it fails the set test.
         let mode = &self.constraint.set_mode;
         let candidates =
-            if matches!(self.algorithm, Algorithm::Bounded) && !matches!(mode, SetMode::Any) {
+            if matches!(self.algorithm, Algorithm::Bounded)
+                && !matches!(mode, SetMode::Any | SetMode::Selection(_))
+            {
                 domains::feasible_count(pools, mode)
             } else {
                 total

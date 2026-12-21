@@ -4,6 +4,7 @@ const { Channel, invoke, isTauri } = require('@tauri-apps/api/core')
 
 module.exports = {
     isTauri,
+    loadout: (action, options) => invoke('kuutar_loadout', { action, ...options }),
     devices: () => invoke('kuutar_devices'),
     cancel: id => invoke('kuutar_cancel', { id }),
     async open(notify) {

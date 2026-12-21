@@ -28,11 +28,40 @@ pub fn lunar_strength(name: &str, p: &Value) -> f64 {
     }
 }
 
-pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()> {
+pub(super) fn shared_set(name: &str) -> Option<&'static str> {
+    match name {
+        "Instructor4" => Some("Instructor"),
+        "NoblesseOblige4" => Some("NoblesseOblige"),
+        "ArchaicPetra4" => Some("ArchaicPetra"),
+        "ViridescentVenerer4" => Some("ViridescentVenerer"),
+        "TenacityOfTheMillelith4" => Some("TenacityOfTheMillelith"),
+        "DeepwoodMemories4" => Some("DeepwoodMemories"),
+        "HeavensGift4" => Some("HeavensGift"),
+        "ScrollOfTheHeroOfCinderCity4" => Some("ScrollOfTheHeroOfCinderCity"),
+        "HeartOfTheFurnace4" => Some("HeartOfTheFurnace"),
+        "SongOfDaysPast4" => Some("SongOfDaysPast"),
+        _ => None,
+    }
+}
+
+pub fn apply(
+    input: &Input,
+    b: &Buff,
+    p: &Value,
+    panel: &mut Panel,
+    shared: &mut super::SharedSets,
+) -> Result<()> {
     let name = b.name.as_str();
     let source = b.source.as_deref().unwrap_or(name);
     let who = input.character.name.as_str();
-    let mut add = |key, amount| panel.add(source, key, amount);
+    let set = shared_set(name);
+    let mut add = |key, amount| {
+        let amount = match set {
+            Some(set) => shared.claim(set, key, amount),
+            None => amount,
+        };
+        panel.add(source, key, amount);
+    };
     let n = |k: &str| p[k].as_f64().expect("numeric support field");
     let flag = |k: &str| p[k] == true;
     let r = || n("refine");

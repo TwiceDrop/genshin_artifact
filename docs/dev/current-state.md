@@ -4,6 +4,11 @@
 
 ## 版本
 
+### 霜月工坊 1.1.4
+
+- 显示版本 `1.1.4`，更新号 `8.0.0.4`，发布标签 `v8.0.0.4`，Android `versionCode 70216`。沿用 Windows Tauri 与两个 Android 渠道的应用标识和存储位置。
+- 配装支持按人多选套装类型和指定套装，修正自动套装条件和穿戴保护，加入换装队列并改进望月导入。详见 [1.1.4 更新说明](../release-1.1.4-final.md) 和 [自动套装核对记录](../specs/native-rust-kernel/baseline/automatic-sets.md)。
+
 ### 霜月工坊 1.1.3
 
 - 显示版本 `1.1.3`，更新号 `8.0.0.3`，发布标签 `v8.0.0.3`，Android `versionCode 70215`。沿用 Windows Tauri 与两个 Android 渠道的应用标识和存储位置。

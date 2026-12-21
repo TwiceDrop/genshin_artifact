@@ -11,6 +11,8 @@ use tauri::{ipc::Channel, Builder, Runtime, State};
 
 #[cfg(test)]
 mod tests;
+mod loadout;
+pub(crate) use loadout::Bridge as LoadoutBridge;
 
 #[derive(Default)]
 struct Native {
@@ -80,9 +82,11 @@ async fn kuutar_calculate(
 pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
         .manage(Native::default())
+        .manage(loadout::Bridge::default())
         .invoke_handler(tauri::generate_handler![
             kuutar_devices,
             kuutar_calculate,
-            kuutar_cancel
+            kuutar_cancel,
+            loadout::kuutar_loadout
         ])
 }

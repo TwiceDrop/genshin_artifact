@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { DropdownMenuCheckboxItem, DropdownMenuItemIndicator } from 'radix-vue'
 import UiButton from './UiButton.vue'
 import UiDropdownMenu from './UiDropdownMenu.vue'
+import UiSelectedChips from './UiSelectedChips.vue'
 
 const props = defineProps<{
     modelValue: string[]
@@ -10,6 +11,7 @@ const props = defineProps<{
     options: { value: string; label: string; icon?: string }[]
     disabled?: boolean
     limit?: number
+    separateChips?: boolean
 }>()
 const emit = defineEmits<{ (event: 'update:modelValue', value: string[]): void }>()
 const trigger = ref<InstanceType<typeof UiButton> | null>(null)
@@ -26,11 +28,13 @@ function remove(value: string) {
 </script>
 
 <template>
-    <div class="multi-select" data-slot="multi-select">
+    <div class="multi-select" :class="{'separate-chips': separateChips}" data-slot="multi-select">
         <UiDropdownMenu content-class="ui-multi-select-menu" align="start">
             <template #trigger>
                 <UiButton ref="trigger" class="multi-trigger" :aria-label="label" :disabled="disabled">
-                    <span v-if="!modelValue.length">{{ label }}</span><span v-else />
+                    <span v-if="!modelValue.length">{{ label }}</span>
+                    <span v-else-if="separateChips">{{ label }} · {{ modelValue.length }}</span>
+                    <span v-else />
                     <i-ep-arrow-down aria-hidden="true" />
                 </UiButton>
             </template>
@@ -43,18 +47,18 @@ function remove(value: string) {
                 <DropdownMenuItemIndicator><i-ep-check aria-hidden="true" /></DropdownMenuItemIndicator>
             </DropdownMenuCheckboxItem>
         </UiDropdownMenu>
-        <UiButton v-for="option in selectedOptions" :key="option.value" size="small" class="multi-chip" :disabled="disabled"
-            :aria-label="option.label + ' · ×'" @click="remove(option.value)">
-            {{ option.label }} <i-ep-close aria-hidden="true" />
-        </UiButton>
+        <UiSelectedChips :options="selectedOptions" :disabled="disabled" @remove="remove" />
     </div>
 </template>
 
 <style scoped>
-.multi-select { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; min-height: 34px; box-sizing: border-box; padding: 4px 30px 4px 7px; }
-.multi-trigger { position: absolute; inset: 0; width: 100%; height: 100%; justify-content: space-between; border-radius: 8px; background: var(--cx-card); color: var(--cx-dim); font-weight: 400; }
-.multi-chip { z-index: 1; min-width: 0; max-width: 100%; min-height: 24px; height: auto; padding: 2px 4px; overflow-wrap: anywhere; }
-.multi-chip svg { flex: none; }
+.multi-select { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; min-height: 34px; box-sizing: border-box; }
+.multi-trigger { width: 100%; min-width: 0; justify-content: space-between; border-radius: 8px; background: var(--cx-card); color: var(--cx-dim); font-weight: 400; }
+.multi-select.separate-chips { display: grid; grid-template-columns: minmax(0, 1fr); }
+.multi-select:not(.separate-chips) { position: relative; padding: 4px 30px 4px 7px; }
+.multi-select:not(.separate-chips) .multi-trigger { position: absolute; inset: 0; height: 100%; }
+.multi-select:not(.separate-chips) .selected-chips { display: contents; }
+.multi-select:not(.separate-chips) :deep(.selected-chip) { z-index: 1; }
 .multi-option { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 9px; border-radius: 6px; cursor: pointer; outline: none; }
 .multi-option[data-highlighted] { background: var(--cx-step); }
 .multi-option[data-state="checked"] { color: var(--cx-gold); }

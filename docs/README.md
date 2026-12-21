@@ -11,6 +11,7 @@
 
 - [玩家使用手册](user-guide.md)按导入、单人配装、四人轴和换机备份讲解当前入口。
 - [本地功能详解](local-features.md)收录了词条收益曲线、评分和穿戴保护的操作示例。7.2.06.04 发布版的米游社扫码入口暂时关闭，开放状态见[当前版本状态](dev/current-state.md)。
+- [1.1.4 更新说明](release-1.1.4-final.md)介绍套装多选、自动配装修正、换装队列与望月导入。
 - [1.1.3 更新说明](release-1.1.3-final.md)介绍技能设置、套装加成、角色导入和云端手法更新。
 - [1.1.2 更新说明](release-1.1.2-final.md)介绍自动更新、配装、导入与伤害计算修复。
 - [1.1.1 热修说明](release-1.1.1-final.md)介绍两名角色的添加与识图修复。
@@ -35,7 +36,7 @@
 
 ## 发布记录与历史归档
 
-- 当前正式版：[霜月工坊 1.1.3](release-1.1.3-final.md)
+- 当前正式版：[霜月工坊 1.1.4](release-1.1.4-final.md)
 - 上一正式版：[霜月工坊 1.1.2](release-1.1.2-final.md)
 - 过渡版：[莫娜占卜铺 7.2.07](release-7.2.07-final.md)
 - 7.2 系列：[7.2.06.04](release-7.2.06.04-final.md) · [7.2.06.03](release-7.2.06.03-final.md) · [7.2.06.02](release-7.2.06.02-final.md) · [7.2.06-hotfix1](release-7.2.06-hotfix1-final.md) · [7.2.06](release-7.2.06-final.md) · [7.2.05EA](release-7.2.05EA.md) · [7.2.05](release-7.2.05-final.md) · [7.2.04](release-7.2.04-final.md) · [7.2.03](release-7.2.03-final.md) · [7.2.02](release-7.2.02-final.md) · [7.2.01](release-7.2.01-final.md)

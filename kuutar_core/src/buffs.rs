@@ -4,11 +4,11 @@ mod support;
 use crate::{
     effects,
     input::{Buff, Input},
-    panel::{elements, Panel, Stat::*},
+    panel::{elements, Panel, Stat, Stat::*},
     Failure, Result,
 };
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub(crate) fn selected(b: &Buff, recipient: &str) -> bool {
     b.lock != Some(true)
@@ -66,7 +66,38 @@ fn repeatable(name: &str) -> bool {
     )
 }
 
-pub fn apply(input: &Input, panel: &mut Panel) -> Result<()> {
+// Already included in the base panel. A four-piece candidate can only
+// increase the same party effect, never stack a second copy of it.
+#[derive(Default)]
+pub(crate) struct SharedSets(HashMap<(&'static str, Stat), f64>);
+
+impl SharedSets {
+    fn combined(set: &str, previous: f64, amount: f64) -> f64 {
+        if set == "SongOfDaysPast" {
+            // Multiple healers share one record, capped at 15,000 HP.
+            (previous + amount).min(15000. * 0.08)
+        } else {
+            previous.max(amount)
+        }
+    }
+
+    fn claim(&mut self, set: &'static str, stat: Stat, amount: f64) -> f64 {
+        let applied = self.0.entry((set, stat)).or_default();
+        let previous = *applied;
+        *applied = Self::combined(set, previous, amount);
+        *applied - previous
+    }
+
+    pub(crate) fn additional(&self, set: &'static str, stat: Stat, amount: f64) -> f64 {
+        match self.0.get(&(set, stat)) {
+            Some(&applied) => Self::combined(set, applied, amount) - applied,
+            None => amount,
+        }
+    }
+}
+
+pub(crate) fn apply(input: &Input, panel: &mut Panel) -> Result<SharedSets> {
+    let mut shared = SharedSets::default();
     let who = &input.character.name;
     let mut seen = HashSet::new();
     let mut anastasya = None;
@@ -96,7 +127,7 @@ pub fn apply(input: &Input, panel: &mut Panel) -> Result<()> {
             }
             continue;
         }
-        if !repeatable(name) && !seen.insert(name) {
+        if !repeatable(name) && support::shared_set(name).is_none() && !seen.insert(name) {
             continue;
         }
         if effects::has_rule(name) {
@@ -133,10 +164,10 @@ pub fn apply(input: &Input, panel: &mut Panel) -> Result<()> {
             ));
             continue;
         }
-        apply_manual(b, &cfg, input, panel).map_err(|e| e.at(path))?;
+        apply_manual(b, &cfg, input, panel, &mut shared).map_err(|e| e.at(path))?;
     }
     for (b, cfg, _) in lunar.into_iter().flatten() {
-        apply_manual(b, &cfg, input, panel)?;
+        apply_manual(b, &cfg, input, panel, &mut shared)?;
     }
     if who == "Mitya" {
         field = crate::branches::mitya_polestar(&input.character, panel, field)?;
@@ -165,10 +196,16 @@ pub fn apply(input: &Input, panel: &mut Panel) -> Result<()> {
             );
         }
     }
-    Ok(())
+    Ok(shared)
 }
 
-fn apply_manual(b: &Buff, cfg: &Value, input: &Input, panel: &mut Panel) -> Result<()> {
+fn apply_manual(
+    b: &Buff,
+    cfg: &Value,
+    input: &Input,
+    panel: &mut Panel,
+    shared: &mut SharedSets,
+) -> Result<()> {
     let name = b.name.as_str();
     let source = b.source.as_deref().unwrap_or(name);
     let mut add = |k, v| panel.add(source, k, v);
@@ -264,7 +301,7 @@ fn apply_manual(b: &Buff, cfg: &Value, input: &Input, panel: &mut Panel) -> Resu
             };
             add(EnhanceMoonReaction, (rate * n("value")).min(0.36));
         }
-        _ => support::apply(input, b, cfg, panel)?,
+        _ => support::apply(input, b, cfg, panel, shared)?,
     }
     Ok(())
 }

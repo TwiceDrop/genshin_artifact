@@ -154,6 +154,48 @@ pub(crate) enum SetMode {
     Set2(String),
     Set4(String),
     Set22([String; 2]),
+    Selection(SetSelection),
+}
+
+#[derive(Deserialize, serde::Serialize)]
+pub(crate) struct SetSelection {
+    names: std::collections::BTreeSet<String>,
+    four: bool,
+    pairs: bool,
+    loose: bool,
+}
+
+impl SetSelection {
+    /// Partial prefixes may fill each remaining slot with any set. At zero
+    /// remaining slots this is exact, including 5, 3+2 and a lone pair.
+    pub fn reachable<'a>(&self, sets: impl Iterator<Item = &'a str>, remaining: usize) -> bool {
+        let mut counts = [("", 0usize); 5];
+        let mut used = 0;
+        for name in sets {
+            if name == "Empty" || (!self.names.is_empty() && !self.names.contains(name)) {
+                continue;
+            }
+            if let Some((_, count)) = counts[..used].iter_mut().find(|(s, _)| *s == name) {
+                *count += 1;
+            } else {
+                counts[used] = (name, 1);
+                used += 1;
+            }
+        }
+        let mut largest = 0;
+        let mut second = 0;
+        for &(_, n) in &counts[..used] {
+            if n > largest {
+                second = largest;
+                largest = n;
+            } else {
+                second = second.max(n);
+            }
+        }
+        (self.four && largest + remaining >= 4)
+            || (self.pairs && self.names.len() != 1 && largest.min(2) + second.min(2) + remaining >= 4)
+            || (self.loose && self.names.is_empty() && largest < 4 && second < 2)
+    }
 }
 
 impl SetMode {
@@ -161,7 +203,7 @@ impl SetMode {
     /// individual capacities and their union are necessary and sufficient.
     pub fn mask(&self, name: &str) -> u8 {
         match self {
-            Self::Any => 0,
+            Self::Any | Self::Selection(_) => 0,
             Self::Set2(a) | Self::Set4(a) => u8::from(name == a),
             Self::Set22([a, b]) => u8::from(name == a) | (u8::from(name == b) << 1),
         }
@@ -170,7 +212,8 @@ impl SetMode {
     pub fn reachable(&self, masks: [u8; 5]) -> bool {
         let available = |bits| masks.iter().filter(|&&m| m & bits != 0).count();
         match self {
-            Self::Any => true,
+            // Selection uses actual set identities rather than two fixed bits.
+            Self::Any | Self::Selection(_) => true,
             Self::Set2(_) => available(1) >= 2,
             Self::Set4(_) => available(1) >= 4,
             Self::Set22(_) => available(1) >= 2 && available(2) >= 2 && available(3) >= 4,

@@ -195,10 +195,11 @@ impl Loadout {
         } else {
             weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?
         };
-        crate::buffs::apply(input, &mut p)?;
+        let shared = crate::buffs::apply(input, &mut p)?;
         let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
         let mut sets = sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?;
         if !team {
+            sets.shared = shared;
             sets.moon_override = crate::buffs::moon_override(input);
         }
         Ok(Self {

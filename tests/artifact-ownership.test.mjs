@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { otherCharacterArtifactIds, protectedPresetArtifactIds } from '../src/algorithms/artifact-ownership.mjs'
+import { otherCharacterArtifactIds, protectedPresetArtifactIds, singleSearchReservedIds } from '../src/algorithms/artifact-ownership.mjs'
+
+test('only the active game preset releases its own in-game equipment for single search', () => {
+    const inventory = new Map([0,1,2,3,4,5,6].map(id => [id, {}]))
+    const current = {key:'own', artifactIds:[0,1,2,3,4]}
+    const groups = [
+        {key:'own', choices:[
+            {key:'current', game:true, ids:[0,1,2,3,5]},
+            {key:'role:custom', game:false, ids:[1]},
+            {key:'saved:other', game:false, ids:[2]},
+        ]},
+        {key:'other', choices:[{key:'current', game:true, ids:[3,6]}]},
+    ]
+    const selected = {own:['current','role:custom','saved:other'], other:['current']}
+    const before = structuredClone({groups, selected})
+    const reserved = entry => [...singleSearchReservedIds(groups, selected, entry, inventory)].sort()
+    assert.deepEqual(reserved(current), [1,2,3,5,6])
+    assert.deepEqual(reserved(undefined), [0,1,2,3,5,6])
+    assert.deepEqual({groups, selected}, before)
+})
 
 test('explicit preset exclusions combine with ownership rules and follow the selected equipment IDs', () => {
     const inventory = new Map([0, 1, 2, 3, 4, 5].map(id => [id, {}]))

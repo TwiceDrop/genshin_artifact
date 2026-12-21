@@ -3,5 +3,5 @@
   "local": false,
   "remote": { "urls": ["http://127.0.0.1:47504/*"] },
   "windows": ["main"],
-  "permissions": ["allow-kuutar-core"]
+  "permissions": ["allow-kuutar-core", "allow-kuutar-loadout"]
 }
