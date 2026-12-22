@@ -74,6 +74,12 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 
 **旧四人轴需要重新计算。** 打开旧轴，点击「另存为新轴」，在新轴的时间轴中指定普通反应。如果这套手法无需手动指定反应，点击「确认无手动反应」后再计算。原轴会保留。
 
+## 项目来源与署名
+
+霜月工坊源自 **wormtql** 开发的「莫娜占卜铺」，基于 [1803233552/genshin_artifact](https://github.com/1803233552/genshin_artifact) 继续开发。
+
+**[TwiceDrop](https://github.com/TwiceDrop)** 负责 [Kuutar Core](kuutar_core) 的架构设计，用 Rust 重写了计算内核，并优化了圣遗物配装搜索与剪枝算法。
+
 ## 反馈与数据
 
 - **问题反馈**可用软件内的「附加功能 → 反馈」、[GitHub Issues](https://github.com/TwiceDrop/genshin_artifact/issues) 或 QQ 群 `1087955401`。请附上版本号、平台、复现步骤和错误提示。
