@@ -19,6 +19,10 @@
 
 /* 记录列表 */
 .record-list { overflow: hidden; }
+.list-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.record-choice { display: flex; align-items: center; min-width: 0; }
+.record-choice > .check-label { padding: 12px 6px; flex: none; }
+.record-choice > .record-row { flex: 1; }
 .list-head { display: grid; gap: 10px; padding: 13px 14px; border-bottom: 1px solid var(--cx-step-2); }
 .list-head h3, .detail-title h3 { font-size: 16px; font-weight: 700; line-height: 1.45; }
 .count { margin-left: 4px; border: 1px solid var(--cx-step-2); border-radius: 6px; padding: 1px 6px; color: var(--cx-dim); font-size: 12px; font-weight: 600; vertical-align: middle; font-variant-numeric: tabular-nums; }

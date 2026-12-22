@@ -36,7 +36,7 @@
                 <div><dt>剩余搜索分组上限</dt><dd>{{ numberOfGroups(optimizationProgress.remainingGroups) }} 组</dd></div>
                 <div v-if="optimizationStage"><dt>搜索阶段</dt><dd>{{ optimizationStage }}</dd></div>
                 <div v-if="optimizationRunning"><dt>{{ optimizationProgress.etaScope === 'total' ? '预计剩余时间' : '本阶段预计剩余时间' }}</dt><dd>{{ formatComputeTime(optimizationRemaining) }}</dd></div>
-                <div><dt>{{ optimizationRunning || optimizationCancelled ? '已用时间' : '计算时间' }}</dt><dd>{{ formatComputeTime(optimizationElapsed) }}</dd></div>
+                <div><dt>{{ optimizationRunning || optimizationCancelled ? '已用时间' : '计算时间' }}</dt><dd>{{ formatElapsedTime(optimizationElapsed) }}</dd></div>
             </dl>
             <template #footer>
                 <div v-if="optimizationRunning" class="optimization-progress-actions in-progress">
@@ -44,6 +44,9 @@
                     <UiButton ref="backgroundButton" variant="primary" @click="backgroundOptimization">后台计算</UiButton>
                 </div>
                 <div v-else class="optimization-progress-actions">
+                    <UiButton class="optimization-debug-export" :disabled="!optimizationDebugRecord" @click="exportOptimizationDebug(optimizationDebugRecord)">
+                        <i-ep-download aria-hidden="true" />导出 Debug
+                    </UiButton>
                     <UiButton ref="progressConfirmButton" :variant="!optimizationCancelled && optimizationResults.length ? 'outline' : 'primary'"
                         @click="showOptimizationProgress=false">确定</UiButton>
                     <UiButton v-if="!optimizationCancelled && optimizationResults.length" ref="progressResultButton" variant="primary"
@@ -99,31 +102,15 @@
             ></select-buff>
         </UiDialog>
 
-        <CalcErrorDialog v-model="optimizationErrorDialog" :message="optimizationError" @export="exportOptimizationDebug" />
+        <CalcErrorDialog v-model="optimizationErrorDialog" :message="optimizationError" @export="exportOptimizationDebug(optimizationDebugRecord)" />
 
         <UiDialog v-model="showConstraintDialog" :title="t('calcPage.setupCalc')" width="min(400px, calc(100vw - 24px))"
             @escape-key-down="showPanelRangeDialog && $event.preventDefault()">
             <div class="calculation-settings">
-                <section class="calculation-settings-debug">
-                    <div class="calculation-debug-toolbar">
-                        <label class="calculation-debug-toggle" for="calculation-debug-switch">
-                            <UiSwitch id="calculation-debug-switch" v-model="optimizationDebugEnabled" />
-                            <strong>Debug 模式</strong>
-                        </label>
-                        <UiButton size="small" :disabled="!optimizationDebugRecord" @click="exportOptimizationDebug">导出调试包</UiButton>
-                    </div>
-                    <span v-if="optimizationDebugRecord" class="calculation-debug-summary">
-                        {{ optimizationDebugRecord.status === 'failed' ? '计算失败' : optimizationDebugRecord.status === 'completed' ? '计算完成' : optimizationDebugRecord.status === 'cancelled' ? '计算已取消' : '记录中' }} · 候选 {{ optimizationDebugRecord.summary?.candidateCount ?? 0 }} 件
-                    </span>
-                    <div v-if="optimizationError" class="calculation-settings-alert" data-tone="error" role="alert">
-                        <b>配装计算未完成</b>
-                        <p tabindex="0">{{ optimizationError }}</p>
-                    </div>
-                    <details v-if="optimizationDebugRecord?.events.length">
-                        <summary>查看调试阶段与错误详情</summary>
-                        <pre>{{ optimizationDebugDetail }}</pre>
-                    </details>
-                </section>
+                <div v-if="optimizationError" class="calculation-settings-alert" data-tone="error" role="alert">
+                    <b>配装计算未完成</b>
+                    <p tabindex="0">{{ optimizationError }}</p>
+                </div>
                 <section v-if="optimizationMode === 'damage'" class="calculation-settings-section">
                     <h3 class="calculation-settings-heading">
                         {{ t('misc.algo') }}
@@ -555,6 +542,10 @@
                         <artifact-comparison-controls inline v-model:enabled="comparisonEnabled" v-model:mode="comparisonMode"
                             v-model:history-id="comparisonHistoryId" :history="comparisonHistory"
                             @save="saveComparisonHistory" />
+                        <UiButton v-if="resultDebug && resultDebug.historyId === resultHistoryId" size="small"
+                            @click="exportOptimizationDebug(resultDebug.record)">
+                            <i-ep-download aria-hidden="true" />导出 Debug
+                        </UiButton>
                     </template>
                     <template #artifacts>
                         <section class="artifacts-card hero-equipment">
@@ -747,7 +738,7 @@ import {isTraveler, travelerElements} from '../../../beta-data/traveler-model.mj
 import {newEnemyConfig, useEnemy} from "@/composables/enemy"
 import {useCharacterWeapon} from "@/composables/weapon"
 import OptimizationResultsDialog from './OptimizationResultsDialog.vue'
-import {formatComputeTime} from '@/algorithms/optimization-results.mjs'
+import {formatComputeTime, formatElapsedTime} from '@/algorithms/optimization-results.mjs'
 import {remainingOptimizationTime} from '../../../beta-data/optimizer-progress.mjs'
 import { presetPreview } from '@/components/share/preset-preview.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
@@ -765,7 +756,6 @@ import UiHoverDetails from '@/components/ui/UiHoverDetails.vue'
 import UiNumberField from '@/components/ui/UiNumberField.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
-import UiSwitch from '@/components/ui/UiSwitch.vue'
 import ArtifactGroupFilter from './ArtifactGroupFilter.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import DslParamFields from './DslParamFields.vue'
@@ -2226,16 +2216,17 @@ const optimizationStage = computed(() => ({set4:'四件套',set22:'二加二',se
 const numberOfGroups = (value: number | null) => value == null ? '统计中' : value.toLocaleString('zh-CN')
 let optimizationClock: ReturnType<typeof setInterval> | undefined
 onBeforeUnmount(() => { calculationPageActive=false;optimizationInBackground=true;optimizationAbortController=undefined;clearInterval(optimizationClock) })
-const optimizationDebugEnabled = ref(false)
-const optimizationDebugRecord = shallowRef<any>(null)
+type OptimizationDebugRecord = ReturnType<typeof createOptimizationDebug>['record']
+const optimizationDebugRecord = shallowRef<OptimizationDebugRecord | null>(null)
+// A later cancelled or failed search can leave the previous results on screen.
+const resultDebug = shallowRef<{ historyId: number, record: OptimizationDebugRecord } | null>(null)
 const optimizationError = ref('')
 const optimizationErrorDialog = ref(false)
-const optimizationDebugDetail = computed(() => JSON.stringify({events:optimizationDebugRecord.value?.events,error:optimizationDebugRecord.value?.error},null,2))
-async function exportOptimizationDebug() {
-    if (!optimizationDebugRecord.value) return
+async function exportOptimizationDebug(source: OptimizationDebugRecord | null) {
+    if (!source) return
     // Usage stats state is read at export time so the latest send failure is included.
-    const record = {...optimizationDebugRecord.value, environment: {...optimizationDebugRecord.value.environment, usageStats: usageStatsDebugInfo(), contentPatch: patchDebugInfo()}}
-    try { recordUsageUnlessCancelled(await downloadString(JSON.stringify(record,null,2),'application/json',`霜月工坊-debug-${optimizationDebugRecord.value.version || process.env.MONA_VERSION}-${Date.now()}.json`), 'action.debug-export') }
+    const record = {...source, environment: {...source.environment, usageStats: usageStatsDebugInfo(), contentPatch: patchDebugInfo()}}
+    try { recordUsageUnlessCancelled(await downloadString(JSON.stringify(record,null,2),'application/json',`霜月工坊-debug-${source.version || process.env.MONA_VERSION}-${Date.now()}.json`), 'action.debug-export') }
     catch (error: any) { showCalculationNotice('error', '调试包导出失败：' + (error.message || String(error))) }
 }
 function handleOptimizeArtifact() {
@@ -2250,17 +2241,11 @@ function handleOptimizeArtifact() {
         return
     }
     optimizationError.value = ''
-    const newDebug = () => createOptimizationDebug({version:process.env.MONA_VERSION,environment:{userAgent:navigator.userAgent,language:navigator.language,hardwareConcurrency:navigator.hardwareConcurrency,crossOriginIsolated:globalThis.crossOriginIsolated,wasmAvailable:typeof WebAssembly!=='undefined'}})
-    const debug = optimizationDebugEnabled.value ? newDebug() : null
-    optimizationDebugRecord.value = debug?.record || null
-    const debugEvent = (event: any) => { debug?.event(event); triggerRef(optimizationDebugRecord) }
+    const debug = createOptimizationDebug({version:process.env.MONA_VERSION,environment:{userAgent:navigator.userAgent,language:navigator.language,hardwareConcurrency:navigator.hardwareConcurrency,crossOriginIsolated:globalThis.crossOriginIsolated,wasmAvailable:typeof WebAssembly!=='undefined'}})
+    optimizationDebugRecord.value = debug.record
     const reportError = (error: any) => {
         optimizationError.value=error?.message||String(error)
-        // Without Debug mode there is no record yet; keep one holding only the failure so the error report can still be exported.
-        const failed = debug || newDebug()
-        failed.fail(error)
-        optimizationDebugRecord.value = failed.record
-        triggerRef(optimizationDebugRecord)
+        debug.fail(error)
         optimizationErrorDialog.value = true
     }
 
@@ -2274,6 +2259,7 @@ function handleOptimizeArtifact() {
     const originalGeneration = accountStore.reloadGeneration.value
     const originalPreset = miscCurrentPresetName.value
     const originalOwnershipFilter = ownershipFilterKey.value
+    const originalReservations = reservedArtifactIds.value
     const panelMode = optimizationMode.value === 'panel'
     const originalGear = deepCopy(artifactWasmFormat.value)
     let panelSnapshot: any
@@ -2290,8 +2276,8 @@ function handleOptimizeArtifact() {
             baseline: null,
             items: Object.fromEntries(artifacts.map(a=>[a.id,deepCopy(artifactStore.getArtifact(a.id))])),
         }
-        debug?.capture(optimizeInterface,artifacts,{excludedArtifactPresets:miyousheStore.data.value.excludedArtifactPresets,minimumArtifactLevel:panelMode?panelSearchOptions.value.minArtifactLevel:16,sandMainStats:constraintSandMainStats.value,gobletMainStats:constraintGobletMainStats.value,headMainStats:constraintHeadMainStats.value,reservedPresetArtifactCount:reservedArtifactIds.value.size})
-        debugEvent({phase:'parameters-prepared'})
+        debug.capture(optimizeInterface,artifacts,{excludedArtifactPresets:miyousheStore.data.value.excludedArtifactPresets,minimumArtifactLevel:panelMode?panelSearchOptions.value.minArtifactLevel:16,sandMainStats:constraintSandMainStats.value,gobletMainStats:constraintGobletMainStats.value,headMainStats:constraintHeadMainStats.value,reservedPresetArtifactCount:reservedArtifactIds.value.size})
+        debug.event({phase:'parameters-prepared'})
         if (!artifacts.length) throw new Error('没有符合条件的圣遗物，请检查仓库、主词条筛选及圣遗物保护设置')
     } catch (error: any) { reportError(error); return }
 
@@ -2310,7 +2296,8 @@ function handleOptimizeArtifact() {
     const historyDetail={input:optimizeInterface,items,artifacts,view:{preset:getPresetItem(),skill:deepCopy(characterSkillInterface.value),enemy:deepCopy(enemyConfig.value),infusion:fumo.value,singleConfig:deepCopy(artifactConfig.value)}}
     const job=calculationHistory.start({accountId:originalAccount,kind:'single',label:characterLocale.value,members:historyMembers([optimizeInterface],items,[[]])},historyDetail,async ({signal,onProgress}:any)=>{
         const {results, panelBaseline, keepOriginal} = await optimizeWithBaseline(optimizeInterface, artifacts, originalGear, {
-            signal, onDebug: debug ? debugEvent : undefined,
+            originalIds, reservedArtifactIds: originalReservations,
+            signal, onDebug: debug.event,
             onProgress(progress:any) {
                 onProgress(progress)
                 optimizationProgress.value = progress
@@ -2329,7 +2316,7 @@ function handleOptimizeArtifact() {
     job.promise.then(async ({detail, entry}:any) => {
         const results=detail.results
         if (controller.signal.aborted) return
-        debug?.complete(results); triggerRef(optimizationDebugRecord)
+        debug.complete(results)
         recordUsage('action.single-optimize')
         recordCharacterUsage('action.single-optimize', [optimizeInterface.character.name])
         // A background damage search still updates its matching calculator, including a cached page.
@@ -2350,6 +2337,7 @@ function handleOptimizeArtifact() {
         }
         resultSearchInput.value=panelMode?null:optimizeInterface
         resultHistoryId.value = entry.id
+        resultDebug.value = { historyId: entry.id, record: debug.record }
         optimizationResults.value = results
         frozenRerun.value = originalItems ? {originalItems, items} : null
         artifactSnapshot.value = detail.keepOriginal ? originalItems : null
@@ -2365,7 +2353,7 @@ function handleOptimizeArtifact() {
         }
         showCalculatedEquipment()
     }).catch(e => {
-        if (e.name==='AbortError') { optimizationCancelled.value=true; debug?.cancel(); triggerRef(optimizationDebugRecord); return }
+        if (e.name==='AbortError') { optimizationCancelled.value=true; debug.cancel(); return }
         showOptimizationProgress.value=false
         reportError(e)
     }).finally(() => {
@@ -2467,10 +2455,12 @@ async function restoreCalculationHistory(id:string) {
 watch(()=>route.query.history,()=>{if(route.path==='/calculate'&&route.query.history)restoreCalculationHistory(String(route.query.history))})
 
 function captureDraft() {
+    const history = calculationState.accounts[accountStore.currentAccountId.value]
+    const hasResult = optimizationResults.value.length && history?.entries.some((row: any) => row.id === resultHistoryId.value)
     return {
         preset: getPresetItem(), name: miscCurrentPresetName.value, equipment: snapshotEquipment(artifactItems.value),
         filteredKumi: [...filteredKumiIds.value], team: restoredTeamContext.value,
-        historyId: optimizationResults.value.length ? resultHistoryId.value : null,
+        historyId: hasResult ? resultHistoryId.value : null,
         candidate: optimizationResultIndex.value, originalIds: preOptimizationIds.value,
         usingOriginalSnapshot: artifactSnapshot.value === frozenRerun.value?.originalItems,
         frozen: !!artifactSnapshot.value,

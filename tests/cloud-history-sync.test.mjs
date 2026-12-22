@@ -23,6 +23,18 @@ function fixture(saved=new Map()){
     return {history:createCalculationHistory({storage,state}),state,saved,batches}
 }
 
+test('本机删除不删除云端记录，重放同步不会重新导入，其他账号仍能导入', async()=>{
+    const x=fixture()
+    const remote=[{syncId:'synthetic',summary:{...summary,kind:'team'},detail}]
+    await x.history.importSync(1,remote)
+    assert.deepEqual(await x.history.removeRecords(1,[1]),[1])
+    const reopened=fixture(x.saved)
+    assert.equal((await reopened.history.importSync(1,remote)).imported,0)
+    assert.deepEqual(await reopened.history.exportSync(1),[])
+    assert.equal((await reopened.history.importSync(2,remote)).imported,1)
+    assert.deepEqual(await reopened.history.read(2,1),detail)
+})
+
 test('历史同步保留冻结正文、终态身份与本地映射，重复恢复和离线重试不覆盖或重复上传',async()=>{
     const a=fixture(new Map([
         [historyKey(7),{nextId:5,entries:[{...summary,id:4,accountId:7,progress:{percent:100},storageError:'旧本机错误'}]}],

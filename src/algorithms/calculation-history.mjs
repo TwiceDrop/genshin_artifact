@@ -65,25 +65,48 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         clearAccount(accountId);
         writes.delete(accountId);storageErrors.delete(accountId);dirtySyncIds.delete(accountId);
     }
+    async function removeRecords(accountId,ids){
+        const requested=new Set(ids);
+        await load(accountId);
+        return queue(accountId,async()=>{
+            const account=state.accounts[accountId];
+            const rows=account.entries.filter(row=>requested.has(row.id)&&terminalStatuses.has(row.status));
+            if(!rows.length)return [];
+            const removed=new Set(rows.map(row=>row.id));
+            const keep=row=>!removed.has(row.id);
+            const keys=rows.map(row=>detailKey(accountId,row.id));
+            // Keep only the cloud identities locally so a replay cannot restore deleted rows.
+            const hidden=new Set(account.hiddenSyncIds);
+            for(const row of rows)if(row.syncId)hidden.add(row.syncId);
+            const index={...account,entries:account.entries.filter(keep),hiddenSyncIds:[...hidden]};
+            await storage.batch([[historyKey(accountId),copy(index)]],keys);
+            // Preserve live row references held by a calculation finishing during the write.
+            account.entries=account.entries.filter(keep);
+            account.hiddenSyncIds=index.hiddenSyncIds;
+            for(const key of keys)details.delete(key);
+            return [...removed];
+        });
+    }
     async function exportSync(accountId){
         await load(accountId);await flush(accountId);
-        await queue(accountId,async()=>{
+        return queue(accountId,async()=>{
             const account=state.accounts[accountId];
-            const rows=account.entries.filter(row=>terminalStatuses.has(row.status)&&!row.syncId);
-            if(!rows.length&&!dirtySyncIds.has(accountId))return;
-            dirtySyncIds.add(accountId);
-            for(const row of rows)row.syncId=crypto.randomUUID();
-            await storage.setItem(historyKey(accountId),copy(account));
-            dirtySyncIds.delete(accountId);
+            const rows=account.entries.filter(row=>terminalStatuses.has(row.status));
+            const missing=rows.filter(row=>!row.syncId);
+            if(missing.length||dirtySyncIds.has(accountId)){
+                dirtySyncIds.add(accountId);
+                for(const row of missing)row.syncId=crypto.randomUUID();
+                await storage.setItem(historyKey(accountId),copy(account));
+                dirtySyncIds.delete(accountId);
+            }
+            const result=[];
+            for(const row of rows){
+                const detail=await readDetail(accountId,row.id);
+                if(detail==null)throw new Error(`计算历史 ${row.id} 缺少正文`);
+                result.push({syncId:row.syncId,summary:syncSummary(row),detail:copy(detail)});
+            }
+            return result;
         });
-        const rows=copy(state.accounts[accountId].entries.filter(row=>terminalStatuses.has(row.status)));
-        const result=[];
-        for(const row of rows){
-            const detail=await read(accountId,row.id);
-            if(detail==null)throw new Error(`计算历史 ${row.id} 缺少正文`);
-            result.push({syncId:row.syncId,summary:syncSummary(row),detail:copy(detail)});
-        }
-        return result;
     }
     async function importSync(accountId,entries,{assertCurrent=()=>{},beforeWrite=()=>{}}={}){
         if(activeJob?.accountId===accountId)throw busyError();
@@ -93,7 +116,9 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
             if(activeJob?.accountId===accountId)throw busyError();
             const account=copy(state.accounts[accountId]),existing=new Map(account.entries.filter(row=>row.syncId).map(row=>[row.syncId,row]));
             const additions=[],updates=[],newDetails=new Map();
+            const hidden=new Set(account.hiddenSyncIds);
             for(const entry of entries){
+                if(hidden.has(entry.syncId))continue;
                 const summary=syncSummary(entry.summary);
                 if(!terminalStatuses.has(summary.status))throw Object.assign(new Error('云端历史记录尚未结束'),{code:'HISTORY_NOT_TERMINAL'});
                 const previous=existing.get(entry.syncId);
@@ -116,13 +141,23 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
         });
     }
     async function persist(accountId,row,detail){
-        const index=copy(state.accounts[accountId]),value=copy(detail);
+        const value=copy(detail);
         details.set(detailKey(accountId,row.id),value);
-        try{await queue(accountId,async()=>{await storage.setItem(detailKey(accountId,row.id),value);await storage.setItem(historyKey(accountId),index);});storageErrors.delete(accountId);}
+        try{
+            await queue(accountId,async()=>{
+                const index=copy(state.accounts[accountId]);
+                await storage.setItem(detailKey(accountId,row.id),value);
+                await storage.setItem(historyKey(accountId),index);
+            });
+            storageErrors.delete(accountId);
+        }
         catch(error){storageErrors.set(accountId,error);row.storageError=error.message||String(error);notify('error',`计算历史保存失败：${row.storageError}`,accountId);}
     }
     async function read(accountId,id){
         await load(accountId);await writes.get(accountId);
+        return readDetail(accountId,id);
+    }
+    function readDetail(accountId,id){
         return details.get(detailKey(accountId,id))||storage.getItem(detailKey(accountId,id));
     }
     function start(metadata,initialDetail,execute,{stoppable=false}={}){
@@ -160,5 +195,5 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
     }
     function cancel(accountId,id){if(activeJob?.accountId===accountId&&activeJob.id===id)activeJob.controller.abort();}
     function stop(accountId,id){if(activeJob?.accountId===accountId&&activeJob.id===id)activeJob.stop();}
-    return {load,read,start,cancel,stop,flush,invalidate,removeAccount,exportSync,importSync};
+    return {load,read,start,cancel,stop,flush,invalidate,removeAccount,removeRecords,exportSync,importSync};
 }

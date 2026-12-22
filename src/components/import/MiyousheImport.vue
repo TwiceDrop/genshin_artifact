@@ -30,7 +30,7 @@
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openAction('file')" :disabled="busy">
                             <span class="add-source-icon"><i-ep-folder-opened /></span>
-                            <span class="add-source-label">导入文件<small>UID 数据包 / 角色快照 / GOOD v3</small></span>
+                            <span class="add-source-label">导入文件<small>角色快照 / GOOD v3</small></span>
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openAction(panels.account)" divided>
                             <span class="add-tool-icon"><i-ep-user /></span>Cookie 账号管理

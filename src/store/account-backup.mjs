@@ -9,13 +9,16 @@ const id = value => Number.isSafeInteger(value) && value > 0
 const slots = ['flower', 'feather', 'sand', 'cup', 'head']
 const accountKey = (type, n) => `mona_account_${type}_${n}`
 const stored = raw => typeof raw === 'string' ? JSON.parse(raw) : raw
-const secretFields = /^(?:__proto__|prototype|constructor|cookie|cookies|stoken|ltoken|cookie_token|authorization|sessionToken|accessToken|refreshToken|password|secretKey|serviceUrl|cloudUrl)$/i
+const unsafeKeys = /^(?:__proto__|prototype|constructor)$/i
+const secretFields = /^(?:cookie|cookies|stoken|ltoken|cookie_token|authorization|sessionToken|accessToken|refreshToken|password|secretKey|serviceUrl|cloudUrl)$/i
 
-function checkPlayerFields(node) {
+function checkPlayerFields(node, presetNames) {
     if (!node || typeof node !== 'object') return
     for (const key of Object.keys(node)) {
-        if (secretFields.test(key)) throw new Error('数据中含有凭据或不支持的字段：' + key)
-        checkPlayerFields(node[key])
+        // Only the keys of the validated preset dictionary are player-supplied names.
+        if (unsafeKeys.test(key) || (node !== presetNames && secretFields.test(key)))
+            throw new Error('数据中含有凭据或不支持的字段：' + key)
+        checkPlayerFields(node[key], presetNames)
     }
 }
 
@@ -46,7 +49,7 @@ export function validateBackup(pack) {
             if (!id(row?.id) || row.id >= history.nextId || rows.has(row.id) || !object(record.detail)) invalid('历史详情 ' + (row?.id ?? ''))
             rows.add(row.id)
         }
-        checkPlayerFields(data)
+        checkPlayerFields(data, data.presets)
         checkPlayerFields(history)
     }
     if (!ids.has(pack.currentAccountId)) throw new Error('备份缺少当前账号')

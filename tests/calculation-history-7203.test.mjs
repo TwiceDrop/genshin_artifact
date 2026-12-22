@@ -6,10 +6,50 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {
 function fixture(saved=new Map()){
  const state={accounts:{},active:null},messages=[];
  const storage={getItem:async key=>structuredClone(saved.get(key)),setItem:async(key,value)=>{saved.set(key,structuredClone(value));}};
+ storage.batch=async(entries,keys)=>{
+  for(const key of keys)saved.delete(key);
+  for(const [key,value] of entries)saved.set(key,structuredClone(value));
+ };
  const manager=createCalculationHistory({storage,state,notify:(...args)=>messages.push(args)});
  return {manager,state,messages,storage,saved};
 }
 const meta=accountId=>({accountId,kind:'single',label:'测试角色',members:[]});
+
+test('batch delete removes only terminal rows and cannot resurrect them when a running job finishes',async()=>{
+ const x=fixture(),started=deferred(),finish=deferred(),writing=deferred(),commit=deferred();
+ const run=async accountId=>x.manager.start(meta(accountId),{},async()=>({detail:{accountId}})).promise;
+ await run(1);await run(1);await run(2);
+ const active=x.manager.start(meta(1),{},async()=>{
+  started.resolve();await finish.promise;
+  return {detail:{value:3}};
+ });
+ await started.promise;
+ const batch=x.storage.batch;
+ x.storage.batch=async(entries,keys)=>{writing.resolve();await commit.promise;await batch(entries,keys);};
+ const deletion=x.manager.removeRecords(1,[1,2,2,active.id]);
+ await writing.promise;
+ finish.resolve();await new Promise(resolve=>setImmediate(resolve));
+ commit.resolve();
+ assert.deepEqual(await deletion,[2,1]);
+ await active.promise;
+ assert.equal(await x.manager.read(1,1),undefined);
+ assert.equal(x.saved.has(historyKey(1)+'_2'),false);
+ const reload=fixture(x.saved);
+ const index=await reload.manager.load(1);
+ assert.equal(index.nextId,4);
+ assert.deepEqual(index.entries.map(r=>[r.id,r.status]),[[3,'completed']]);
+ assert.deepEqual(await reload.manager.read(1,3),{value:3});
+ assert.deepEqual(await reload.manager.read(2,1),{accountId:2});
+});
+
+test('failed deletion leaves both the index and cached detail intact',async()=>{
+ const x=fixture();
+ await x.manager.start(meta(1),{},async()=>({detail:{value:1}})).promise;
+ x.storage.batch=async()=>{throw new Error('synthetic failure');};
+ await assert.rejects(x.manager.removeRecords(1,[1]),/synthetic failure/);
+ assert.equal(x.state.accounts[1].entries.length,1);
+ assert.deepEqual(await x.manager.read(1,1),{value:1});
+});
 
 test('background job retains its snapshot, reports progress, prevents a second job and stores results by account',async()=>{
  const x=fixture(),gate=deferred(),begun=deferred(),input={weapon:{refine:1}};

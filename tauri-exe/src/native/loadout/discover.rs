@@ -2,12 +2,15 @@ use std::{
     ffi::{OsStr, OsString},
     fs, io,
     mem::size_of,
-    os::windows::ffi::{OsStrExt, OsStringExt},
+    os::windows::{
+        ffi::{OsStrExt, OsStringExt},
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    },
     path::{Path, PathBuf},
     ptr,
 };
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+    Foundation::{HANDLE, INVALID_HANDLE_VALUE},
     Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
     },
@@ -17,6 +20,7 @@ use windows_sys::Win32::{
             TH32CS_SNAPPROCESS,
         },
         Registry::{RegGetValueW, HKEY_CLASSES_ROOT, RRF_RT_REG_SZ},
+        RemoteDesktop::ProcessIdToSessionId,
         Threading::{
             OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
             PROCESS_QUERY_LIMITED_INFORMATION,
@@ -25,7 +29,7 @@ use windows_sys::Win32::{
     UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
 };
 
-fn wide(s: &OsStr) -> Vec<u16> {
+pub(super) fn wide(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain(Some(0)).collect()
 }
 
@@ -59,47 +63,75 @@ fn file_version(exe: &Path) -> io::Result<(u32, u32, u32)> {
     }
 }
 
-fn running() -> Option<PathBuf> {
+pub(super) fn same_session(pid: u32) -> bool {
+    let (mut current, mut other) = (0, 0);
     unsafe {
-        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if snapshot == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let mut entry = PROCESSENTRY32W::default();
-        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
-        let mut found = None;
-        let mut more = Process32FirstW(snapshot, &mut entry);
-        while more != 0 {
-            let name = String::from_utf16_lossy(&entry.szExeFile);
-            if name
-                .trim_end_matches('\0')
-                .eq_ignore_ascii_case("BetterGI.exe")
-            {
-                let process =
-                    OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, entry.th32ProcessID);
-                if !process.is_null() {
-                    let mut path = vec![0u16; 32768];
-                    let mut size = path.len() as u32;
-                    let ok = QueryFullProcessImageNameW(
-                        process,
-                        PROCESS_NAME_WIN32,
-                        path.as_mut_ptr(),
-                        &mut size,
-                    );
-                    CloseHandle(process);
-                    if ok != 0 {
-                        found = Some(PathBuf::from(OsString::from_wide(&path[..size as usize])));
-                        break;
-                    }
-                }
-            }
-            more = Process32NextW(snapshot, &mut entry);
-        }
-        CloseHandle(snapshot);
-        found
+        ProcessIdToSessionId(std::process::id(), &mut current) != 0
+            && ProcessIdToSessionId(pid, &mut other) != 0
+            && current == other
     }
 }
 
+pub(super) fn image_path(process: HANDLE) -> io::Result<PathBuf> {
+    let mut path = vec![0u16; 32768];
+    let mut size = path.len() as u32;
+    if unsafe {
+        QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut size)
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(PathBuf::from(OsString::from_wide(&path[..size as usize])))
+}
+
+fn processes() -> io::Result<Vec<(u32, Option<PathBuf>)>> {
+    let mut found = Vec::new();
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return Err(io::Error::last_os_error());
+        }
+        let snapshot = OwnedHandle::from_raw_handle(snapshot);
+        let mut entry = PROCESSENTRY32W::default();
+        entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
+        let mut more = Process32FirstW(snapshot.as_raw_handle(), &mut entry);
+        while more != 0 {
+            let name = String::from_utf16_lossy(&entry.szExeFile);
+            let pid = entry.th32ProcessID;
+            if name
+                .trim_end_matches('\0')
+                .eq_ignore_ascii_case("BetterGI.exe")
+                && same_session(pid)
+            {
+                let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+                let path = if process.is_null() {
+                    None
+                } else {
+                    let process = OwnedHandle::from_raw_handle(process);
+                    Some(image_path(process.as_raw_handle())?)
+                };
+                found.push((pid, path));
+            }
+            more = Process32NextW(snapshot.as_raw_handle(), &mut entry);
+        }
+    }
+    Ok(found)
+}
+
+pub(super) fn selected_process(exe: &Path) -> io::Result<Option<u32>> {
+    let selected = exe.canonicalize()?;
+    let mut inaccessible = None;
+    for (pid, path) in processes()? {
+        match path {
+            Some(path) if path.canonicalize()? == selected => return Ok(Some(pid)),
+            // A higher-integrity instance can deny queries. The elevated helper
+            // must verify its exact executable path before ending anything.
+            None => inaccessible = Some(pid),
+            _ => {}
+        }
+    }
+    Ok(inaccessible)
+}
 fn registered() -> Option<PathBuf> {
     let key = wide(OsStr::new(r"BetterGI\shell\open\command"));
     let mut buf = vec![0u16; 32768];
@@ -137,7 +169,7 @@ pub(super) fn locate(file: &Path, choose: bool) -> io::Result<Option<PathBuf>> {
     } else {
         saved
             .filter(|p| p.is_file())
-            .or_else(running)
+            .or_else(|| processes().ok()?.into_iter().find_map(|(_, path)| path))
             .or_else(registered)
             .filter(|p| p.is_file())
     };
@@ -153,7 +185,7 @@ pub(super) fn locate(file: &Path, choose: bool) -> io::Result<Option<PathBuf>> {
     }
     if file_version(&exe)? < (0, 68, 0) {
         return Err(io::Error::other(
-            "当前 BetterGI 不支持 --pulonia-run（需要 0.68.0）",
+            "游戏内穿戴需要 BetterGI 0.68.0，请选择 BetterGI.exe。",
         ));
     }
     if choose {
@@ -162,9 +194,9 @@ pub(super) fn locate(file: &Path, choose: bool) -> io::Result<Option<PathBuf>> {
     Ok(Some(exe))
 }
 
-pub(super) fn launch(exe: &Path, id: &str) -> io::Result<()> {
+pub(super) fn launch(exe: &Path, arguments: &str) -> io::Result<()> {
     let program = wide(exe.as_os_str());
-    let args = wide(OsStr::new(&format!("--pulonia-run {id}")));
+    let args = wide(OsStr::new(arguments));
     let dir = wide(exe.parent().unwrap().as_os_str());
     let code = unsafe {
         ShellExecuteW(

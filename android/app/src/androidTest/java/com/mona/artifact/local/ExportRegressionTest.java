@@ -246,17 +246,17 @@ public class ExportRegressionTest {
         System.out.println("Verified Downloads output " + filename + ": " + actual.length + " bytes");
         return new String(actual, StandardCharsets.UTF_8);
     }
-    private void importUidFile(ActivityScenario<MainActivity> activity, String text, String filename) throws Exception {
-        until(activity, "document.querySelector('.mys-backup input[type=file]') && Array.from(document.querySelectorAll('.mys-backup button')).some(b=>b.textContent.includes('导入') && !b.disabled)");
-        js(activity, "(()=>{const f=document.querySelector('.mys-backup input[type=file]'),d=new DataTransfer();d.items.add(new File([" +
+    private void importCharacterFile(ActivityScenario<MainActivity> activity, String text, String filename) throws Exception {
+        until(activity, "document.querySelector('.mys-import > input[type=file]')");
+        js(activity, "(()=>{const f=document.querySelector('.mys-import > input[type=file]'),d=new DataTransfer();d.items.add(new File([" +
             org.json.JSONObject.quote(text) + "]," + org.json.JSONObject.quote(filename) +
             ",{type:'application/json'}));f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}));})()");
-        until(activity, "Array.from(document.querySelectorAll('.mys-import-record strong')).some(e=>e.textContent.includes(" + org.json.JSONObject.quote(filename) + "))");
+        until(activity, "document.querySelector('.mys-import > .mys-result')");
     }
 
-    @Test public void realPickerSavesUidAndArtifactsAsCompleteReimportableFiles() throws Exception {
+    @Test public void realPickerSavesRolesAndArtifactsAsCompleteReimportableFiles() throws Exception {
         String fixture;
-        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("synthetic-uid.json");
+        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("synthetic-good.json");
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192]; int count;
             while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
@@ -267,57 +267,54 @@ public class ExportRegressionTest {
         org.json.JSONObject seed = inventory.getJSONObject(0);
         for (int i = inventory.length(); i < 2500; i++) {
             org.json.JSONObject artifact = new org.json.JSONObject(seed.toString());
-            artifact.put("id", 10000 + i);
+            artifact.put("location", "");
             artifact.put("level", 0);
-            artifact.getJSONObject("mainTag").put("value", 717);
             inventory.put(artifact);
         }
         fixture = pack.toString();
         String run = Long.toString(System.currentTimeMillis());
-        String uidFilename = "mona-synthetic-uid-" + run + ".json";
+        String roleFilename = "mona-synthetic-roles-" + run + ".json";
         String artifactFilename = "mona-synthetic-artifacts-" + run + ".json";
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
             until(activity, "window.Capacitor && document.querySelector('.mobile-bottom-nav')");
             js(activity, "location.hash='/uid-data'");
-            importUidFile(activity, fixture, "synthetic-source-" + run + ".json");
-            until(activity, "document.body.innerText.includes('此 UID 将导出 2500 件圣遗物')");
+            importCharacterFile(activity, fixture, "synthetic-source-" + run + ".json");
+            until(activity, "document.body.innerText.includes('新增 2500 件')");
             // Observe the existing public bridge without substituting the picker or storage.
             js(activity, "(()=>{const original=window.Capacitor.nativePromise.bind(window.Capacitor);window.Capacitor.nativePromise=(p,m,o)=>{if(p==='MonaLocal'&&m==='saveFile'){window.__exportExpected=o.text;window.__exportOutcome=null;return original(p,m,o).then(r=>{window.__exportOutcome=r;return r}).catch(e=>{window.__exportOutcome={error:e.message};throw e})}return original(p,m,o)}})()");
-            js(activity, "Array.from(document.querySelectorAll('.mys-backup button')).find(b=>b.textContent.includes('导出此 UID')).click()");
-            String uidText = systemSave(activity, uidFilename);
-            org.json.JSONObject savedUid = new org.json.JSONObject(uidText);
-            assertEquals("mona-uid", savedUid.getString("format"));
-            assertEquals("444444444", savedUid.getString("uid"));
-            assertEquals(4, savedUid.getJSONArray("characters").length());
-            assertEquals(2500, savedUid.getJSONArray("artifacts").length());
-            importUidFile(activity, uidText, uidFilename);
-            until(activity, "Array.from(document.querySelectorAll('.mys-import-record')).some(e=>e.textContent.includes(" +
-                org.json.JSONObject.quote(uidFilename) + ") && e.textContent.includes('新增 0 件'))");
+            js(activity, "Array.from(document.querySelectorAll('.mys-add')).find(b=>b.textContent.includes('导出角色')).click()");
+            String roleText = systemSave(activity, roleFilename);
+            org.json.JSONArray roles = new org.json.JSONArray(roleText);
+            assertEquals(4, roles.length());
+            for (int i = 0; i < roles.length(); i++) {
+                assertEquals(5, roles.getJSONObject(i).getJSONArray("artifacts").length());
+            }
+            importCharacterFile(activity, roleText, roleFilename);
+            until(activity, "document.querySelector('.mys-import > .mys-result')?.textContent.trim()==='已保存'");
             js(activity, "location.hash='/artifacts'");
-            until(activity, "document.querySelectorAll('.toolbar-mobile .el-dropdown').length===2");
-            js(activity, "document.querySelectorAll('.toolbar-mobile .el-dropdown')[1].querySelector('button').click()");
-            until(activity, "Array.from(document.querySelectorAll('.el-dropdown-menu__item')).some(e=>e.getClientRects().length && e.textContent.includes('导出莫娜JSON'))");
-            js(activity, "Array.from(document.querySelectorAll('.el-dropdown-menu__item')).find(e=>e.getClientRects().length && e.textContent.includes('导出莫娜JSON')).click()");
+            until(activity, "document.querySelector('.art-actions .art-btn:not(.art-wide)')");
+            js(activity, "document.querySelector('.art-actions .art-btn:not(.art-wide)').click()");
             String artifactText = systemSave(activity, artifactFilename);
             org.json.JSONObject savedArtifacts = new org.json.JSONObject(artifactText);
-            assertEquals("1", savedArtifacts.getString("version"));
-            int total = 0;
-            for (String slot : new String[]{"flower","feather","sand","cup","head"}) total += savedArtifacts.getJSONArray(slot).length();
-            assertEquals(2500, total);
-            js(activity, "document.querySelectorAll('.toolbar-mobile .el-dropdown')[1].querySelector('button').click()");
-            until(activity, "Array.from(document.querySelectorAll('.el-dropdown-menu__item')).some(e=>e.getClientRects().length && e.textContent.trim()==='导入')");
-            js(activity, "Array.from(document.querySelectorAll('.el-dropdown-menu__item')).find(e=>e.getClientRects().length && e.textContent.trim()==='导入').click()");
-            until(activity, "document.querySelector('.el-dialog input[type=file]')");
-            js(activity, "(()=>{const f=document.querySelector('.el-dialog input[type=file]'),d=new DataTransfer();d.items.add(new File([" +
+            assertEquals("GOOD", savedArtifacts.getString("format"));
+            assertEquals(3, savedArtifacts.getInt("version"));
+            assertEquals(2500, savedArtifacts.getJSONArray("artifacts").length());
+            js(activity, "location.hash='/artifacts?import=1'");
+            until(activity, "document.querySelector('[role=dialog] input[type=file]')");
+            js(activity, "(()=>{const f=document.querySelector('[role=dialog] input[type=file]'),d=new DataTransfer();d.items.add(new File([" +
                 org.json.JSONObject.quote(artifactText) + "]," + org.json.JSONObject.quote(artifactFilename) +
                 ",{type:'application/json'}));f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}));})()");
             until(activity, "document.body.innerText.includes(" + org.json.JSONObject.quote(artifactFilename) + ")");
-            js(activity, "(()=>{const original=console.log;window.__artifactImportResult=null;console.log=(...args)=>{if(String(args[0]).startsWith('import result:'))window.__artifactImportResult=String(args[0]);original.apply(console,args)}})()");
-            js(activity, "Array.from(document.querySelectorAll('.el-dialog__footer button')).find(b=>b.textContent.trim()==='确定').click()");
-            until(activity, "window.__artifactImportResult==='import result: skip2500, upgrade0, new0, remove0'");
-            until(activity, "!Array.from(document.querySelectorAll('.el-loading-mask,.el-dialog')).some(d=>d.getClientRects().length)");
-            assertEquals("Artifact file accepted by real importer", "false", js(activity, "document.body.innerText.includes('格式不正确')"));
-            System.out.println("UID and artifact exports both reimported through the app.");
+            js(activity, "document.querySelector('.art-dialog-actions button:last-child').click()");
+            until(activity, "document.querySelector('.prompt-actions') && document.querySelector('[role=dialog] input[aria-label]')?.value==='444444444'");
+            js(activity, "document.querySelector('.prompt-actions button:last-child').click()");
+            until(activity, "!document.querySelector('.art-dialog-actions,.prompt-actions')");
+            js(activity, "location.hash='/uid-data'");
+            until(activity, "document.querySelector('.mys-add[aria-label]')");
+            js(activity, "document.querySelector('.mys-add[aria-label]').click()");
+            until(activity, "Array.from(document.querySelectorAll('[role=menuitem]')).some(b=>b.textContent.includes('导入记录'))");
+            js(activity, "Array.from(document.querySelectorAll('[role=menuitem]')).find(b=>b.textContent.includes('导入记录')).click()");
+            until(activity, "document.querySelector('.mys-import-record')?.textContent.includes('GOOD 圣遗物') && document.querySelector('.mys-import-record').textContent.includes('新增 0 件')");
         }
     }
 }

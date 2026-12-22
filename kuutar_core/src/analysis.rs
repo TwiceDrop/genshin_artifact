@@ -1,6 +1,7 @@
 //! Display projections for a single loadout. Only mode-appropriate reactions
 //! are bound. Errors in individual hits keep their original field and stage.
 mod builds;
+mod ordinary;
 use crate::{
     branches,
     equipment::Loadout,
@@ -26,6 +27,18 @@ pub(crate) fn attributes(input: &Input) -> Result<Value> {
 
 fn composition(input: &Input, p: &Panel) -> Value {
     sources_by_stat(input, p, p.sources.as_ref().expect("traced panel"), None)
+}
+
+fn source_name<'a>(input: &Input, entry: &'a Contribution) -> &'a str {
+    match (entry.stat, entry.source.as_str()) {
+        (ATKBase, s) if s == input.weapon.name => "武器基础攻击",
+        (ATKBase, _) => "角色基础攻击",
+        (HPBase, _) => "角色基础生命",
+        (DEFBase, _) => "角色基础防御",
+        (_, "base") => "初始值",
+        (_, s) if s.starts_with("artifact/") => "圣遗物词条",
+        (_, s) => s,
+    }
 }
 
 fn sources_by_stat(
@@ -61,15 +74,7 @@ fn sources_by_stat(
         output.insert(key, BTreeMap::new());
     }
     for entry in sources {
-        let source = match (entry.stat, entry.source.as_str()) {
-            (ATKBase, s) if s == input.weapon.name => "武器基础攻击",
-            (ATKBase, _) => "角色基础攻击",
-            (HPBase, _) => "角色基础生命",
-            (DEFBase, _) => "角色基础防御",
-            (_, "base") => "初始值",
-            (_, s) if s.starts_with("artifact/") => "圣遗物词条",
-            (_, s) => s,
-        };
+        let source = source_name(input, entry);
         let (key, scale) = match entry.stat {
             HPBase | HPFixed => ("hp", 1.),
             HPPercentage => ("hp", p[HPBase]),
@@ -242,6 +247,8 @@ fn branches_for(
                     detail["c1_ratio"] = json!(c1);
                     detail["veil"] = json!(veil);
                 }
+            } else if row["kind"] == "damage" {
+                ordinary::attach(&mut row["detail"], input, panel, sources, &hit, branch)?;
             }
             Ok(row)
         })

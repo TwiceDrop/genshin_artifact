@@ -77,5 +77,5 @@ fn every_editor_buff_has_a_native_route_and_durin_requires_an_element() {
         }
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
-    assert_eq!(book.as_object().unwrap().len(), 283);
+    assert_eq!(book.as_object().unwrap().len(), 286);
 }

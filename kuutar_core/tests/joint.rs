@@ -196,7 +196,41 @@ fn every_legal_team_matches_independent_enumeration_and_the_unchanged_baseline()
 }
 
 #[test]
-fn role_filters_locks_and_pre_command_panels_are_enforced_before_ranking() {
+fn joint_ranges_use_each_candidates_character_card_before_team_resonance() {
+    let mut q = party(
+        include_str!("../../docs/specs/native-rust-kernel/baseline/team-freeze-song-input.json"),
+        2,
+    );
+    q["roles"] = json!([
+        {"locked_ids":[1,2,4,5]},
+        {"lock_current":true}, {"lock_current":true}, {"lock_current":true}
+    ]);
+    let mut spare = q["inventory"][2].clone();
+    spare["id"] = json!(403);
+    spare["sub_stats"] = json!([["HPFixed", 1000], ["CriticalRate", 0.0499]]);
+    q["inventory"].as_array_mut().unwrap().push(spare);
+    let unfiltered = run(&q);
+    assert_eq!(unfiltered["legal_teams"], 2);
+    // Skirk displays 12,417 + 4,780 HP. Hydro resonance pushes even the
+    // original build past 18,000 in combat, but only the spare qualifies.
+    q["roles"][0]["constraint"] = json!({"hp_min":18000});
+    let filtered = run(&q);
+    assert_eq!(filtered["legal_teams"], 1);
+    let spare_row = unfiltered["results"].as_array().unwrap().iter()
+        .find(|row| row["ids"][0][2] == 403).unwrap();
+    assert_eq!(&filtered["results"][0], spare_row);
+    // 9.99% displays as 10.0%. The other roles have independent thresholds.
+    q["roles"][0]["constraint"] = json!({"crit_min":0.1,"panel_max":{"critical":0.1}});
+    q["roles"][1]["constraint"] = json!({"crit_damage_min":0.5});
+    q["roles"][2]["constraint"] = json!({"recharge_min":2.0});
+    q["roles"][3]["constraint"] = json!({"em_min":100});
+    assert_eq!(run(&q)["results"], filtered["results"]);
+    q["roles"][3]["constraint"]["em_min"] = json!(101);
+    assert_eq!(run(&q)["legal_teams"], 0);
+}
+
+#[test]
+fn role_filters_locks_and_panel_limits_are_enforced_before_ranking() {
     let mut q = six();
     q["roles"][0]["filter"] = json!({"sand_main_stat":["HPPercentage"]});
     q["filter"] = json!({"excluded_ids":[403]});

@@ -374,6 +374,7 @@ impl Rule {
                 );
             }
             "菲林斯" if weapon == "血染荒城" => s.less_recharge("专武", 5.),
+            "达妮卡" if cons > 0 => s.less_recharge("高配", 50.),
             "行秋" if mastery > 120. => s.add("蒸发", &[(Mastery, 75)]),
             "赛诺" if self.wears("影中沉凝的幻灭4") => {
                 s.add("星超导", &[(Mastery, 100), (Dmg, 0), (Recharge, 40)]);
@@ -502,6 +503,7 @@ impl Rule {
                 )
             }
             "诺艾尔" => ("输出", &[(Atk, 50), (Dmg, 100), (Recharge, 70)]),
+            "达妮卡" => ("战斗", &[(Atk, 75), (Mastery, 75)]),
             "迪奥娜" => (
                 "输出",
                 &[(Atk, 75), (Dmg, 100), (Mastery, 85), (Recharge, 90)],

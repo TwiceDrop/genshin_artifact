@@ -415,6 +415,13 @@ impl Prepared {
         }
     }
 
+    pub(crate) fn ordinary_parts(&self) -> (crate::hit::Hit, crate::hit::Adjustment, f64) {
+        let Formula::Ordinary { hit, adjustment, fixed_atk_ratio } = self.formula else {
+            unreachable!("ordinary damage binding")
+        };
+        (hit, adjustment, fixed_atk_ratio)
+    }
+
     /// Talent coefficients without the live field's independent multiplier.
     pub(crate) fn team_ratios(&self) -> [f64; 4] {
         match &self.formula {

@@ -1,6 +1,7 @@
 import {reactive, ref} from 'vue'
 import backend from './backend'
 import {useAccountStore} from './pinia/account'
+import {detachDraftHistory} from './single-calculation-draft'
 import {createCalculationHistory} from '../algorithms/calculation-history.mjs'
 
 export const calculationState=reactive<any>({accounts:{},active:null})
@@ -32,3 +33,8 @@ export const calculationHistory=createCalculationHistory({storage:backend,state:
         }
     },
 })
+
+export async function removeCalculationRecords(accountId: number, ids: number[]) {
+    const removed = await calculationHistory.removeRecords(accountId, ids)
+    if (removed.length) detachDraftHistory(accountId, removed)
+}

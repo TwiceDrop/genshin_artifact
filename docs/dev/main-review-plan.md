@@ -33,8 +33,8 @@
 **要回答的问题**：数据去了哪里？导入、切换 UID 或撤销时，会不会损坏别的账号或已有装备？
 
 1. 复用第 1 批清单核对凭据、真实 UID／库存、Debug 导出、浏览器存储和签名私钥有无进入 Git 或成品。从 `server/credentials.mjs` 抽查一个读取凭据的调用方，只追到凭据实际发送或保存的位置。沿 `src/usage-stats/recorder.mjs` 查看首次选择前和关闭后的发送行为，结合 `src/components/CalcErrorDialog.vue` 区分用户主动导出和程序自动传输。共享报告只写字段名、去向和是否符合约定。
-2. 建两个合成 UID。给 A 留一套已锁定或被预设引用的装备，给 B 留一件可辨识的装备。A 导入一次、重复导入、撤销，再切 B。核对件数、归属、装备 ID 和预设引用，B 的记录应保持原样。入口选 `src/import/uid-package.mjs` 和 `src/import/uid-import-session.js`；涉及 GOOD 或 Enka 时，仅加查实际走到的解析器。
-3. 按疑点选 `uid-package.test.mjs` 或 `usage-stats-recorder.test.mjs`。本批交付一条数据流和一个前后对照；若发现凭据泄露或串档，记录影响路径后立即提示开发者。
+2. 建两个合成 UID。给 A 留一套已锁定或被预设引用的装备，给 B 留一件可辨识的装备。A 导入一次、重复导入、撤销，再切 B。核对件数、归属、装备 ID 和预设引用，B 的记录应保持原样。入口选 `src/import/restore-character-file.mjs` 和 `src/import/uid-import-session.js`；涉及 GOOD 或 Enka 时，仅加查实际走到的解析器。
+3. 按疑点选 `good-import.test.mjs` 或 `usage-stats-recorder.test.mjs`。本批交付一条数据流和一个前后对照；若发现凭据泄露或串档，记录影响路径后立即提示开发者。
 
 ## 第 4 批 · 单次伤害、配装与公共内核
 

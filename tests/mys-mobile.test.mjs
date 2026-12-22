@@ -2,6 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { normalizeCookie, publicAccount, communityAccount } from '../server/cookie.mjs'
+import { createHash as nativeHash } from 'node:crypto'
+import { createHash, randomBytes, randomInt } from '../src/platform/crypto-browser.mjs'
+
+test('mobile DS digest is identical to Node and random parameters have expected format', () => {
+    const value = 'salt=xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs&t=123&r=456&b={"角色":"莫娜"}&q='
+    assert.equal(createHash('md5').update(value).digest('hex'), nativeHash('md5').update(value).digest('hex'))
+    assert.match(randomBytes(8).toString('hex'), /^[0-9a-f]{16}$/)
+    for (let i = 0; i < 30; i++) { const n = randomInt(100001, 200000); assert.ok(n >= 100001 && n < 200000) }
+})
 
 test('Android account service preserves cookies on failure, logout and cancellation; deletion is explicit', async () => {
     let vault = JSON.stringify({ version: 1, accounts: [] }), failure = null, cancelSnapshot

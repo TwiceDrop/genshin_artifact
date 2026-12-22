@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { createSingleCalculator } from '../src/native/single.mjs'
+import { createNativeMarks } from '../src/native/marks.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,7 +10,8 @@ import { createRequire, Module } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { goodRosterSnapshot, prepareGoodGear, validateGoodRoster } from '../src/import/good-roster.mjs'
 import { createMysConverter } from '../src/import/miyoushe.mjs'
-import { exportUidPackage, validateUidPackage } from '../src/import/uid-package.mjs'
+import { characterSummary } from '../src/import/character-summary.mjs'
+import { appendBackup, captureBackup, validateBackup } from '../src/store/account-backup.mjs'
 import { captureImportState, appendImportRecord, undoImportRecord } from '../src/import/import-history.mjs'
 import * as taskLibrary from '../beta-data/team-dps-library.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -88,8 +92,9 @@ const taskBackend = { getItem: key => taskStorage.get(key) }
 const { importWarehouseFile, isWarehouseFile, undoWarehouseImport } = load('src/import/warehouse-file.js', {
     '@/store/pinia/account': account, '@/store/backend': taskBackend, '../../beta-data/team-dps-library.mjs': taskLibrary
 })
+const { exportRolePresets } = load('src/import/role-presets.js')
 const { restoreCharacterFile } = load('src/import/restore-character-file.mjs', {
-    ...catalog, '@/usage-stats/index.mjs': { recordUsage() {} }, './role-presets.js': { isRolePresetFile: () => false },
+    ...catalog, '@/usage-stats/index.mjs': { recordUsage() {} },
 })
 function reset() { expectedUid = uid; taskStorage.clear(); store.init(null); kumi.init(null); rosterStore.init(null); presetStore.init(null) }
 const artifact = (slotKey, mainStatKey, extra = {}) => ({
@@ -105,6 +110,182 @@ const fixture = () => good([
     artifact('goblet', 'cryo_dmg_', { setKey: 'SilkenMoonsSerenade' }),
     artifact('circlet', 'critDMG_', { setKey: 'CelestialGift' })
 ])
+
+const restoreRoles = file => restoreCharacterFile({ name: 'synthetic.json', text: async () => JSON.stringify(file) },
+    1, () => {}, { confirm() {} })
+const roleFixture = () => ({ ...fixture(), metadata: { uid },
+    characters: [{ key: 'KamisatoAyaka', level: 80, ascension: 6, constellation: 3, talent: { auto: 7, skill: 8, burst: 9 } }],
+    weapons: [{ key: 'HarbingerOfDawn', level: 80, ascension: 6, refinement: 5, location: 'KamisatoAyaka' }] })
+function currentGear() {
+    const row = rosterStore.data.value.entries[0], preset = presetStore.getPreset(row.presetName).item
+    return characterSummary(row, { preset, characters, weapons: catalog['@/assets/_gen_weapon'], artifacts, locale,
+        inventory: store.artifacts.value }).equipped
+}
+
+test('旧版 mona-uid 恢复角色、装备、BUFF 和对比历史，重复恢复不增加副本', async () => {
+    reset()
+    await restoreRoles(roleFixture())
+    const data = rosterStore.data.value, entry = data.entries[0]
+    const preset = { ...presetStore.getPreset(entry.presetName).item, buffs: [{ name: '合成条件' }] }
+    const items = preset.artifactIds.map(id => store.getArtifact(id))
+    const pack = JSON.parse(JSON.stringify({ format: 'mona-uid', version: 1, uid,
+        snapshot: data.snapshots[uid], characters: [{ entry, preset }], artifacts: items,
+        history: [{ id: 'synthetic', key: entry.key, items }] }))
+    reset()
+    await assert.rejects(restoreRoles({ ...pack, artifacts: [] }), /引用了缺失的装备/)
+    assert.equal(rosterStore.data.value.entries.length, 0)
+    for (const added of [5, 0]) {
+        const result = await restoreRoles(pack)
+        assert.equal(result.imported, 1)
+        assert.equal(result.added, added)
+        assert.equal(result.reused, 5 - added)
+        const restored = rosterStore.data.value
+        const saved = presetStore.getPreset(restored.entries[0].presetName).item
+        assert.deepEqual(saved.buffs, preset.buffs)
+        assert.deepEqual(restored.entries[0].artifactIds, saved.artifactIds)
+        assert.deepEqual(restored.snapshots[uid], pack.snapshot)
+        assert.equal(restored.artifactComparison.history.length, 1)
+        assert.deepEqual(restored.artifactComparison.history[0].items.map(a => a.id), saved.artifactIds)
+        assert.equal(currentGear().filter(Boolean).length, 5)
+        assert.equal(store.artifacts.value.size, 5)
+    }
+    await undoLatest()
+    assert.equal((await undoLatest()).removed, 5)
+    assert.equal(rosterStore.data.value.entries.length, 0)
+    assert.equal(rosterStore.data.value.artifactComparison.history.length, 0)
+})
+
+test('安卓导出测试的 GOOD 文件导入后，四份角色预设各携带五件装备', async () => {
+    reset()
+    const file = JSON.parse(read('android/app/src/androidTest/assets/synthetic-good.json'))
+    expectedUid = file.metadata.uid
+    const imported = await restoreRoles(file)
+    assert.equal(imported.imported, 4)
+    assert.equal(store.artifacts.value.size, 21)
+    const roles = exportRolePresets()
+    assert.deepEqual(roles.map(row => row.artifacts.length), [5, 5, 5, 5])
+    await restoreRoles(roles)
+    assert.equal(store.artifacts.value.size, 21)
+    reset()
+})
+
+test('跨端整账号和角色快照均恢复五件现装，仓库 GOOD 单独导入只补库存', async () => {
+    reset()
+    await restoreRoles({ ...roleFixture(), source: 'Moongazer' })
+    const wire = value => JSON.parse(JSON.stringify(value))
+    const data = rosterStore.data.value, presets = presetStore.presets.value, inventory = store.artifacts.value
+    const registry = { currentAccountId: 1, allAccounts: [{ id: 1, name: '合成账号' }] }
+    const saved = new Map([['mona_accounts', registry], ['mona_account_artifacts_1', store.artifactsByPosition.value],
+        ['mona_account_miyoushe_1', data], ['mona_account_presets_1', presets]])
+    const backup = wire(await captureBackup(key => saved.get(key), 'test', {}))
+    const snapshots = Object.values(data.snapshots)
+    const warehouse = wire(exportGoodWarehouse([...inventory.values()]))
+    for (const existing of [false, true]) {
+        for (const file of [backup, snapshots, warehouse]) {
+            reset()
+            if (existing) await restoreRoles({ ...roleFixture(), artifacts: [] })
+            if (file === backup) {
+                const rows = new Map(appendBackup(validateBackup(wire(file)), registry, []))
+                store.init(rows.get('mona_account_artifacts_2'))
+                presetStore.presets.value = rows.get('mona_account_presets_2')
+                rosterStore.init(rows.get('mona_account_miyoushe_2'))
+            } else if (file === warehouse) {
+                await importWarehouseFile(file, false, false, { prompt: () => ({ value: uid }) })
+                assert.equal(store.artifacts.value.size, 5)
+                assert.equal(rosterStore.data.value.entries.length, Number(existing))
+                if (existing) assert.deepEqual(currentGear(), [])
+                continue
+            } else await restoreRoles(file)
+            assert.equal(store.artifacts.value.size, 5)
+            assert.deepEqual(currentGear().map(a => a.position), ['flower', 'feather', 'sand', 'cup', 'head'])
+            assert.ok(rosterStore.data.value.entries[0].artifactIds.every(id => store.getArtifact(id)))
+        }
+    }
+})
+
+test('跨端导出角色只携带引用的装备，独立导入或先后导入 GOOD 都能穿回五件', async () => {
+    reset()
+    await restoreRoles(roleFixture())
+    const entry = rosterStore.data.value.entries[0]
+    const game = presetStore.getPreset(entry.presetName).item
+    const sourceIds = [...game.artifactIds]
+    const goodFile = exportGoodWarehouse(currentGear())
+    presetStore.createCustom('同一套', game)
+    rosterStore.linkCharacterPreset(entry.key, '同一套')
+    store.addArtifact({ ...currentGear()[0], level: 12 })
+    const file = JSON.parse(JSON.stringify(exportRolePresets()))
+    for (const existing of [false, true]) for (const order of ['only', 'before', 'after']) {
+        reset()
+        if (existing) await restoreRoles({ ...roleFixture(), artifacts: [] })
+        const warehouse = () => importWarehouseFile(goodFile, false, false, { prompt: () => ({ value: uid }) })
+        if (order === 'before') await warehouse()
+        await restoreRoles(file)
+        if (order === 'after') await warehouse()
+        const ids = rosterStore.data.value.entries[0].artifactIds
+        assert.deepEqual(currentGear().map(a => a.position), ['flower', 'feather', 'sand', 'cup', 'head'])
+        assert.ok(ids.every(id => !sourceIds.includes(id) && store.getArtifact(id)))
+        assert.deepEqual(presetStore.getPreset('同一套').item.artifactIds, ids)
+        await restoreRoles(file)
+        assert.equal(store.artifacts.value.size, 5)
+        assert.deepEqual(rosterStore.data.value.entries[0].artifactIds, ids)
+    }
+})
+
+test('游戏穿戴和备用预设的两件同词条沙漏分别恢复，共用的四件仍指向同一库存编号', async () => {
+    reset()
+    await restoreRoles(roleFixture())
+    const entry = rosterStore.data.value.entries[0]
+    const game = presetStore.getPreset(entry.presetName).item
+    const spare = store.addArtifact(currentGear()[2])
+    presetStore.createCustom('备用', game)
+    presetStore.getPreset('备用').item.artifactIds[2] = spare
+    rosterStore.linkCharacterPreset(entry.key, '备用')
+    const file = JSON.parse(JSON.stringify(exportRolePresets()))
+    reset()
+    for (let pass = 0; pass < 2; pass++) {
+        await restoreRoles(file)
+        const worn = rosterStore.data.value.entries[0].artifactIds
+        const extra = presetStore.getPreset('备用').item.artifactIds
+        assert.equal(store.artifacts.value.size, 6)
+        assert.notEqual(extra[2], worn[2])
+        assert.equal(store.getArtifact(extra[2]).position, 'sand')
+        assert.deepEqual(extra.filter((_,i) => i !== 2), worn.filter((_,i) => i !== 2))
+    }
+})
+
+test('跨端旧预设缺失的编号保留手机现装，不把散件猜配到空槽', async () => {
+    reset()
+    const input = roleFixture()
+    input.artifacts = input.artifacts.slice(0, 2)
+    await restoreRoles(input)
+    const row = rosterStore.data.value.entries[0], [flower] = row.artifactIds
+    const legacy = JSON.parse(JSON.stringify(presetStore.allFlat.value))
+    legacy[0].item.artifactIds = [901, -1, 903, 904, 905]
+    store.addArtifact(convertGoodArtifacts(fixture()).sand[0])
+    await restoreRoles(legacy)
+    assert.deepEqual(rosterStore.data.value.entries[0].artifactIds, [flower, -1, -1, -1, -1])
+    assert.deepEqual(currentGear().map(a => a.position), ['flower'])
+})
+
+test('跨端角色文件在写入前检查装备，导入后可撤销且保留手机原有散件', async () => {
+    reset()
+    await restoreRoles(roleFixture())
+    const file = JSON.parse(JSON.stringify(exportRolePresets()))
+    reset()
+    const phone = store.addArtifact(convertGoodArtifacts(fixture()).flower[0], true)
+    const before = contents()
+    const broken = structuredClone(file)
+    broken[0].artifacts.pop()
+    await assert.rejects(restoreRoles(broken), /引用了缺失的装备/)
+    assert.equal(contents(), before)
+    assert.equal(rosterStore.data.value.entries.length, 0)
+    await restoreRoles(file)
+    assert.equal(currentGear()[0].id, phone)
+    assert.equal(store.getArtifact(phone).omit, true)
+    assert.equal((await undoLatest()).removed, 4)
+    assert.equal(contents(), before)
+    assert.equal(rosterStore.data.value.entries.length, 0)
+})
 
 test('GOOD 仓库导入后，游戏中导入收藏夹按角色和部位引用仓库中的圣遗物', async () => {
     reset()
@@ -309,8 +490,24 @@ test('the character file picker forwards warehouse exports and keeps GOOD charac
     assert.equal(isWarehouseFile({ ...scan, version: 1, characters: [] }), true)
     assert.equal(isWarehouseFile({ ...scan, characters: [{ key: 'Amber' }] }), false)
     assert.equal(isWarehouseFile({ ...scan, artifacts: undefined }), false)
-    assert.equal(isWarehouseFile({ format: 'mona-uid', artifacts: [] }), false)
     assert.equal(isWarehouseFile({ role: { uid }, characters: [] }), false)
+})
+
+test('GOOD 仅含游戏锁的未穿戴圣遗物跨仓库往返保留锁定状态', async () => {
+    const read = raw => importWarehouseFile(raw, false, false, { prompt: () => ({ value: uid }) })
+    const save = () => JSON.parse(JSON.stringify(exportGoodWarehouse([...store.artifacts.value.values()])))
+    for (const lock of [true, false]) {
+        reset()
+        await read({ format: 'GOOD', version: 3, source: 'Moongazer',
+            artifacts: [artifact('flower', 'hp', { location: '', lock })] })
+        const file = save()
+        reset()
+        await read(file)
+        const [piece] = store.artifacts.value.values()
+        assert.equal(piece.good?.lock, lock)
+        assert.equal(piece.omit, false)
+        assert.equal(save().artifacts[0].lock, lock)
+    }
 })
 
 test('望月仓库重导同步穿戴和游戏锁，保留本地锁和初始词条，撤销还原原件', async () => {
@@ -386,7 +583,8 @@ test('GOOD v3 warehouse export keeps set aliases, stat units, and a pending four
     assert.ok(Math.abs(output.artifacts[0].unactivatedSubstats[0].value - 5.8) < 1e-10)
     assert.ok(output.artifacts.every(item => item.location === '' && !Object.hasOwn(item, 'id')))
     const decoded = convertGoodArtifacts(output)
-    const normalize = inventory => Object.values(inventory).flat().map(({ equip, normalTags, unactivatedTags, ...item }) => ({
+    assert.deepEqual(Object.values(decoded).flat().map(item => item.good.lock), [true, false, false, false, false])
+    const normalize = inventory => Object.values(inventory).flat().map(({ equip, good, normalTags, unactivatedTags, ...item }) => ({
         ...item, normalTags: normalTags.map(stat => [stat.name, stat.value.toFixed(10)]),
         unactivatedTags: unactivatedTags.map(stat => [stat.name, stat.value.toFixed(10)]),
     }))
@@ -429,9 +627,7 @@ test('GGScanner roster imports linked equipment, preserves partial scans and arc
     assert.match(archived.error, /武器/)
     assert.equal(archived.presetName, undefined)
     assert.equal(roster.data.value.snapshots[uid].characters.length, 2)
-    const pack = exportUidPackage(uid, roster.data.value, presets.presets.value, store.artifacts.value, false)
-    assert.equal(validateUidPackage(pack, catalog).snapshot.source, 'good')
-    assert.equal(pack.characters.find(row => row.entry.id === 10000007).preset, null)
+    assert.equal(roster.data.value.snapshots[uid].source, 'good')
     const restored = {...partial, characters: [partial.characters[1]], weapons: [{...file.weapons[0], location: 'Traveler'}]}
     assert.equal((await run(restored, 'Lumine')).imported, 1)
     const traveler = roster.data.value.entries.find(e => e.id === 10000007)
@@ -569,34 +765,36 @@ test('GOOD warehouse import passes 105 recognized artifacts to the UID save and 
     assert.equal(store.artifactsCount.value, 105)
 })
 
-test('imported equipment crosses the actual public WASM calculator and scoring boundary', async () => {
+test('imported equipment crosses the native calculator and scoring boundary', { skip: !process.env.KUUTAR_NATIVE_BIN }, async () => {
     reset()
     const input = good(['flower', 'plume', 'sands', 'goblet', 'circlet'].map((slot, i) =>
         artifact(slot, ['hp', 'atk', 'atk_', 'pyro_dmg_', 'critDMG_'][i], { setKey: 'GladiatorsFinale', location: 'Klee' })))
     importMonaJson(input, false, false)
     const equipped = kumi.kumisByDirId.value[1][0].artifactIds.map(id => store.getArtifact(id))
-    const { api } = await import('../beta-tools/runtime.mjs')
+    const request = job => JSON.parse(execFileSync(process.env.KUUTAR_NATIVE_BIN, { input: JSON.stringify(job) }))
+    const calc = createSingleCalculator(request)
     const config = {
         character: { name: 'Klee', level: 90, ascend: false, constellation: 0, skill1: 9, skill2: 9, skill3: 9, params: 'NoConfig' },
-        weapon: { name: 'MagicGuide', level: 90, ascend: false, refine: 1, params: 'NoConfig' },
-        artifacts: equipped.map(convertArtifact), buffs: [], artifact_config: null, enemy: null,
-        skill: { index: 0, config: 'NoConfig' }
+        weapon: { name: 'MagicGuide', level: 90, ascend: false, refine: 1, params: { MagicGuide: { rate: 0 } } },
+        artifacts: equipped.map(convertArtifact), buffs: [],
+        skill: { index: 0, config: { Klee: { magus_medal: 0, c4_on_field: false } } }
     }
-    const result = api.CalculatorInterface.get_damage_analysis(config, null)
+    const result = await calc.analysis(config, 'None')
     const reference = [
         [4780, 0], [311, 1], [.466, 2], [.466, 3], [.622, 4]
     ].map(([value, i]) => ({ ...equipped[i], mainTag: { ...equipped[i].mainTag, value }, normalTags: [
         { name: 'critical', value: .07 }, { name: 'elementalMastery', value: 23 },
-        { name: 'recharge', value: .117 }, { name: 'defendStatic', value: 19 }
+        { name: 'recharge', value: 11.7 / 100 }, { name: 'defendStatic', value: 19 }
     ] }))
-    const expected = api.CalculatorInterface.get_damage_analysis({ ...config, artifacts: reference.map(convertArtifact) }, null)
+    const expected = await calc.analysis({ ...config, artifacts: reference.map(convertArtifact) }, 'None')
     assert.deepEqual(result, expected)
     assert.ok(result.normal.expectation > 0)
-    const without = api.CalculatorInterface.get_damage_analysis({ ...config, artifacts: [] }, null)
+    const without = await calc.analysis({ ...config, artifacts: [] }, 'None')
     assert.ok(result.normal.expectation > without.normal.expectation)
-    const { scoreBuild } = await import('../src/algorithms/artifact-score/score.mjs')
-    const score = scoreBuild(equipped, { name: '可莉', options: { elem: 'pyro' } })
-    assert.deepEqual(score, scoreBuild(reference, { name: '可莉', options: { elem: 'pyro' } }))
+    const marks = createNativeMarks(request)
+    const context = { name: '可莉', options: { elem: 'pyro' } }
+    const score = await marks.build(equipped, context)
+    assert.deepEqual(score, await marks.build(reference, context))
     assert.ok(Number.isFinite(score.total)); assert.ok(score.total > 0)
     console.log('合成可莉伤害与评分', result.normal.expectation, score.total)
 })

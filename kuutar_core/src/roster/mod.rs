@@ -1,6 +1,7 @@
 //! The in-game roster uses its own unrounded growth curves and direct stats.
 //! It intentionally does not equip a combat Loadout or apply party buffs.
 mod panel;
+pub(crate) mod ranges;
 mod rolls;
 
 use crate::{input::Roll, Failure, Result};

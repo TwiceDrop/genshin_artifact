@@ -6,11 +6,13 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
     sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, Runtime, State};
 
 mod discover;
+mod restart;
+pub(crate) use restart::handle_restart_request;
 #[cfg(test)]
 mod tests;
 const SCRIPT: &str = "KuutarArtifactLoadout";
@@ -42,6 +44,8 @@ impl Bridge {
 
 struct Batch {
     id: String,
+    last_progress_at: Instant,
+    progress_offset: usize,
     directory: PathBuf,
     task: PathBuf,
     definition: Vec<u8>,
@@ -102,9 +106,24 @@ fn deploy(directory: &Path) -> io::Result<()> {
 }
 
 impl Batch {
+    fn begin(
+        home: &Path,
+        plan: Value,
+        running: Option<u32>,
+        confirm: impl FnOnce() -> bool,
+        stop: impl FnOnce(u32) -> io::Result<bool>,
+    ) -> io::Result<Option<Self>> {
+        if let Some(pid) = running {
+            if !confirm() || !stop(pid)? {
+                return Ok(None);
+            }
+        }
+        Self::prepare(home, plan).map(Some)
+    }
+
     fn prepare(home: &Path, mut plan: Value) -> io::Result<Self> {
         let directory = home.join("User/JsScript").join(SCRIPT);
-        let plans = home.join("User/Pulonia/plans");
+        let groups = home.join("User/ScriptGroup");
         let id = format!(
             "kuutar_{:x}",
             SystemTime::now()
@@ -112,17 +131,17 @@ impl Batch {
                 .unwrap()
                 .as_nanos()
         );
-        let task = plans.join(format!("{id}.json"));
-        // Pulonia 0.68.0 schema 4 resolves local JS paths relative to User/JsScript.
+        let task = groups.join(format!("{id}.json"));
+        // The distributed 0.68.0 scheduler selects groups by Name and scripts by FolderName.
         let definition = serde_json::to_vec(&json!({
-            "id":id, "schema_version":4, "revision":1, "name":"霜月工坊 · 圣遗物穿戴",
-            "root_task":{"id":"root","name":"换装","task_type":"group","children":[
-                {"id":"equip","name":"穿戴圣遗物","task_type":"javascript","path":SCRIPT,
-                 "parameters":{"settings":{"batchId":id}}}
-            ]}
+            "Name":id, "Projects":[{
+                "Name":"霜月工坊 · 圣遗物一键换装", "FolderName":SCRIPT,
+                "Type":"Javascript", "Status":"Enabled", "Schedule":"Daily", "RunNum":1,
+                "JsScriptSettingsObject":{"batchId":id}
+            }]
         }))?;
         deploy(&directory)?;
-        fs::create_dir_all(plans)?;
+        fs::create_dir_all(groups)?;
         plan["batchId"] = json!(id);
         fs::write(directory.join("active.txt"), "stopped")?;
         fs::write(directory.join("plan.json"), serde_json::to_vec(&plan)?)?;
@@ -131,22 +150,48 @@ impl Batch {
         fs::write(directory.join("active.txt"), &id)?;
         Ok(Self {
             id,
+            last_progress_at: Instant::now(),
+            progress_offset: 0,
             directory,
             task,
             definition,
         })
     }
 
-    fn progress(&self) -> io::Result<Value> {
+    fn arguments(&self) -> String {
+        format!("--startGroups {}", self.id)
+    }
+
+    fn progress(&mut self) -> io::Result<Value> {
         // The writer appends one complete line at a time. Ignore an in-flight trailing fragment.
         let bytes = fs::read(self.directory.join("progress.log"))?;
         let mut lines = bytes.split(|&b| b == b'\n');
-        lines.next_back();
+        let mut end = bytes.len() - lines.next_back().unwrap().len();
         for line in lines.rev() {
             let result: Value = serde_json::from_slice(line)?;
             if result["batchId"] == self.id {
+                // The same stage can be published repeatedly while scanning a long list.
+                if end > self.progress_offset {
+                    self.progress_offset = end;
+                    self.last_progress_at = Instant::now();
+                }
+                if result["status"] == "running"
+                    && self.last_progress_at.elapsed() >= Duration::from_secs(60)
+                {
+                    let mut failed = result;
+                    failed["status"] = json!("failed");
+                    failed["error"] = json!("BetterGI 已连续 60 秒未更新换装进度，本次任务已停止。请检查 BetterGI 日志。");
+                    return Ok(failed);
+                }
                 return Ok(result);
             }
+            end -= line.len() + 1;
+        }
+        if self.last_progress_at.elapsed() >= Duration::from_secs(60) {
+            return Ok(json!({
+                "batchId":self.id, "status":"failed", "stage":"等待 BetterGI",
+                "error":"BetterGI 未在 60 秒内启动换装，已取消本次任务。请检查 BetterGI 的调度器和日志。"
+            }));
         }
         Ok(json!({"batchId":self.id,"status":"queued"}))
     }
@@ -163,6 +208,7 @@ impl Batch {
 #[tauri::command]
 pub(super) async fn kuutar_loadout<R: Runtime>(
     app: AppHandle<R>,
+    window: tauri::WebviewWindow<R>,
     state: State<'_, Bridge>,
     action: String,
     batch: Option<String>,
@@ -179,7 +225,7 @@ pub(super) async fn kuutar_loadout<R: Runtime>(
         match action.as_str() {
             "status" | "stop" => {
                 let current = active
-                    .as_ref()
+                    .as_mut()
                     .ok_or_else(|| io::Error::other("没有进行中的换装"))?;
                 if batch.as_ref() != Some(&current.id) {
                     return Err(io::Error::other("换装批次不一致"));
@@ -214,11 +260,22 @@ pub(super) async fn kuutar_loadout<R: Runtime>(
                 let data = plan
                     .filter(Value::is_object)
                     .ok_or_else(|| io::Error::other("缺少换装计划"))?;
-                let job = Batch::prepare(exe.parent().unwrap(), data)?;
-                if let Err(e) = discover::launch(&exe, &job.id) {
+                let owner = window.hwnd().map_err(io::Error::other)?.0;
+                let Some(mut job) = Batch::begin(
+                    exe.parent().unwrap(),
+                    data,
+                    discover::selected_process(&exe)?,
+                    || restart::confirm(owner),
+                    |pid| restart::stop_elevated(owner, pid, &exe),
+                )?
+                else {
+                    return Ok(json!({"status":"cancelled"}));
+                };
+                if let Err(e) = discover::launch(&exe, &job.arguments()) {
                     job.finish()?;
                     return Err(e);
                 }
+                job.last_progress_at = Instant::now();
                 let reply = json!({"batchId":job.id,"status":"queued"});
                 *active = Some(job);
                 Ok(reply)

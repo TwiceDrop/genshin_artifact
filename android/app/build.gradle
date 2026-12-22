@@ -8,8 +8,8 @@ android {
         manifestPlaceholders = [monaAppName: '霜月工坊']
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 70216
-        versionName "1.1.4"
+        versionCode 70217
+        versionName "1.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

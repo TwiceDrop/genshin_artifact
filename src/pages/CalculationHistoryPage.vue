@@ -12,9 +12,13 @@
       <p v-if="error" class="history-alert" data-tone="error" role="alert">{{ error }}</p>
       <p v-else-if="loading" class="empty-state" role="status">正在读取历史记录…</p>
       <div v-else class="history-layout">
-        <aside data-tour="history.list" class="record-list history-panel" aria-label="记录列表">
+        <aside ref="recordList" data-tour="history.list" class="record-list history-panel" aria-label="记录列表" tabindex="-1">
           <div class="list-head">
-            <h3>记录列表 <span class="count">{{ filtered.length }}</span></h3>
+            <div class="list-actions">
+              <h3>记录列表 <span class="count">{{ filtered.length }}</span></h3>
+              <UiButton v-if="!batchMode" size="small" :disabled="deleting || !deletable.length" @click="batchMode = true">批量删除</UiButton>
+              <UiButton v-else size="small" :disabled="deleting" @click="endBatch">取消</UiButton>
+            </div>
             <div class="history-search">
               <IconSearch class="history-search-icon" aria-hidden="true" />
               <UiInput ref="searchInput" v-model="query" class="history-search-input" type="search" :placeholder="searchLabel" :aria-label="searchLabel" />
@@ -22,23 +26,35 @@
                 <i-ep-close aria-hidden="true" />
               </UiButton>
             </div>
+            <div v-if="batchMode" class="list-actions">
+              <UiCheckbox :model-value="allChecked" :disabled="deleting || !deletable.length" @update:model-value="toggleAll">全选</UiCheckbox>
+              <UiConfirmPopover :title="`删除选中的 ${checked.size} 条计算记录？仅删除本机记录，不影响角色预设、圣遗物和云端记录。`"
+                confirm-text="删除" cancel-text="取消" side="bottom" @confirm="removeRecords(Array.from(checked))">
+                <UiButton size="small" variant="danger" :disabled="!checked.size" :loading="deleting">删除（{{ checked.size }}）</UiButton>
+              </UiConfirmPopover>
+            </div>
           </div>
           <div v-if="visible.length" :key="`${kind}:${page}`" class="record-rows">
-            <UiButton v-for="row in visible" :key="row.id" class="record-row"
-              :class="{ chosen: selected.id === row.id, multi: row.members.length > 1 }" :aria-current="selected.id === row.id ? 'true' : undefined"
-              :data-history-id="row.id" @click="selectRecord(row, $event.currentTarget)">
-              <span class="row-avatars" aria-hidden="true">
-                <img v-for="(m, i) in row.members" :key="i" :src="characterData[m.character.name]?.avatar" alt="" />
-              </span>
-              <span class="row-info">
-                <span class="row-heading">
-                  <b class="row-title">{{ row.members.map(m => characterName(m.character.name)).join(' / ') }}</b>
-                  <span class="status" :class="row.status">{{ statuses[row.status] }}</span>
+            <div v-for="row in visible" :key="row.id" class="record-choice">
+              <UiCheckbox v-if="batchMode" :model-value="checked.has(row.id)" :disabled="deleting || row.status === 'running'"
+                :label="row.label + ' ' + date(row.startedAt)" @update:model-value="toggleRecord(row.id, $event)" />
+              <UiButton class="record-row" :disabled="batchMode && (deleting || row.status === 'running')"
+                :class="{ chosen: batchMode ? checked.has(row.id) : selected.id === row.id, multi: row.members.length > 1 }"
+                :aria-current="!batchMode && selected.id === row.id ? 'true' : undefined" :aria-pressed="batchMode ? checked.has(row.id) : undefined"
+                :data-history-id="row.id" @click="batchMode ? toggleRecord(row.id, !checked.has(row.id)) : selectRecord(row, $event.currentTarget)">
+                <span class="row-avatars" aria-hidden="true">
+                  <img v-for="(m, i) in row.members" :key="i" :src="characterData[m.character.name]?.avatar" alt="" />
                 </span>
-                <span class="row-sub" :title="rowSubtitle(row)">{{ rowSubtitle(row) }}</span>
-                <time>{{ date(row.startedAt) }}</time>
-              </span>
-            </UiButton>
+                <span class="row-info">
+                  <span class="row-heading">
+                    <b class="row-title">{{ row.members.map(m => characterName(m.character.name)).join(' / ') }}</b>
+                    <span class="status" :class="row.status">{{ statuses[row.status] }}</span>
+                  </span>
+                  <span class="row-sub" :title="rowSubtitle(row)">{{ rowSubtitle(row) }}</span>
+                  <time>{{ date(row.startedAt) }}</time>
+                </span>
+              </UiButton>
+            </div>
           </div>
           <p v-else :key="kind" class="list-empty">{{ query.trim() ? '未找到匹配的记录' : '暂无历史记录' }}</p>
           <nav v-if="pages > 1" class="history-pagination" aria-label="历史记录分页">
@@ -51,7 +67,7 @@
           </nav>
         </aside>
 
-        <article v-if="selected" :key="selected.id" ref="detailCard" class="detail history-panel" :data-detail-id="selected.id" aria-label="记录详情">
+        <article v-if="selected" :key="`${account.currentAccountId.value}:${selected.id}`" ref="detailCard" class="detail history-panel" :data-detail-id="selected.id" aria-label="记录详情">
           <div class="history-back">
             <UiButton ref="backButton" class="back-button" size="small" @click="backToList"><i-ep-arrow-left aria-hidden="true" />返回记录列表</UiButton>
           </div>
@@ -64,7 +80,13 @@
               <UiButton @click="calculationHistory.cancel(account.currentAccountId.value, selected.id)">取消计算</UiButton>
               <UiButton v-if="canStopTeamSearch || stopping" variant="primary" :loading="stopping" @click="calculationHistory.stop(account.currentAccountId.value, selected.id)">停止并保留结果</UiButton>
             </div>
-            <UiButton v-else variant="primary" @click="view(selected)">查看计算<i-ep-right aria-hidden="true" /></UiButton>
+            <div v-else class="history-running-actions">
+              <UiConfirmPopover v-if="!batchMode" title="删除这条计算记录？仅删除本机记录，不影响角色预设、圣遗物和云端记录。"
+                confirm-text="删除" cancel-text="取消" @confirm="removeRecords([selected.id])">
+                <UiButton variant="danger" :loading="deleting">删除</UiButton>
+              </UiConfirmPopover>
+              <UiButton variant="primary" :disabled="deleting" @click="view(selected)">查看计算<i-ep-right aria-hidden="true" /></UiButton>
+            </div>
           </header>
 
           <div v-if="selected.status === 'running'" class="progress-block">
@@ -121,11 +143,13 @@ import { useRouter } from 'vue-router'
 import { ProgressIndicator, ProgressRoot, RadioGroupItem, RadioGroupRoot } from 'radix-vue'
 import IconSearch from '~icons/ep/search'
 import { useAccountStore } from '@/store/pinia/account'
-import { calculationHistory, calculationState } from '@/store/calculation-history'
+import { calculationHistory, calculationState, removeCalculationRecords, showCalculationNotice } from '@/store/calculation-history'
 import { calculationDuration } from '@/algorithms/calculation-history.mjs'
 import { teamDpsProgressText, teamDpsProgressValue, teamDpsCanStop, teamDpsSearchActive, teamDpsSearchRemaining, teamDpsDisplayProgress } from '../../beta-data/team-dps-progress.mjs'
 import ArtifactCard from '@/components/display/ArtifactCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiConfirmPopover from '@/components/ui/UiConfirmPopover.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { characterArtifactHighlights } from '@/utils/character-artifact-highlights'
@@ -137,7 +161,7 @@ import locale from '@/i18n/generated/zh-cn.json'
 
 const account = useAccountStore(), router = useRouter()
 const kind = ref('single'), page = ref(1), query = ref(''), selectedId = ref(null)
-const searchInput = ref(null)
+const searchInput = ref(null), recordList = ref(null)
 const mobileDetail = ref(false), backButton = ref(null), detailCard = ref(null)
 let lastTrigger = null
 const error = ref(''), loading = ref(false), now = ref(Date.now())
@@ -171,11 +195,46 @@ const pageOptions = computed(() => Array.from({ length: pages.value }, (_, index
 }))
 const visible = computed(() => filtered.value.slice((page.value - 1) * 10, page.value * 10))
 const selected = computed(() => visible.value.find(row => row.id === selectedId.value) || visible.value[0])
-watch([kind, () => account.currentAccountId.value], () => { query.value = ''; resetList() })
+const batchMode = ref(false), deleting = ref(false), checked = ref(new Set())
+const deletable = computed(() => filtered.value.filter(row => row.status !== 'running'))
+const allChecked = computed(() => {
+  if (!checked.value.size) return false
+  return checked.value.size === deletable.value.length ? true : 'indeterminate'
+})
+function toggleRecord(id, value) {
+  if (value) checked.value.add(id)
+  else checked.value.delete(id)
+}
+function toggleAll(value) {
+  checked.value = new Set(value ? deletable.value.map(row => row.id) : [])
+}
+function endBatch() {
+  batchMode.value = false
+  checked.value.clear()
+}
+async function removeRecords(ids) {
+  const accountId = account.currentAccountId.value
+  deleting.value = true
+  try {
+    await removeCalculationRecords(accountId, ids)
+    if (accountId !== account.currentAccountId.value) return
+    endBatch()
+    mobileDetail.value = false
+    lastTrigger = null
+    await nextTick()
+    const next = recordList.value?.querySelector('[aria-current="true"]') || recordList.value
+    next?.focus({ preventScroll: true })
+  } catch (e) {
+    if (accountId === account.currentAccountId.value) showCalculationNotice('error', e.message || String(e))
+  } finally {
+    deleting.value = false
+  }
+}
+watch([kind, () => account.currentAccountId.value], () => { query.value = ''; endBatch(); resetList() })
 watch(query, resetList)
 watch(page, () => { selectedId.value = null; mobileDetail.value = false })
 watch(pages, count => { page.value = Math.min(page.value, Math.max(1, count)) })
-function resetList() { page.value = 1; selectedId.value = null; mobileDetail.value = false }
+function resetList() { page.value = 1; selectedId.value = null; mobileDetail.value = false; checked.value.clear() }
 function clearSearch() {
   query.value = ''
   searchInput.value?.$el.focus()

@@ -10,9 +10,10 @@ import { existingRosterKey } from './uid-import-review.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import locale from '@/i18n/generated/zh-cn.json'
 import { recordUsage } from '@/usage-stats/index.mjs'
-import { importUidPackage } from '@/import/uid-package.mjs'
+import { mergePresetArtifacts, presetArtifacts } from '@/import/preset-artifacts.mjs'
 import { importRolePresets, isRolePresetFile } from './role-presets.js'
 import { isWarehouseFile } from './warehouse-file.js'
+import { importUidPackage, validateUidPackage } from './uid-package.mjs'
 
 async function restoreGood(file, store, source, session, dialogs) {
     let uid = validateGoodRoster(file)
@@ -64,14 +65,31 @@ export async function restoreCharacterFile(file, accountId, checkAccount, dialog
             if (!groups.has(uid)) groups.set(uid, [])
             groups.get(uid).push(entry)
         }
-        for (const [uid, list] of [...groups].sort(([a], [b]) => Number(!!a) - Number(!!b))) await session.run(uid, file.name, ({ roster, presets }) => {
-            const resolve = key => existingRosterKey(key, roster.data.value.entries)
-            importRolePresets(list.map(e => ({ ...e, rosterKey: resolve(e.rosterKey), manualRoleKey: resolve(e.manualRoleKey),
-                item: { ...e.item, miyousheKey: resolve(e.item.miyousheKey) } })), roster, presets, true)
+        // Validate every account's attachments before committing the first account.
+        const batches = [...groups].sort(([a], [b]) => Number(!!a) - Number(!!b))
+            .map(([uid, list]) => ({ uid, list, pieces: presetArtifacts(list, { artifacts }) }))
+        for (const { uid, list, pieces } of batches) await session.run(uid, file.name, draft => {
+            const data = draft.roster.data.value
+            const mapping = mergePresetArtifacts(uid || data.boundUid, pieces, draft)
+            if (uid && mapping.size) {
+                const owned = data.uidArtifactIds ??= {}
+                owned[uid] = [...new Set([...(owned[uid] || []), ...mapping.values()])]
+            }
+            const resolve = key => existingRosterKey(key, data.entries)
+            const entries = list.map(e => ({ ...e, rosterKey: resolve(e.rosterKey), manualRoleKey: resolve(e.manualRoleKey),
+                item: { ...e.item, miyousheKey: resolve(e.item.miyousheKey),
+                    ...(e.artifacts && { artifactIds: e.item.artifactIds.map(id => id === -1 ? -1 : mapping.get(id)) }) } }))
+            importRolePresets(entries, draft.roster, draft.presets, true, draft.inventory.artifacts.value)
             return { presets: list.length }
         })
         recordUsage('action.uid-data-restore')
         return { presets: raw.length }
+    }
+    if (raw?.format === 'mona-uid') {
+        validateUidPackage(raw, { characters, weapons, artifacts, targets })
+        const result = await session.run(raw.uid, file.name, draft => importUidPackage(raw, draft))
+        recordUsage('action.uid-data-restore')
+        return result
     }
     if (isWarehouseFile(raw)) {
         session.check()
@@ -81,15 +99,6 @@ export async function restoreCharacterFile(file, accountId, checkAccount, dialog
         const result = await restoreGood(raw, store, file.name, session, dialogs)
         if (result) recordUsage('action.uid-data-restore')
         return result
-    }
-    if (raw?.format === 'mona-uid') {
-        return session.run(String(raw.uid), file.name, ({ roster, inventory, presets }) => {
-            const imported = importUidPackage(raw, { data: roster.data.value, presets: presets.presets.value, inventory: inventory.artifacts.value,
-                addArtifact: a => inventory.addArtifact(a), updateArtifact: (id, a) => inventory.updateArtifact(id, a),
-                addPreset: (name, item) => presets.addOrOverwrite(name, item), catalog: { characters, weapons, artifacts, targets } })
-            roster.data.value = imported.data
-            return { imported: imported.imported, added: imported.added, reused: raw.artifacts.length - imported.added }
-        })
     }
     const snapshots = Array.isArray(raw) ? raw : [raw]
     if (snapshots.length > 10) throw new Error('单次最多恢复 10 个 UID')

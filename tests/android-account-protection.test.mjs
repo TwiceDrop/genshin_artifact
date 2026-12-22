@@ -18,14 +18,30 @@ function device() {
     }
 }
 
-async function inventory(pieces, name = 'A') {
+async function inventory(pieces, name = 'A', presets = null) {
     const data = new Map([
         ['mona_accounts', {allAccounts:[{id:1,name}],currentAccountId:1}],
         ['mona_account_artifacts_1', {flower:pieces.map(id=>({id}))}],
+        ['mona_account_presets_1', presets],
         ['mona_cloud_profiles_v1', {token:'secret'}]
     ])
     return captureBackup(key=>data.get(key), '1.1.0', {})
 }
+
+test('Android cold start and reopening distinguish preset names from credential fields', async () => {
+    const native = device()
+    const presets = { Cookie: { item: {} }, Password: { item: {} } }
+    let starts = 0
+    for (let i = 0; i < 2; i++) {
+        const guard = createAccountProtection()
+        await guard.start(native, () => inventory([], 'A', presets), () => { starts++ })
+        guard.assertWritable()
+    }
+    assert.equal(starts, 2)
+    assert.deepEqual(JSON.parse(native.generations[0].backup).accounts[0].data.presets, presets)
+    await assert.rejects(inventory([], 'A', { Cookie: { item: { password: 'synthetic' } } }), /password/)
+    await assert.rejects(inventory([], 'A', { ['__proto__']: { item: {} } }), /__proto__/)
+})
 
 test('Android blocks startup, writes and sync on rollback even if account IDs and item counts match', async () => {
     const native = device()

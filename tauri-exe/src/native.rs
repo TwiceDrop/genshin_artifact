@@ -12,7 +12,7 @@ use tauri::{ipc::Channel, Builder, Runtime, State};
 #[cfg(test)]
 mod tests;
 mod loadout;
-pub(crate) use loadout::Bridge as LoadoutBridge;
+pub(crate) use loadout::{handle_restart_request, Bridge as LoadoutBridge};
 
 #[derive(Default)]
 struct Native {

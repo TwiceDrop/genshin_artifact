@@ -1,200 +1,51 @@
 <template>
-    <template v-if="nativeResults.nativeResults">
-        <UiSegmentedControl v-model="damageType" class="damage-type-control"
-            label="伤害类型" :options="nativeChoices" />
+    <div class="damage-analysis">
+        <div class="damage-summary">
+            <div class="damage-reaction-controls">
+                <UiSegmentedControl v-model="damageType" class="damage-type-control"
+                    label="伤害类型" :options="nativeResults.nativeResults ? nativeChoices : compositionOptions" />
+                <span v-if="nativeRow?.event_probability != null">触发概率 {{ formatStellarDamage(nativeRow.event_probability * 100) }}%</span>
+                <template v-else-if="teamHit">
+                    <span v-if="eventProbability !== 1">触发概率 {{ formatStellarDamage(eventProbability * 100) }}%</span>
+                    <span v-if="targetCount !== 1">目标数 {{ targetCount }}</span>
+                </template>
+            </div>
+            <DamageMetrics v-if="selectedActualResult" :result="selectedActualResult"
+                :single-label="isHeal || isShield ? normalDamageName : undefined"
+                :format="selectedLunar ? formatLunarDamage : formatStellarDamage" />
+        </div>
+
         <lunar-damage-detail v-if="selectedLunar" :state="selectedLunar" :calculation="lunarPreview" />
-        <template v-else-if="selectedStellarDetail">
-            <DamageMetrics :result="selectedActualResult" :format="formatStellarDamage" />
-            <stellar-damage-detail :state="selectedStellarDetail" :kind="damageType" />
-        </template>
-        <template v-else-if="nativeResults.nativeResults[damageType]">
-            <span v-if="nativeResults.nativeResults[damageType].event_probability != null">
-                触发概率 {{ formatStellarDamage(nativeResults.nativeResults[damageType].event_probability * 100) }}%
-            </span>
-            <span v-if="isHeal || isShield" class="damage-display">{{ formatStellarDamage(nativeResults[damageType].expectation) }}</span>
-            <DamageMetrics v-else :result="nativeResults[damageType]" :format="formatStellarDamage" />
-            <dl class="native-detail">
+        <stellar-damage-detail v-else-if="selectedStellarDetail" :state="selectedStellarDetail" :kind="damageType" />
+        <template v-else-if="nativeRow">
+            <dl v-if="nativeFields.length" class="native-detail stage-list">
                 <div v-for="item in nativeFields" :key="item.key">
                     <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
                 </div>
             </dl>
+            <div v-if="selectedOrdinary" class="ordinary-sources source-grid">
+                <DamageAnalysisUtil v-for="(group, stat) in selectedOrdinary.groups" :key="damageType + stat"
+                    :title="group.title" :arr="group.rows" :precision="5" />
+            </div>
         </template>
-    </template>
-    <template v-else>
-    <div style="margin-bottom: 16px;" class="flex-row damage-reaction-controls">
-        <UiSegmentedControl v-model="damageType" class="damage-type-control"
-            label="伤害类型" :options="compositionOptions" />
-
-        <template v-if="teamHit && selectedActualResult">
-            <span v-if="eventProbability !== 1">触发概率 {{ formatStellarDamage(eventProbability * 100) }}%</span>
-            <span v-if="targetCount !== 1">目标数 {{ targetCount }}</span>
-            <span>期望伤害 {{ formatStellarDamage(selectedActualResult.expectation) }}</span>
-            <span>暴击伤害 {{ formatStellarDamage(selectedActualResult.critical) }}</span>
-            <span>非暴击伤害 {{ formatStellarDamage(selectedActualResult.non_critical) }}</span>
-</template>
-        <span class="damage-display" v-else-if="selectedActualResult">{{ formatStellarDamage(selectedActualResult.expectation) }}</span>
-    </div>
-
-    <lunar-damage-detail v-if="selectedLunar" :state="selectedLunar" :calculation="lunarPreview" />
-    <stellar-damage-detail v-else-if="selectedStellarDetail" :state="selectedStellarDetail" :kind="damageType" />
-    <section v-else-if="selectedStellarResult" class="stellar-detail">
-        <DamageMetrics :result="selectedStellarResult" :format="formatStellarDamage" />
-    </section>
-
-    <div v-if="!selectedStellarResult && !selectedLunar" class="header-row composition-scroll"
-        :tabindex="0" :aria-label="baseRegionName" style="overflow: auto; margin-bottom: 16px;">
-        <div>
-            <div class="big-title base-damage-region" :title="Math.round(baseDamageSpread*100)/100" v-if="damageType === 'spread'">{{ baseRegionName }}</div>
-            <div class="big-title base-damage-region" :title="Math.round(baseDamageAggravate*100)/100" v-else-if="damageType === 'aggravate'">{{ baseRegionName }}</div>
-            <div class="big-title base-damage-region" :title="Math.round(baseDamage*100)/100" v-else>{{ baseRegionName }}</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    v-if="atkRatioState.length > 0"
-                    :arr="atkState"
-                    title="攻击力"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="atkRatioState.length > 0"
-                    :arr="atkRatioState"
-                    title="攻击力倍率"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="defRatioState.length > 0"
-                    :arr="defState"
-                    title="防御力"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="defRatioState.length > 0"
-                    :arr="defRatioState"
-                    title="防御力倍率"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="hpRatioState.length > 0"
-                    :arr="hpState"
-                    title="生命值"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="hpRatioState.length > 0"
-                    :arr="hpRatioState"
-                    title="生命值倍率"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="emRatioState.length > 0"
-                    :arr="emState"
-                    title="元素精通"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="emRatioState.length > 0"
-                    :arr="emRatioState"
-                    title="元素精通倍率"
-                ></damage-analysis-util>
-                <damage-analysis-util v-if="finalIndependentState.length" :arr="finalIndependentState" title="最终独立倍率增量"></damage-analysis-util>
-                <damage-analysis-util v-if="independentState.length" :arr="independentState" title="普通独立倍率增量"></damage-analysis-util>
-                <damage-analysis-util v-if="atkAdditiveRatioState.length" :arr="atkAdditiveRatioState" title="逐次攻击力加算倍率"></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="extraDamageState.length > 0"
-                    :arr="extraDamageState"
-                    title="其他"
-                ></damage-analysis-util>
-                <div v-if="damageType === 'spread'" style="min-width: 100px">
-                    <div class="big-title" style="background: var(--cx-step)">蔓激化基础伤害</div>
-                    <div class="header-row" style="height: 100%; display: flex; align-items: center; justify-content: center">
-                        <span>{{ Math.round(baseDamageQuicken * 100) / 100 }}</span>
-                    </div>
+        <div v-else-if="!selectedStellarResult" class="composition-sections">
+            <section v-for="section in legacySections" :key="section.label" class="composition-region"
+                :class="{ compact: section.columns.length <= 2 }">
+                <h3>
+                    {{ section.label }}
+                    <span v-if="section.value != null">{{ section.value }}</span>
+                </h3>
+                <div class="source-grid">
+                    <template v-for="column in section.columns" :key="column.title">
+                        <DamageAnalysisUtil v-if="column.rows" :arr="column.rows" :title="column.title" />
+                        <div v-else class="source-heading single-value">
+                            <span>{{ column.title }}</span><strong>{{ column.value }}</strong>
+                        </div>
+                    </template>
                 </div>
-                <div v-if="damageType === 'aggravate'" style="min-width: 100px">
-                    <div class="big-title" style="background: var(--cx-step)">超激化基础伤害</div>
-                    <div class="header-row" style="height: 100%; display: flex; align-items: center; justify-content: center">
-                        <span>{{ Math.round(baseDamageQuicken * 100) / 100 }}</span>
-                    </div>
-                </div>
-                <damage-analysis-util
-                    v-if="damageType === 'spread'"
-                    :arr="spreadState"
-                    title="蔓激化伤害提升"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    v-if="damageType === 'aggravate'"
-                    :arr="aggravateState"
-                    title="超激化伤害提升"
-                ></damage-analysis-util>
-            </div>
-        </div>
-        <div v-show="isDamage">
-            <div class="big-title critical-region" :title="Math.round(this.critical * this.criticalDamage * 100)/100">暴击</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="criticalState"
-                    title="暴击率"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    :arr="criticalDamageState"
-                    title="暴击伤害"
-                ></damage-analysis-util>
-            </div>
-        </div>
-        <div>
-            <div class="big-title bonus-region">加成</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="bonusRegionState"
-                    :title="bonusRegionName"
-                ></damage-analysis-util>
-            </div>
-        </div>
-        <div v-if="damageType === 'melt' || damageType === 'vaporize'">
-            <div class="big-title reaction-ratio-region">反应倍率</div>
-            <div class="header-row" style="height: 100%; display: flex; align-items: center; justify-content: center">
-                <span>{{ reactionRatio }}</span>
-            </div>
-        </div>
-        <div v-if="damageType === 'melt'">
-            <div class="big-title melt-region">增幅伤害加成</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="meltEnhanceState"
-                    title="融化伤害加成"
-                ></damage-analysis-util>
-            </div>
-        </div>
-        <div v-if="damageType === 'vaporize'">
-            <div class="big-title vaporize-region">增幅伤害加成</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="vaporizeEnhanceState"
-                    title="蒸发伤害加成"
-                ></damage-analysis-util>
-            </div>
+            </section>
         </div>
     </div>
-
-    <div v-if="isDamage && !selectedStellarResult && !selectedLunar" class="header-row composition-scroll"
-        :tabindex="0" :aria-label="'防御乘区 · 抗性乘区'" style="overflow: auto">
-        <div>
-            <div class="big-title def-minus">防御乘区</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="defMinusState"
-                    title="减防"
-                ></damage-analysis-util>
-                <damage-analysis-util
-                    :arr="defPenetrationState"
-                    title="穿防"
-                ></damage-analysis-util>
-            </div>
-        </div>
-
-        <div>
-            <div class="big-title res-minus">抗性乘区</div>
-            <div class="header-row">
-                <damage-analysis-util
-                    :arr="resMinusState"
-                    title="减抗"
-                ></damage-analysis-util>
-            </div>
-        </div>
-    </div>
-    </template>
 </template>
 
 <script>
@@ -208,6 +59,7 @@ import {lunarDetailState, lunarCalculation} from '@/algorithms/lunar-detail.mjs'
 import { LEVEL_MULTIPLIER } from "@/constants/levelMultiplier"
 import { damageReactionOptions, defaultDamageReaction } from "@/algorithms/reaction-labels.mjs"
 import { DAMAGE_REACTION_LABELS } from '@/algorithms/reaction-labels.mjs'
+import { ordinaryDetailState, ordinaryCalculation } from '@/algorithms/ordinary-detail.mjs'
 import { nativeDetailRows } from '@/native/analysis.mjs'
 
 function sum(arr) {
@@ -237,6 +89,7 @@ export default {
             stellarResults: [],
             reactionOptions: [],
             nativeResults: {},
+            ordinaryStates: {},
             stellarDetailStates: {},
             lunarStates: {},
             independentState: [],
@@ -269,6 +122,9 @@ export default {
         }
     },
     methods: {
+        formatLunarDamage(value) {
+            return value.toLocaleString('zh-CN', { maximumFractionDigits: 4 })
+        },
         formatStellarDamage(value) {
             return Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: 2}) : "—"
         },
@@ -282,12 +138,15 @@ export default {
             this.isHeal = analysis.is_heal
             this.isShield = analysis.is_shield
             this.isDamage = !this.isHeal && !this.isShield
+            this.ordinaryStates = {}
             if (analysis.nativeResults) {
                 this.lunarStates = {}
                 this.stellarDetailStates = {}
                 for (const [key, row] of Object.entries(analysis.nativeResults)) {
                     if (!row.detail?.sources) continue
-                    if (STELLAR_DETAIL_KEYS.includes(key)) {
+                    if (row.kind === 'damage' && !key.startsWith('direct_')) {
+                        this.ordinaryStates[key] = ordinaryDetailState(row, key)
+                    } else if (STELLAR_DETAIL_KEYS.includes(key)) {
                         this.stellarDetailStates[key] = stellarDetailState(stellarDetail(analysis, key, row.panel.recipient))
                     } else if (key.startsWith('direct_moon')) {
                         this.lunarStates[key] = lunarDetailState(analysis, key, row.panel.recipient, this.enemyConfig)
@@ -348,13 +207,63 @@ export default {
         }
     },
     computed: {
+        nativeRow() {
+            return this.nativeResults.nativeResults?.[this.damageType]
+        },
+        legacySections() {
+            const sections = []
+            const group = (title, rows) => ({ title, rows })
+            const add = (label, columns, value) => {
+                const populated = columns.filter(column => column.rows?.length || column.value != null)
+                if (populated.length) sections.push({ label, columns: populated, value })
+            }
+            const base = []
+            for (const [name, stat, ratio] of [
+                ['攻击力', this.atkState, this.atkRatioState],
+                ['防御力', this.defState, this.defRatioState],
+                ['生命值', this.hpState, this.hpRatioState],
+                ['元素精通', this.emState, this.emRatioState],
+            ]) {
+                if (ratio.length) base.push(group(name, stat), group(name + '倍率', ratio))
+            }
+            base.push(group('最终独立倍率增量', this.finalIndependentState),
+                group('普通独立倍率增量', this.independentState),
+                group('逐次攻击力加算倍率', this.atkAdditiveRatioState), group('其他', this.extraDamageState))
+            const spread = this.damageType === 'spread'
+            const aggravate = this.damageType === 'aggravate'
+            const round = value => Math.round(value * 100) / 100
+            if (spread || aggravate) {
+                const label = spread ? '蔓激化' : '超激化'
+                base.push({ title: label + '基础伤害', value: round(this.baseDamageQuicken) },
+                    group(label + '伤害提升', spread ? this.spreadState : this.aggravateState))
+            }
+            add(this.baseRegionName, base, round(spread ? this.baseDamageSpread : aggravate ? this.baseDamageAggravate : this.baseDamage))
+            if (this.isDamage) {
+                add('暴击', [group('暴击率', this.criticalState), group('暴击伤害', this.criticalDamageState)],
+                    round(this.critical * this.criticalDamage))
+            }
+            add('加成', [group(this.bonusRegionName, this.bonusRegionState)])
+            if (this.damageType === 'melt' || this.damageType === 'vaporize') {
+                const melt = this.damageType === 'melt'
+                add('增幅伤害加成', [{ title: '反应倍率', value: this.reactionRatio },
+                    group(melt ? '融化伤害加成' : '蒸发伤害加成', melt ? this.meltEnhanceState : this.vaporizeEnhanceState)])
+            }
+            if (this.isDamage) {
+                add('防御乘区', [group('减防', this.defMinusState), group('穿防', this.defPenetrationState)])
+                add('抗性乘区', [group('减抗', this.resMinusState)])
+            }
+            return sections
+        },
         nativeChoices() {
             return Object.entries(this.nativeResults.nativeResults).map(([value,row]) => ({
                 value, label: ['reaction','equipment'].includes(row.kind) ? row.skill
                     : value === 'normal' ? this.normalDamageName : DAMAGE_REACTION_LABELS[value],
             }))
         },
+        selectedOrdinary() { return this.ordinaryStates[this.damageType] },
+        nativeOrdinaryPreview() { return this.selectedOrdinary && ordinaryCalculation(this.selectedOrdinary) },
         nativeFields() {
+            if (this.nativeOrdinaryPreview) return nativeDetailRows(this.nativeOrdinaryPreview)
             return nativeDetailRows(this.nativeResults.nativeResults[this.damageType])
         },
         compositionOptions() {
@@ -367,6 +276,7 @@ export default {
         lunarPreview() { return this.selectedLunar && lunarCalculation(this.selectedLunar) },
         selectedStellarDetail() { return this.stellarDetailStates[this.damageType] },
         selectedActualResult() {
+            if (this.nativeOrdinaryPreview) return this.nativeOrdinaryPreview.result
             if (this.selectedLunar) return this.lunarPreview.result
             if (this.teamHit) {
                 const n = this.baseDamage * (1 + this.bonus) * this.defMultiplier * this.resRatio * this.eventProbability * this.targetCount
@@ -633,62 +543,125 @@ export default {
 }
 </script>
 <style scoped>
-.native-detail { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); font-size: 13px; }
-.native-detail dt { color: var(--cx-dim); }
-.native-detail dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-</style>
-
-<style scoped lang="scss">
-.damage-reaction-controls { flex-wrap: wrap; gap: 12px; }
-.damage-type-control { max-width: 100%; }
-.composition-scroll { border: 1px solid var(--cx-step-2); border-radius: 10px; }
-.composition-scroll > div { flex: none; }
-.composition-scroll:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
-.stellar-detail { overflow-x: auto; }
-.stellar-detail p { color: #7a8797; font-size: 12px; line-height: 1.7; }
-
-.header-row {
-    display: flex;
-    // align-items: center;
+.damage-analysis {
+    container: damage / inline-size;
+    min-width: 0;
+    color: var(--cx-letter);
+    font-size: 14px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
-
-.big-title {
-    height: 32px;
-    display: flex;
-    justify-content: center;
+.damage-summary { display: grid; gap: 10px; padding-bottom: 14px; background: var(--cx-card); }
+.damage-reaction-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; color: var(--cx-dim); font-size: 13px; }
+.damage-type-control.ui-segmented {
+    max-width: 100%;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.damage-type-control :deep(.ui-segment) {
+    min-height: 34px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: var(--cx-ground);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+.damage-type-control :deep(.ui-segment[data-state="unchecked"]:enabled:hover) {
+    color: var(--cx-gold);
+    background: var(--cx-picked);
+}
+.damage-type-control :deep(.ui-segment[data-state="checked"]) {
+    color: var(--cx-gold-on);
+    background: var(--cx-gold);
+}
+.damage-type-control :deep(.ui-segment[data-state="checked"]:only-child) {
+    display: inline-flex;
     align-items: center;
-    min-width: 100px;
-
-    &.base-damage-region {
-        background-color: var(--cx-step);
-    }
-
-    &.critical-region {
-        background-color: var(--cx-step-2);
-    }
-
-    &.bonus-region {
-        background-color: var(--cx-step);
-    }
-
-    &.reaction-ratio-region {
-        background-color: var(--cx-step-2);
-    }
-
-    &.vaporize-region {
-        background-color: var(--cx-step);
-    }
-
-    &.melt-region {
-        background-color: var(--cx-step);
-    }
-
-    &.def-minus {
-        background-color: var(--cx-step);
-    }
-
-    &.res-minus {
-        background-color: var(--cx-step-2);
+    gap: 8px;
+    padding-inline: 12px 14px;
+    color: var(--cx-gold);
+    background: var(--cx-picked);
+    cursor: default;
+}
+.damage-type-control :deep(.ui-segment:only-child)::before {
+    content: "";
+    flex: none;
+    width: 12px;
+    height: 12px;
+    background: currentColor;
+    clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+}
+.damage-analysis :deep(.stage-list) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+    gap: 10px 14px;
+    padding: 12px 14px;
+    margin: 0 0 14px;
+    border-radius: 10px;
+    background: var(--cx-step);
+}
+.damage-analysis :deep(.stage-list dt) { font-size: 12px; color: var(--cx-dim); }
+.damage-analysis :deep(.stage-list dd) { margin: 3px 0 0; font-weight: 600; }
+.damage-analysis :deep(.composition-sections) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));
+    gap: 18px 14px;
+    align-items: start;
+}
+.damage-analysis :deep(.composition-region:not(.compact)) { grid-column: 1 / -1; }
+.damage-analysis :deep(.composition-region h3) {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 9px;
+    font-size: 15px;
+    line-height: 1.3;
+    padding-left: 9px;
+    border-left: 3px solid var(--cx-gold);
+}
+.damage-analysis :deep(.composition-region h3 span) { font-size: 13px; color: var(--cx-dim); }
+.damage-analysis :deep(.source-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(268px, 100%), 1fr));
+    gap: 10px;
+    align-items: start;
+}
+.damage-analysis :deep(.themed-composition),
+.damage-analysis :deep(.single-value) {
+    min-width: 0;
+    border-radius: 10px;
+    border: 1px solid var(--cx-step-2);
+    background: var(--cx-card);
+}
+.damage-analysis :deep(.source-heading) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 9px 9px 0 0;
+    background: var(--cx-step);
+    font-weight: 600;
+    font-size: 13px;
+    text-wrap: balance;
+}
+.damage-analysis :deep(.source-heading strong) { color: var(--cx-gold); }
+.damage-analysis :deep(.source-heading.single-value) { border-radius: 10px; }
+@container damage (min-width: 640px) {
+    .damage-analysis :deep(.source-grid:has(> :nth-child(4)) > .many-sources) { grid-row: span 2; }
+    .damage-analysis :deep(.source-grid:has(> :nth-child(6)) > .many-sources:has(> :nth-child(9))) { grid-row: span 3; }
+}
+@container damage (max-width: 639px) {
+    .damage-analysis :deep(.source-grid) { grid-template-columns: minmax(0, 1fr); }
+    .damage-type-control :deep(.ui-segment) { min-height: 36px; }
+}
+@media (min-height: 560px) {
+    @container damage (min-width: 780px) {
+        .damage-summary { position: sticky; top: -4px; z-index: 2; padding-top: 4px; }
+        .damage-analysis :deep(.item) { scroll-margin-top: 150px; }
     }
 }
 </style>

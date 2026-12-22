@@ -907,6 +907,57 @@ fn wriothesley_c6_critical_applies_to_the_original_punch_and_not_the_extra_cone(
 }
 
 #[test]
+fn lunar_teammate_constellations_apply_once_and_keep_personal_scaling() {
+    let branch = "direct_moonelectro";
+    let damage = |input: &Value, index| {
+        attack(input, index, branch, json!("NoConfig"))[branch]["non_critical"].clone()
+    };
+    let check_target = |input: &Value, skill: &str, expected: f64| {
+        let source = format!("dmg hit = {skill}\nresult = hit.direct_moonelectro.n");
+        let preview = request(json!({"operation":"dsl","input":input,"source":source}));
+        near(&preview["result"], expected);
+        let search = request(json!({"operation":"search","input":input,"source":source,
+            "inventory":[],"allow_partial":true,"limit":1,"verify":true}));
+        near(&search["rows"][0]["value"], expected);
+        let gain = request(json!({"operation":"gain","input":input,"source":source,
+            "stat":"ElementalMastery","step":23.,"count":1}));
+        near(&gain["base"], expected);
+    };
+    let mut ineffa = naked(
+        "Ineffa",
+        "BeginnersProtector",
+        1,
+        json!({"em_bonus_active":false,"moonelectro_relay_active":false}),
+    );
+    // 515 ATK gives her own 12.875%. Flins turns 10% RES into -15%.
+    let body = 515. * 0.65 * 3. * 1.12875;
+    let shred = json!({"name":"FlinsC2","config":{"FlinsC2":{"full_moon":true}}});
+    ineffa["buffs"] = json!([shred,shred,{"name":"IneffaC1","config":"NoConfig"}]);
+    near(&damage(&ineffa, 11), body * 1.075);
+    check_target(&ineffa, "Ineffa.TalentOverclocking", body * 1.075);
+    ineffa["buffs"] = json!([{"name":"FlinsC2","config":{"FlinsC2":{"full_moon":false}}}]);
+    near(&damage(&ineffa, 11), body * 0.9);
+
+    let mut flins = naked(
+        "Flins",
+        "BeginnersProtector",
+        2,
+        json!({"talent1_active":false,"full_moon":true}),
+    );
+    let em = 537. * 0.08;
+    let body = 537. * 2.1047 * 3. * 1.075;
+    for (atk, bonus) in [(0, 0.), (1250, 0.3125), (2000, 0.5), (3500, 0.5)] {
+        let grant = json!({"name":"IneffaC1","config":{"IneffaC1":{"atk":atk}}});
+        flins["buffs"] = json!([shred,grant,grant]);
+        let expected = body * (1.2 + bonus + 6. * em / (2000. + em));
+        near(&damage(&flins, 18), expected);
+        check_target(&flins, "Flins.BurstFinalMoonelectro", expected);
+    }
+    flins["buffs"] = json!([{"name":"IneffaC1","config":"NoConfig","lock":true}]);
+    near(&damage(&flins, 18), body * (1.2 + 6. * em / (2000. + em)));
+}
+
+#[test]
 fn direct_lunar_charged_uses_its_owners_attack_and_percent_caps() {
     let flins = naked(
         "Flins",

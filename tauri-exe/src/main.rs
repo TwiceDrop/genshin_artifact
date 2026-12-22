@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod native;
+mod window_size;
 
 use std::{
     error::Error,
@@ -148,6 +149,8 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 fn main() {
+    // The elevated helper must exit before Tauri's single-instance activation.
+    native::handle_restart_request();
     let result = native::register(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -162,14 +165,18 @@ fn main() {
             let backend = start_backend(app.handle().clone(), &app_data.join("runtime"), &data)?;
             app.manage(backend);
             let error_log = data.join("window.log");
+            let size = window_size::WindowSize::load(&data);
+            app.manage(window_size::WindowMemory::new(data.clone(), size));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(
                 format!("http://127.0.0.1:{PORT}/#/").parse()?))
                 // Warehouse imports use HTML file drops. Tauri's native handler disables them in WebView2.
                 .disable_drag_drop_handler()
                 .initialization_script("window.__MONA_TAURI__ = true;")
                 .title(format!("霜月工坊 {}", env!("MONA_DISPLAY_VERSION")))
-                .inner_size(1440.0, 960.0)
+                .inner_size(size.width, size.height)
                 .min_inner_size(960.0, 640.0)
+                .prevent_overflow()
+                .maximized(size.maximized)
                 .data_directory(data.join("webview"))
                 .on_new_window(move |url, _| {
                     if matches!(url.scheme(), "http" | "https") {
@@ -195,6 +202,9 @@ fn main() {
         .build(tauri::generate_context!());
     match result {
         Ok(app) => app.run(|app, event| {
+            if let Some(memory) = app.try_state::<window_size::WindowMemory>() {
+                memory.handle(app, &event);
+            }
             if let tauri::RunEvent::Exit = event {
                 if let Some(bridge) = app.try_state::<native::LoadoutBridge>() {
                     if let Err(error) = bridge.shutdown() {

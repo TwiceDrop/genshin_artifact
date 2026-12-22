@@ -67,11 +67,8 @@
         <section class="setup-card migration-actions" data-tour="setup.migration" aria-label="数据迁移">
             <button id="export-data" type="button" class="setup-plain" :disabled="transferring" @click="exportAccounts">导出数据</button>
             <button ref="backupTrigger" type="button" class="setup-plain" :disabled="transferring" @click="backupFile?.click()">导入数据</button>
+            <button type="button" class="setup-plain" :disabled="transferring || !Object.keys(roster.data.value.snapshots).length" @click="exportSnapshots">导出角色快照</button>
             <input ref="backupFile" type="file" accept=".json,application/json" hidden @change="previewFile">
-        </section>
-        <section class="setup-card" data-tour="setup.phone-transfer" aria-labelledby="phone-transfer-title">
-            <h3 id="phone-transfer-title">手机互传</h3>
-            <phone-transfer />
         </section>
         <UiDialog v-model="previewOpen" title="导入数据" width="min(480px, 92vw)" top="15vh" focus-container :return-focus="restoreBackupFocus"
             :prevent-outside="transferring" :hide-close="transferring"
@@ -102,7 +99,8 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiLoadingOverlay from '@/components/ui/UiLoadingOverlay.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
-import PhoneTransfer from './PhoneTransfer.vue'
+import { useMiyousheStore } from '@/store/pinia/miyoushe'
+import { saveText } from '@/platform/native.mjs'
 import localforage from "localforage"
 import {accountProtection} from '@/store/account-protection.mjs'
 import { computed, nextTick, ref, shallowRef } from 'vue'
@@ -114,7 +112,7 @@ import { backupCounts, validateBackup } from '@/store/account-backup.mjs'
 import { downloadString } from '@/utils/common'
 import {colorMode,setColorMode} from "@/styles/color-mode.mjs"
 import {useI18n} from "@/i18n/i18n"
-import {usageStatsAvailable, usageStatsConsent, setUsageStatsConsent, refreshUsageStatsConsent, recordUsage} from "@/usage-stats/index.mjs"
+import {usageStatsAvailable, usageStatsConsent, setUsageStatsConsent, refreshUsageStatsConsent, recordUsage, recordUsageUnlessCancelled} from "@/usage-stats/index.mjs"
 import IconEpDelete from "~icons/ep/delete"
 import {useRouter} from "vue-router"
 import {patchChannelAvailable, isAutomaticPatchEnabled, setAutomaticPatchEnabled} from "@/platform/patch-update.mjs"
@@ -129,6 +127,7 @@ const modes = [
 ]
 
 const { t, setLocale, locale } = useI18n()
+const roster = useMiyousheStore()
 const router = useRouter()
 const localeOptions = [{ value: 'zh-cn', label: '简体中文' }, { value: 'en', label: 'English' }]
 const localeLoading = ref(false)
@@ -153,6 +152,15 @@ async function settlePlayerData() {
     }
     await backend.allReady()
     if (calculationState.active) throw new Error('请先等待当前计算结束')
+}
+
+async function exportSnapshots() {
+    transferring.value = true
+    try {
+        const snapshots = Object.values(roster.data.value.snapshots)
+        recordUsageUnlessCancelled(await saveText(JSON.stringify(snapshots, null, 2), 'application/json', '霜月工坊-miyoushe-characters.json'), 'action.data-export')
+    } catch (error) { showCalculationNotice('error', '导出失败：' + String(error)) }
+    finally { transferring.value = false }
 }
 
 async function exportAccounts() {

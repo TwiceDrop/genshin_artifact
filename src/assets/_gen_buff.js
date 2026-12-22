@@ -952,6 +952,23 @@ export default {
       }
     ]
   },
+  "IneffaC1": {
+    "name": "IneffaC1",
+    "nameLocale": 3951,
+    "description": 3953,
+    "badge": "https://act-webstatic.mihoyo.com/hk4e/e20200928calculate/item_icon/6889608b/f1723762f28902659f73902bbbda1fd6.png",
+    "genre": "Character",
+    "config": [
+      {
+        "default": 2000,
+        "max": 10000,
+        "min": 0,
+        "name": "atk",
+        "title": 352,
+        "type": "float"
+      }
+    ]
+  },
   "JeanC4": {
     "name": "JeanC4",
     "nameLocale": 2379,
@@ -1084,6 +1101,21 @@ export default {
         "name": "atk",
         "title": 2799,
         "type": "float"
+      }
+    ]
+  },
+  "FlinsC2": {
+    "name": "FlinsC2",
+    "nameLocale": 3950,
+    "description": 3952,
+    "badge": "https://act-webstatic.mihoyo.com/hk4e/e20200928calculate/item_icon/68c0b17a/6aae9f16cbe14ac60dd6eb2956e4acf2.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "full_moon",
+        "title": 1892,
+        "type": "bool",
+        "default": true
       }
     ]
   },

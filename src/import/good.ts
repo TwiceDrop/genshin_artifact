@@ -67,7 +67,7 @@ function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18
     // MonaArtifact re-exports keep the extended fields even though the source changes.
     const { location, lock, totalRolls, astralMark, elixirCrafted } = a
     const extended = source === 'Moongazer' || (source === 'MonaArtifact' && (
-        location || totalRolls !== undefined || astralMark !== undefined || elixirCrafted !== undefined ||
+        location || typeof lock === 'boolean' || totalRolls !== undefined || astralMark !== undefined || elixirCrafted !== undefined ||
         Object.keys(initialValues).length > 0))
     return {
         setName, position, star: a.rarity, level: a.level,

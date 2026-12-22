@@ -141,13 +141,15 @@
    </TeamDisclosure>
    </template>
   </template>
-  <TeamDialog v-model="showHitAnalysis" title="伤害构成" width="94%">
+  <TeamDialog v-model="showHitAnalysis" title="伤害构成" width="min(1440px, 96vw)" viewport>
    <template v-if="activeHit">
-    <p>{{ labels[activeHit.hit.role] }} · {{ number(activeHit.hit.time) }}秒 · {{ activeHit.hit.label }} · 第{{ activeHit.hit.part+1 }}段</p>
-    <p v-if="activeHit.probability!==undefined">该事件状态概率 {{ teamProbabilityText(activeHit.probability) }}</p>
-    <p v-if="resultHasFurina&&activeHitState.fanfare!==undefined">气氛 {{ number(activeHitState.fanfare) }} · 二命溢出 {{ number(activeHitState.furina_overflow) }}</p>
-    <UiSelect v-if="activeHit.hit.branches" :model-value="String(hitBranch)" label="伤害构成" :options="activeHit.hit.branches.map((b,i)=>({value:String(i),label:b.label+'（'+number(b.probability*100)+'%）'}))"
-     @update:model-value="hitBranch=Number($event);showHitBranch()"/>
+    <div class="hit-context">
+     <strong>{{ labels[activeHit.hit.role] }} · {{ number(activeHit.hit.time) }}秒 · {{ activeHit.hit.label }} · 第{{ activeHit.hit.part+1 }}段</strong>
+     <span v-if="activeHit.probability!==undefined">该事件状态概率 {{ teamProbabilityText(activeHit.probability) }}</span>
+     <span v-if="resultHasFurina&&activeHitState.fanfare!==undefined">气氛 {{ number(activeHitState.fanfare) }} · 二命溢出 {{ number(activeHitState.furina_overflow) }}</span>
+     <UiSelect v-if="activeHit.hit.branches" :model-value="String(hitBranch)" label="伤害构成" :options="activeHit.hit.branches.map((b,i)=>({value:String(i),label:b.label+'（'+number(b.probability*100)+'%）'}))"
+      @update:model-value="hitBranch=Number($event);showHitBranch()"/>
+    </div>
     <damage-analysis shadcn ref="hitAnalysisComponent" :enemy-config="activeHit.enemy" :character-level="activeHit.character.level" :character-name="activeHit.character.name"/>
    </template>
   </TeamDialog>
@@ -165,6 +167,7 @@
         :named="members[settingsRole].constraint.setNames.length > 0" :disabled="busy"/>
       </div>
       <div v-for="[field,pos,title] in mainFilters" :key="field" class="team-form-item"><span class="team-field-label">{{ title }}</span><select-artifact-main-stat shadcn v-model="members[settingsRole].filter[field]" :position="pos" :multiple="true" :include-any="false" placeholder="任意主词条"/></div>
+      <PanelRangeBasis />
       <div v-for="[field,title,factor] in statFilters" :key="field" class="team-form-item">
        <span class="team-field-label">{{ title }}</span>
        <TeamNumberInput :model-value="factor===100 ? Number((members[settingsRole].constraint[field]*factor).toPrecision(15)) : members[settingsRole].constraint[field]"
@@ -227,6 +230,7 @@ import TeamDisclosure from './TeamDisclosure.vue'
 import TeamNumberInput from './TeamNumberInput.vue'
 import TeamSlider from './TeamSlider.vue'
 import TeamSearchChoice from './TeamSearchChoice.vue'
+import PanelRangeBasis from '@/components/display/PanelRangeBasis.vue'
 import TeamProgress from './TeamProgress.vue'
 import {ref,shallowRef,computed,watch,nextTick,onBeforeUnmount,onDeactivated,onActivated} from 'vue'
 import {usePresetStore} from '@/store/pinia/preset'
@@ -629,6 +633,9 @@ if(props.historyDetail){
 }
 </script>
 <style scoped>
+.hit-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 10px; color: var(--cx-dim); font-size: 13px; overflow-wrap: anywhere; }
+.hit-context strong { color: var(--cx-letter); }
+.hit-context :deep(.select-trigger) { max-width: 100%; }
 .team-dps{display:flex;flex-direction:column;gap:14px;padding:0 0 10px;font-variant-numeric:tabular-nums}
 .dps-card{background:var(--cx-card);border:1px solid var(--cx-step-2);border-radius:14px;padding:18px;min-width:0;box-shadow:0 8px 24px #24395708}
 .card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.card-heading h3{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:650;margin:0;letter-spacing:.02em}.card-heading h3 svg{color:var(--cx-gold);width:22px;height:22px}

@@ -1,5 +1,6 @@
 <template>
     <div class="panel-bounds">
+        <PanelRangeBasis />
         <span>{{ t('calcPage.panelRangeStat') }}</span>
         <span>{{ t('calcPage.panelRangeMin') }}</span>
         <span>{{ t('calcPage.panelRangeMax') }}</span>
@@ -15,6 +16,7 @@
 
 <script setup>
 import {useI18n} from '@/i18n/i18n'
+import PanelRangeBasis from '@/components/display/PanelRangeBasis.vue'
 import {PANEL_STATS} from '../../../beta-data/panel-search.mjs'
 
 const props = defineProps({modelValue: {type: Object, required: true}})

@@ -15,6 +15,21 @@ fn fixture() -> Value {
     })
 }
 
+#[test]
+fn ascending_panel_requires_a_complete_original_even_without_bounds() {
+    let mut q = fixture();
+    q.as_object_mut().unwrap().remove("source");
+    q["goal"] = json!({"kind":"panel","metric":"hp","direction":"asc"});
+    q["roster_bounds"] = json!({});
+    let gear: Vec<_> = (0..5).map(|slot| q["inventory"][slot * 4].clone()).collect();
+    for count in [0, 4, 5] {
+        q["input"]["artifacts"] = json!(&gear[5 - count..]);
+        let result = execute_json(&q.to_string()).unwrap();
+        assert_eq!(result["original_in_range"], count == 5);
+        assert!(result["rows"][0]["ids"].as_array().unwrap().iter().all(|id| !id.is_null()));
+    }
+}
+
 /// Missing sands and goblet, a fixed feather, and a tie across the fourth
 /// place cutoff. The input order intentionally differs from the ID order.
 #[test]
@@ -91,6 +106,46 @@ fn uneven_blocks_keep_every_build_and_the_canonical_roll_order() {
         let result = execute_json(&q.to_string()).unwrap();
         assert_eq!(result["verified"], 1280);
         assert_eq!(result["rows"], reference["rows"]);
+    }
+}
+
+#[test]
+fn original_gear_must_meet_the_requested_set_even_when_it_scores_higher() {
+    let mut q = fixture();
+    q.as_object_mut().unwrap().remove("source");
+    q["roster_bounds"] = json!({"recharge":{"min":1.0}});
+    let (a, b) = ("ViridescentVenerer", "GladiatorsFinale");
+    // The original 3+2 has the Gladiator ATK bonus. Only the replacement
+    // flower can complete the requested four-piece, losing that bonus.
+    let mut gear = [0, 4, 8, 12, 16].map(|i: usize| q["inventory"][i].clone());
+    for (piece, set) in gear.iter_mut().zip([b, a, b, a, a]) {
+        piece["set_name"] = json!(set);
+    }
+    q["input"]["artifacts"] = json!(gear);
+    let mut flower = gear[0].clone();
+    flower["id"] = json!(25);
+    flower["set_name"] = json!(a);
+    q["inventory"] = json!([gear[0], gear[1], gear[2], gear[3], gear[4], flower]);
+    for goal in [
+        json!({"name":"MaxATK","params":"NoConfig","use_dsl":false}),
+        json!({"kind":"panel","metric":"atk","direction":"desc"}),
+    ] {
+        q["goal"] = goal;
+        for algorithm in ["bounded", "exhaustive"] {
+            q["algorithm"] = json!(algorithm);
+            q["constraint"] = json!({"set_mode":{"Set4":a}});
+            let four = execute_json(&q.to_string()).unwrap();
+            assert_eq!(four["rows"][0]["ids"][0], 25);
+            assert_eq!(four["original_in_range"], false);
+            q["constraint"] = json!({"set_mode":{"Selection":{
+                "names":[a,b], "four":false, "pairs":true, "loose":false
+            }}});
+            let pairs = execute_json(&q.to_string()).unwrap();
+            assert_eq!(pairs["original_in_range"], true);
+            assert_eq!(pairs["rows"][0]["ids"][0], 1);
+            assert!(pairs["rows"][0]["value"].as_f64().unwrap()
+                > four["rows"][0]["value"].as_f64().unwrap());
+        }
     }
 }
 

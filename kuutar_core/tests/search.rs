@@ -94,6 +94,69 @@ fn every_mavuika_score_matches_an_independent_hit_and_the_reference_top_hundred(
 }
 
 #[test]
+fn roster_bounds_filter_before_ranking_without_changing_combat_scores() {
+    let mut q = mavuika();
+    let mut gear = vec![];
+    for (slot, rate) in [0.11, 0.085, 0.081, 0.081, 0.].into_iter().enumerate() {
+        let mut item = q["inventory"][slot * 4].clone();
+        item["set_name"] = json!("DisenchantmentInDeepShadow");
+        item["sub_stats"] = json!([["CriticalRate", rate]]);
+        gear.push(item);
+    }
+    // 5% base + 31.1% circlet + 35.7% rolls = 71.8% on the character card.
+    q["input"]["artifacts"] = json!(gear);
+    q["input"]["artifact_config"] = json!({"config_disenchantment_in_deep_shadow":{"rate":1}});
+    let mut flower = gear[0].clone();
+    flower["id"] = json!(25);
+    flower["sub_stats"] = json!([["CriticalRate", 0.078]]);
+    gear.push(flower);
+    q["inventory"] = json!(gear);
+    q["roster_bounds"] = json!({"critical":{"min":0.65,"max":0.70}});
+    q["limit"] = json!(1);
+    for algorithm in ["exhaustive", "bounded"] {
+        q["algorithm"] = json!(algorithm);
+        let result = run(&q);
+        assert_eq!(result["original_in_range"], false);
+        assert_eq!(result["matched"], 1);
+        assert_eq!(result["rows"][0]["ids"][0], 25);
+        let mut equipped = q["input"].clone();
+        equipped["artifacts"][0] = q["inventory"][5].clone();
+        let score = run(&json!({"operation":"score","input":equipped,"source":q["source"]}));
+        assert_eq!(result["rows"][0]["value"], score["value"]);
+    }
+    q["source"] = Value::Null;
+    q["goal"] = json!({"kind":"panel","metric":"critical","direction":"desc"});
+    q["roster_bounds"] = json!({"critical":{"min":0.718,"max":0.718}});
+    let result = run(&q);
+    assert_eq!(result["original_in_range"], true);
+    assert_eq!(result["rows"][0]["ids"][0], 1);
+    close(&result["rows"][0]["value"], &json!(0.878));
+}
+
+#[test]
+fn roster_ranges_use_display_precision_and_permanent_pairs_without_team_buffs() {
+    let mut q = citlali();
+    q["input"]["buffs"] = json!([{"name":"NahidaTalent1","config":{"NahidaTalent1":{"max_em":900}},"source":"Nahida","recipient":"Citlali"}]);
+    for i in [0, 1] {
+        q["inventory"][i]["set_name"] = json!("EmblemOfSeveredFate");
+    }
+    for i in [3, 4] {
+        q["inventory"][i]["set_name"] = json!("WanderersTroupe");
+    }
+    // 115.2 ascension + 80 from the pair + 187 from sands displays as 382.
+    q["roster_bounds"] = json!({
+        "elemental_mastery":{"min":382,"max":382},
+        "recharge":{"min":1.2,"max":1.2},
+        "critical":{"min":0.361,"max":0.361}
+    });
+    let report = compare_algorithms(&q);
+    assert_eq!(report["matched"], 1);
+    assert_eq!(report["rows"][0]["ids"][2], 6);
+    q["roster_bounds"]["elemental_mastery"] = json!({"min":383});
+    assert_eq!(compare_algorithms(&q)["matched"], 0);
+}
+
+#[test]
 fn filter_and_damage_threshold_use_base_mastery_even_with_reaction_mastery() {
     let mut q = citlali();
     q["input"]["buffs"] = json!([{"name":"NahidaTalent1","config":{"NahidaTalent1":{"max_em":900}},"source":"Nahida","recipient":"Citlali"}]);

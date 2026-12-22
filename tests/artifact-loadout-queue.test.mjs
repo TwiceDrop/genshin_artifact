@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { createLoadoutQueue } from '../src/algorithms/artifact-loadout-queue.mjs'
 import { parsePlan, matchesOcrValue } from '../tauri-exe/loadout/plan.js'
 import { runLoadout } from '../tauri-exe/loadout/run.js'
@@ -13,6 +15,40 @@ function build(id, start) {
             slot, setName: id + '套', level: 20, rarity: 5, mainStat: {key:keys[i],value:values[i]}, subStats: [],
         })) } }
 }
+
+test('BetterGI reports ongoing scans and publishes a terminal error if saving the result fails', async () => {
+    const main = readFileSync(new URL('../tauri-exe/loadout/main.js', import.meta.url), 'utf8')
+    const q = createLoadoutQueue()
+    q.add([build('安柏', 1)])
+    const settings = { batchId: 'synthetic' }
+    const plan = JSON.stringify({ ...q.plan(), ...settings })
+    const progress = []
+    let now = 0
+    const file = {
+        readTextSync(path) { return path === 'active.txt' ? settings.batchId : plan },
+        writeTextSync(path, text) {
+            if (path === 'progress.log') progress.push({ ...JSON.parse(text), now })
+            return path !== 'result.json'
+        }
+    }
+    const createGame = (_, check) => ({
+        start() {}, closeSummary() {},
+        openCharacter() {
+            for (let i = 0; i < 75; i++) { now += 1000; check() }
+        },
+        openSlot(artifact) { return { artifact, action: { kind: '卸下' } } },
+        readSummary() { return { 攻击力: '311' } },
+    })
+    const run = runInNewContext(main.replace(/^import .*$/gm, ''), {
+        createGame, runLoadout, createDebug, debugPath: 'debug.log', file, settings,
+        Date: { now: () => now }, log: { info() {} }
+    })
+    await assert.rejects(run, /无法保存 result.json/)
+    assert.deepEqual(progress.filter(p => p.stage === 'character').map(p => p.now),
+        Array.from({length: 16}, (_, i) => i * 5000))
+    assert.equal(progress.at(-1).status, 'failed')
+    assert.equal(progress.at(-1).error, '无法保存 result.json')
+})
 
 test('queue replaces in place, reports both owners and never exports inventory IDs', () => {
     const q = createLoadoutQueue()

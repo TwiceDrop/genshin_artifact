@@ -404,6 +404,10 @@ pub(crate) struct SharedHit {
 }
 
 impl Prepared {
+    pub(crate) fn ordinary_parts(&self, p: &Panel) -> (Hit, Adjustment, f64) {
+        (self.hit, self.terms(p).0, 0.)
+    }
+
     /// Talent coefficients after binding the actual segment and its share.
     pub(crate) fn team_ratios(&self) -> [f64; 4] {
         [self.hit.def.atk, self.hp, self.def, self.hit.def.em]

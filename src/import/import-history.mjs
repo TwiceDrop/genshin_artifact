@@ -97,8 +97,15 @@ export function undoImportRecord(id, { data, presets, inventory, deletePreset, r
         else deletePreset(change.key)
     }
     for (const [id, artifact] of restorations) {
-        if (inventory.has(id)) updateArtifact(id, { ...artifact, unactivatedTags: artifact.unactivatedTags, good: artifact.good, equip: artifact.equip })
-        else restoreArtifact(artifact)
+        if (!inventory.has(id)) {
+            restoreArtifact(artifact)
+            continue
+        }
+        updateArtifact(id, artifact)
+        // updateArtifact merges fields. Undo must also remove metadata introduced by this import.
+        for (const field of ['unactivatedTags', 'good', 'equip']) {
+            if (!Object.hasOwn(artifact, field)) delete inventory.get(id)[field]
+        }
     }
     for (const id of deletions) removeArtifact(id)
     return { removed: deletions.length, retained, groups: restoredGroups, data: { ...restoredData,

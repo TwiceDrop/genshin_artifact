@@ -1,5 +1,7 @@
 import { usePresetStore } from '@/store/pinia/preset'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
+import { useArtifactStore } from '@/store/pinia/artifact'
+import { POSITIONS } from './miyoushe.mjs'
 import { gameRosterPresetLabel, presetEquipmentChanges } from '@/utils/preset-workflow.mjs'
 import characters from '@/assets/_gen_character'
 import locale from '@/i18n/generated/zh-cn.json'
@@ -54,10 +56,19 @@ export function artifactExclusionGroups(data, presets, uid) {
 
 export function exportRolePresets(entries = usePresetStore().allFlat.value) {
     const data = useMiyousheStore().data.value, owners = customOwners(data)
+    const inventory = useArtifactStore().artifacts.value
     const manual = new Map(data.entries.filter(row => row.manual).map(row => [row.presetName, row.key]))
-    return entries.map(entry =>
-        manual.has(entry.name) ? { ...entry, manualRoleKey: manual.get(entry.name) } :
-        owners.has(entry.name) ? { ...entry, rosterKey: owners.get(entry.name) } : entry)
+    return entries.map(entry => {
+        const result = { ...entry }
+        if (manual.has(entry.name)) result.manualRoleKey = manual.get(entry.name)
+        else if (owners.has(entry.name)) result.rosterKey = owners.get(entry.name)
+        if (entry.item.artifactIds) {
+            const pieces = POSITIONS.map((_, i) => inventory.get(entry.item.artifactIds[i]))
+            result.item = { ...entry.item, artifactIds: pieces.map(piece => piece?.id ?? -1) }
+            result.artifacts = pieces.filter(Boolean)
+        }
+        return result
+    })
 }
 
 function rosterEntry(key, name, item) {
@@ -114,7 +125,7 @@ export function isRolePresetFile(value) {
         validKey(entry.rosterKey) && validKey(entry.manualRoleKey))
 }
 
-export function importRolePresets(entries, roster = useMiyousheStore(), presets = usePresetStore(), reviewGame = false) {
+export function importRolePresets(entries, roster = useMiyousheStore(), presets = usePresetStore(), reviewGame = false, inventory = useArtifactStore().artifacts.value) {
     const data = roster.data.value
     const owners = customOwners(data)
     for (const row of data.entries) if (row.manual) owners.set(row.presetName, row.key)
@@ -122,11 +133,24 @@ export function importRolePresets(entries, roster = useMiyousheStore(), presets 
     const priority = entry => entry.item.miyousheKey ? 2 : entry.manualRoleKey ? 1 : 0
     const ordered = [...entries].sort((a, b) => priority(b) - priority(a))
     for (const entry of ordered) {
-        const incoming = entry.item, role = incoming.character.name
+        const incoming = { ...entry.item }, role = incoming.character.name
         const named = presets.getPreset(entry.name)
         const game = incoming.miyousheKey && presets.allFlat.value.find(e => e.item.miyousheKey === incoming.miyousheKey)
         const key = incoming.miyousheKey || entry.manualRoleKey || entry.rosterKey || (named?.item.character.name === role && owners.get(entry.name)) ||
             data.entries.find(row => row.uid === roster.selectedUid.value && presets.getPreset(row.presetName)?.item.character.name === role)?.key
+        const row = key && data.entries.find(row => row.key === key)
+        // Old exports carry device-local IDs only. Keep the local slot when a reference
+        // cannot be resolved, but honour an explicit unequip (-1).
+        if (entry.artifacts === undefined) {
+            const sameOwner = named?.item.character.name === role && !named.item.miyousheKey && owners.get(named.name) === (key || undefined)
+            const local = incoming.miyousheKey ? game : sameOwner ? named : undefined
+            const previous = local?.item.artifactIds ?? (incoming.miyousheKey || entry.manualRoleKey ? row?.artifactIds : undefined)
+            if (incoming.artifactIds || previous) incoming.artifactIds = POSITIONS.map((position, i) => {
+                const id = incoming.artifactIds?.[i]
+                if (id === -1 || inventory.get(id)?.position === position) return id
+                return inventory.get(previous?.[i])?.position === position ? previous[i] : -1
+            })
+        }
         const same = candidate => candidate?.item.character.name === role && !presetEquipmentChanges(candidate.item, incoming).length
         const customMatch = candidate => candidate && !candidate.item.miyousheKey && same(candidate) &&
             (owners.get(candidate.name) === (key || undefined) ||
@@ -138,18 +162,26 @@ export function importRolePresets(entries, roster = useMiyousheStore(), presets 
         const item = { ...incoming, name }
         if (!keepGame) delete item.miyousheKey
         presets.addOrOverwrite(name, item)
-        const row = key && data.entries.find(row => row.key === key)
         if (keepGame || (entry.manualRoleKey && !row)) {
+            const saved = rosterEntry(key, name, item)
+            if (item.artifactIds) {
+                const pieces = item.artifactIds.map((id, i) => {
+                    const live = inventory.get(id)
+                    if (live || entry.artifacts || entry.item.artifactIds?.[i] === -1) return live
+                    return row?.equippedArtifacts?.find(piece => piece.position === POSITIONS[i])
+                })
+                saved.equippedArtifacts = JSON.parse(JSON.stringify(pieces.filter(Boolean)))
+            }
             if (row) {
                 if (row.manual && keepGame) {
                     roster.linkCharacterPreset(key, row.presetName)
                     delete row.manual
                 }
-                if (reviewGame && keepGame) Object.assign(row, rosterEntry(key, name, item))
+                if (reviewGame && keepGame) Object.assign(row, saved)
                 else row.presetName = name
             }
             else {
-                data.entries.push(rosterEntry(key, name, item))
+                data.entries.push(saved)
                 if (entry.manualRoleKey) owners.set(name, key)
             }
         } else if (key && row?.presetName !== name) {

@@ -1,6 +1,6 @@
 use crate::{
     input::{Artifact, Slot},
-    panel::{Panel, Stat},
+    panel::{Panel, Piece, Stat},
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
@@ -77,7 +77,7 @@ impl Filter {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Metric {
+pub(crate) enum Metric {
     Hp,
     Atk,
     Def,
@@ -107,9 +107,9 @@ impl Metric {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Bounds {
-    min: Option<f64>,
-    max: Option<f64>,
+pub(crate) struct Bounds {
+    pub(crate) min: Option<f64>,
+    pub(crate) max: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -199,6 +199,23 @@ impl SetSelection {
 }
 
 impl SetMode {
+    /// Check a finished loadout. Empty slots cannot contribute more pieces.
+    pub fn accepts(&self, gear: &[&Piece]) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Selection(selection) => {
+                selection.reachable(gear.iter().map(|piece| &*piece.set), 0)
+            }
+            _ => {
+                let mut masks = [0; 5];
+                for piece in gear {
+                    masks[piece.slot as usize] = self.mask(&piece.set);
+                }
+                self.reachable(masks)
+            }
+        }
+    }
+
     /// Each slot offers one bit per required set. For two sets, the
     /// individual capacities and their union are necessary and sufficient.
     pub fn mask(&self, name: &str) -> u8 {
@@ -268,13 +285,9 @@ impl Constraints {
         }
     }
 
-    /// Dynamic scoring ranks otherwise infeasible builds by the summed
-    /// relative gaps on the seven displayed stats. This is distinct from
-    /// the hard mastery and critical-rate tests used in damage searches.
-    pub(crate) fn score_violation(&self, panel: &Panel) -> f64 {
+    fn limits(&self) -> impl Iterator<Item = (Metric, Bounds)> + '_ {
         use Metric::*;
-        let mut sum = 0.;
-        for (metric, min) in [
+        [
             (Hp, self.hp_min),
             (Atk, self.atk_min),
             (Def, self.def_min),
@@ -282,14 +295,29 @@ impl Constraints {
             (Recharge, self.recharge_min),
             (Critical, self.crit_min),
             (CriticalDamage, self.crit_dmg_min),
-        ] {
-            let v = metric.read(panel);
+        ]
+        .into_iter()
+        .filter_map(|(metric, min)| {
             let max = self
                 .panel_max
                 .as_ref()
                 .and_then(|m| m.get(&metric))
                 .copied()
                 .flatten();
+            (min.is_some() || max.is_some()).then_some((metric, Bounds { min, max }))
+        })
+    }
+
+    pub(crate) fn roster_bounds(&self) -> BTreeMap<Metric, Bounds> {
+        self.limits().collect()
+    }
+
+    /// Dynamic scoring ranks otherwise infeasible builds by the summed
+    /// relative gaps on the seven displayed stats.
+    pub(crate) fn score_violation(&self, panel: &Panel) -> f64 {
+        let mut sum = 0.;
+        for (metric, Bounds { min, max }) in self.limits() {
+            let v = metric.read(panel);
             let gap = if let Some(lower) = min.filter(|n| *n > 0. && v < *n) {
                 (lower - v) / lower
             } else if let Some(upper) = max.filter(|n| v > *n) {
@@ -304,17 +332,6 @@ impl Constraints {
         sum
     }
 
-    pub(crate) fn has_panel_limits(&self) -> bool {
-        self.hp_min.is_some()
-            || self.atk_min.is_some()
-            || self.def_min.is_some()
-            || self.crit_min.is_some()
-            || self.crit_dmg_min.is_some()
-            || self.em_min.is_some()
-            || self.recharge_min.is_some()
-            || self.panel_max.is_some()
-    }
-
     /// A search with only the usual zero floors and 100% ER gains little
     /// from constructing interval panels. This controls work allocation
     /// only. Every visited build still has to pass the exact bounds.
@@ -326,22 +343,9 @@ impl Constraints {
     /// Only the damage-search minimum uses convertible mastery. The panel
     /// slider and its upper limit both refer to total reaction mastery.
     pub fn intersects(&self, low: &Panel, high: &Panel) -> bool {
-        self.thresholds(
-            low,
-            high,
-            high[Stat::CriticalRate].clamp(0., 1.),
-            high[Stat::ElementalMastery],
-        )
-    }
-
-    /// The team screen reads the actual pre-command panel, including
-    /// reaction-only mastery and the uncapped displayed critical rate.
-    pub(crate) fn accepts_team_panel(&self, p: &Panel) -> bool {
-        self.thresholds(p, p, p[Stat::CriticalRate], p[Stat::ReactionMastery])
-    }
-
-    fn thresholds(&self, low: &Panel, high: &Panel, critical: f64, mastery: f64) -> bool {
         use Stat::*;
+        let critical = high[CriticalRate].clamp(0., 1.);
+        let mastery = high[ElementalMastery];
         self.hp_min.is_none_or(|n| high[HP] >= n)
             && self.atk_min.is_none_or(|n| high[ATK] >= n)
             && self.def_min.is_none_or(|n| high[DEF] >= n)

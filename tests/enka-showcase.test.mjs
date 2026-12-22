@@ -6,7 +6,8 @@ import { enkaSnapshot } from '../src/import/enka-showcase.mjs'
 import * as goodRoster from '../src/import/good-roster.mjs'
 import { createMysConverter } from '../src/import/miyoushe.mjs'
 import { createEnkaReader } from '../server/enka.mjs'
-import { validateUidPackage } from '../src/import/uid-package.mjs'
+import { presetArtifacts } from '../src/import/preset-artifacts.mjs'
+import * as uidPackage from '../src/import/uid-package.mjs'
 import * as inventoryFunctions from '../src/import/uid-inventory.mjs'
 import * as importHistory from '../src/import/import-history.mjs'
 import * as mys from '../src/import/miyoushe.mjs'
@@ -132,8 +133,8 @@ test('public showcase maps talents, ascension, refinement and equipped artifact 
     assert.equal(gear[0].level, 20)
     assert.deepEqual(gear[0].mainTag, { name: 'lifeStatic', value: 4780 })
     assert.deepEqual(gear[0].normalTags, [{ name: 'critical', value: 0.105 }])
-    validateUidPackage({ format: 'mona-uid', version: 1, uid, characters: [{ entry: { uid, key }, preset }],
-        snapshot, history: [], artifacts: [] }, catalog)
+    const flower = { ...gear[0], id: 11 }
+    assert.deepEqual(presetArtifacts([{ item: { ...preset, artifactIds: [11,-1,-1,-1,-1] }, artifacts: [flower] }], catalog), [flower])
 })
 test('showcase relics use the stable set ID when the upstream text hash changes', () => {
     const data = showcase()
@@ -242,7 +243,7 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
     })
     const restoreFile = readFileSync(new URL('../src/import/restore-character-file.mjs', import.meta.url), 'utf8')
     modules['@/import/restore-character-file.mjs'] = loadWith(restoreFile, {
-        ...modules, '@/import/uid-package.mjs': {}, './warehouse-file.js': { isWarehouseFile: () => false },
+        ...modules, '@/import/preset-artifacts.mjs': {}, './uid-package.mjs': uidPackage, './warehouse-file.js': { isWarehouseFile: () => false },
     })
     const app = vue.createApp(loadWith(compiled.content, modules).default)
     for (const icon of ['key', 'plus', 'arrow-down', 'user', 'connection', 'folder-opened', 'iphone', 'clock', 'picture', 'download']) app.component('i-ep-' + icon, stub)
