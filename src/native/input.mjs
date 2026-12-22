@@ -6,10 +6,15 @@ export function nativeArtifact({ id, slot, level, star, set_name, main_stat, sub
     return { id, slot, level, star, set_name, main_stat, sub_stats }
 }
 
-function nativeBuff({ name, config, lock, source, source_effect, source_id, source_character, recipient }) {
+export function nativeBuffSource({ source, source_effect, source_id, source_character }) {
+    return source_effect ?? source_id ?? source_character ?? source
+}
+
+function nativeBuff(buff) {
+    const { name, config, lock, recipient } = buff
     return {
         name, config, lock, recipient,
-        source: source_effect ?? source_id ?? source_character ?? source,
+        source: nativeBuffSource(buff),
     }
 }
 

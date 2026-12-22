@@ -148,6 +148,8 @@ fn open_external(url: &str) -> Result<(), String> {
 }
 
 fn main() {
+    // The elevated helper must exit before Tauri's single-instance activation.
+    native::handle_restart_request();
     let result = native::register(tauri::Builder::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
@@ -196,6 +198,13 @@ fn main() {
     match result {
         Ok(app) => app.run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                if let Some(bridge) = app.try_state::<native::LoadoutBridge>() {
+                    if let Err(error) = bridge.shutdown() {
+                        if let Ok(dir) = app.path().app_local_data_dir() {
+                            log(&dir.join("window.log"), &format!("停止换装失败：{error}"));
+                        }
+                    }
+                }
                 if let Some(backend) = app.try_state::<Backend>() {
                     if let Ok(mut child) = backend.child.lock() {
                         let _ = child.kill();

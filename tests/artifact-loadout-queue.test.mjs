@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createLoadoutQueue } from '../src/algorithms/artifact-loadout-queue.mjs'
+import { parsePlan, matchesOcrValue } from '../tauri-exe/loadout/plan.js'
+import { runLoadout } from '../tauri-exe/loadout/run.js'
+import { createDebug } from '../tauri-exe/loadout/debug.js'
+
+function build(id, start) {
+    const keys = ['hp','atk','atk_','pyro_dmg_','critRate_']
+    const values = ['4780','311','46.6%','46.6%','31.1%']
+    return { ids: keys.map((_, i) => start + i), role: { id, name: id, artifactTotals: { 攻击力: '311' },
+        artifacts: ['flower','plume','sands','goblet','circlet'].map((slot, i) => ({
+            slot, setName: id + '套', level: 20, rarity: 5, mainStat: {key:keys[i],value:values[i]}, subStats: [],
+        })) } }
+}
+
+test('queue replaces in place, reports both owners and never exports inventory IDs', () => {
+    const q = createLoadoutQueue()
+    q.add([build('安柏', 1), build('丽莎', 6)])
+    const next = build('安柏', 11)
+    next.ids[1] = 7
+    q.add([next])
+    assert.deepEqual(q.conflicts(), [{id:7, slot:'plume', owners:['安柏','丽莎']}])
+    assert.throws(() => q.plan(), /安柏.*丽莎/)
+    q.add([build('丽莎', 16)])
+    const plan = parsePlan(JSON.stringify(q.plan()))
+    assert.deepEqual(plan.characters.map(c=>c.id), ['安柏','丽莎'])
+    assert.equal('ids' in plan.characters[0], false)
+    q.remove('安柏')
+    assert.equal(q.plan().characters.length, 1)
+})
+
+test('one batch verifies both characters, skips worn pieces and protects the previous owner during exchanges', async () => {
+    const q = createLoadoutQueue()
+    q.add([build('安柏', 1), build('丽莎', 6)])
+    const plan = JSON.stringify(q.plan())
+    const changes = [], progress = []
+    const game = {
+        start() {}, openCharacter() {}, applyFilters() {}, closeSummary() {},
+        openSlot(artifact) {
+            return { artifact, action: {kind:artifact.slot === 'sands' ? '替换' : '卸下'} }
+        },
+        find(artifact, canUse) {
+            if (artifact.setName === '丽莎套') {
+                assert.equal(canUse({artifact, owner:'安柏', action:{kind:'替换'}}), false)
+            }
+            return canUse({artifact, owner:'凯亚', action:{kind:'替换'}})
+        },
+        equip(target) { changes.push(target.setName); return true },
+        readSummary() { return {攻击力:'311'} },
+    }
+    const run = () => runLoadout(() => plan, game, () => {}, createDebug(() => true),
+        state => progress.push(state.current))
+    const result = await run()
+    assert.equal(result.status, 'success')
+    assert.deepEqual(changes, ['安柏套','丽莎套'])
+    assert.equal(progress.filter(s=>s.slot==='flower').length, 2)
+    assert.deepEqual(result.characters.map(c=>c.artifacts.filter(a=>a.status==='already-equipped').length), [4,4])
+    game.readSummary = () => ({攻击力:'420'})
+    assert.equal((await run()).stage, 'summary')
+    game.openSlot = () => {throw new DOMException('停止', 'AbortError')}
+    const stopped = await run()
+    assert.equal(stopped.status, 'cancelled')
+    assert.equal(stopped.characters.length, 1)
+})
+
+test('retain the supplied script’s OCR tolerance for extra digits and missing decimal points', () => {
+    assert.equal(matchesOcrValue('17.8%', '7.8%'), true)
+    assert.equal(matchesOcrValue('+78%', '7.8%'), true)
+    assert.equal(matchesOcrValue('7.0%', '7.8%'), false)
+})

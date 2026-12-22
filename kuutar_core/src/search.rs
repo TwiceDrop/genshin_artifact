@@ -10,6 +10,7 @@ use crate::{
     error::finite,
     input::Input,
     panel::{affix, pieces, Piece},
+    roster::ranges::Ranges,
     Failure, Result,
 };
 use filters::{Constraints, Filter, InventoryItem, SetMode};
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     cmp::Ordering,
-    collections::{BinaryHeap, HashMap},
+    collections::{BTreeMap, BinaryHeap, HashMap},
     num::NonZeroU8,
     time::Instant,
 };
@@ -45,6 +46,7 @@ pub(crate) struct SearchRequest {
     allow_partial: bool,
     #[serde(default)]
     constraint: Constraints,
+    roster_bounds: Option<BTreeMap<filters::Metric, filters::Bounds>>,
     filter: Option<Filter>,
     #[serde(default)]
     algorithm: Algorithm,
@@ -151,7 +153,9 @@ impl SearchRequest {
         // Exhaustive search still visits every build, even if it fails the set test.
         let mode = &self.constraint.set_mode;
         let candidates =
-            if matches!(self.algorithm, Algorithm::Bounded) && !matches!(mode, SetMode::Any) {
+            if matches!(self.algorithm, Algorithm::Bounded)
+                && !matches!(mode, SetMode::Any | SetMode::Selection(_))
+            {
                 domains::feasible_count(pools, mode)
             } else {
                 total
@@ -194,6 +198,10 @@ impl SearchRequest {
             .map(|item| item.artifact.clone())
             .collect();
         let gear = pieces(&inventory).map_err(|e| e.at("inventory"))?;
+        let ranges = self.roster_bounds.as_ref()
+            .filter(|bounds| !bounds.is_empty())
+            .map(|bounds| Ranges::prepare(&self.input, bounds))
+            .transpose()?;
         let mut pools: [Vec<&Piece>; 5] = std::array::from_fn(|_| Vec::new());
         for item in &gear {
             pools[item.slot as usize].push(item);
@@ -210,7 +218,8 @@ impl SearchRequest {
         let optimized = matches!(self.algorithm, Algorithm::Bounded);
         let bounds = optimized
             && objective.base().supports_panel_bounds()
-            && (self.constraint.needs_intervals() || objective.panel_goal().is_some())
+            && (ranges.as_ref().is_some_and(Ranges::needs_intervals)
+                || self.constraint.needs_intervals() || objective.panel_goal().is_some())
             && domains::bounded_rolls(&gear);
         let mode = &self.constraint.set_mode;
         // Keep full verification and small jobs on the original traversal.
@@ -249,6 +258,7 @@ impl SearchRequest {
         let best = worker::Job {
             request: self,
             objective: &objective,
+            ranges: ranges.as_ref(),
             monitor: &monitor,
             rank,
             grouped,
@@ -281,6 +291,13 @@ impl SearchRequest {
         }
         let progress = monitor.finish();
         let mut out = json!(progress);
+        if self.roster_bounds.is_some() {
+            let original = pieces(&self.input.artifacts)?;
+            let equipped: Vec<_> = original.iter().collect();
+            out["original_in_range"] = json!(
+                mode.accepts(&equipped) && ranges.as_ref().is_none_or(|r| r.accepts(&equipped))
+            );
+        }
         out["matched_is_exact"] = json!(progress.complete && progress.pruned_by_rank == 0);
         out["verified"] = json!(if self.verify && objective.panel_goal().is_none() {
             progress.matched

@@ -1,4 +1,6 @@
 import { isNative } from './native.mjs'
+import { isPublicDslPath } from '../../server/cloud-config.mjs'
+import { accountProtection } from '../store/account-protection.mjs'
 
 async function request(path, method = 'GET', body, expectedContext) {
     if (isNative) return (await import('./cloud-mobile.mjs')).mobileCloudApi(path, method, body, expectedContext)
@@ -32,9 +34,13 @@ function notifyContextChange() {
 }
 
 export async function cloudApi(path, method = 'GET', body, expectedContext) {
+    accountProtection.assertWritable()
     try {
         const result = await request(path, method, body, expectedContext)
         if ((path === 'config' && method === 'PUT') || CONTEXT_PATHS.includes(path) || (path === 'v1/me' && method === 'DELETE') || (path.startsWith('v1/sessions/') && method === 'DELETE')) notifyContextChange()
         return result
-    } catch (error) { if (error.status === 401 || error.code === 'CLOUD_CONTEXT_CHANGED') notifyContextChange(); throw error }
+    } catch (error) {
+        if (error.status === 401 ? !isPublicDslPath(path) : error.code === 'CLOUD_CONTEXT_CHANGED') notifyContextChange()
+        throw error
+    }
 }

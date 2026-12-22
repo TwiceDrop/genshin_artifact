@@ -31,12 +31,13 @@ test('DSL admins publish, update and unlist axes while the public directory expo
     assert.ok(!('axis' in published.body))
     assert.deepEqual((await service.request(`${path}/${id}`)).body, { axis })
 
-    const edit = { method: 'PUT', token, body: { revision, description: '更新说明' } }
+    const selections = [{ action: 'synthetic-step', part: 'skill', reactions: ['ElectroCharged'] }]
+    const edit = { method: 'PUT', token, body: { revision, description: '更新说明', axis: { ...axis, selections } } }
     const updated = await service.request(`${admin}/${id}`, edit)
     assert.equal(updated.status, 200)
     assert.equal(updated.body.description, '更新说明')
     assert.equal((await service.request(`${admin}/${id}`, edit)).status, 409)
-    assert.deepEqual((await service.request(`${path}/${id}`)).body, { axis })
+    assert.deepEqual((await service.request(`${path}/${id}`)).body, { axis: { ...axis, selections } })
     assert.equal((await service.request(`${admin}/${id}`, { method: 'DELETE', token, body: { revision: updated.body.revision } })).status, 200)
     assert.equal((await service.request(`${path}/${id}`)).status, 404)
     assert.deepEqual((await service.request(path)).body, { entries: [] })

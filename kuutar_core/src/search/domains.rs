@@ -236,7 +236,7 @@ impl<'a> Layout<'a> {
             if !grouped {
                 return vec![Domain::new(pool, mode, false)];
             }
-            if !bounds {
+            if !bounds && !matches!(mode, SetMode::Selection(_)) {
                 // Only membership in the requested sets matters to reachability.
                 // Every concrete build still applies its own equipment effects.
                 let mask = |item: &Piece| mode.mask(&item.set);

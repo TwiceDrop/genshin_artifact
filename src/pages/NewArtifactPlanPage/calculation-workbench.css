@@ -62,24 +62,82 @@
 .artifact-drawer-trigger { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--cx-gold); font: inherit; font-weight: 650; cursor: pointer; }
 .hero-equipment .artifact-score-summary { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 12px; margin-left: auto; }
 .hero-equipment .artifact-grade-summary { margin-left: 0; }
-.artifact-toolbar { display: flex; align-items: center; gap: 8px; flex: 1 1 420px; min-width: 0; overflow-x: auto; padding: 2px; }
-.artifact-toolbar :deep(.artifact-score-mode) { flex: none; flex-wrap: nowrap; }
-.artifact-toolbar .artifact-tool { display: flex; align-items: center; flex-wrap: nowrap; flex: none; gap: 8px; margin: 0; }
-.artifact-toolbar :deep(.artifact-score-mode > [data-slot="button"]),
-.artifact-toolbar .artifact-tool :deep(> [data-slot="button"]) { flex: none; min-height: 28px; margin-left: 0; padding: 3px 8px; font-size: 12px; }
-.artifact-toolbar .export-artifact-loadout[data-size="small"] { flex: none; min-height: 24px; height: 24px; padding: 0 8px; white-space: nowrap; }
-.artifact-toolbar .score-status, .artifact-toolbar .score-error { white-space: nowrap; }
-.artifact-bottom-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; overflow-x: auto; padding: 2px; }
+.hero-equipment { --tool-height: 30px; --tool-rule: color-mix(in srgb, var(--hairline) 55%, transparent); }
+.artifact-toolbar, .artifact-toolbar .artifact-tool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; }
+.artifact-toolbar { flex: 1 1 420px; overflow-wrap: anywhere; }
+.artifact-toolbar :deep(.ui-segmented) { padding: 2px; }
+.artifact-toolbar :deep(.ui-segment) { min-height: calc(var(--tool-height) - 6px); padding: 2px 9px; }
+.hero-equipment .card-heading :deep(.ui-button) { min-height: var(--tool-height); margin: 0; padding: 3px 8px; font-size: 12px; }
+.hero-equipment .artifact-toolbar :deep(.score-help-button) { width: var(--tool-height); height: var(--tool-height); padding: 0; border-color: transparent; background: transparent; }
+.artifact-bottom-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--tool-rule); }
+.artifact-bottom-actions > div { display: flex; align-items: center; gap: 6px; }
+.artifact-bottom-actions .queue-actions { gap: 4px; }
+.queue-count { font-variant-numeric: tabular-nums; }
+.selection-actions { margin-left: auto; }
+.artifact-bottom-actions .ui-button { min-height: var(--tool-height); }
+.loadout-actions .ui-button:not(:hover), .selection-actions .ui-button:not(:hover) { background: transparent; border-color: var(--tool-rule); }
+@container single-gear (min-width: 560px) {
+    .artifact-tool::before, .loadout-actions::before, .loadout-actions .ui-button:last-child::before {
+        content: ''; width: 1px; height: 18px; background: var(--hairline);
+    }
+    .loadout-actions::before { margin-right: 8px; }
+    .loadout-actions .ui-button:last-child { position: relative; margin-left: 22px; }
+    .loadout-actions .ui-button:last-child::before { position: absolute; left: -15px; pointer-events: none; }
+}
+@container single-gear (max-width: 899px) {
+    .hero-equipment .card-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    .artifact-toolbar { display: contents; }
+    .artifact-toolbar .artifact-tool::before { display: none; }
+    .hero-equipment .artifact-score-summary { display: contents; }
+    .hero-equipment .artifact-grade-summary { grid-column: 2; grid-row: 1; justify-self: end; }
+    .hero-equipment .calculate-artifact-score { grid-column: 1 / -1; justify-self: start; }
+    .artifact-toolbar > * { grid-column: 1 / -1; }
+    .artifact-bottom-actions .selection-actions { width: 100%; justify-content: flex-end; }
+}
+@container single-gear (560px <= width < 900px) {
+    .hero-equipment .card-heading { grid-template-columns: auto auto minmax(0, 1fr); }
+    .artifact-toolbar .artifact-score-mode { grid-column: 2; grid-row: 1; }
+    .hero-equipment .artifact-grade-summary { grid-column: 3; }
+    .hero-equipment .card-heading:has(.calculate-artifact-score) { grid-template-columns: auto minmax(0, 1fr); }
+    .card-heading:has(.calculate-artifact-score) .artifact-grade-summary { grid-column: 2; }
+    .card-heading:has(.calculate-artifact-score) .artifact-toolbar { display: flex; grid-column: 1 / -1; }
+    .artifact-toolbar .artifact-tool { width: 100%; }
+}
+@container single-gear (max-width: 559px) {
+    .hero-equipment .card-heading, .artifact-bottom-actions { --tool-height: 36px; }
+    .hero-equipment .card-heading { gap: 6px 8px; }
+    .hero-equipment .artifact-grade-summary > div { justify-content: flex-end; gap: 4px; text-align: right; }
+    .hero-equipment .artifact-grade-summary span { max-width: 100%; }
+    .artifact-toolbar :deep(.artifact-score-mode) { gap: 4px; }
+    .artifact-toolbar :deep(.ui-segment) { padding-inline: 5px; font-size: 12px; }
+    .hero-equipment .calculate-artifact-score, .artifact-toolbar .score-basis-button { justify-self: stretch; margin: 0; }
+    .artifact-toolbar .artifact-tool { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 6px; }
+    .artifact-toolbar .artifact-tool :deep(.ui-button) { padding-inline: 2px; gap: 2px; line-height: 1.25; }
+    .artifact-bottom-actions > div { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .artifact-bottom-actions .loadout-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .selection-actions { border-top: 1px solid var(--tool-rule); padding-top: 10px; }
+    .selection-actions .ui-button:last-child { grid-column: 2; }
+    .artifact-bottom-actions .ui-button { padding-inline: 3px; gap: 4px; }
+}
+@container single-gear (width < 300px) {
+    .hero-equipment .artifact-grade-summary { grid-column: 1 / -1; grid-row: 2; }
+    .hero-equipment .artifact-drawer-trigger { grid-column: 1 / -1; }
+    .artifact-toolbar .artifact-tool :deep(.ui-button) { text-wrap: balance; padding: 6px 14px; }
+    .artifact-toolbar .artifact-tool :deep(.ui-button[aria-haspopup="dialog"]) { text-wrap: wrap; padding-inline: 20px; }
+}
 .hero-equipment .artifacts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hero-equipment .artifact-item-or-button { border-radius: 12px; overflow: hidden; }
 .hero-equipment .slot-name { padding: 8px 10px; border-radius: 0; }
 .hero-equipment :deep(.artifact) { display: flex; flex-direction: column; }
-.hero-equipment :deep(.artifact .up) { flex-wrap: wrap; padding: 8px 10px; }
+.hero-equipment :deep(.artifact .up) { flex-wrap: wrap; padding: 4px 10px; background: var(--surface-inset); border-bottom: 0; }
+.hero-equipment .artifact-display .slot-name { padding: 0; border: 0; background: transparent; }
 .hero-equipment :deep(.artifact .buttons) { margin-left: auto; }
-.hero-equipment :deep(.artifact .down) { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding: 10px; flex: 1; }
-.hero-equipment :deep(.artifact .down .myimage) { width: 32px; height: 32px; margin: 0; }
+.hero-equipment :deep(.artifact .down) { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; }
+.hero-equipment :deep(.artifact .down .myimage) { width: 46px; height: 46px; margin: 0; }
+.hero-equipment :deep(.artifact .piece-title) { display: block; font-size: 12px; font-weight: 500; color: var(--quiet); }
+.hero-equipment :deep(.artifact.two-column .down .secondary-grid) { row-gap: 7px; }
 .hero-equipment :deep(.artifact .main-tag), .hero-equipment :deep(.artifact .sec-tag) { overflow-wrap: anywhere; line-height: 1.65; }
-.hero-equipment .artifact-piece-score { margin-top: auto; padding: 8px 10px; gap: 6px; }
+.hero-equipment .artifact-piece-score { margin-top: auto; padding: 8px 10px; gap: 6px; border-top-color: color-mix(in srgb, var(--hairline) 50%, transparent); }
 .hero-equipment .add-button { min-height: 170px; }
 @container single-gear (min-width: 440px) { .hero-equipment .artifacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container single-gear (min-width: 660px) { .hero-equipment .artifacts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

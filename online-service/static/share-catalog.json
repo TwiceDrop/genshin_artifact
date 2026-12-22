@@ -983,5 +983,283 @@
         "label": "鉴照无影"
       }
     ]
+  },
+  "Anastasya": {
+    "name": "安娜丝塔夏",
+    "element": "Cryo",
+    "actions": [
+      {
+        "id": "skill",
+        "label": "极星圣裁·点按"
+      },
+      {
+        "id": "skill.hold",
+        "label": "极星圣裁·长按"
+      },
+      {
+        "id": "skill.release",
+        "label": "苍星圣敕·裁灭"
+      },
+      {
+        "id": "burst",
+        "label": "致新世界／永夜将明"
+      },
+      {
+        "id": "normal.1",
+        "label": "普通攻击·第一段"
+      },
+      {
+        "id": "normal.2",
+        "label": "普通攻击·第二段"
+      },
+      {
+        "id": "normal.3",
+        "label": "普通攻击·第三段"
+      },
+      {
+        "id": "normal.4",
+        "label": "普通攻击·第四段"
+      },
+      {
+        "id": "normal.5",
+        "label": "普通攻击·第五段"
+      },
+      {
+        "id": "aimed",
+        "label": "瞄准射击"
+      },
+      {
+        "id": "charged",
+        "label": "满蓄力瞄准射击"
+      },
+      {
+        "id": "plunge.collision",
+        "label": "下坠期间伤害"
+      },
+      {
+        "id": "plunge.low",
+        "label": "低空下落攻击"
+      },
+      {
+        "id": "plunge",
+        "label": "高空下落攻击"
+      }
+    ]
+  },
+  "Danica": {
+    "name": "达妮卡",
+    "element": "Electro",
+    "actions": [
+      {
+        "id": "skill",
+        "label": "涤尘准锚"
+      },
+      {
+        "id": "burst",
+        "label": "净世卫仪"
+      },
+      {
+        "id": "clean",
+        "label": "荡除之志"
+      },
+      {
+        "id": "clean.order",
+        "label": "清扫御令·荡除之志"
+      },
+      {
+        "id": "normal.1",
+        "label": "普通攻击·第一段"
+      },
+      {
+        "id": "normal.2",
+        "label": "普通攻击·第二段"
+      },
+      {
+        "id": "normal.3",
+        "label": "普通攻击·第三段"
+      },
+      {
+        "id": "normal.4",
+        "label": "普通攻击·第四段"
+      },
+      {
+        "id": "charged",
+        "label": "重击循环"
+      },
+      {
+        "id": "charged.end",
+        "label": "重击终结"
+      },
+      {
+        "id": "plunge.collision",
+        "label": "下坠期间伤害"
+      },
+      {
+        "id": "plunge.low",
+        "label": "低空下落攻击"
+      },
+      {
+        "id": "plunge",
+        "label": "高空下落攻击"
+      }
+    ]
+  },
+  "Diona": {
+    "name": "迪奥娜",
+    "element": "Cryo",
+    "actions": [
+      {
+        "id": "normal.1",
+        "label": "普通攻击·第1段"
+      },
+      {
+        "id": "normal.2",
+        "label": "普通攻击·第2段"
+      },
+      {
+        "id": "normal.3",
+        "label": "普通攻击·第3段"
+      },
+      {
+        "id": "normal.4",
+        "label": "普通攻击·第4段"
+      },
+      {
+        "id": "normal.5",
+        "label": "普通攻击·第5段"
+      },
+      {
+        "id": "aimed",
+        "label": "瞄准射击"
+      },
+      {
+        "id": "charged",
+        "label": "满蓄力瞄准射击"
+      },
+      {
+        "id": "plunge.collision",
+        "label": "下落期间伤害"
+      },
+      {
+        "id": "plunge.low",
+        "label": "低空下落攻击"
+      },
+      {
+        "id": "plunge",
+        "label": "高空下落攻击"
+      },
+      {
+        "id": "skill",
+        "label": "猫爪冻冻·点按"
+      },
+      {
+        "id": "skill.hold",
+        "label": "猫爪冻冻·长按"
+      },
+      {
+        "id": "burst",
+        "label": "最烈特调"
+      }
+    ]
+  },
+  "AetherCryo": {
+    "name": "空-冰",
+    "element": "Cryo",
+    "actions": [
+      {
+        "id": "normal.1",
+        "label": "普通攻击·第1段"
+      },
+      {
+        "id": "normal.2",
+        "label": "普通攻击·第2段"
+      },
+      {
+        "id": "normal.3",
+        "label": "普通攻击·第3段"
+      },
+      {
+        "id": "normal.4",
+        "label": "普通攻击·第4段"
+      },
+      {
+        "id": "normal.5",
+        "label": "普通攻击·第5段"
+      },
+      {
+        "id": "plunge.collision",
+        "label": "下落期间伤害"
+      },
+      {
+        "id": "plunge.low",
+        "label": "低空下落攻击"
+      },
+      {
+        "id": "plunge",
+        "label": "高空下落攻击"
+      },
+      {
+        "id": "charged",
+        "label": "重击／冰凝"
+      },
+      {
+        "id": "skill",
+        "label": "冰雾剑"
+      },
+      {
+        "id": "burst",
+        "label": "聚冰成锋"
+      }
+    ]
+  },
+  "LumineCryo": {
+    "name": "荧-冰",
+    "element": "Cryo",
+    "actions": [
+      {
+        "id": "normal.1",
+        "label": "普通攻击·第1段"
+      },
+      {
+        "id": "normal.2",
+        "label": "普通攻击·第2段"
+      },
+      {
+        "id": "normal.3",
+        "label": "普通攻击·第3段"
+      },
+      {
+        "id": "normal.4",
+        "label": "普通攻击·第4段"
+      },
+      {
+        "id": "normal.5",
+        "label": "普通攻击·第5段"
+      },
+      {
+        "id": "plunge.collision",
+        "label": "下落期间伤害"
+      },
+      {
+        "id": "plunge.low",
+        "label": "低空下落攻击"
+      },
+      {
+        "id": "plunge",
+        "label": "高空下落攻击"
+      },
+      {
+        "id": "charged",
+        "label": "重击／冰凝"
+      },
+      {
+        "id": "skill",
+        "label": "冰雾剑"
+      },
+      {
+        "id": "burst",
+        "label": "聚冰成锋"
+      }
+    ]
   }
 }

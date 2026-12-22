@@ -1,11 +1,11 @@
-import { avatars } from './enka-catalog.mjs'
+import { gameCharacters } from './roster-identities.mjs'
 import mapping from './data/good-character-mapping.mjs'
+import { goodArtifactSlots } from './data/good-artifact-keys.mjs'
 import { constellationTalentBonuses, travelerBonuses } from './constellation-talents.mjs'
 import { canonicalGameElement } from './character-summary.mjs'
 import { POSITIONS, snapshotRelic, snapshotWeapon } from './miyoushe.mjs'
 
-export const gameCharacters = new Map(Object.entries(avatars).map(([key, avatar]) =>
-    [avatar.name, { id: Number(key.split('-')[0]), element: avatar.element }]))
+export { gameCharacters }
 
 export function validateGoodRoster(file) {
     if (file?.format !== 'GOOD' || file.version !== 3) throw new Error('角色导入需要 GOOD v3 文件')
@@ -24,14 +24,21 @@ function inRange(value, min, max, label) {
     return value
 }
 
-function byWearer(rows) {
+function byWearer(rows, wearer = row => row?.location) {
     const groups = new Map()
     for (const row of rows || []) {
-        if (!row?.location) continue
-        if (!groups.has(row.location)) groups.set(row.location, [])
-        groups.get(row.location).push(row)
+        const key = wearer(row)
+        if (!key) continue
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key).push(row)
     }
     return groups
+}
+
+// Moongazer puts the element in the character key, but equipment still uses Traveler.
+export function goodCharacterRow(row) {
+    const element = Object.keys(travelerBonuses).find(e => row?.key === 'Traveler' + e)
+    return element ? { ...row, key: 'Traveler', element } : row
 }
 
 function resolveRole(row, traveler) {
@@ -50,15 +57,22 @@ function snapshotSkills(row, name, meta, locale) {
     return levels.map((level, i) => ({ level, skill_type: 1, name: locale[meta['skillName' + (i + 1)]] }))
 }
 
-export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, convertArtifacts, traveler }) {
+export function prepareGoodGear(file, convertArtifacts) {
+    const failures = [], wearers = new Map()
+    const warehouse = file.artifacts == null ? [] : Object.values(convertArtifacts(file, failures, wearers)).flat()
+    return { warehouse, failures, equipped: byWearer(warehouse, piece => wearers.get(piece)) }
+}
+
+export async function goodRosterSnapshot(file, uid, { catalog, data, presets, inventory, gear, traveler, chooseRole }) {
     const declared = validateGoodRoster(file)
     if (!/^\d{8,10}$/.test(uid) || (declared && declared !== uid)) throw new Error('导入目标 UID 无效或与文件不符')
     const { characters, weapons, artifacts, locale } = catalog
     const weaponGroups = byWearer(file.weapons), relicGroups = byWearer(file.artifacts)
     const previous = data.snapshots[uid]?.characters || []
-    const roles = [], failures = [], seen = new Set()
+    const groups = new Map(), failures = [...gear.failures]
     const encodeGear = a => snapshotRelic(a, locale[artifacts[a.setName].nameLocale])
-    for (const row of file.characters) {
+    for (const input of file.characters) {
+        const row = goodCharacterRow(input)
         try {
             const name = resolveRole(row, traveler), identity = gameCharacters.get(name), meta = characters[name]
             if (!identity || !meta) throw new Error('此角色尚未适配')
@@ -80,29 +94,39 @@ export function goodRosterSnapshot(file, uid, { catalog, data, presets, inventor
             } else {
                 weapon = preset?.weapon ? snapshotWeapon(preset.weapon, locale[weapons[preset.weapon.name].nameLocale]) : old?.weapon
             }
-            const equipped = relicGroups.get(row.key) || []
-            let relics
-            if (file.artifacts != null) {
-                relics = Object.values(convertArtifacts({ ...file, artifacts: equipped })).flat().map(encodeGear)
-                if (new Set(relics.map(r => r.pos)).size !== relics.length) throw new Error('同一角色的圣遗物部位重复')
-            } else {
+            const equipped = gear.equipped.get(row.key) || []
+            const scanned = relicGroups.get(row.key) || []
+            let relics = equipped.map(encodeGear)
+            if (new Set(relics.map(r => r.pos)).size !== relics.length) throw new Error('同一角色的圣遗物部位重复')
+            if (file.artifacts == null || scanned.length > equipped.length) {
                 const ids = preset?.artifactIds ?? entry?.artifactIds
+                let previousRelics
                 if (ids && entry?.equippedArtifacts) {
-                    relics = POSITIONS.map((position, i) => inventory.get(ids[i]) ?? entry.equippedArtifacts.find(a => a.position === position))
+                    previousRelics = POSITIONS.map((position, i) => inventory.get(ids[i]) ?? entry.equippedArtifacts.find(a => a.position === position))
                         .filter(Boolean).map(encodeGear)
                 } else {
-                    relics = old?.relics ?? (entry?.equippedArtifacts || (ids || []).map(id => inventory.get(id)).filter(Boolean)).map(encodeGear)
+                    previousRelics = old?.relics ?? (entry?.equippedArtifacts || (ids || []).map(id => inventory.get(id)).filter(Boolean)).map(encodeGear)
                 }
+                // Only a scanned slot without a usable replacement keeps its previous piece.
+                const missing = new Set(scanned.map(a => goodArtifactSlots[a.slotKey]))
+                for (const piece of equipped) missing.delete(piece.position)
+                relics = file.artifacts == null ? previousRelics :
+                    [...relics, ...previousRelics.filter(r => missing.has(POSITIONS[r.pos - 1]))]
             }
-            roles.push({ base: { id: identity.id, name: locale[meta.nameLocale], element: old?.base.element ?? entry?.key.split(':')[2] ?? identity.element,
-                level, promote_level: ascension, actived_constellation_num: constellation }, skills, weapon, relics })
+            const role = { base: { id: identity.id, name: locale[meta.nameLocale], element: old?.base.element ?? entry?.key.split(':')[2] ?? identity.element,
+                level, promote_level: ascension, actived_constellation_num: constellation }, skills, weapon, relics }
+            const key = identity.id + ':' + canonicalGameElement(role.base.element)
+            if (!groups.has(key)) groups.set(key, new Map())
+            // Compare the imported data, but keep the original base talents for the picker.
+            groups.get(key).set(JSON.stringify(role), { row, role })
         } catch (e) { failures.push((row?.key || '未知角色') + '：' + e.message) }
     }
-    if (!roles.length) throw new Error(failures.join('；'))
-    for (const role of roles) {
-        const key = role.base.id + ':' + role.base.element
-        if (seen.has(key)) throw new Error('GOOD 文件含重复角色：' + role.base.name)
-        seen.add(key)
+    if (!groups.size) throw new Error(failures.join('；'))
+    const roles = []
+    for (const group of groups.values()) {
+        const choices = [...group.values()]
+        const index = choices.length === 1 ? 0 : await chooseRole(choices[0].role.base.name, choices.map(c => c.row))
+        roles.push(choices[index].role)
     }
     const role = { uid }
     if (typeof file.metadata?.nickname === 'string' && file.metadata.nickname) role.nickname = file.metadata.nickname

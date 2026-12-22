@@ -7,6 +7,10 @@ mod weapons;
 
 pub(crate) use sets::{Equipped, SetName};
 
+pub(crate) fn torrents_bonus(refinement_factor: f64, upgraded: bool) -> f64 {
+    refinement_factor * if upgraded { 0.4 } else { 0.2 }
+}
+
 use crate::{
     catalog,
     input::Input,
@@ -191,12 +195,17 @@ impl Loadout {
         } else {
             weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?
         };
-        crate::buffs::apply(input, &mut p)?;
+        let shared = crate::buffs::apply(input, &mut p)?;
         let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
+        let mut sets = sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?;
+        if !team {
+            sets.shared = shared;
+            sets.moon_override = crate::buffs::moon_override(input);
+        }
         Ok(Self {
             base: p,
             weapon: passive,
-            sets: sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?,
+            sets,
             role_conversion: crate::characters::conversion(c)?,
             conversion: crate::branches::conversion(c)?,
         })

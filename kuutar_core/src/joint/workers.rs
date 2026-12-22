@@ -4,7 +4,7 @@ use super::{
     space::{Cursor, Space},
     JointRequest, TeamIds,
 };
-use crate::{Failure, Result, SearchControl, SearchProgress};
+use crate::{roster::ranges::Ranges, Failure, Result, SearchControl, SearchProgress};
 use std::{
     cmp::Ordering,
     collections::BinaryHeap,
@@ -75,7 +75,7 @@ struct Job<'a> {
     started: Instant,
     budget: Option<Duration>,
     failed: AtomicBool,
-    check_panels: bool,
+    ranges: Vec<(usize, Ranges<'a>)>,
     batch_size: usize,
     state: Mutex<State<'a>>,
 }
@@ -207,18 +207,13 @@ impl<'a> Job<'a> {
         while let Some(ids) = self.issue() {
             let field = |e: Failure| e.at(format!("candidate{ids:?}"));
             let gear = self.catalog.select(&ids).map_err(field)?;
-            if self.check_panels {
-                let panels = evaluator.panels(&gear).map_err(field)?;
-                if self
-                    .request
-                    .roles
-                    .iter()
-                    .zip(&panels)
-                    .any(|(role, p)| !role.constraint.accepts_team_panel(p))
-                {
-                    self.record(None);
-                    continue;
-                }
+            // Both scoring backends use the same in-game card for eligibility.
+            if self.ranges.iter().any(|(role, range)| {
+                let pieces = std::array::from_fn::<_, 5, _>(|slot| &gear[*role][slot]);
+                !range.accepts(&pieces)
+            }) {
+                self.record(None);
+                continue;
             }
             #[cfg(feature = "numeric")]
             if let Some(device) = backend.as_deref_mut() {
@@ -304,6 +299,15 @@ pub(super) fn search(
     control: &SearchControl<'_>,
     #[cfg(feature = "numeric")] mut backend: Option<&mut dyn crate::numeric::JointScorer>,
 ) -> Result<Outcome> {
+    let bounds = request.roles.each_ref().map(|role| role.constraint.roster_bounds());
+    let mut ranges = Vec::new();
+    for (role, limits) in bounds.iter().enumerate() {
+        if !limits.is_empty() {
+            let range = Ranges::prepare(&request.team.profiles[role], limits)
+                .map_err(|e| e.at(format!("team.profiles[{role}]")))?;
+            ranges.push((role, range));
+        }
+    }
     let requested = request.threads.map_or(1, |n| usize::from(n.get()));
     #[cfg(feature = "numeric")]
     let requested = if backend.is_some() { 1 } else { requested };
@@ -330,10 +334,7 @@ pub(super) fn search(
         started,
         budget: request.time_limit_ms.map(Duration::from_millis),
         failed: AtomicBool::new(false),
-        check_panels: request
-            .roles
-            .iter()
-            .any(|r| r.constraint.has_panel_limits()),
+        ranges,
         state: Mutex::new(State {
             next: Cursor::new(space),
             issued: 0,

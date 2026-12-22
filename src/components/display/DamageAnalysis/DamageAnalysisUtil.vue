@@ -20,13 +20,11 @@
 </template>
 
 <script>
-import artifacts from '@/assets/_gen_artifact'
+import { inject } from 'vue'
+import { damageSourceName } from '@/algorithms/damage-source-names.mjs'
 import {useI18n} from '@/i18n/i18n'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiNumberInput from '@/components/ui/UiNumberInput.vue'
-const artifactSources = Object.fromEntries(Object.values(artifacts).flatMap(set =>
-    [2, 4].map(count => [set.name2 + count, {index: set.nameLocale, count}])
-))
 
 export default {
     name: "DamageAnalysisUtil",
@@ -40,10 +38,8 @@ export default {
     },
     setup() {
         const {ta} = useI18n()
-        return {sourceName(name) {
-            const source = artifactSources[name]
-            return source ? `${ta(source.index)}${source.count}件套` : name
-        }}
+        const entries = inject('damageSourceBuffs', null)
+        return { sourceName: name => damageSourceName(name, ta, entries?.value) }
     },
     methods: {
         formatValue(value) { return String(Number(Number.parseFloat(value).toFixed(this.precision ?? 2))) },

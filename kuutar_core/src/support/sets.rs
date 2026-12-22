@@ -65,21 +65,25 @@ pub(super) fn automatic(
         }
     }
     let moon = moon.min(2);
-    let magic = matches!(
-        wearer,
-        "Albedo"
-            | "Durin"
-            | "Fischl"
-            | "Klee"
-            | "Lohen"
-            | "Mona"
-            | "Nicole"
-            | "Prune"
-            | "Razor"
-            | "Sucrose"
-            | "Varka"
-            | "Venti"
-    );
+    let magus = |name: &str| {
+        matches!(
+            name,
+            "Albedo"
+                | "Durin"
+                | "Fischl"
+                | "Klee"
+                | "Lohen"
+                | "Mona"
+                | "Nicole"
+                | "Prune"
+                | "Razor"
+                | "Sucrose"
+                | "Varka"
+                | "Venti"
+        )
+    };
+    let magic = magus(wearer);
+    let secret_arts = magic && sources.iter().any(|s| s != wearer && magus(s));
     let night = u8::from(matches!(
         wearer,
         "Kachina"
@@ -100,7 +104,48 @@ pub(super) fn automatic(
     let navia = u8::from(wearer == "Navia");
     let conduct =
         matches!(own, Electro | Cryo) && party.contains(&Electro) && party.contains(&Cryo);
+    let mut enablers = sources
+        .iter()
+        .map(String::as_str)
+        .chain([wearer])
+        .filter_map(|name| crate::rotation::catalog().get(name));
+    let stellar_conduct = conduct && enablers.clone().any(|c| c.conduct);
+    let stellar_swirl = own == Anemo && party.contains(&Cryo) && enablers.any(|c| c.swirl);
+    // Direct stellar hits also trigger Furnace without a reaction.
+    let direct_stellar = matches!(
+        wearer,
+        "AetherCryo"
+            | "Anastasya"
+            | "Cyno"
+            | "Danica"
+            | "LumineCryo"
+            | "Mitya"
+            | "Odette"
+            | "Qiqi"
+            | "Sandrone"
+            | "Vesna"
+            | "Wriothesley"
+            | "YaeMiko"
+            | "YumemizukiMizuki"
+    );
     let mut config = saved.cloned().unwrap_or_default();
+    // Keep the selected element. A teammate's Swirl cannot trigger the
+    // wearer's resistance reduction.
+    for (key, active) in [
+        ("config_viridescent_venerer", own == Anemo),
+        ("config_archaic_petra", own == Geo),
+    ] {
+        let mut options = saved
+            .and_then(|s| s.get(key))
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        options.insert("rate".into(), json!(u8::from(active)));
+        if key == "config_viridescent_venerer" && stellar_swirl {
+            options.insert("element".into(), json!("Cryo"));
+        }
+        config.insert(key.into(), Value::Object(options));
+    }
     let mut set = |name: &str, options: Value| {
         config.insert(format!("config_{name}"), options);
     };
@@ -109,15 +154,6 @@ pub(super) fn automatic(
     set("thundersoother", rate(party.contains(&Electro)));
     set("lavawalker", rate(party.contains(&Pyro)));
     set("noblesse_oblige", rate(true));
-    if own == Geo {
-        let mut petra = saved
-            .and_then(|s| s.get("config_archaic_petra"))
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        petra.insert("rate".into(), json!(1));
-        set("archaic_petra", Value::Object(petra));
-    }
     if wearer == "KamisatoAyaka" {
         set("blizzard_strayer", json!({"critical_bonus":0.4}));
     }
@@ -195,7 +231,7 @@ pub(super) fn automatic(
     );
     set(
         "a_day_carved_from_rising_winds",
-        json!({"rate":u8::from(magic),"is_completed_witch_homework":magic}),
+        json!({"rate":1,"is_completed_witch_homework":magic}),
     );
     set(
         "obsidian_codex",
@@ -204,15 +240,16 @@ pub(super) fn automatic(
     set(
         "heavens_gift",
         json!({
-            "rate":u8::from(magic), "is_completed_witch_homework":magic, "is_secret_arts":magic,
+            "rate":u8::from(magic), "is_completed_witch_homework":magic, "is_secret_arts":secret_arts,
             "on_field_element":if magic {field_index(own)} else {0}
         }),
     );
     set("disenchantment_in_deep_shadow", rate(conduct));
-    if wearer == "Anastasya" {
-        set("epochal_advent", rate(true));
-    }
-    set("scarlet_proof", rate(own == Anemo && party.contains(&Cryo)));
-    set("heart_of_the_furnace", rate(true));
+    set("epochal_advent", rate(true));
+    set("scarlet_proof", rate(stellar_swirl));
+    set(
+        "heart_of_the_furnace",
+        rate(direct_stellar || stellar_conduct || stellar_swirl),
+    );
     Ok(Value::Object(config))
 }

@@ -89,7 +89,12 @@
    <div v-if="!output.manual" class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支</span><span v-if="output.search_stop_reason==='stopped'">已停止并保留结果</span><span v-else-if="output.search_stop_reason==='time_limit'">搜索时间已到</span><span v-else-if="output.search_stats">{{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina && selected.fanfare!=null">最高气氛 {{ number(selected.fanfare) }}</span></div>
    <div v-if="selected" class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
    </section>
-   <section class="dps-card builds-card"><header class="card-heading"><h3><i-ep-box/>四人装备</h3></header>
+   <section class="dps-card builds-card"><header class="card-heading"><h3><i-ep-box/>四人装备</h3>
+    <div class="actions">
+     <UiButton variant="primary" size="small" :disabled="busy || detailBusy || loadoutBusy || !completeTeam" @click="queueTeam"><i-ep-plus/>四人加入换装队列</UiButton>
+     <UiButton size="small" @click="queueOpen=true">换装队列 · {{ loadouts.entries.length }}</UiButton>
+    </div>
+   </header>
    <section v-for="(role,r) in roles" :key="role" class="result-member">
     <h3>{{ labels[r] }} <span v-if="selected" class="damage">期望 {{ number(selected.character_damage[r].expectation) }} · 暴击 {{ number(selected.character_damage[r].critical) }} · 非暴击 {{ number(selected.character_damage[r].non_critical) }}</span></h3>
     <div v-if="selected?.panels" class="build-panel"><span>攻击力 {{ number(panelSum(selected.panels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(selected.panels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(selected.panels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(selected.panels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(selected.panels[r].recharge)*100) }}%</span></div>
@@ -152,10 +157,20 @@
     <TabsRoot v-model="settingsTab" class="team-tabs">
      <TabsList class="team-tabs-list" aria-label="配装设置"><TabsTrigger class="team-tab" value="constraints">配装限制</TabsTrigger><TabsTrigger class="team-tab" value="effects">圣遗物效果参数</TabsTrigger></TabsList>
      <TabsContent value="constraints" class="team-constraint-fields">
-      <div class="team-form-item"><span class="team-field-label">套装</span><TeamSearchChoice v-model="members[settingsRole].constraint.setNames" label="套装" placeholder="任意套装"
-       :options="artifactSetChoices" :limit="2" :disabled="busy"/></div>
+      <div class="team-form-item team-set-field">
+       <span class="team-field-label">套装</span>
+       <TeamSearchChoice v-model="members[settingsRole].constraint.setNames" label="套装" placeholder="任意套装"
+        :options="artifactSetChoices" :disabled="busy"/>
+       <ArtifactSetModeCheckboxes v-model="members[settingsRole].constraint.setTypes"
+        :named="members[settingsRole].constraint.setNames.length > 0" :disabled="busy"/>
+      </div>
       <div v-for="[field,pos,title] in mainFilters" :key="field" class="team-form-item"><span class="team-field-label">{{ title }}</span><select-artifact-main-stat shadcn v-model="members[settingsRole].filter[field]" :position="pos" :multiple="true" :include-any="false" placeholder="任意主词条"/></div>
-      <div v-for="[field,title,factor] in statFilters" :key="field" class="team-form-item"><span class="team-field-label">{{ title }}</span><TeamNumberInput :model-value="members[settingsRole].constraint[field]*factor" :min="0" :aria-label="title" @update:model-value="members[settingsRole].constraint[field]=$event/factor"/></div>
+      <PanelRangeBasis />
+      <div v-for="[field,title,factor] in statFilters" :key="field" class="team-form-item">
+       <span class="team-field-label">{{ title }}</span>
+       <TeamNumberInput :model-value="factor===100 ? Number((members[settingsRole].constraint[field]*factor).toPrecision(15)) : members[settingsRole].constraint[field]"
+        :min="0" :aria-label="title" @update:model-value="members[settingsRole].constraint[field]=$event/factor"/>
+      </div>
      </TabsContent>
      <TabsContent value="effects"><artifact-config :key="settingsRole" v-model="members[settingsRole].artifactConfig" :exclude-sets="excludedArtifactConfigs"/></TabsContent>
     </TabsRoot>
@@ -205,6 +220,7 @@ import {TabsRoot,TabsList,TabsContent,TabsTrigger} from 'radix-vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import ArtifactSetModeCheckboxes from '@/components/select/ArtifactSetModeCheckboxes.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import TeamDialog from './TeamDialog.vue'
 import TeamResultsDialog from './TeamResultsDialog.vue'
@@ -212,18 +228,21 @@ import TeamDisclosure from './TeamDisclosure.vue'
 import TeamNumberInput from './TeamNumberInput.vue'
 import TeamSlider from './TeamSlider.vue'
 import TeamSearchChoice from './TeamSearchChoice.vue'
+import PanelRangeBasis from '@/components/display/PanelRangeBasis.vue'
 import TeamProgress from './TeamProgress.vue'
 import {ref,shallowRef,computed,watch,nextTick,onBeforeUnmount,onDeactivated,onActivated} from 'vue'
 import {usePresetStore} from '@/store/pinia/preset'
 import {useArtifactStore} from '@/store/pinia/artifact'
 import {useAccountStore} from '@/store/pinia/account'
 import {useMiyousheStore} from '@/store/pinia/miyoushe'
-import {convertPresetToWasmInterface} from '@/utils/preset'
+import {artifactSetSelectionError, convertPresetToWasmInterface} from '@/utils/preset'
 import {AUTO_WEAPON_FIELDS,AUTO_ARTIFACT_SETS} from '../../../beta-data/equipment-axis-rules.mjs'
 import {teamDpsWeaponAvailable,teamDpsArtifactAvailable,INCOMPLETE_ARTIFACT_SETS} from '../../../beta-data/team-dps-equipment-support.mjs'
 import {MANUAL_WEAPON_OPTIONS,defaultWeaponOptions,WIDSITH_THEMES} from '../../../beta-data/team-dps-weapon-options.mjs'
 import {convertArtifact,convertArtifactName} from '@/utils/converter'
 import {teamDps} from '@/native/team_dps'
+import {loadouts, queueOpen, enqueueBuilds, busy as loadoutBusy} from '@/store/artifact-loadout.mjs'
+import {canExportArtifactLoadout} from '@/algorithms/artifact-loadout-export.mjs'
 import {nativeDevices} from '../../native/client.mjs'
 import {nativeAnalysis} from '../../native/analysis.mjs'
 import {traceLabels,teamDevices,sessionBackend} from './native-axis.mjs'
@@ -454,6 +473,15 @@ const equipmentItems=computed(()=>{
 const selectedItems=computed(()=>equipmentIds.value?.map((ids:any[])=>ids
  .filter(id=>id!=null&&id!==-1)
  .map(id=>equipmentItems.value.get(id)))??[])
+const completeTeam=computed(()=>selectedItems.value.length===roles.length && selectedItems.value.every(canExportArtifactLoadout))
+function queueTeam(){
+ const builds=selectedItems.value.map((items:any[],i:number)=>({
+  character:selected.value.profiles[i].character, weapon:selected.value.profiles[i].weapon,
+  items, name:labels[i], artifacts:items.map(item=>convertArtifact(item)),
+  setLabel:(setName:string)=>locale[artifactsData[setName].nameLocale],
+ }))
+ return enqueueBuilds(builds)
+}
 function resultSetLabel(r:number){const counts=new Map<string,number>();for(const a of selectedItems.value[r])counts.set(a.setName,(counts.get(a.setName)||0)+1);return [...counts].map(([name,n])=>`${locale[artifactsData[name].nameLocale]} ×${n}`).join(' / ')}
 const sortedResults=computed(()=>{const rows=(output.value?.results||[]).map((result:any,index:number)=>({result,index})),target=output.value?.objective??resultContext.value?.input?.team_dps?.objective??'damage';rows.sort((a:any,b:any)=>teamDpsObjectiveValue(b.result,target,sortMetric.value)-teamDpsObjectiveValue(a.result,target,sortMetric.value));return rows.map((row:any,i:number)=>({...row,rank:i+1}))})
 const panelSum=(values:any)=>Object.values(values||{}).reduce((n:number,v:any)=>n+v,0)
@@ -547,9 +575,16 @@ async function equipPiece(role:number,slot:number,item:any){
 function allArtifacts(items:any[]=[...artifactStore.artifacts.value.values()]){return items.map(a=>({...convertArtifact(a),omit:a.omit}))}
 async function run(mode:string){
  if(calculationState.active){showCalculationNotice('info', '当前有计算线程正在进行');return}
+ const profiles = members.value.map(convertPresetToWasmInterface)
+ if (mode === 'optimize') {
+  for (const profile of profiles) {
+   const setError = artifactSetSelectionError(profile.constraint?.set_mode)
+   if (setError) return showCalculationNotice('warning', setError)
+  }
+ }
  detailController?.abort();showHitAnalysis.value=false;activeHit.value=null;
  const level=mode==='optimize'?searchLevels[searchIntensity.value]:null;
- const input=JSON.parse(JSON.stringify({single_interfaces:members.value.map(convertPresetToWasmInterface),team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:'auto',...sessionBackend(computeBackend.value),result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
+ const input=JSON.parse(JSON.stringify({single_interfaces:profiles,team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:'auto',...sessionBackend(computeBackend.value),result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
  const items:any[]=JSON.parse(JSON.stringify([...artifactStore.artifacts.value.values()])),artifacts=allArtifacts(items);
  const snapshot={input,artifacts,items:new Map(items.map(a=>[a.id,a]))};
  lastInput=input;activeSearchLevel.value=level;busy.value=true;error.value='';started.value=clock.value=performance.now();progress.value={phase:'initialize',evaluated_teams:0,eta_ms:null};const taskTimer=setInterval(()=>clock.value=performance.now(),100);timer=taskTimer
@@ -626,6 +661,7 @@ if(props.historyDetail){
 @media(max-width:550px){.member-character-cards :deep(.edit-talents){min-height:40px}.team-dps{gap:10px}.dps-card{padding:14px;border-radius:12px}.general-grid{gap:12px}.setting-field>label{font-size:14px}.role-chip{font-size:12px;padding:1px 5px}.roster-member{padding:7px 2px}.roster-member img{width:56px;height:56px}.roster-member strong{font-size:14px}.team-roster{gap:4px}.optimization-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.actions>.ui-button{padding:0 13px}.actions>.check-label{margin-left:0}.panel-stats{grid-template-columns:1fr}.card-heading h3{font-size:18px}.metric-switch button{padding:7px 10px;font-size:14px}.contribution-row{grid-template-columns:108px minmax(0,1fr);gap:10px}.contribution-person{gap:6px;font-size:14px}.contribution-person img{width:34px;height:34px}.contribution-damage strong{font-size:17px}.summary strong{font-size:30px}.summary{gap:14px}}
 
 .team-constraint-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.team-set-field{grid-column:1/-1;--set-mode-size:14px}
 .member-form > .team-form-item{margin-bottom:12px}
 .enemy-extra-controls :deep(.select-trigger){width:148px}
 .actions > .check-label{margin-left:auto}

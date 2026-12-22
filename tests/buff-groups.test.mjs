@@ -2,9 +2,45 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import buffs from '../src/assets/_gen_buff.js'
+import { BUFF_RULE_SCHEMA } from '../beta-data/buff-rule-schema.mjs'
+import weapons from '../src/assets/_gen_weapon.js'
 import characters from '../src/assets/_gen_character.js'
 import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, availableCharacterBuffs, groupSelectedBuffs } from '../src/algorithms/buff-groups/index.mjs'
 const rules = JSON.parse(fs.readFileSync(new URL('../src/algorithms/buff-groups/ownership.json',import.meta.url)))
+
+test('春潮可从武器 BUFF 选择，默认精一初段，沿用武器描述和强化开关', () => {
+    const zh = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url)))
+    const item = Object.values(buffs).find(b => b.genre === 'Weapon' && b.selectable !== false && zh[b.nameLocale] === '春潮·侍者的律准')
+    assert.ok(item)
+    assert.equal(item.description, weapons.TorrentsOfSpring.effect)
+    assert.equal(item.badge, weapons.TorrentsOfSpring.url)
+    assert.deepEqual(item.config.map(c => [zh[c.title], c.name, c.type, c.default]), [
+        ['精炼等级', 'refine', 'intInput', 1],
+        ['触发星超导或星超导直伤命中', 'stellar_hit', 'bool', false],
+    ])
+    assert.deepEqual([item.config[0].min, item.config[0].max], [1, 5])
+})
+
+test('菲林斯二命与伊涅芙一命按来源命座解锁，保留满辉和攻击力设置', () => {
+    const groups = groupCharacterBuffs(Object.values(buffs), rules)
+    const zh = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url)))
+    const effects = JSON.parse(fs.readFileSync(new URL('../kuutar_core/src/effects.json', import.meta.url)))
+    for (const [owner, name, constellation, manual, description] of [
+        ['Flins', 'FlinsC2', 2, {full_moon:false}, /满辉.*25% 雷元素抗性.*7 秒/],
+        ['Ineffa', 'IneffaC1', 1, {atk:1250}, /100 点伊涅芙攻击力.*2.5% 月感电.*50%.*20 秒/],
+    ]) {
+        const item = buffs[name]
+        assert.equal(zh[item.nameLocale], BUFF_RULE_SCHEMA[name].label)
+        assert.match(zh[item.description], description)
+        assert.deepEqual(item.config.map(({title, ...field}) => field), effects[name].fields)
+        assert.deepEqual(BUFF_RULE_SCHEMA[name].fields, effects[name].fields)
+        const group = groups.find(g => g.character === owner).buffs
+        const available = level => availableCharacterBuffs(group, rules, {constellation:level}).some(b => b.name === name)
+        assert.equal(available(constellation - 1), false)
+        assert.equal(available(constellation), true)
+        assert.deepEqual(bindBuffConfig(buffs[name], {constellation}, {[name]:manual}), {[name]:manual})
+    }
+})
 
 test('bulk addition excludes locked constellations and existing buffs, including repeat clicks', () => {
     const odette = groupCharacterBuffs(Object.values(buffs),rules).find(g => g.character === 'Odette').buffs

@@ -952,6 +952,23 @@ export default {
       }
     ]
   },
+  "IneffaC1": {
+    "name": "IneffaC1",
+    "nameLocale": 3951,
+    "description": 3953,
+    "badge": "https://act-webstatic.mihoyo.com/hk4e/e20200928calculate/item_icon/6889608b/f1723762f28902659f73902bbbda1fd6.png",
+    "genre": "Character",
+    "config": [
+      {
+        "default": 2000,
+        "max": 10000,
+        "min": 0,
+        "name": "atk",
+        "title": 352,
+        "type": "float"
+      }
+    ]
+  },
   "JeanC4": {
     "name": "JeanC4",
     "nameLocale": 2379,
@@ -1084,6 +1101,21 @@ export default {
         "name": "atk",
         "title": 2799,
         "type": "float"
+      }
+    ]
+  },
+  "FlinsC2": {
+    "name": "FlinsC2",
+    "nameLocale": 3950,
+    "description": 3952,
+    "badge": "https://act-webstatic.mihoyo.com/hk4e/e20200928calculate/item_icon/68c0b17a/6aae9f16cbe14ac60dd6eb2956e4acf2.png",
+    "genre": "Character",
+    "config": [
+      {
+        "name": "full_moon",
+        "title": 1892,
+        "type": "bool",
+        "default": true
       }
     ]
   },
@@ -1690,14 +1722,7 @@ export default {
     "description": 2155,
     "badge": "https://upload-bbs.mihoyo.com/game_record/genshin/character_icon/UI_AvatarIcon_Venti.png",
     "genre": "Character",
-    "config": [
-      {
-        "default": false,
-        "name": "levitating",
-        "title": 2806,
-        "type": "bool"
-      }
-    ]
+    "config": []
   },
   "VentiC6": {
     "name": "VentiC6",
@@ -5420,5 +5445,28 @@ export default {
       }
     ],
     "from": "Danica"
+  },
+  "TorrentsOfSpringSupport": {
+    "name": "TorrentsOfSpringSupport",
+    "nameLocale": 3949,
+    "description": 3877,
+    "badge": "https://cdn.gachabase.net/gi/assets/605176a218e52bb70a54892735796cae.png",
+    "genre": "Weapon",
+    "config": [
+      {
+        "name": "refine",
+        "title": 3630,
+        "type": "intInput",
+        "min": 1,
+        "max": 5,
+        "default": 1
+      },
+      {
+        "name": "stellar_hit",
+        "title": 3913,
+        "type": "bool",
+        "default": false
+      }
+    ]
   }
 }

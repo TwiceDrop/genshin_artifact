@@ -5,11 +5,20 @@ import {createCalculationHistory} from '../algorithms/calculation-history.mjs'
 
 export const calculationState=reactive<any>({accounts:{},active:null})
 type CalculationNoticeTone = 'error' | 'success' | 'warning' | 'info'
-export const calculationNotices = ref<{ id: number; type: CalculationNoticeTone; message: string }[]>([])
+export const calculationNotices = ref<{ id: number; type: CalculationNoticeTone; message: string; duration?: number }[]>([])
 let nextNoticeId = 0
 
 export function showCalculationNotice(type: CalculationNoticeTone, message: string) {
     calculationNotices.value.push({ id: ++nextNoticeId, type, message })
+}
+
+export function showProgressNotice(message: string) {
+    const notice = reactive({ id: ++nextNoticeId, type: 'info' as const, message, duration: Infinity })
+    calculationNotices.value.push(notice)
+    return {
+        update(text: string) { notice.message = text },
+        close() { dismissCalculationNotice(notice.id) },
+    }
 }
 
 export function dismissCalculationNotice(id: number) {

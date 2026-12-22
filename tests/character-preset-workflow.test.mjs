@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { presetSource, presetDisplayName, filterPresets, createCustomPreset, refreshGamePreset, readPresetConfiguration,
     snapshotPreset, applyPresetArtifacts, usesPresetGear } from '../src/utils/preset-workflow.mjs'
 
+test('读取旧角色配置时只补编辑副本，独立设置的星超导层数优先', () => {
+    const defaults = {enemy: {}, infusion: 'None', skill: {config: {Venti: {wind_active: false}}}, singleConfig: {}}
+    const saved = {character: {name: 'Cyno', params: {Cyno: {c2_stack: 2}}}}
+    assert.equal(readPresetConfiguration(saved, defaults).character.params.Cyno.c2_stellar_stack, 2)
+    assert.deepEqual(saved.character.params.Cyno, {c2_stack: 2})
+    saved.character.params.Cyno.c2_stellar_stack = 0
+    assert.equal(readPresetConfiguration(saved, defaults).character.params.Cyno.c2_stellar_stack, 0)
+    const venti = {character: {name: 'Venti'}, skill: {index: 15, config: 'NoConfig'}}
+    assert.deepEqual(readPresetConfiguration(venti, defaults).skill, {index: 15, config: defaults.skill.config})
+    assert.equal(venti.skill.config, 'NoConfig')
+})
+
 test('旧银昼预设读取时将开关移入武器，并保留原存档', () => {
     const defaults = {enemy: {}, infusion: 'None', skill: {}, singleConfig: {}}
     for (const enabled of [true, false]) {

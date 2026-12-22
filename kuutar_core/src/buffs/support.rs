@@ -28,11 +28,40 @@ pub fn lunar_strength(name: &str, p: &Value) -> f64 {
     }
 }
 
-pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()> {
+pub(super) fn shared_set(name: &str) -> Option<&'static str> {
+    match name {
+        "Instructor4" => Some("Instructor"),
+        "NoblesseOblige4" => Some("NoblesseOblige"),
+        "ArchaicPetra4" => Some("ArchaicPetra"),
+        "ViridescentVenerer4" => Some("ViridescentVenerer"),
+        "TenacityOfTheMillelith4" => Some("TenacityOfTheMillelith"),
+        "DeepwoodMemories4" => Some("DeepwoodMemories"),
+        "HeavensGift4" => Some("HeavensGift"),
+        "ScrollOfTheHeroOfCinderCity4" => Some("ScrollOfTheHeroOfCinderCity"),
+        "HeartOfTheFurnace4" => Some("HeartOfTheFurnace"),
+        "SongOfDaysPast4" => Some("SongOfDaysPast"),
+        _ => None,
+    }
+}
+
+pub fn apply(
+    input: &Input,
+    b: &Buff,
+    p: &Value,
+    panel: &mut Panel,
+    shared: &mut super::SharedSets,
+) -> Result<()> {
     let name = b.name.as_str();
     let source = b.source.as_deref().unwrap_or(name);
     let who = input.character.name.as_str();
-    let mut add = |key, amount| panel.add(source, key, amount);
+    let set = shared_set(name);
+    let mut add = |key, amount| {
+        let amount = match set {
+            Some(set) => shared.claim(set, key, amount),
+            None => amount,
+        };
+        panel.add(source, key, amount);
+    };
     let n = |k: &str| p[k].as_f64().expect("numeric support field");
     let flag = |k: &str| p[k] == true;
     let r = || n("refine");
@@ -127,6 +156,14 @@ pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()
                 add(BonusBase, if off { value * 0.5 } else { value });
             }
         }
+        "TorrentsOfSpringSupport" => {
+            if allowed {
+                add(
+                    EnhanceStellarSuperconduct,
+                    crate::equipment::torrents_bonus(0.75 + 0.25 * r(), flag("stellar_hit")),
+                );
+            }
+        }
         "SymphonistOfScents" => add(ATKPercentage, (0.24 + 0.08 * r()) * rate()),
         "Instructor4" => add(ElementalMastery, 120.),
         "NoblesseOblige4" => add(ATKPercentage, 0.2),
@@ -164,14 +201,21 @@ pub fn apply(input: &Input, b: &Buff, p: &Value, panel: &mut Panel) -> Result<()
             if ![0., 0.1, 0.2].iter().any(|v| (claim - v).abs() < 1e-9) {
                 return Err(Failure::unsupported("rate", claim));
             }
-            if flag("effect_active") {
-                let mastery = if name == "SpinMoonSerenade" {
-                    60. * n("mode")
-                } else {
-                    0.
-                };
-                panel.moon_claim(name, claim, mastery);
+            let choice = super::moon_override(input);
+            if !flag("effect_active") || choice == Some(0.) {
+                return Ok(());
             }
+            let raw = &b.config[name];
+            let mastery = if name == "SpinMoonSerenade" && raw["mode"].as_f64() != Some(0.) {
+                let mode = choice.or_else(|| {
+                    input.artifact_config.as_ref()?["config_spin_moon_serenade"]["moon_state"]
+                        .as_f64()
+                });
+                60. * mode.unwrap_or_else(|| n("mode"))
+            } else {
+                0.
+            };
+            panel.moon_claim(name, claim, mastery);
         }
         "HeartOfTheFurnace4"
         | "BreezeborneRefrainSupport"

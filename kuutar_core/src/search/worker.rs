@@ -19,6 +19,7 @@ use std::{
 pub(super) struct Job<'a> {
     pub request: &'a SearchRequest,
     pub objective: &'a Objective,
+    pub ranges: Option<&'a crate::roster::ranges::Ranges<'a>>,
     pub monitor: &'a Monitor<'a>,
     pub grouped: bool,
     pub bounds: bool,
@@ -140,7 +141,16 @@ impl<'a> Worker<'a> {
         if !self.job.grouped {
             return self.builds(0, count);
         }
-        if !self.job.request.constraint.set_mode.reachable(masks) {
+        let reachable = match &self.job.request.constraint.set_mode {
+            super::SetMode::Selection(selection) => {
+                let sets = (0..depth)
+                    .filter(|&i| !self.layout.domains[i].is_empty())
+                    .map(|i| &*self.domain(i).pieces[0].set);
+                selection.reachable(sets, 5 - depth)
+            }
+            mode => mode.reachable(masks),
+        };
+        if !reachable {
             self.pending.pruned_by_set += count;
             self.covered(count);
             return Ok(());
@@ -181,10 +191,13 @@ impl<'a> Worker<'a> {
     fn prune(&mut self, depth: usize, count: usize) -> Result<bool> {
         let obj = self.job.objective;
         self.select(depth, false);
+        let lower = self.job.ranges.map(|r| (r, r.totals(&self.gear)));
         let lo = obj.base().equip(&self.gear, None)?;
         self.select(depth, true);
         let hi = obj.base().equip(&self.gear, None)?;
-        if !self.job.eligible(&lo, &hi) {
+        if !self.job.eligible(&lo, &hi)
+            || lower.is_some_and(|(r, low)| !r.intersects(&low, &r.totals(&self.gear)))
+        {
             self.pending.pruned_by_stats += count;
         } else if let Some(goal) = obj.panel_goal() {
             let upper = if obj.ascending() {
@@ -386,6 +399,18 @@ impl<'a> Worker<'a> {
                 break;
             }
             let mut remaining = family.size;
+            if let super::SetMode::Selection(selection) = &self.job.request.constraint.set_mode {
+                // Free slots have distinct, unused sets. Only the fixed slots
+                // can contribute a repeated set within this entire family.
+                let repeated = (0..5)
+                    .filter(|&i| family.free & (1 << i) == 0)
+                    .map(|i| &*index.nodes[family.roots[i]].item.set);
+                if !selection.reachable(repeated, 0) {
+                    self.pending.pruned_by_set += remaining;
+                    self.covered(remaining);
+                    continue;
+                }
+            }
             stack.push(family.roots);
             while let Some(roots) = stack.pop() {
                 if self.job.monitor.stop() {
@@ -413,6 +438,9 @@ impl<'a> Worker<'a> {
                 };
                 let high = roots.map(|id| &index.nodes[id].high);
                 let low = || roots.map(|id| &index.nodes[id].low);
+                let in_range = self.job.ranges.is_none_or(|r| {
+                    r.intersects(&r.totals(&low()), &r.totals(&high))
+                });
                 let ranked = self.best.cutoff().is_some()
                     || self.bound.load(Ordering::Relaxed) != f64::NEG_INFINITY.to_bits();
                 // A free assignment count can need another matching DP.
@@ -421,7 +449,7 @@ impl<'a> Worker<'a> {
                 let (eligible, upper) = match plan {
                     Rank::Monotone(plan) => {
                         if let Ok(hi) = self.panel.equip(&high, None) {
-                            let eligible = if ceiling {
+                            let eligible = in_range && if ceiling {
                                 plan.base().equip(&low(), None)
                                     .map_or(true, |lo| self.job.eligible(&lo, hi))
                             } else { self.job.eligible(hi, hi) };
@@ -437,7 +465,7 @@ impl<'a> Worker<'a> {
                     Rank::Interval(obj) => {
                         let low = low();
                         if let Some([lo, hi]) = obj.base().equip_bounds(&low, &high) {
-                            let eligible = self.job.eligible(&lo, &hi);
+                            let eligible = in_range && self.job.eligible(&lo, &hi);
                             let upper = if !test_rank(eligible) { None }
                             else if uniform {
                                 // Evaluate the real ordered rolls, never the
@@ -476,16 +504,10 @@ impl<'a> Worker<'a> {
     fn evaluate(&mut self) -> Result<()> {
         self.select(5, false);
         let mode = &self.job.request.constraint.set_mode;
-        if !self.job.grouped && !matches!(mode, super::SetMode::Any) {
-            let mut masks = [0; 5];
-            for piece in &self.gear {
-                masks[piece.slot as usize] = mode.mask(&piece.set);
-            }
-            if !mode.reachable(masks) {
-                self.pending.pruned_by_set += 1;
-                self.covered(1);
-                return Ok(());
-            }
+        if !self.job.grouped && !mode.accepts(&self.gear) {
+            self.pending.pruned_by_set += 1;
+            self.covered(1);
+            return Ok(());
         }
         self.score(None)
     }
@@ -502,7 +524,9 @@ impl<'a> Worker<'a> {
         let context = |error: Failure| error.at(super::candidate_path(&ids()));
         let panel = self.panel.equip(&self.gear, prefix).map_err(context)?;
         self.pending.evaluated += 1;
-        if self.job.eligible(panel, panel) {
+        if self.job.eligible(panel, panel)
+            && self.job.ranges.is_none_or(|r| r.accepts(&self.gear))
+        {
             let value = obj
                 .batch(
                     &self.gear,

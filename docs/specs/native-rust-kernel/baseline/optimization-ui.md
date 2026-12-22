@@ -9,7 +9,9 @@
 | 页面输入 | Rust 请求与页面结果 |
 | --- | --- |
 | 单人目标 | `target_function` 原样作为 `goal`。`AStar` 对应 `bounded`，`Naive` 对应 `exhaustive`，保留前 100 套。`allow_partial: true` 允许普通目标与普通 DSL 留空缺失部位。Rust 根据编译后的声明识别逐段 DSL，逐段仍需五件。 |
-| 面板目标 | `panel_search.resultLimit` 转为 `limit`。其余字段和 `kind: "panel"` 一起作为 `goal`，按指定方向搜索，保留等级下限和七项区间。面板搜索要求五件齐全。 |
+| 面板目标 | `panel_search.resultLimit` 转为 `limit`，`bounds` 转为 `roster_bounds`。其余字段和 `kind: "panel"` 一起作为 `goal`，按指定方向搜索。面板搜索要求五件齐全。 |
+| 面板范围 | 单人伤害配装和面板配装都用 `roster_bounds` 筛选。生命、攻击、防御、精通按游戏内面板显示的整数比较，充能、暴击、暴伤按百分数一位小数比较，包含上下限。固定套装加成计入范围，战斗增益只参与目标计算。 |
+| 原装备 | `input.artifacts` 传入计算前装备。搜索返回的 `original_in_range` 表示原装备同时符合限定套装和游戏内面板范围。有合格候选时，只有原装备满足这两项条件、未占用受保护预设的圣遗物且目标值严格更优才保留原装备，否则应用第一套。原装备始终参与换装前后对比。 |
 | 装备与队友 | 页面先处理预设占用、队友穿戴、圣遗物组、主词条、忽略状态和等级。传入的候选直接作为 `inventory`，`constraint` 和 `filter` 放在顶层。[共享输入转换](../../../../src/native/input.mjs)传递生效的 BUFF、来源和套装配置。历史和 Debug 仍使用页面原始输入。 |
 | 排名与历史 | 按 Rust 返回次序将 `ids` 展为 `flower`、`feather`、`sand`、`goblet`、`head`，空位为 `null`。伤害目标的最优值大于零时保留得分比值，否则 `ratio` 为 `null`。面板结果保留目标值和七项面板总值。 |
 | 进度与取消 | `covered` 包含剪枝，`evaluated` 仅计实际计算。最终进度取自完成报告，避免通道重复发送 100%。取消后抛出 `AbortError`，丢弃部分结果和迟到消息。失败时保留 `stage`、`field`、`reason` 和错误堆栈。 |

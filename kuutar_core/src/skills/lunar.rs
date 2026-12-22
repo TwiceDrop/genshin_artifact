@@ -105,15 +105,8 @@ pub(super) fn conversion(s: &State<'_>, conv: &mut Conversion) {
                     Scale::from(DEF, 0.00007).cap(0.14),
                 );
             }
-            if c.name == "Linnea" {
-                if f.flag("talent3_enabled") {
-                    conv.add(ElementalMastery, Scale::from(DEF, 0.05).cap(150.));
-                }
-                if c.constellation >= 1 {
-                    let rate = f.n("c1_record_mooncrystallize_rate");
-                    let amount = if c.constellation >= 6 { 2.25 } else { 0.75 };
-                    conv.add(ExtraDmgMoonCrystallize, Scale::from(DEF, amount * rate));
-                }
+            if c.name == "Linnea" && f.flag("talent3_enabled") {
+                conv.add(ElementalMastery, Scale::from(DEF, 0.05).cap(150.));
             }
         }
         "Illuga" if f.flag("q_buff_active") => {
@@ -169,8 +162,7 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, h: &mut Prepared) -> Result
                     0.
                 };
                 if co >= 1 {
-                    let rate = opt.n("c1_rate");
-                    h.lunar_bonus += 2.2 * if rate > 0. { rate } else { f.n("c1_rate") };
+                    h.lunar_bonus += 2.2 * opt.n("c1_rate");
                 }
                 if co >= 2 && c.talent2() {
                     ratio += 5.5 * f.n("c2_talent2_rate");
@@ -181,18 +173,17 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, h: &mut Prepared) -> Result
                 h.elevation += 0.016 * f.n("c6_light_excess");
             }
         }
-        "Linnea" if h.index == 10 && h.direct.is_some() => {
+        "Linnea" if h.direct.is_some() => {
             if co >= 1 {
-                let stated = opt.n("c1_record_mega_layers");
-                let layers = if stated > 0. {
-                    stated
+                // EMega consumes records instead of receiving the ordinary hit grant.
+                let ratio = if h.index == 10 {
+                    1.5 * opt.n("c1_record_mega_layers")
                 } else {
-                    f.n("c1_record_mega_layers")
-                };
-                let ratio = (1.5 * layers - 0.75).max(0.) * if co >= 6 { 3. } else { 1. };
+                    0.75 * opt.n("c1_record_mooncrystallize_rate")
+                } * if co >= 6 { 3. } else { 1. };
                 h.shifts.push(Shift::Flat(Scale::from(DEF, ratio)));
             }
-            if co >= 2 {
+            if h.index == 10 && co >= 2 {
                 h.adj.critical_damage += 1.5 * f.n("c2_mega_crit_damage_rate");
             }
         }

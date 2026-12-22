@@ -18,6 +18,8 @@ WASM SHA-256：`fa42077784f9556dd312743bc1327bd475970c53146e4867191f3cad63005b90
 
 https://github.com/yoimiya-kokomi/miao-plugin
 
+安娜丝塔夏、达妮卡和瓦列里的基础属性与默认评分权重，以及达妮卡的命座和双暴评分规则，取自 [miao-plugin 提交 9bbf2428](https://github.com/yoimiya-kokomi/miao-plugin/tree/9bbf2428bcafddf243183a3017a5cae08ecbc4cc/resources/meta-gs)，沿用 MIT 许可。
+
 固定提交 `4b6cf4c2845a143ef6d99d3fcafe4033b814f55c`，MIT。许可证保存在 `src/algorithms/artifact-score/vendor/LICENSE.miao`，安装包内另存 `LICENSE.miao`。角色规则直接来源于该版本的 `resources/meta-gs/character/*/artis.js`，默认权重来自 `resources/meta-gs/artifact/artis-mark.js`。接口中的数学评分方式参考同版本 `ArtisMark.js`、`ArtisMarkCfg.js`、`extra.js`。
 
 本发行版的评分接口为本项目实现，不包含 BetterGI 的独立评分脚本。算法功能曾参考其交互设计，感谢相关贡献者。

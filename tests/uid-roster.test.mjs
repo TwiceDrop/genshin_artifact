@@ -7,11 +7,21 @@ import * as vue from 'vue'
 import * as importHistory from '../src/import/import-history.mjs'
 import * as uidInventory from '../src/import/uid-inventory.mjs'
 import { accountGameUid, importDifferences, applyRoleReview } from '../src/import/uid-import-review.mjs'
-import { canonicalGameElement } from '../src/import/character-summary.mjs'
-import { mergeEquipped } from '../src/import/miyoushe.mjs'
-import { characterSummary } from '../src/import/character-summary.mjs'
+import { canonicalGameElement, characterSummary, isPickerCharacter } from '../src/import/character-summary.mjs'
+import { createMysConverter, mergeEquipped, snapshotRelic, snapshotWeapon } from '../src/import/miyoushe.mjs'
 import * as presetWorkflow from '../src/utils/preset-workflow.mjs'
-import { equipRosterArtifact } from '../src/import/roster-equipment.mjs'
+import { equipRosterArtifact, presetForRosterLoadout } from '../src/import/roster-equipment.mjs'
+import { gameCharacters } from '../src/import/roster-identities.mjs'
+
+function load(file, modules = {}) {
+    const source = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+    const exports = {}
+    const options = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ESNext, esModuleInterop: true }
+    vm.runInNewContext(ts.transpileModule(source, {compilerOptions:options}).outputText, {
+        exports, require: key => { assert.ok(Object.hasOwn(modules,key),key); return modules[key] },
+    })
+    return exports
+}
 
 function harness() {
     const inventory = { artifacts: vue.ref(new Map()), addArtifact(a) { const id = this.artifacts.value.size; this.artifacts.value.set(id, { ...a, id }); return id } }
@@ -19,10 +29,8 @@ function harness() {
     const modules = { '@/import/import-history.mjs': importHistory, '@/import/uid-inventory.mjs': uidInventory, vue, './artifact': { useArtifactStore: () => inventory }, './preset': { usePresetStore: () => presets }, '@/import/miyoushe.mjs': { mergeEquipped } }
     modules['@/import/uid-import-review.mjs'] = { accountGameUid }
     modules['@/import/character-summary.mjs'] = { canonicalGameElement }
-    const exports = {}
     modules['@/utils/preset-workflow.mjs'] = presetWorkflow
-    const source = fs.readFileSync(new URL('../src/store/pinia/miyoushe.ts', import.meta.url), 'utf8')
-    vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ESNext } }).outputText, { exports, require: key => modules[key] })
+    const exports = load('src/store/pinia/miyoushe.ts',modules)
     return { store: exports.useMiyousheStore(), presets, inventory }
 }
 const converter = { character(raw, uid) {
@@ -190,4 +198,86 @@ test('identical inventory copies stay with unchanged wearers regardless of impor
     const result = mergeEquipped([newcomers, unchanged], pieces, () => assert.fail('两件都已在仓库中'), { untouched: [0] })
     assert.equal(result.equipment.untouched[0], 0)
     assert.equal(result.equipment.new[0], 1)
+})
+
+const uid = '999999999'
+function meta(name) {
+    const text = fs.readFileSync(new URL('../src/assets/_gen_' + name + '.js',import.meta.url),'utf8')
+    return JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1))
+}
+const characters = meta('character'), artifacts = meta('artifact')
+const locale = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url),'utf8'))
+const catalog = {'@/assets/_gen_character':characters,'@/assets/_gen_weapon':meta('weapon'),
+    '@/assets/_gen_artifact':artifacts,'@/i18n/generated/zh-cn.json':locale}
+const rosterRoles = [
+    ['Anastasya','安娜丝塔夏',10000149,'Ice','RavenBow'],
+    ['Danica','达妮卡',10000147,'Electric','DebateClub'],
+]
+
+test('安娜丝塔夏、达妮卡手动添加后保留各自的角色编号和预设，重复添加不产生副本', () => {
+    const {store:rosterStore} = harness()
+    const presetStore = load('src/store/pinia/preset.ts',{
+        vue, '@/utils/preset-workflow.mjs':presetWorkflow, './artifact':{}, '@/utils/preset':{},
+    }).createPresetStore()
+    rosterStore.init({boundUid:uid})
+    const weapons = load('src/assets/weapon.js',{'./_gen_weapon':catalog['@/assets/_gen_weapon']})
+    const targets = load('src/assets/target_function.js',{'./_gen_tf.js':meta('tf'),'./_gen_character.js':characters})
+    const { addManualRosterCharacter } = load('src/import/manual-roster-character.js', {
+        ...catalog, './roster-identities.mjs':{gameCharacters}, '@/assets/weapon':weapons, '@targetFunction':targets,
+        '@/utils/character':load('src/utils/character.js', {'@asset/character':{characterData:characters}}),
+        '@/utils/weapon':load('src/utils/weapon.js', {'@asset/weapon':weapons,'@/assets/character-signature-weapons.json':{}}),
+        '@/utils/targetFunction':load('src/utils/targetFunction.js', {'@targetFunction':targets}),
+    })
+    for (const [name,label,id,element] of rosterRoles) {
+        const key = uid + ':' + id + ':' + element
+        assert.equal(addManualRosterCharacter(name,rosterStore,presetStore),key)
+        assert.equal(addManualRosterCharacter(name,rosterStore,presetStore),key)
+        const row = rosterStore.data.value.entries.find(entry=>entry.key===key)
+        assert.equal(row.label,label)
+        const item = presetStore.getPreset(row.presetName).item
+        assert.equal(item.character.name,name)
+        assert.equal(item.targetFunction.name,name+'Default')
+    }
+    assert.equal(rosterStore.data.value.entries.length,2)
+})
+
+test('达妮卡、安娜丝塔夏出现在识图候选中，确认后可保存装备、等级和天赋', () => {
+    const {store:rosterStore,presets:presetStore} = harness()
+    const { rosterChoices, reviewedRole } = load('src/import/roster-screenshot.js', {
+        ...catalog, './roster-identities.mjs':{gameCharacters}, './miyoushe.mjs':{snapshotWeapon,snapshotRelic},
+        './artifact-screenshot.mjs':{}, '@/utils/converter':{}, '@/native/roster.mjs':{}, '@/constants/artifact':{artifactTags:{},mainStatMap:{},subStats:[]},
+    })
+    const missing = Object.keys(characters).filter(name=>isPickerCharacter(name) && !rosterChoices.includes(name))
+    assert.deepEqual(missing,[], '手动添加支持的角色应能从识图结果中确认')
+    const converter = createMysConverter({characters,artifacts,locale,weapons:catalog['@/assets/_gen_weapon'],targets:meta('tf')})
+    const rows = rosterRoles.map(([name,label,id,element,weapon])=>{
+        const {raw} = reviewedRole({role:{uid,character:name,level:90,constellation:3,talents:[6,8,12],
+            weapon,weaponLevel:90,refine:3},drafts:[]})
+        assert.ok(rosterChoices.includes(name))
+        assert.deepEqual([raw.base.id,raw.base.element,raw.base.name],[id,element,label])
+        return raw
+    })
+    const result = rosterStore.importSnapshot({version:1,role:{uid},source:'screenshot',characters:rows},converter)
+    assert.equal(result.imported,2)
+    assert.equal(result.rejected,0)
+    for (const [name,,id,element,weapon] of rosterRoles) {
+        const entry = rosterStore.data.value.entries.find(row=>row.key===uid+':'+id+':'+element)
+        const item = presetStore.getPreset(entry.presetName).item
+        const c = item.character
+        assert.deepEqual([c.name,c.level,c.constellation,c.skill1+1,c.skill2+1,c.skill3+1],[name,90,3,6,8,12])
+        assert.deepEqual([item.weapon.name,item.weapon.refine],[weapon,3])
+    }
+})
+
+test('安娜丝塔夏、达妮卡三命提高爆发、五命提高战技，切回零命还原等级', () => {
+    for (const [name] of rosterRoles) {
+        const initial = {character:{name,constellation:0,skill1:5,skill2:7,skill3:8}}
+        let preset = initial
+        for (const [constellation,expected] of [[3,[6,8,12]],[5,[6,11,12]],[3,[6,8,12]],[0,[6,8,9]]]) {
+            preset = presetForRosterLoadout(preset,{constellation,ids:[]})
+            const c = preset.character
+            assert.deepEqual([c.skill1+1,c.skill2+1,c.skill3+1],expected)
+        }
+        assert.deepEqual(preset.character,initial.character)
+    }
 })

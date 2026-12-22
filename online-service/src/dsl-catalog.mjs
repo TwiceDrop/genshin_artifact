@@ -3,7 +3,7 @@ import characters from '../../src/assets/_gen_character.js'
 import weapons from '../../src/assets/_gen_weapon.js'
 import buffs from '../../src/assets/_gen_buff.js'
 import skillNames from '../../beta-data/dsl-skill-names.json' with { type: 'json' }
-import { validateDslDocument } from '../../src/algorithms/dsl-library.mjs'
+import { dslDocumentDigest, validateDslDocument } from '../../src/algorithms/dsl-library.mjs'
 import roles from '../static/share-roles.json' with { type: 'json' }
 import { isPickerCharacter } from '../../src/import/character-summary.mjs'
 import { sameSecret } from './crypto.mjs'
@@ -21,6 +21,9 @@ function requireRole(character) {
 }
 
 export function createDslCatalog({ pool, config, clock = () => new Date() }) {
+    // 每次启动只向数据库取版本，以及上次检查以来重新发布过的角色正文。
+    let manifestCache = new Map()
+
     function authorize(authorization) {
         const expected = config.dslAdminToken
         const token = authorization?.match(/^Bearer (\S+)$/i)?.[1]
@@ -30,6 +33,37 @@ export function createDslCatalog({ pool, config, clock = () => new Date() }) {
 
     return {
         authorize,
+        async manifest() {
+            const cached = manifestCache
+            const versions = Object.fromEntries([...cached].map(([character, role]) => [character, role.revision]))
+            const { rows } = await pool.query(`SELECT character, revision,
+                CASE WHEN revision = ($1::jsonb->>character)::int THEN NULL ELSE entries END AS entries
+                FROM dsl_catalog ORDER BY character`, [JSON.stringify(versions)])
+            const roles = await Promise.all(rows.filter(row => supportedRoles.has(row.character)).map(async row => {
+                if (row.entries === null) return cached.get(row.character)
+                const entries = await Promise.all(row.entries.map(async ({ id, document }) => ({
+                    id, digest: await dslDocumentDigest(document),
+                })))
+                return { character: row.character, revision: row.revision, entries }
+            }))
+            manifestCache = new Map(roles.map(role => [role.character, role]))
+            return { roles }
+        },
+        async batch(query) {
+            const ids = query?.split(',')
+            if (!ids || ids.length > 50 || ids.some(id => !entryId.test(id)) || new Set(ids).size !== ids.length) {
+                throw invalid('kuutar_dsl 条目标识或批次大小无效')
+            }
+            const { rows } = await pool.query(`SELECT character, revision, entry FROM dsl_catalog
+                CROSS JOIN LATERAL json_array_elements(entries) AS entry
+                WHERE entry->>'id' = ANY($1::text[])`, [ids])
+            const byId = new Map(rows.filter(row => supportedRoles.has(row.character))
+                .map(({ revision, entry }) => [entry.id, { ...entry, revision }]))
+            if (byId.size !== ids.length || rows.length !== ids.length) {
+                throw new ApiError(409, 'DSL_REVISION_CONFLICT', 'kuutar_dsl 清单与线上条目不一致')
+            }
+            return { entries: ids.map(id => byId.get(id)) }
+        },
         async list() {
             const { rows } = await pool.query('SELECT character, revision, published_at, json_array_length(entries) AS count FROM dsl_catalog')
             const byRole = new Map(rows.map(row => [row.character, row]))

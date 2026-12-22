@@ -75,6 +75,7 @@ import {createPatchChecker, startPatchChecks} from '@/platform/patch-update.mjs'
 import {refreshPatchInfo} from '@/platform/patch-info.mjs'
 import {ProgressIndicator, ProgressRoot, RadioGroupIndicator, RadioGroupItem, RadioGroupRoot} from 'radix-vue'
 import {showCalculationNotice} from '@/store/calculation-history'
+import {updateOnlineDsl} from '@/cloud/dsl-catalog'
 import ContentShareDialog from '@/components/share/ContentShareDialog.vue'
 import CalculationToaster from '@/components/CalculationToaster.vue'
 import ArtifactPromptDialog from '@/pages/ArtifactsPage/ArtifactPromptDialog.vue'
@@ -214,6 +215,7 @@ const route = useRoute()
 watch(() => route.name, name => { if (name === 'calculate') patchChecks?.requestCheck() })
 const manualCheck = () => { recordUsage('action.update-check'); return checkForUpdates(true) }
 onMounted(() => {
+    void updateOnlineDsl().catch(console.error)
     window.addEventListener(MANUAL_UPDATE_EVENT, manualCheck)
     refreshPatchInfo()
     patchChecks = startPatchChecks({check: createPatchChecker({onResult: () => refreshPatchInfo()})})

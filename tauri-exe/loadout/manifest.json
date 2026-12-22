@@ -1,0 +1,9 @@
+{
+  "manifest_version": 1,
+  "name": "霜月工坊 · 圣遗物一键换装",
+  "version": "0.1.12",
+  "bgi_version": "0.68.0",
+  "description": "读取脚本目录中的 plan.json，核对并替换角色圣遗物。",
+  "main": "main.js",
+  "saved_files": ["plan.json", "result.json", "debug.log", "debug-failure.png", "active.txt", "progress.log"]
+}

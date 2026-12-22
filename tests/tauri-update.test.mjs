@@ -1,4 +1,6 @@
 import test from 'node:test'
+import files from 'node:fs/promises'
+import {syncBuiltinESMExports} from 'node:module'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -22,6 +24,32 @@ async function workspace(t) {
 const tag = 'v7.2.07', exe = 'genshin_artifact_V7.2.07_windows_desktop_tauri_x64.exe'
 const github = 'https://github.com/TwiceDrop/genshin_artifact/releases'
 const cnb = 'https://cnb.cool/twicedrop/genshin_artifact/-/releases'
+
+test('Tauri retries a temporary download rename lock and reports a persistent lock', windows, async t => {
+    const directory = await workspace(t)
+    const rename = files.rename
+    let attempts = 0, locked = false
+    const mock = t.mock.method(files, 'rename', async (from, to) => {
+        if (from.endsWith('package.exe.part') && (++attempts === 1 || locked))
+            throw Object.assign(new Error('EPERM synthetic lock'), {code: 'EPERM'})
+        return rename(from, to)
+    })
+    syncBuiltinESMExports()
+    t.after(() => { mock.mock.restore(); syncBuiltinESMExports() })
+    const updater = new LocalUpdater({directory, prepareTauriInstall() {}, fetchImpl: async url =>
+        url.endsWith('/latest') ? Response.json({tag_name:tag, assets:[{name:exe, size:4}]}) : new Response('test')})
+    await updater.latest(false, '7.2.06')
+    await updater.start(tag, 'cnb')
+    await updater.task
+    assert.equal(updater.status().phase, 'ready')
+    assert.equal(attempts, 2)
+    await updater.cancel()
+    locked = true
+    await updater.start(tag, 'cnb')
+    await updater.task
+    assert.equal(updater.status().phase, 'error')
+    assert.match(updater.status().error, /EPERM/)
+})
 
 test('packaged backend entry reports Tauri and waits for host acknowledgement before requesting exit', {...windows, timeout: 20000}, async t => {
     const root = await workspace(t), project = fileURLToPath(new URL('../', import.meta.url))

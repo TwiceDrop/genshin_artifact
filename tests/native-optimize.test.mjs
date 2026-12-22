@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
-import { nativeSingleOptimize, nativePanelOptimize } from '../src/native/optimize.mjs'
+import { nativeSingleOptimize, nativePanelOptimize, optimizeWithBaseline } from '../src/native/optimize.mjs'
+import { singleSearchReservedIds } from '../src/algorithms/artifact-ownership.mjs'
 
 const baseline = JSON.parse(readFileSync(new URL('../docs/specs/native-rust-kernel/baseline/search.json', import.meta.url)))
 const { input, inventory, targets } = baseline
@@ -33,6 +34,119 @@ function host(t, handle) {
     })
 }
 
+test('compare the original gear outside the candidate pool using the exact search goal', async t => {
+    const original = [inventory[0]]
+    const candidates = inventory.slice(1)
+    let goal, best
+    host(t, (_, {request}) => {
+        if (request.operation === 'score') {
+            assert.deepEqual(request.input.artifacts, original)
+            goal = request.goal
+            return {value: 120}
+        }
+        assert.equal(request.operation, 'search')
+        assert.deepEqual(request.goal, goal)
+        assert.deepEqual(request.inventory, candidates)
+        return {complete:true, original_in_range:true, rows:[{ids:[2,6,12,14,18], value:best}]}
+    })
+    for (const use_dsl of [false, true]) {
+        const config = {...damage, target_function:{...target_function, use_dsl}}
+        for (best of [110, 120, 130]) {
+            const result = await optimizeWithBaseline(config, candidates, original, {})
+            assert.equal(result.keepOriginal, best < 120)
+            assert.equal(result.results[0].value, best)
+            assert.equal(goal.use_dsl, use_dsl)
+        }
+    }
+})
+
+test('保护另一角色的自定义预设后，原配装中的同一件沙漏不能随更高分的原配装保留', async t => {
+    const original = inventory.filter(a => [1,5,9,13,17].includes(a.id))
+    const groups = [
+        {key:'first', choices:[{key:'role:custom', game:false, ids:[3,7,9,15,19]}]},
+        {key:'second', choices:[{key:'current', game:true, ids:original.map(a => a.id)}]},
+    ]
+    const current = {key:'second', artifactIds:original.map(a => a.id)}
+    const byId = new Map(inventory.map(a => [a.id, a]))
+    host(t, (_, {request}) => {
+        assert.deepEqual(request.input.artifacts, original)
+        if (request.operation === 'score') return {value:120}
+        if (request.operation === 'panel') return {elemental_mastery:200}
+        assert.equal(request.operation, 'search')
+        if (request.inventory.some(a => a.id === 9)) {
+            return {complete:true, original_in_range:true,
+                rows:[{ids:[1,5,9,13,17], value:120}]}
+        }
+        return {complete:true, original_in_range:true,
+            rows:[{ids:[1,5,10,13,17], value:request.goal.kind === 'panel' ? 220 : 110, panel:{elemental_mastery:220}}]}
+    })
+    const selected = {first:['role:custom'], second:['current']}
+    const reservedArtifactIds = singleSearchReservedIds(groups, selected, current, byId)
+    const candidates = inventory.filter(a => !reservedArtifactIds.has(a.id))
+    for (const config of [damage, panelConfig]) {
+        const events = []
+        const result = await optimizeWithBaseline(config, candidates, original, {reservedArtifactIds, onDebug:e => events.push(e)})
+        assert.equal(result.results[0].sand, 10)
+        assert.equal(result.keepOriginal, false)
+        assert.deepEqual(events.find(e => e.phase === 'baseline-comparison'),
+            {phase:'baseline-comparison', originalReserved:true, originalInRange:true, keepOriginal:false})
+    }
+    const released = singleSearchReservedIds(groups, {second:['current']}, current, byId)
+    const result = await optimizeWithBaseline(damage, inventory.filter(a => !released.has(a.id)), original,
+        {reservedArtifactIds:released})
+    assert.equal(result.results[0].sand, 9)
+})
+
+test('an out-of-range original cannot override the best matching build in either mode', async t => {
+    const original = [inventory[0]]
+    const bounds = {critical:{min:0.65,max:0.70}}
+    host(t, (_, {request}) => {
+        if (request.operation === 'score') return {value:120}
+        if (request.operation === 'panel') return {critical:0.718}
+        assert.deepEqual(request.input.artifacts, original)
+        assert.deepEqual(request.roster_bounds, bounds)
+        assert.deepEqual(request.constraint, {set_mode:'Any'})
+        return {complete:true, original_in_range:false,
+            rows:[{ids:[2,6,12,14,18], value:0.686, panel:{critical:0.686}}]}
+    })
+    const constraint = {set_mode:'Any'}
+    for (const config of [
+        {...damage, constraint:{...constraint,crit_min:0.65,panel_max:{critical:0.70}}},
+        {...panelConfig, constraint, panel_search:{...panel_search,metric:'critical',direction:'desc',bounds}},
+    ]) {
+        const result = await optimizeWithBaseline(config, inventory, original, {})
+        assert.equal(result.keepOriginal, false)
+        assert.equal(result.results[0].flower, 2)
+    }
+})
+
+test('panel comparison follows the selected direction and retains the original panel', async t => {
+    const panel = {hp:10000, atk:1000, def:700, elemental_mastery:250, recharge:1, critical:0.5, critical_damage:1}
+    host(t, (_, {request}) => {
+        if (request.operation === 'panel') return panel
+        return {complete:true, original_in_range:true, rows:[{ids:[1,5,9,13,17], value:220, panel:{...panel,elemental_mastery:220}}]}
+    })
+    for (const direction of ['asc','desc']) {
+        const config = {...panelConfig, panel_search:{...panel_search, direction}}
+        const result = await optimizeWithBaseline(config, inventory, [], {})
+        assert.equal(result.keepOriginal, direction === 'desc')
+        assert.deepEqual(result.panelBaseline, panel)
+    }
+})
+
+test('AStarV2 is displayed as AStar and sent as bounded without rewriting the preset', async t => {
+    const config = Object.freeze({ ...damage, algorithm: 'AStarV2' })
+    host(t, (_, {request}) => {
+        assert.equal(request.algorithm, 'bounded')
+        return {complete:true, rows:[]}
+    })
+    await nativeSingleOptimize(config, inventory)
+    const {selectedAlgorithm} = await import('../src/native/optimize.mjs')
+    assert.equal(selectedAlgorithm(config.algorithm), 'AStar')
+    assert.equal(selectedAlgorithm('unknown'), 'unknown')
+    assert.equal(config.algorithm, 'AStarV2')
+})
+
 test('single search passes the saved target, inventory and constraints to Rust and preserves ranked slots', async t => {
     const filter = { reserved_ids: [11], excluded_owners: ['Amber'], sand_main_stat: ['ATKPercentage'] }
     const constraint = { ...input.constraint, panel_max: { critical: 0.9 } }
@@ -43,7 +157,9 @@ test('single search passes the saved target, inventory and constraints to Rust a
         const { character, weapon, buffs, enemy } = input
         assert.deepEqual(JSON.parse(JSON.stringify(request)), {
             operation: 'search', input: { character, weapon, buffs, enemy, artifact_config, artifacts: [] },
-            inventory, goal: target_function, filter, constraint, algorithm: 'bounded', limit: 100, allow_partial: true, verify: false, auto_threads: true,
+            inventory, goal: target_function, filter, constraint: {set_mode:'Any'},
+            roster_bounds: {recharge:{min:1},critical:{max:0.9}},
+            algorithm: 'bounded', limit: 100, allow_partial: true, verify: false, auto_threads: true,
         })
         return { complete: true, rows: [
             { ids: [2, 6, 12, 14, 18], value: 40 },
@@ -92,10 +208,10 @@ test('panel search moves the limit outside the goal and returns only the seven s
     host(t, (command, { request }) => {
         assert.equal(command, 'kuutar_calculate')
         const { character, weapon, buffs, artifact_config, constraint } = panelConfig
-        const { resultLimit, ...criteria } = panel_search
+        const { resultLimit, bounds, ...criteria } = panel_search
         assert.deepEqual(JSON.parse(JSON.stringify(request)), {
             operation: 'search', input: { character, weapon, buffs, artifact_config, artifacts: [] },
-            inventory, goal: { kind: 'panel', ...criteria }, constraint, algorithm: 'bounded', limit: resultLimit, verify: false, auto_threads: true,
+            inventory, goal: { kind: 'panel', ...criteria }, constraint, roster_bounds:bounds, algorithm: 'bounded', limit: resultLimit, verify: false, auto_threads: true,
         })
         return { complete: true, rows: [
             { ids: [1, 5, 9, 13, 17], value: 220, panel: { ...panel, sources: [], base_atk: 600 } },

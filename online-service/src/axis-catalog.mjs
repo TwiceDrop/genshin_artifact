@@ -11,7 +11,7 @@ function summary(row) {
 }
 
 function snapshot(input) {
-    try { return JSON.stringify(onlineAxis(input)) }
+    try { return JSON.stringify(onlineAxis(input, { includeSelections: true })) }
     catch (error) { throw invalid(error.message) }
 }
 

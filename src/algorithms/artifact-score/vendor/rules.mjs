@@ -73,6 +73,7 @@ import rule72 from './rules/阿罗夏.mjs'
 import rule73 from './rules/阿蕾奇诺.mjs'
 import rule74 from './rules/雅珂达.mjs'
 import rule75 from './rules/雷电将军.mjs'
+import rule76 from './rules/达妮卡.mjs'
 export default {
 "七七": rule0,
 "丽莎": rule1,
@@ -148,5 +149,6 @@ export default {
 "阿罗夏": rule72,
 "阿蕾奇诺": rule73,
 "雅珂达": rule74,
-"雷电将军": rule75
+"雷电将军": rule75,
+"达妮卡": rule76
 }

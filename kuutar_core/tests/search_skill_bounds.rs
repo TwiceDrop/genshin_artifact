@@ -144,7 +144,8 @@ fn stellar_combo_with_constellation_six_preserves_top_100() {
         json!("NoConfig"),
     );
     q["input"]["character"]["constellation"] = json!(6);
-    check(&q, 58724.41174297096);
+    // Includes C6 on infused normals and C1 on the vault after Normal5.
+    check(&q, 65858.19391223737);
 }
 
 #[test]

@@ -30,14 +30,14 @@ public class OfflineFeaturesTest {
         fail("Timed out: " + expression + "\n" + js(activity, "document.body.innerText.slice(-3000)"));
     }
     private void importFile(ActivityScenario<MainActivity> activity, String content, String filename) throws Exception {
-        until(activity, "document.querySelector('.mys-backup input[type=file]') && Array.from(document.querySelectorAll('.mys-backup button')).some(b=>b.textContent.includes('导入') && !b.disabled)");
-        js(activity, "(()=>{const f=document.querySelector('.mys-backup input[type=file]'),d=new DataTransfer();d.items.add(new File([" + JSONObject.quote(content) + "]," + JSONObject.quote(filename) + ",{type:'application/json'}));f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}));})()");
-        until(activity, "Array.from(document.querySelectorAll('.mys-import-record strong')).some(e=>e.textContent.includes(" + JSONObject.quote(filename) + "))");
+        until(activity, "document.querySelector('.mys-import > input[type=file]')");
+        js(activity, "(()=>{const f=document.querySelector('.mys-import > input[type=file]'),d=new DataTransfer();d.items.add(new File([" + JSONObject.quote(content) + "]," + JSONObject.quote(filename) + ",{type:'application/json'}));f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}));})()");
+        until(activity, "document.querySelector('.mys-import > .mys-result')");
     }
 
     @Test public void uidImportDuplicateUndoAndRestartWorkInNativeOfflineWebView() throws Exception {
         String fixture;
-        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("synthetic-uid.json")) {
+        try (InputStream stream = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("synthetic-good.json")) {
             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[8192]; int n;
             while ((n = stream.read(buffer)) >= 0) output.write(buffer, 0, n);
@@ -49,12 +49,16 @@ public class OfflineFeaturesTest {
             assertEquals("\"https://localhost\"", js(activity, "location.origin"));
             js(activity, "location.hash='/uid-data'");
             importFile(activity, fixture, first);
-            until(activity, "document.body.innerText.includes('444444444') && document.body.innerText.includes('21 件圣遗物')");
+            until(activity, "document.body.innerText.includes('新增 21 件')");
             importFile(activity, fixture, duplicate);
-            until(activity, "Array.from(document.querySelectorAll('.mys-import-record')).some(e=>e.textContent.includes(" + JSONObject.quote(duplicate) + ") && e.textContent.includes('新增 0 件'))");
+            until(activity, "document.querySelector('.mys-import > .mys-result')?.textContent.includes('新增 0 件')");
             activity.recreate();
             until(activity, "window.Capacitor && document.querySelector('.mobile-bottom-nav')");
             js(activity, "location.hash='/uid-data'");
+            until(activity, "document.querySelector('.mys-add[aria-label]')");
+            js(activity, "document.querySelector('.mys-add[aria-label]').click()");
+            until(activity, "Array.from(document.querySelectorAll('[role=menuitem]')).some(b=>b.textContent.includes('导入记录'))");
+            js(activity, "Array.from(document.querySelectorAll('[role=menuitem]')).find(b=>b.textContent.includes('导入记录')).click()");
             until(activity, "Array.from(document.querySelectorAll('.mys-import-record')).some(e=>e.textContent.includes(" + JSONObject.quote(duplicate) + ") && !e.querySelector('button').disabled)");
             js(activity, "Array.from(document.querySelectorAll('.mys-import-record')).find(e=>e.textContent.includes(" + JSONObject.quote(duplicate) + ")).querySelector('button').click()");
             until(activity, "Array.from(document.querySelectorAll('.mys-import-record')).some(e=>e.textContent.includes(" + JSONObject.quote(duplicate) + ") && e.textContent.includes('已撤销'))");

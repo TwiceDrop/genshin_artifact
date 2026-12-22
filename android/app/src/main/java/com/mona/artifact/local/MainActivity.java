@@ -5,6 +5,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(MonaLocalPlugin.class);
+        registerPlugin(AccountVaultPlugin.class);
         registerPlugin(KuutarCorePlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;

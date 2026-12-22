@@ -109,7 +109,7 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
                 }
                 e.add(
                     EnhanceStellarSuperconduct,
-                    k * if upgraded { 0.4 } else { 0.2 },
+                    crate::equipment::torrents_bonus(k, upgraded),
                 );
             }
         }

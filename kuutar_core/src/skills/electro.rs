@@ -16,7 +16,11 @@ pub(super) fn passives(s: &State<'_>, p: &mut Panel) {
             }
         }
         "Fischl" if f.flag("magus") => {
-            let coverage = 1. + f.n("coordinated_attack_rate");
+            let coverage = if co >= 6 {
+                1. + f.n("coordinated_attack_rate")
+            } else {
+                1.
+            };
             add(ATKPercentage, 0.225 * coverage * f.n("overload_rate"));
             add(
                 ElementalMastery,

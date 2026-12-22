@@ -260,6 +260,32 @@ fn marks_apply_weapon_refinement_and_emblem_before_normalizing_the_flower() {
 }
 
 #[test]
+fn marks_danica_combines_constellation_and_crit_threshold() {
+    let mut profile = marks_profile(json!({"atk":100,"recharge":100}), "electro");
+    let flower = marks_item(
+        0,
+        "hpPlus",
+        4780.,
+        json!([["atk",5.8275],["recharge",6.475],["cpct",3.885],["mastery",23.31]]),
+    );
+    // One roll per stat. Unrounded scores are 66 times the weighted rolls
+    // divided by the flower limits 733 1/3, 683 1/3, 875 and 850 respectively.
+    for (cons, cdmg, label, total) in [
+        (0, 139.9, "通用", 18.0),
+        (1, 139.9, "高配", 14.5),
+        (0, 140., "战斗", 26.4),
+        (1, 140., "高配|战斗", 23.3),
+    ] {
+        profile["rule"] = json!({"name":"达妮卡","cons":cons,"weapon":"","refinement":1,
+            "energy_weapon":false,"sets":[],"mains":[[0,"hpPlus"]],"attrs":{"cpct":50,"cdmg":cdmg}});
+        let result = checked(&json!({"operation":"artifact_marks","query":{
+            "kind":"build","profile":profile,"items":[flower]}}));
+        assert_eq!(result["title"], format!("达妮卡-{label}"));
+        close(&result["total"], total);
+    }
+}
+
+#[test]
 fn marks_use_roll_units_and_complete_five_distinct_positions_for_a_grade() {
     // With CR alone, one of six rolls reaches 11, while an eight-roll
     // CR circlet has its main stat at the full two-roll limit.

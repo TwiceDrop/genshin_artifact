@@ -5,6 +5,147 @@ fn run(request: &Value) -> Value {
     execute_json(&request.to_string()).unwrap()
 }
 
+fn moon_party(with_lauma: bool) -> Value {
+    let mut buffs = vec![
+        json!({"name":"SpinMoonSerenade","config":{"SpinMoonSerenade":{"effect_active":true}}}),
+    ];
+    if with_lauma {
+        buffs.push(json!({"name":"LaumaTalent1","config":{"LaumaTalent1":{"em":800}}}));
+    }
+    let origins: Vec<_> = buffs.iter().map(|b| json!({"name":b["name"]})).collect();
+    let support = run(
+        &json!({"operation":"support","character":"Nefer","buffs":origins,
+        "sources":[],"artifact_effect_mode":"auto","artifact_config":{}}),
+    );
+    let config = &support["effectiveArtifactConfig"];
+    assert_eq!(
+        config["config_spin_moon_serenade"]["moon_state"],
+        if with_lauma { 2 } else { 1 }
+    );
+    // Stand in for 544 from artifact rolls and 120 from the weapon.
+    buffs.push(json!({"name":"ElementalMastery","config":{"ElementalMastery":{"value":664}}}));
+    let gear: Vec<_> = ["Flower", "Feather", "Sand", "Goblet", "Head"]
+        .iter()
+        .enumerate()
+        .map(|(i, slot)| {
+            let main = match i {
+                0 => json!(["HPFixed", 4780]),
+                1 => json!(["ATKFixed", 311]),
+                _ => json!(["ATKPercentage", 0.466]),
+            };
+            json!({"id":i+1,"set_name":if i<4 {"RealmMirrorNight"} else {"Scholar"},
+            "slot":slot,"level":20,"star":5,"main_stat":main,"sub_stats":[]})
+        })
+        .collect();
+    json!({"character":{"name":"Nefer","level":81,"ascend":false,"constellation":0,"skill1":0,"skill2":9,"skill3":8,
+        "params":{"Nefer":{"veil_stacks":4,"full_moon":true,"c4_shadow_dance_active":false}}},
+        "weapon":{"name":"ApprenticesNotes","level":90,"ascend":false,"refine":1,"params":"NoConfig"},
+        "buffs":buffs,"artifacts":gear,"artifact_config":config})
+}
+
+fn moon_hit(input: &Value) -> Value {
+    run(
+        &json!({"operation":"hit","input":input,"skill":{"index":11,"config":"NoConfig"},"branch":"direct_moonbloom"}),
+    )
+}
+
+#[test]
+fn moonlight_automatic_mastery_reaches_hit_search_and_gain_once() {
+    let mut input = moon_party(true);
+    let h = moon_hit(&input);
+    assert_eq!(h["panel"]["elemental_mastery"], 1064.);
+    assert!(h["panel"]["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|row| row["source"] == "SpinMoonSerenade"
+            && row["stat"] == "ElementalMastery"
+            && row["amount"] == 120.));
+    assert_eq!(h["detail"]["modifiers"]["reaction_bonus"], 0.2);
+    assert_eq!(
+        moon_hit(&moon_party(false))["panel"]["elemental_mastery"],
+        1004.
+    );
+    let mut explicit = input.clone();
+    explicit["buffs"][0]["lock"] = json!(true);
+    let off = moon_hit(&explicit);
+    assert_eq!(off["panel"]["elemental_mastery"], 944.);
+    assert_eq!(off["detail"]["modifiers"]["reaction_bonus"], 0.1);
+    assert!(
+        h["direct_moonbloom"]["expectation"].as_f64().unwrap()
+            > off["direct_moonbloom"]["expectation"].as_f64().unwrap()
+    );
+    explicit["buffs"][0]["lock"] = json!(false);
+    explicit["buffs"][0]["config"]["SpinMoonSerenade"]["mode"] = json!(2);
+    assert_eq!(
+        h["direct_moonbloom"],
+        moon_hit(&explicit)["direct_moonbloom"]
+    );
+    let extra = input["buffs"][0].clone();
+    input["buffs"].as_array_mut().unwrap().push(extra);
+    let goal = json!({"kind":"panel","metric":"elemental_mastery","direction":"desc"});
+    let gain = run(
+        &json!({"operation":"gain","input":input,"goal":goal,"stat":"ElementalMastery","step":23,"count":1}),
+    );
+    assert_eq!(gain["base"], 1064.);
+    assert_eq!(gain["points"][0]["value"], 1087.);
+    let inventory = input["artifacts"].take();
+    input["artifacts"] = json!([]);
+    for algorithm in ["bounded", "exhaustive"] {
+        let search = run(
+            &json!({"operation":"search","input":input,"inventory":inventory,
+            "algorithm":algorithm,"limit":1,"goal":goal,"verify":true}),
+        );
+        assert_eq!(search["rows"][0]["value"], 1064.);
+    }
+}
+
+#[test]
+fn moonlight_manual_choice_applies_to_both_sets_and_preserves_legacy_zero() {
+    for (mode, em, crit, bonus) in [(0, 0., 0., 0.), (1, 60., 0.15, 0.2), (2, 120., 0.3, 0.2)] {
+        let mut input = moon_party(mode != 2);
+        input["buffs"][0] =
+            json!({"name":"RealmMirrorNight","config":{"RealmMirrorNight":{"mode":mode}}});
+        for piece in &mut input["artifacts"].as_array_mut().unwrap()[..4] {
+            piece["set_name"] = json!("SpinMoonSerenade");
+        }
+        let reverse = moon_hit(&input);
+        assert_eq!(reverse["panel"]["elemental_mastery"], 864. + em);
+        assert_eq!(reverse["panel"]["critical"], 0.05);
+        assert_eq!(reverse["detail"]["modifiers"]["reaction_bonus"], bonus);
+
+        let mut input = moon_party(mode != 2);
+        input["buffs"][0]["config"]["SpinMoonSerenade"]["mode"] = json!(mode);
+        input["artifact_config"]["config_realm_mirror_night"]["moon_reaction_bonus"] = json!(2);
+        let hit = moon_hit(&input);
+        assert_eq!(hit["panel"]["elemental_mastery"], 944. + em);
+        assert_eq!(hit["panel"]["critical"], 0.05 + crit);
+        assert_eq!(hit["detail"]["modifiers"]["reaction_bonus"], bonus);
+    }
+    let mut input = moon_party(true);
+    input["buffs"][0]["config"]["SpinMoonSerenade"] = json!({"mode":0,"rate":0.1});
+    let old = moon_hit(&input);
+    assert_eq!(old["panel"]["elemental_mastery"], 944.);
+    assert_eq!(old["panel"]["critical"], 0.35);
+    assert_eq!(old["detail"]["modifiers"]["reaction_bonus"], 0.2);
+    input["buffs"][0]["config"]["SpinMoonSerenade"] = json!({"effect_active":true});
+    input["buffs"].as_array_mut().unwrap().push(json!({
+        "name":"RealmMirrorNight","config":{"RealmMirrorNight":{"mode":1}}
+    }));
+    let shared = moon_hit(&input);
+    assert_eq!(shared["panel"]["elemental_mastery"], 1004.);
+    assert_eq!(shared["panel"]["critical"], 0.2);
+    assert_eq!(shared["detail"]["modifiers"]["reaction_bonus"], 0.2);
+    input["buffs"][3]["lock"] = json!(true);
+    assert_eq!(moon_hit(&input)["panel"]["elemental_mastery"], 1064.);
+    input["buffs"][3]["lock"] = json!(false);
+    input["buffs"][3]["config"]["RealmMirrorNight"]["effect_active"] = json!(false);
+    assert_eq!(moon_hit(&input)["panel"]["critical"], 0.35);
+    input["buffs"][0] = json!({"name":"RealmMirrorNight","config":{"RealmMirrorNight":{"mode":3}}});
+    let error = execute_json(&json!({"operation":"panel","input":input}).to_string()).unwrap_err();
+    assert!(error.field.ends_with(".mode"));
+}
+
 fn qiqi() -> Value {
     json!({
         "source_id":"preset:healer",

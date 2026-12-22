@@ -42,6 +42,16 @@ pub(crate) fn direct_branches(name: &str, index: usize) -> Result<&'static [Stri
     Ok(&book(name)?.row(index)?.direct)
 }
 
+pub(crate) fn moonbloom_ratios(c: &Character, index: usize) -> Result<(f64, f64, f64)> {
+    let ratio = book(&c.name)?.row(index)?.direct_moonbloom_ratio.at(c);
+    let (c1, veil) = if c.name == "Nefer" {
+        charged::nefer_bonuses(&State::new(c)?)
+    } else {
+        (0., 0.)
+    };
+    Ok((ratio, c1, veil))
+}
+
 struct State<'a> {
     c: &'a Character,
     params: Fields<'a>,
@@ -372,7 +382,7 @@ pub fn prepare(
         h.element = Physical;
     }
     ordinary::skill(&state, &opt, row, &mut h)?;
-    charged::skill(&state, &opt, row, &mut h)?;
+    charged::skill(&state, &opt, input, &mut h)?;
     h.hit.def.element = h.element;
     if h.kind == "damage" && c.name != "Illuga" {
         h.hit.def.infuse(infusion);
@@ -394,6 +404,10 @@ pub(crate) struct SharedHit {
 }
 
 impl Prepared {
+    pub(crate) fn ordinary_parts(&self, p: &Panel) -> (Hit, Adjustment, f64) {
+        (self.hit, self.terms(p).0, 0.)
+    }
+
     /// Talent coefficients after binding the actual segment and its share.
     pub(crate) fn team_ratios(&self) -> [f64; 4] {
         [self.hit.def.atk, self.hp, self.def, self.hit.def.em]
@@ -610,7 +624,20 @@ impl Prepared {
         let damage = if let Some(kind) = self.direct {
             let (kind, mods, res) = self.direct_terms(p, kind, adj);
             if let Some(trace) = detail {
-                *trace = json!({"scaling":scale,"modifiers":mods,"target_resistance":res});
+                let ratio = match kind {
+                    DirectKind::LunarCrystallize if self.hp == 0. => self.def,
+                    DirectKind::LunarBloom if self.hp == 0. => def.em,
+                    _ if self.hp != 0. => self.hp,
+                    _ => def.atk,
+                };
+                *trace = json!({
+                    "scaling":scale, "modifiers":mods, "target_resistance":res,
+                    "ratio":ratio, "coefficient":kind.coefficient(),
+                    "skill_flat":adj.flat + self.direct_flat,
+                    "skill_bonus":self.lunar_bonus, "skill_elevation":self.elevation,
+                    "skill_cr":adj.critical_rate, "skill_cd":adj.critical_damage,
+                    "extra_em_ratio":if matches!(kind, DirectKind::StellarConduct { .. }) { def.em } else { 0. },
+                });
             }
             direct_damage(kind, scale, mods, res)
         } else if self.kind == "heal" || self.kind == "shield" {

@@ -225,6 +225,7 @@ export default {
         constSet: "Constraint Artifact Set",
         constMain: "Constraint Main Stats",
         panelRangeSettings: "Stat Range Settings",
+        panelRangeBasis: "Uses in-game character stats",
         panelRangeStat: "Stat",
         panelRangeMin: "Minimum",
         panelRangeMax: "Maximum",

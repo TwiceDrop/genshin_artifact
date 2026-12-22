@@ -1,4 +1,4 @@
-import { resolveActiveTalents } from './character-talents.mjs'
+import { resolveActiveTalents, TalentMappingError, normalizeTalentName } from './character-talents.mjs'
 import { travelerName } from '../../beta-data/traveler-model.mjs'
 
 export const snapshotSourceName = source => ({ screenshot: '识图导入', good: 'GOOD', enka: 'Enka', hoyolab: 'HoYoLAB', miyoushe: '米游社' }[source] || '米游社')
@@ -69,16 +69,42 @@ export function createMysConverter({ characters, weapons, artifacts, targets, lo
         if (normalTags.some(t => !['critical', 'criticalDamage', 'attackStatic', 'attackPercentage', 'lifeStatic', 'lifePercentage', 'defendStatic', 'defendPercentage', 'elementalMastery', 'recharge'].includes(t.name)) || new Set(normalTags.map(t => t.name)).size !== normalTags.length || normalTags.some(t => t.name === mainTag.name)) throw new Error('副词条类型无效')
         return { setName: matches[0], position, star, level, mainTag, normalTags }
     }
-    function character(raw, uid, source = 'miyoushe') {
+    function identify(raw) {
         const base = raw.base || {}, id = integer(base.id, 1, 999999999, '角色 ID')
         let name = find(characters, base)
         name = travelerName(id, base.element) || name
         if (!characters[name]) throw new Error(`未知角色：${base.name || id}`)
+        return {base,id,name}
+    }
+    // Only explicit dialog answers may bypass mapping. Never trust a flag from an imported file.
+    const manual = new WeakMap()
+    async function prepareTalents(raw, ask) {
+        let meta
+        try {
+            meta = characters[identify(raw).name]
+            resolveActiveTalents(raw.skills,meta,locale)
+            return raw
+        } catch (error) {
+            if (!(error instanceof TalentMappingError)) return raw // normal per-character rejection
+        }
+        const levels = await ask(locale[meta.nameLocale])
+        if (!levels) return raw
+        const active = [1,2,3].map(i => ({skill_type:1, name:locale[meta['skillName'+i]],
+            level:integer(levels[i-1],1,15,'天赋等级')}))
+        const names = new Set(active.map(row=>normalizeTalentName(row.name)))
+        const extra = Array.isArray(raw.skills) ? raw.skills.filter(row =>
+            Number(row?.skill_type) !== 1 || !names.has(normalizeTalentName(row.name))) : []
+        const skills = [...active,...extra]
+        manual.set(skills,active)
+        return {...raw,skills}
+    }
+    function character(raw, uid, source = 'miyoushe') {
+        const {base,id,name} = identify(raw)
         const weaponName = find(weapons, raw.weapon)
         if (!weaponName) throw new Error(`未知武器：${raw.weapon?.name || raw.weapon?.id}`)
         if (weapons[weaponName].type !== characters[name].weapon) throw new Error('角色与武器类型不匹配')
         const level = integer(base.level, 1, 100, '角色等级')
-        const skills = resolveActiveTalents(raw.skills, characters[name], locale)
+        const skills = manual.get(raw.skills) ?? resolveActiveTalents(raw.skills, characters[name], locale)
         const c = { name, level, ascend: false, constellation: integer(base.actived_constellation_num, 0, 6, '命座'),
             skill1: integer(skills[0].level, 1, 15, '普攻天赋') - 1, skill2: integer(skills[1].level, 1, 15, '战技天赋') - 1, skill3: integer(skills[2].level, 1, 15, '爆发天赋') - 1, params: defaults(name, characters[name].config) }
         const w = { ...snapshotWeaponStats(weaponName, raw.weapon), params: defaults(weaponName, weapons[weaponName].configs) }
@@ -102,7 +128,7 @@ export function createMysConverter({ characters, weapons, artifacts, targets, lo
             preset: { name: `${snapshotSourceName(source)} ${uid} · ${locale[characters[name].nameLocale]}`, character: c, weapon: w,
                 targetFunction: { name: tf.name, params: defaults(tf.name, tf.config) }, buffs: [], artifactEffectMode: 'auto' } }
     }
-    return { artifact, character }
+    return { artifact, character, prepareTalents }
 }
 
 // Content identity, not a game item ID. Preserve multiplicity within each snapshot.

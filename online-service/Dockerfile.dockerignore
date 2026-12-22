@@ -34,6 +34,10 @@
 !beta-data/traveler-model.mjs
 !beta-data/dsl-skill-names.json
 !src/algorithms/dsl-generator.mjs
+!beta-data/preview-7201-config.mjs
+!src/utils/
+!src/utils/character-damage-mode.mjs
+!src/utils/anastasya-damage-state.mjs
 !src/algorithms/dsl-library.mjs
 !src/algorithms/reaction-labels.mjs
 !src/assets/_gen_character.js

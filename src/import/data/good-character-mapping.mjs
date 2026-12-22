@@ -1,4 +1,5 @@
 // GGScanner's genshin_scanner_data.json, filtered to the local catalog. A/E/Q denote normal attack, skill and burst.
+// Anastasya and Danica follow the in-app C3/C5 text in character-constellations.json.
 export default {
   "sourceRevision": "a311cd77d7dafbd2bedc7d3cac4e986c6125b586",
   "characterAliases": {
@@ -22,6 +23,7 @@ export default {
     "Aloy": "EQ",
     "Alyosha": "EQ",
     "Amber": "QE",
+    "Anastasya": "QE",
     "AratakiItto": "EQ",
     "Arlecchino": "AQ",
     "Baizhu": "QE",
@@ -39,6 +41,7 @@ export default {
     "Collei": "EQ",
     "Columbina": "EQ",
     "Cyno": "QE",
+    "Danica": "QE",
     "Dahlia": "QE",
     "Dehya": "QE",
     "Diluc": "EQ",

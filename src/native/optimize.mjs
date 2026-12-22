@@ -1,20 +1,58 @@
 import { nativeRequest } from './client.mjs'
 import { nativeInput, panelTotals } from './input.mjs'
+import { single } from './single.mjs'
+import { PANEL_STATS } from '../../beta-data/panel-search.mjs'
 import {
     invalidOptimizationResult, optimizationAbortError, optimizationErrorMessage, optimizationTrace,
 } from './single-optimize-task.mjs'
 
 const algorithms = new Map([['AStar', 'bounded'], ['Naive', 'exhaustive']])
 
-export function nativeSingleOptimize(config, inventory, options) {
-    const algorithm = algorithms.get(config.algorithm) ?? config.algorithm
-    // Rust decides from the compiled DSL whether missing slots are legal.
-    return search(config, inventory, { goal: config.target_function, algorithm, limit: 100, allow_partial: true }, options)
+export function selectedAlgorithm(name) {
+    return name === 'AStarV2' ? 'AStar' : name
 }
 
-export function nativePanelOptimize(config, inventory, options) {
-    const { resultLimit, ...criteria } = config.panel_search
-    return search(config, inventory, { goal: { kind: 'panel', ...criteria }, algorithm: 'bounded', limit: resultLimit }, options)
+function damageSearch(config) {
+    const algorithm = algorithms.get(selectedAlgorithm(config.algorithm)) ?? config.algorithm
+    const { panel_max, ...constraint } = config.constraint
+    const roster_bounds = {}
+    for (const { key, minimum } of PANEL_STATS) {
+        const min = constraint[minimum], max = panel_max?.[key]
+        delete constraint[minimum]
+        if (min || max != null) roster_bounds[key] = { ...(min && { min }), ...(max != null && { max }) }
+    }
+    // Rust decides from the compiled DSL whether missing slots are legal.
+    return { goal: config.target_function, algorithm, limit: 100, allow_partial: true, constraint, roster_bounds }
+}
+
+function panelSearch(config) {
+    const { resultLimit, bounds, ...criteria } = config.panel_search
+    return { goal: { kind: 'panel', ...criteria }, algorithm: 'bounded', limit: resultLimit,
+        constraint: config.constraint, roster_bounds: bounds }
+}
+
+export async function nativeSingleOptimize(config, inventory, options) {
+    return (await search(config, inventory, damageSearch(config), options)).results
+}
+
+export async function nativePanelOptimize(config, inventory, options) {
+    return (await search(config, inventory, panelSearch(config), options)).results
+}
+
+// Candidate constraints never change the score of the gear already worn.
+export async function optimizeWithBaseline(config, inventory, originalGear, { reservedArtifactIds, ...options }) {
+    const panel = config.panel_search
+    const panelBaseline = panel ? await single.panelBaseline(config, originalGear, options.signal) : null
+    const before = panel ? panelBaseline[panel.metric] : await single.targetScore(config, originalGear, options.signal)
+    const objective = panel ? panelSearch(config) : damageSearch(config)
+    const { results, originalInRange } = await search(config, inventory, objective, options, originalGear)
+    // Protected pieces can contribute to the comparison, never to the applied build.
+    const originalReserved = originalGear.some(piece => reservedArtifactIds?.has(piece.id))
+    const keepOriginal = results.length > 0 && originalInRange && !originalReserved && (panel?.direction === 'asc'
+        ? results[0].value > before
+        : results[0].value < before)
+    optimizationTrace(options.onDebug)({ phase: 'baseline-comparison', originalReserved, originalInRange, keepOriginal })
+    return { results, panelBaseline, keepOriginal }
 }
 
 function pageRows(rows, panelMode) {
@@ -43,7 +81,7 @@ function pageProgress(progress, elapsedMs, limit) {
     }
 }
 
-async function search(config, inventory, objective, { signal, onDebug, onProgress, ...options } = {}) {
+async function search(config, inventory, objective, { signal, onDebug, onProgress, ...options } = {}, originalGear = []) {
     const trace = optimizationTrace(onDebug)
     const started = performance.now()
     const panelMode = objective.goal?.kind === 'panel'
@@ -55,9 +93,8 @@ async function search(config, inventory, objective, { signal, onDebug, onProgres
             candidateCount: inventory.length, algorithm: config.algorithm, nativeAlgorithm: objective.algorithm })
         if (panelMode) onProgress?.({ searchStage: 'panelCompile', candidateSpace: null, evaluated: 0,
             remainingGroups: null, percent: null, etaMs: null })
-        const { constraint, filter } = config
-        const input = nativeInput({ artifacts: [], ...config })
-        const request = { operation: 'search', input, inventory, constraint, filter, ...objective, verify: false, auto_threads: true }
+        const input = nativeInput({ ...config, artifacts: originalGear })
+        const request = { operation: 'search', input, inventory, filter: config.filter, ...objective, verify: false, auto_threads: true }
         const report = await nativeRequest(request, {
             ...options, signal,
             onProgress(progress) {
@@ -78,7 +115,7 @@ async function search(config, inventory, objective, { signal, onDebug, onProgres
         publish(report)
         trace({ phase: 'optimization-finished', elapsedMs: performance.now() - started, resultCount: rows.length, summary })
         trace({ phase: 'completed', resultCount: results.length })
-        return results
+        return { results, originalInRange: report.original_in_range }
     } catch (error) {
         if (error.name === 'AbortError') {
             const abort = optimizationAbortError()

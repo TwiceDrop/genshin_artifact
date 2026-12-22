@@ -31,7 +31,7 @@ const locations: Record<string, string> = { Traveler: '旅行者', Manekin: '奇
 
 class GoodArtifactError extends Error {}
 
-function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18n>['ta']): IArtifactContentOnly & { equip?: string } {
+function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18n>['ta'], source: string): IArtifactContentOnly & { equip?: string } {
     const setKey = a?.setKey
     const setName = Object.prototype.hasOwnProperty.call(sets, setKey) ? sets[setKey] : convertArtifactNameBack(setKey)
     if (!Object.prototype.hasOwnProperty.call(artifactsData, setName))
@@ -42,25 +42,36 @@ function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18
     const value = artifactMainValue(name, a.rarity, a.level)
     if (!Number.isInteger(a.rarity) || !Number.isInteger(a.level) || value === undefined)
         throw new GoodArtifactError(`${label}：不支持的星级或等级 ${a.rarity} / ${a.level}`)
+    const initialValues: Record<string, number> = {}
     const convertSubstat = (s: any) => {
         const key = s?.key
         if (!['hp', 'hp_', 'atk', 'atk_', 'def', 'def_', 'eleMas', 'enerRech_', 'critRate_', 'critDMG_'].includes(key) || !Number.isFinite(s.value))
             throw new GoodArtifactError(`${label}：副词条无法识别 ${key}`)
+        if (s.initialValue !== undefined) initialValues[key] = s.initialValue
         return { name: stats[key], value: key.endsWith('_') ? s.value / 100 : s.value }
     }
+    // Only the explicit empty slot is padding. Unknown stats still report the piece number.
+    const filled = (s: any) => !(source === 'Moongazer' && s?.key === '' && s.value === 0)
     if (!Array.isArray(a.substats)) throw new GoodArtifactError(`${label}：副词条无法识别 substats`)
-    const normalTags = a.substats.map(convertSubstat)
+    const normalTags = a.substats.filter(filled).map(convertSubstat)
     let unactivatedTags: IArtifactContentOnly['normalTags'] = []
-    if ((a.level === 0 || (a.rarity === 5 && a.level < 4)) && normalTags.length === 3 && a.unactivatedSubstats?.length === 1) {
+    if ((a.level === 0 || (a.rarity === 5 && a.level < 4)) && normalTags.length === 3 && a.unactivatedSubstats?.length) {
         if (!Array.isArray(a.unactivatedSubstats)) throw new GoodArtifactError(`${label}：副词条无法识别 unactivatedSubstats`)
-        unactivatedTags = a.unactivatedSubstats.map(convertSubstat)
+        const pending = a.unactivatedSubstats.filter(filled)
+        if (pending.length === 1) unactivatedTags = pending.map(convertSubstat)
     }
     let equip = a.location
     const character = characterData[a.location as keyof typeof characterData]
     if (character) equip = ta(character.nameLocale)
     else if (locations[equip]) equip = locations[equip]
+    // MonaArtifact re-exports keep the extended fields even though the source changes.
+    const { location, lock, totalRolls, astralMark, elixirCrafted } = a
+    const extended = source === 'Moongazer' || (source === 'MonaArtifact' && (
+        location || totalRolls !== undefined || astralMark !== undefined || elixirCrafted !== undefined ||
+        Object.keys(initialValues).length > 0))
     return {
         setName, position, star: a.rarity, level: a.level,
+        ...(extended ? { good: { location, lock, totalRolls, astralMark, elixirCrafted, initialValues } } : {}),
         mainTag: { name, value },
         normalTags, unactivatedTags, equip
     }
@@ -74,7 +85,7 @@ export function convertGoodArtifacts(raw: any, failures?: string[], wearers?: Ma
     raw.artifacts.forEach((a: any, index: number) => {
         const label = `GOOD 第 ${index + 1} 件圣遗物`
         try {
-            const artifact = convertGoodArtifact(a, label, ta)
+            const artifact = convertGoodArtifact(a, label, ta, raw.source)
             result[artifact.position].push(artifact)
             if (a.location) wearers?.set(artifact, a.location)
         } catch (error) {
@@ -87,7 +98,7 @@ export function convertGoodArtifacts(raw: any, failures?: string[], wearers?: Ma
 
 export function convertGoodWarehouse(raw: any) {
     const failures: string[] = []
-    // Retain the source key for the import, without adding it to stored or exported artifacts.
+    // Keep the original key for grouping, independent of the translated display name.
     const wearers = new Map<IArtifactContentOnly, string>()
     const artifacts = convertGoodArtifacts(raw, failures, wearers)
     if (Object.values(artifacts).every(group => group.length === 0)) {
@@ -97,9 +108,11 @@ export function convertGoodWarehouse(raw: any) {
     return { artifacts, failures, wearers }
 }
 
-function exportGoodSubstat(stat: IArtifactTag) {
+function exportGoodSubstat(stat: IArtifactTag, good: IArtifact['good']) {
     const key = statKeys[stat.name]
-    return { key, value: key.endsWith('_') ? stat.value * 100 : stat.value }
+    const initialValue = good?.initialValues[key]
+    return { key, value: key.endsWith('_') ? stat.value * 100 : stat.value,
+        ...(initialValue !== undefined ? { initialValue } : {}) }
 }
 
 export function exportGoodWarehouse(artifacts: readonly IArtifact[]) {
@@ -113,10 +126,13 @@ export function exportGoodWarehouse(artifacts: readonly IArtifact[]) {
             level: item.level,
             rarity: item.star,
             mainStatKey: statKeys[item.mainTag.name],
-            location: '',
-            lock: Boolean(item.omit),
-            substats: item.normalTags.map(exportGoodSubstat),
-            ...(item.unactivatedTags?.length ? { unactivatedSubstats: item.unactivatedTags.map(exportGoodSubstat) } : {}),
+            location: item.good?.location ?? '',
+            lock: item.good?.lock ?? Boolean(item.omit),
+            ...(item.good && { totalRolls: item.good.totalRolls, astralMark: item.good.astralMark, elixirCrafted: item.good.elixirCrafted }),
+            substats: item.normalTags.map(stat => exportGoodSubstat(stat, item.good)),
+            ...(item.unactivatedTags?.length || item.good ? {
+                unactivatedSubstats: (item.unactivatedTags ?? []).map(stat => exportGoodSubstat(stat, item.good))
+            } : {}),
         })),
     }
 }

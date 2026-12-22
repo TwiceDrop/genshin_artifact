@@ -199,7 +199,23 @@ pub(crate) fn integrated_trace(team: &Team, control: &SearchControl<'_>) -> Resu
 }
 
 pub(super) fn compare(batch: &Summary, direct: &Summary, ids: &TeamIds) -> Result<()> {
-    if batch != direct {
+    // Independent scoring and replay can round the same sum differently.
+    // Scale with the value so small probabilities retain the same precision.
+    fn matches(a: f64, b: f64) -> bool {
+        a.is_finite() && b.is_finite() && (a - b).abs() <= 8.0 * f64::EPSILON * a.abs().max(b.abs())
+    }
+
+    let consistent = batch.branches == direct.branches
+        && matches(batch.damage, direct.damage)
+        && matches(batch.dps, direct.dps)
+        && matches(batch.duration, direct.duration)
+        && matches(batch.probability_mass, direct.probability_mass)
+        && (0..4).all(|i| {
+            matches(batch.contributions[i], direct.contributions[i])
+                && matches(batch.critical[i], direct.critical[i])
+                && matches(batch.non_critical[i], direct.non_critical[i])
+        });
+    if !consistent {
         return Err(Failure::new(
             "compare",
             format!("candidate{ids:?}"),
@@ -285,5 +301,33 @@ impl BatchRequest {
         out["verified"] = json!(if self.verify { progress.evaluated } else { 0 });
         out["rows"] = Value::Array(rows);
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recheck_accepts_adjacent_non_critical_totals() {
+        let mut direct = Summary::default();
+        direct.non_critical[1] = 150_000.0;
+        let mut batch = direct.clone();
+        batch.non_critical[1] = 150_000.000_000_000_03;
+        compare(&batch, &direct, &[[0; 5]; 4]).unwrap();
+    }
+
+    #[test]
+    fn recheck_rejects_damage_and_branch_mismatches() {
+        let mut direct = Summary::default();
+        direct.non_critical[1] = 150_000.0;
+        let mut batch = direct.clone();
+        batch.non_critical[1] += 0.000_001;
+        let ids = [[0; 5]; 4];
+        assert!(compare(&batch, &direct, &ids).is_err());
+
+        let mut batch = direct.clone();
+        batch.branches += 1;
+        assert!(compare(&batch, &direct, &ids).is_err());
     }
 }

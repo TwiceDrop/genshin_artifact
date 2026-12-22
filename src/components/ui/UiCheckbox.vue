@@ -23,6 +23,7 @@ const emit = defineEmits<{ (event: 'update:modelValue', value: boolean): void }>
 .check-label :deep(.check-box) { display: grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; padding: 0; border: 1px solid var(--cx-dim); border-radius: 4px; background: var(--cx-card); color: var(--cx-gold-on); cursor: pointer; }
 .check-label :deep(.check-box:is([data-state="checked"], [data-state="indeterminate"])) { background: var(--cx-gold); border-color: var(--cx-gold); }
 .check-label :deep(.check-box:focus-visible) { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
-.check-label :deep(.check-box:disabled) { opacity: .5; cursor: default; }
+.check-label:has(:disabled) { opacity: .5; cursor: default; }
+.check-label :deep(.check-box:disabled) { cursor: default; }
 .check-label :deep(.check-indicator svg) { display: block; width: 12px; height: 12px; }
 </style>

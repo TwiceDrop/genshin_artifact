@@ -1,9 +1,18 @@
 import {DAMAGE_REACTION_LABELS,damageReactionOptions} from './reaction-labels.mjs';
+import {characterDamageModes} from '../utils/character-damage-mode.mjs';
+import {previewDefaults} from '../../beta-data/preview-7201-config.mjs';
 export {applyDslSegmentState as dslGeneratorInput} from '../../beta-data/dsl-segment-state.mjs';
 
 export const DSL_VALUES=[{key:'e',label:'期望'},{key:'c',label:'暴击'},{key:'n',label:'非暴击'}];
 export const DSL_DAMAGE_TYPES=Object.entries(DAMAGE_REACTION_LABELS).map(([key,label])=>({key,label}));
 export function skillRows(character,names){return [1,2,3].flatMap(group=>character['skillMap'+group].map(skill=>({...skill,group,title:character['skillName'+group],token:names[skill.index]})));}
+export function availableSkillRows(character, names, {name, params, constellation}) {
+    const rows = skillRows(character, names);
+    const mode = characterDamageModes[name];
+    if (!mode) return rows;
+    const settings = {...previewDefaults[name], ...params?.[name]};
+    return rows.filter(row => mode.available(row.index, settings, constellation));
+}
 export function availableDamageTypes(mona,input,skill,config,infusion){return damageReactionOptions(mona.CalculatorInterface.get_damage_analysis({...input,skill:{index:skill.index,config}},infusion==='None'?null:infusion));}
 
 function formatObject(fields) {

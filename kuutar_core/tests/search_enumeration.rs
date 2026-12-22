@@ -95,6 +95,118 @@ fn uneven_blocks_keep_every_build_and_the_canonical_roll_order() {
 }
 
 #[test]
+fn original_gear_must_meet_the_requested_set_even_when_it_scores_higher() {
+    let mut q = fixture();
+    q.as_object_mut().unwrap().remove("source");
+    q["roster_bounds"] = json!({"recharge":{"min":1.0}});
+    let (a, b) = ("ViridescentVenerer", "GladiatorsFinale");
+    // The original 3+2 has the Gladiator ATK bonus. Only the replacement
+    // flower can complete the requested four-piece, losing that bonus.
+    let mut gear = [0, 4, 8, 12, 16].map(|i: usize| q["inventory"][i].clone());
+    for (piece, set) in gear.iter_mut().zip([b, a, b, a, a]) {
+        piece["set_name"] = json!(set);
+    }
+    q["input"]["artifacts"] = json!(gear);
+    let mut flower = gear[0].clone();
+    flower["id"] = json!(25);
+    flower["set_name"] = json!(a);
+    q["inventory"] = json!([gear[0], gear[1], gear[2], gear[3], gear[4], flower]);
+    for goal in [
+        json!({"name":"MaxATK","params":"NoConfig","use_dsl":false}),
+        json!({"kind":"panel","metric":"atk","direction":"desc"}),
+    ] {
+        q["goal"] = goal;
+        for algorithm in ["bounded", "exhaustive"] {
+            q["algorithm"] = json!(algorithm);
+            q["constraint"] = json!({"set_mode":{"Set4":a}});
+            let four = execute_json(&q.to_string()).unwrap();
+            assert_eq!(four["rows"][0]["ids"][0], 25);
+            assert_eq!(four["original_in_range"], false);
+            q["constraint"] = json!({"set_mode":{"Selection":{
+                "names":[a,b], "four":false, "pairs":true, "loose":false
+            }}});
+            let pairs = execute_json(&q.to_string()).unwrap();
+            assert_eq!(pairs["original_in_range"], true);
+            assert_eq!(pairs["rows"][0]["ids"][0], 1);
+            assert!(pairs["rows"][0]["value"].as_f64().unwrap()
+                > four["rows"][0]["value"].as_f64().unwrap());
+        }
+    }
+}
+
+#[test]
+fn set_selection_partitions_builds_before_ranking() {
+    let mut q = fixture();
+    for slot in q["inventory"].as_array_mut().unwrap().chunks_exact_mut(4) {
+        slot[3]["set_name"] = json!("NoblesseOblige");
+    }
+    let names = ["GladiatorsFinale", "EmblemOfSeveredFate", "WanderersTroupe"];
+    // Four distinct options per slot. Each four-piece has 16 layouts, each
+    // unordered pair has 20 layouts of 3+2 and 60 of 2+2+1.
+    for (four, pairs, loose, named, count) in [
+        (true, false, false, false, 64),
+        (false, true, false, false, 480),
+        (false, false, true, false, 480),
+        (true, true, false, false, 544),
+        (true, false, true, false, 544),
+        (false, true, true, false, 960),
+        (true, true, true, false, 1024),
+        (true, true, true, true, 288),
+        (false, true, true, true, 240),
+        (false, false, true, true, 0),
+    ] {
+        q["constraint"] = json!({"set_mode":{"Selection":{
+            "names":if named { &names[..] } else { &[][..] }, "four":four,"pairs":pairs,"loose":loose
+        }}});
+        q["algorithm"] = json!("exhaustive");
+        let reference = execute_json(&q.to_string()).unwrap();
+        assert_eq!(reference["matched"], count);
+        q["algorithm"] = json!("bounded");
+        let result = execute_json(&q.to_string()).unwrap();
+        assert_eq!(result["covered"], 1024);
+        assert_eq!(result["matched"], count);
+        assert_eq!(result["rows"], reference["rows"]);
+    }
+}
+
+#[test]
+fn set_selection_preserves_filtered_top_rows_in_large_and_partial_searches() {
+    let mut q = fixture();
+    let extra = q["inventory"].as_array().unwrap().iter().map(|a| {
+        let mut other = a.clone();
+        other["id"] = json!(a["id"].as_u64().unwrap() + 100);
+        other["set_name"] = json!("NoblesseOblige");
+        other
+    }).collect::<Vec<_>>();
+    q["inventory"].as_array_mut().unwrap().extend(extra);
+    q.as_object_mut().unwrap().remove("source");
+    q["verify"] = json!(false);
+    q["threads"] = json!(2);
+    q["constraint"] = json!({"set_mode":{"Selection":{
+        "names":["GladiatorsFinale","EmblemOfSeveredFate","WanderersTroupe"],
+        "four":false,"pairs":true,"loose":true
+    }}});
+    for goal in [
+        json!({"kind":"panel","metric":"atk","direction":"asc"}),
+        json!({"name":"MaxATK","params":"NoConfig","use_dsl":false}),
+    ] {
+        q["goal"] = goal;
+        q["algorithm"] = json!("exhaustive");
+        let reference = execute_json(&q.to_string()).unwrap();
+        q["algorithm"] = json!("bounded");
+        let result = execute_json(&q.to_string()).unwrap();
+        assert_eq!(result["covered"], 32768);
+        assert!(result["pruned_by_set"].as_u64().unwrap() > 0);
+        assert_eq!(result["rows"], reference["rows"]);
+        assert_eq!(result["rows"].as_array().unwrap().len(), 4);
+    }
+    q["inventory"].as_array_mut().unwrap().retain(|a| a["slot"] != "Head");
+    let result = execute_json(&q.to_string()).unwrap();
+    assert_eq!(result["matched"], 54); // 6 * (2² + 2² + 1) ways to make two pairs.
+    assert!(result["rows"][0]["ids"][4].is_null());
+}
+
+#[test]
 fn required_set_groups_keep_every_build_and_its_other_set_bonuses() {
     let mut q = fixture();
     q["limit"] = json!(1024);

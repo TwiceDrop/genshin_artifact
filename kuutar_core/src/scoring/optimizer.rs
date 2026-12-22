@@ -123,6 +123,9 @@ fn patterns<'a>(sets: &'a [String], mode: &'a SetMode) -> Vec<[&'a str; 5]> {
     if let SetMode::Set2(name) = mode {
         result.retain(|p| p.iter().filter(|&&s| s == name).count() >= 2);
     }
+    if let SetMode::Selection(selection) = mode {
+        result.retain(|p| selection.reachable(p.iter().copied(), 0));
+    }
     result
 }
 
@@ -137,10 +140,15 @@ pub(super) struct Search<'a> {
 
 impl Search<'_> {
     pub fn matches(&self, items: &[Artifact]) -> bool {
-        self.basis == Basis::A
-            || self
-                .mode
-                .reachable(std::array::from_fn(|i| self.mode.mask(&items[i].set_name)))
+        if self.basis == Basis::A {
+            return true;
+        }
+        match self.mode {
+            SetMode::Selection(selection) => {
+                selection.reachable(items.iter().map(|a| a.set_name.as_str()), 0)
+            }
+            mode => mode.reachable(std::array::from_fn(|i| mode.mask(&items[i].set_name))),
+        }
     }
 
     pub fn reference(&self, eval: &mut Measurements<'_>) -> Result<Solution> {

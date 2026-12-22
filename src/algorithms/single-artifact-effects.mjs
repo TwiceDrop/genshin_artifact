@@ -17,6 +17,10 @@ const huskWearers = new Set([
     'Albedo', 'AratakiItto', 'Chiori', 'Gorou', 'Illuga', 'Kachina',
     'Linnea', 'Noelle', 'Xilonen', 'Yunjin', 'Zibai',
 ])
+const conductEnablers = new Set(['AetherCryo', 'Anastasya', 'Danica', 'LumineCryo', 'Mitya', 'Odette', 'Sandrone'])
+const swirlEnablers = new Set(['AetherCryo', 'Anastasya', 'LumineCryo', 'Odette', 'Sandrone', 'Vesna'])
+const directStellar = new Set([...conductEnablers, ...swirlEnablers,
+    'Cyno', 'Qiqi', 'Wriothesley', 'YaeMiko', 'YumemizukiMizuki'])
 const fieldElements = ['None', 'Electro', 'Pyro', 'Cryo', 'Dendro', 'Geo', 'Anemo', 'Hydro']
 
 export function singleSearchArtifactConfig(manual, character, activeBuffs, linkedSources = []) {
@@ -32,18 +36,24 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
     const moonLevel = moonLevelFor(character, sourceCharacters)
     const night = Number(nightsoul.has(character))
     const magic = hexerei.has(character)
+    const secretArts = magic && [...sourceCharacters].some(name => name !== character && hexerei.has(name))
     const superconduct = (element === 'Electro' && sourceElements.has('Cryo'))
         || (element === 'Cryo' && sourceElements.has('Electro'))
     const hunterActive = character === 'Neuvillette' || character === 'Wriothesley' || sourceCharacters.has('Furina')
     const naviaCoverage = Number(character === 'Navia')
+    const party = [character, ...sourceCharacters]
+    const stellarConduct = superconduct && party.some(name => conductEnablers.has(name))
+    const stellarSwirl = element === 'Anemo' && sourceElements.has('Cryo') && party.some(name => swirlEnablers.has(name))
 
     return {
         ...manual,
+        config_viridescent_venerer: {...manual.config_viridescent_venerer, rate: Number(element === 'Anemo'),
+            ...(stellarSwirl && {element: 'Cryo'})},
         config_crimson_witch_of_flames: {level: 1.5},
         config_thundersoother: {rate: Number(partyElements.has('Electro'))},
         config_lavawalker: {rate: Number(partyElements.has('Pyro'))},
         config_noblesse_oblige: {rate: 1},
-        ...(element === 'Geo' && {config_archaic_petra: {...manual.config_archaic_petra, rate: 1}}),
+        config_archaic_petra: {...manual.config_archaic_petra, rate: Number(element === 'Geo')},
         ...(character === 'KamisatoAyaka' && {config_blizzard_strayer: {critical_bonus: 0.4}}),
         config_heart_of_depth: {rate: 1},
         config_tenacity_of_the_millelith: {rate: 1},
@@ -67,13 +77,13 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
         config_realm_mirror_night: {moon_state: moonLevel, moon_reaction_bonus: Number(moonLevel > 0)},
         config_spin_moon_serenade: {moon_state: moonLevel, moon_reaction_bonus: Number(moonLevel > 0)},
         config_aubade_of_morningstar_and_moon: {rate: Number(aubadeWearers.has(character)), is_ascendant_gleam: moonLevel === 2},
-        config_a_day_carved_from_rising_winds: {rate: Number(magic), is_completed_witch_homework: magic},
+        config_a_day_carved_from_rising_winds: {rate: 1, is_completed_witch_homework: magic},
         config_obsidian_codex: {set2_rate: night, set4_rate: night},
         config_heavens_gift: {rate: Number(magic), is_completed_witch_homework: magic,
-            is_secret_arts: magic, on_field_element: magic ? fieldElements.indexOf(element) : 0},
+            is_secret_arts: secretArts, on_field_element: magic ? fieldElements.indexOf(element) : 0},
         config_disenchantment_in_deep_shadow: {rate: Number(superconduct)},
-        ...(character === 'Anastasya' && {config_epochal_advent: {rate: 1}}),
-        config_scarlet_proof: {rate: Number(element === 'Anemo' && sourceElements.has('Cryo'))},
-        config_heart_of_the_furnace: {rate: 1},
+        config_epochal_advent: {rate: 1},
+        config_scarlet_proof: {rate: Number(stellarSwirl)},
+        config_heart_of_the_furnace: {rate: Number(directStellar.has(character) || stellarConduct || stellarSwirl)},
     }
 }

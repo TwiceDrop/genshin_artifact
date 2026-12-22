@@ -35,20 +35,25 @@ export function upgradePresetItem(item) {
     return temp
 }
 
-export function artifactSetNamesToConstraintSetMode(setNames) {
-    if (!setNames || setNames.length === 0) {
-        return "Any"
-    }
+export function artifactSetNamesToConstraintSetMode(setNames, types = newArtifactSetTypes()) {
+    const names = (setNames ?? []).map(convertArtifactName)
+    const {four, pairs} = types
+    const loose = types.loose && !names.length
+    // Preserve the fast paths when the selection describes a single old mode.
+    if (four && pairs && loose) return 'Any'
+    if (four && names.length === 1) return {Set4: names[0]}
+    if (!four && pairs && names.length === 2) return {Set22: names}
+    return {Selection: {names, four, pairs, loose}}
+}
 
-    if (setNames.length === 1) {
-        return {
-            "Set4": convertArtifactName(setNames[0])
-        }
-    }
+export function newArtifactSetTypes() {
+    return {four: true, pairs: true, loose: true}
+}
 
-    return {
-        "Set22": setNames.map(x => convertArtifactName(x))
-    }
+export function artifactSetSelectionError(mode) {
+    const types = mode?.Selection
+    return types && !types.four && !types.pairs && !types.loose
+        ? '请在计算设置页面选择计算的套装要求' : ''
 }
 
 export function convertPresetToWasmInterface(item) {
@@ -60,7 +65,7 @@ export function convertPresetToWasmInterface(item) {
 
     if (item.constraint) {
         wasm.constraint = {
-            set_mode: artifactSetNamesToConstraintSetMode(item.constraint.setNames),
+            set_mode: artifactSetNamesToConstraintSetMode(item.constraint.setNames, item.constraint.setTypes),
             recharge_min: item.constraint.minRecharge ?? 1,
             em_min: item.constraint.minElementalMastery ?? 0,
             crit_min: item.constraint.minCritical ?? 0,

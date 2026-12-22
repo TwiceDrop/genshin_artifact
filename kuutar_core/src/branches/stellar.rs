@@ -84,14 +84,26 @@ impl Strike {
         })
     }
 
-    pub(super) fn terms(self, p: &Panel) -> (DirectKind, Modifiers, f64) {
-        let (cr, cd) = p.attack_crit(self.element);
-        let cd = cd + self.extra_cd;
-        let multiplier = match self.independent {
+    fn multiplier(self, p: &Panel) -> f64 {
+        match self.independent {
             Independent::Fixed(value) => value,
             Independent::OdetteA4 => super::odette::independent(p, false),
             Independent::OdetteTeam => super::odette::independent(p, true),
-        };
+        }
+    }
+
+    fn clean(self, p: &Panel) -> f64 {
+        if self.danica_c6 {
+            (p[ATK] / 2000.).min(1.)
+        } else {
+            0.
+        }
+    }
+
+    pub(super) fn terms(self, p: &Panel) -> (DirectKind, Modifiers, f64) {
+        let (cr, cd) = p.attack_crit(self.element);
+        let cd = cd + self.extra_cd;
+        let multiplier = self.multiplier(p);
         let (kind, stats) = match self.reaction {
             Reaction::Swirl => (
                 DirectKind::StellarSwirl {
@@ -121,11 +133,7 @@ impl Strike {
                     }
                     _ => unreachable!("conduct skills have Cryo or Electro ownership"),
                 };
-                let clean = if self.danica_c6 {
-                    (p[ATK] / 2000.).min(1.)
-                } else {
-                    0.
-                };
+                let clean = self.clean(p);
                 (
                     DirectKind::StellarConduct {
                         coefficient: self
@@ -149,16 +157,26 @@ impl Strike {
         (kind, stats, res)
     }
 
-    pub fn compute(self, p: &Panel, detail: Option<&mut Value>) -> Damage {
+    pub fn compute(self, p: &Panel, mut detail: Option<&mut Value>) -> Damage {
         let (kind, stats, res) = self.terms(p);
-        direct(
+        let damage = direct(
             kind,
             p[self.stat],
             self.ratio,
             p[ATK] * self.base_atk_ratio,
             stats,
             res,
-            detail,
-        )
+            detail.as_deref_mut(),
+        );
+        if let Some(trace) = detail {
+            let clean = self.clean(p);
+            trace["skill_bonus"] = self.skill_bonus.into();
+            trace["skill_cr"] = (0.1 * clean).into();
+            trace["skill_cd"] = (self.extra_cd + clean).into();
+            trace["skill_multiplier"] = self.multiplier(p).into();
+            trace["fixed_coefficient"] = self.conduct_coefficient.is_some().into();
+            trace["base_atk_ratio"] = self.base_atk_ratio.into();
+        }
+        damage
     }
 }

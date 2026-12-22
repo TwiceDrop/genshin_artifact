@@ -278,9 +278,8 @@ impl Panel {
         !name.is_empty() && self.sets.full() == name
     }
 
-    /// The caller combines skill or reaction crit before clamping the rate.
-    pub fn attack_crit(&self, element: Element) -> (f64, f64) {
-        let (cr, cd) = match element {
+    pub(crate) fn crit_stats(element: Element) -> (Stat, Stat) {
+        match element {
             Element::Cryo => (CriticalCryo, CriticalDamageCryo),
             Element::Electro => (CriticalElectro, CriticalDamageElectro),
             Element::Pyro => (CriticalPyro, CriticalDamagePyro),
@@ -289,7 +288,12 @@ impl Panel {
             Element::Dendro => (CriticalDendro, CriticalDamageDendro),
             Element::Geo => (CriticalGeo, CriticalDamageGeo),
             Element::Physical => (CriticalPhysical, CriticalDamagePhysical),
-        };
+        }
+    }
+
+    /// The caller combines skill or reaction crit before clamping the rate.
+    pub fn attack_crit(&self, element: Element) -> (f64, f64) {
+        let (cr, cd) = Self::crit_stats(element);
         (
             self[CriticalRate] + self[CriticalAttacking] + self[cr],
             self[CriticalDamage] + self[cd],

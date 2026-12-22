@@ -228,7 +228,7 @@ export const ONBOARDING_GUIDES = [
         id: 'detail-account-sync',
         kind: 'detail',
         title: '多账号、备份与跨设备迁移',
-        summary: '管理本地多账号、整包备份还原以及手机电脑互传。',
+        summary: '管理本地多账号、整包备份还原。',
         pageRoutes: ['/account', '/setup', '/online-account'],
         steps: [
             {
@@ -244,13 +244,6 @@ export const ONBOARDING_GUIDES = [
                 anchor: 'setup.migration',
                 title: '整包导出与导入备份',
                 body: '在设置页可一键将所有本地账号（含 UID、圣遗物、四人轴与历史记录）导出为备份文件，换设备时直接导入。'
-            },
-            {
-                id: 'setup.phone-transfer',
-                route: '/setup',
-                anchor: 'setup.phone-transfer',
-                title: '手机互传与云端同步',
-                body: '同一局域网下可用「手机互传」快速迁移数据；若已登录在线账号，也可以在「账户管理与同步」开启云端同步。'
             }
         ]
     },

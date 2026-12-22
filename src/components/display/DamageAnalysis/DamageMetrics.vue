@@ -17,8 +17,8 @@ const metrics = [
 </template>
 
 <style scoped>
-.damage-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(94px, 100%), 1fr)); gap: 8px; margin: 0; }
-.damage-metrics > div { min-width: 0; padding: 10px; border: 1px solid var(--cx-step-2); border-radius: 8px; background: var(--cx-step); }
+.damage-metrics { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.damage-metrics > div { flex: 1 0 max-content; padding: 10px; border: 1px solid var(--cx-step-2); border-radius: 8px; background: var(--cx-step); }
 .damage-metrics dt { color: var(--cx-dim); font-size: 13px; }
-.damage-metrics dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.damage-metrics dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>

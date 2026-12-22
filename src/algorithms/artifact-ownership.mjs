@@ -30,6 +30,23 @@ export function protectedPresetArtifactIds({entries, uid, currentKey, inventory,
     return reserved
 }
 
+export function singleSearchReservedIds(groups, selected, current, inventory) {
+    const excluded = []
+    for (const group of groups) {
+        for (const choice of group.choices) {
+            if (!selected?.[group.key]?.includes(choice.key)) continue
+            // Exempt only this source. A second protected preset can still
+            // reserve the same piece, and an edited preset can differ from the import.
+            if (choice.game && group.key === current?.key) {
+                excluded.push({ids: choice.ids.filter(id => !current.artifactIds?.includes(id))})
+            } else {
+                excluded.push(choice)
+            }
+        }
+    }
+    return excludedPresetArtifactIds(excluded, inventory)
+}
+
 export function excludedPresetArtifactIds(excludedPresets, inventory) {
     const reserved = new Set()
     for (const preset of excludedPresets) {

@@ -627,6 +627,18 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "IneffaC1": {
+    "label": "伊涅芙-「循环整流引擎」",
+    "fields": [
+      {
+        "name": "atk",
+        "type": "float",
+        "default": 2000,
+        "min": 0,
+        "max": 10000
+      }
+    ]
+  },
   "JeanC4": {
     "label": "琴-「蒲公英的国土」",
     "fields": []
@@ -714,6 +726,16 @@ export const BUFF_RULE_SCHEMA={
         "default": 2000,
         "min": 0,
         "max": 5000
+      }
+    ]
+  },
+  "FlinsC2": {
+    "label": "菲林斯-「渡越魍魉之墙」",
+    "fields": [
+      {
+        "name": "full_moon",
+        "type": "bool",
+        "default": true
       }
     ]
   },
@@ -3328,6 +3350,23 @@ export const BUFF_RULE_SCHEMA={
         "default": 1,
         "min": 0,
         "max": 1
+      }
+    ]
+  },
+  "TorrentsOfSpringSupport": {
+    "label": "春潮·侍者的律准",
+    "fields": [
+      {
+        "name": "refine",
+        "type": "intInput",
+        "min": 1,
+        "max": 5,
+        "default": 1
+      },
+      {
+        "name": "stellar_hit",
+        "type": "bool",
+        "default": false
       }
     ]
   },

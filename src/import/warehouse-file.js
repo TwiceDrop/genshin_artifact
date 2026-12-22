@@ -19,7 +19,7 @@ export function isWarehouseFile(file) {
         const characters = file.characters
         return Array.isArray(file.artifacts) && (characters == null || Array.isArray(characters) && characters.length === 0)
     }
-    return file?.format !== 'mona-uid' && positions.some(position => Array.isArray(file?.[position]))
+    return positions.some(position => Array.isArray(file?.[position]))
 }
 
 export async function importWarehouseFile(file, removeUnseen, backup, dialogs) {

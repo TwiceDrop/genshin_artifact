@@ -2,3 +2,8 @@
 identifier = "allow-kuutar-core"
 description = "Query local compute devices and run or cancel a native calculation."
 commands.allow = ["kuutar_devices", "kuutar_calculate", "kuutar_cancel"]
+
+[[permission]]
+identifier = "allow-kuutar-loadout"
+description = "Manage the bundled artifact loadout script and its BetterGI task."
+commands.allow = ["kuutar_loadout"]

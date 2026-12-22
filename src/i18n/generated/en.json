@@ -2154,7 +2154,7 @@
   "Venti-「Embrace of Winds」 (Magus)",
   "Venti-「Song of Time: Arcane Secrets」",
   "Venti-Windborne Bard",
-  "温迪命座2：高天之歌会使敌人的风元素抗性与物理抗性降低12％，持续10秒。被高天之歌击飞的敌人在落地前，风元素抗性与物理抗性额外降低12％。",
+  "Venti C2: Skyward Sonnet reduces Anemo and Physical RES by 24% for 10s.",
   "温迪命座6：温迪六命BUFF。受风神之诗伤害的敌人，风元素抗性降低20％。若产生了元素转化，则使转换的元素抗性也降低20％。",
   "Venti Passive (Magus): After Venti casts Skyward Sonnet or Wind's Grand Ode, Venti and other on-field party members gain 25% Anemo DMG Bonus for 10s.",
   "Flower of True Thirst",
@@ -3016,7 +3016,7 @@
   "Cyno - Ascension: Hael's Drift (Stellar Conduct)",
   "Cyno-Judicator of Secrets",
   "Cyno C1 (Stellar Conduct): When Cyno enters the Pactsworn Pathclearer state, he gains the Sun-Rite effect, increasing Elemental Mastery by 200. This effect can be passed to the next character on the field.",
-  "Cyno C2 (Stellar Conduct): While affected by Sun-Rite, when a character's Normal or Charged Attack hits an enemy, the Stellar Conduct reaction DMG they deal is increased by 10%, stacking up to 5 times (up to 50%).",
+  "Cyno C2 (Stellar Conduct): While affected by Sun-Rite, when a character's Normal or Charged Attack hits an enemy, the Stellar Conduct reaction DMG they deal is increased by 16%, stacking up to 5 times (up to 80%).",
   "Prayer of the Crimson Crown",
   "Crimson Moon's Semblance",
   "Staff of the Scarlet Sands",
@@ -3927,5 +3927,14 @@
   "Nilou - The Starry Skies Their Flowers Rain",
   "Hydro DMG from a character with Golden Chalice’s Bounty reduces the target’s Hydro RES by 35%. Bloom or Lunar-Bloom DMG reduces the target’s Dendro RES by 35%. Each effect lasts 10s.",
   "Hydro RES reduction 35%",
-  "Dendro RES reduction 35%"
+  "Dendro RES reduction 35%",
+  "C1 alternating damage bonus active",
+  "Wind active",
+  "C2 off-field Fatal Blossom (one hit)",
+  "C2 Stellar Conduct bonus stacks",
+  "Torrents of Spring: Attendant Effect",
+  "Flins C2",
+  "Ineffa C1",
+  "During Moonsign Ascendant Gleam, when Flins hits an enemy with an Electro attack while on the field, that enemy's Electro RES decreases by 25% for 7s.",
+  "After Ineffa deploys her shield, all nearby party members gain 2.5% Lunar-Charged DMG for every 100 points of Ineffa's ATK, up to 50%, for 20s."
 ]

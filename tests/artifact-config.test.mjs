@@ -6,7 +6,6 @@ import ts from 'typescript'
 import * as vue from 'vue'
 import {singleCalculatorInputs} from './helpers/single-calculator-inputs.mjs'
 import {singleSearchArtifactConfig} from '../src/algorithms/single-artifact-effects.mjs'
-import {prepareLunarEquipmentBuffs} from '../beta-data/lunar-equipment-rules.mjs'
 import sets from '../src/assets/_gen_artifact.js'
 import {artifactEffectFields} from '../src/assets/artifacts/effect-fields.mjs'
 import characters from '../src/assets/_gen_character.js'
@@ -32,26 +31,36 @@ test('single automatic sets distinguish the wearer from active character BUFF so
         assert.deepEqual(config(name).config_obsidian_codex, {set2_rate: 1, set4_rate: 1})
     }
     assert.deepEqual(config('LumineCryo', 'CitlaliTalent1').config_obsidian_codex, {set2_rate: 0, set4_rate: 0})
-    assert.deepEqual(config('Mona').config_heavens_gift,
+    assert.deepEqual(config('Mona', 'FischlWitchEve').config_heavens_gift,
         {rate: 1, is_completed_witch_homework: true, is_secret_arts: true, on_field_element: 7})
+    assert.equal(config('Mona', 'MonaQ').config_heavens_gift.is_secret_arts, false)
     assert.equal(config('Kaeya', 'MonaMagusGlow').config_heavens_gift.rate, 0)
     for (const [name, buffs, expected] of [
         ['Fischl', ['LumineCryoC2'], 1], ['Qiqi', ['RaidenShogunE'], 1],
         ['Keqing', ['RaidenShogunE'], 0], ['Kaeya', ['ShenheE'], 0],
         ['Keqing', ['ResonanceCryo', 'CriticalBase'], 0], ['Mona', ['ShenheE', 'RaidenShogunE'], 0],
     ]) assert.equal(config(name, ...buffs).config_disenchantment_in_deep_shadow.rate, expected, name)
-    assert.equal(config('Sucrose', {name: 'ATKPercentage', source_character: 'Qiqi'}).config_scarlet_proof.rate, 1)
+    assert.equal(config('Sucrose', {name: 'ATKPercentage', source_character: 'Qiqi'}).config_scarlet_proof.rate, 0)
     assert.equal(config('Sucrose', 'RaidenShogunE').config_scarlet_proof.rate, 0)
     assert.equal(config('Ganyu', 'KaedeharaKazuhaTalent2').config_scarlet_proof.rate, 0)
-    const sources = [{sourceId: 'preset:fixture', characterName: 'Qiqi'}]
+    const sources = [{sourceId: 'preset:fixture', characterName: 'Anastasya'}]
     assert.equal(singleSearchArtifactConfig({}, 'Venti', [], sources).config_scarlet_proof.rate, 0)
     assert.equal(singleSearchArtifactConfig({}, 'Venti', [{name:'ATKPercentage', source_id:'preset:fixture'}], sources).config_scarlet_proof.rate, 1)
-    for (const name of Object.keys(characters)) assert.equal(config(name).config_heart_of_the_furnace.rate, 1)
+    const furnace = (name, ...owners) => config(name, ...owners.map(source_character =>
+        ({name: 'ATKPercentage', source_character}))).config_heart_of_the_furnace.rate
+    assert.equal(furnace('Anastasya'), 1)
+    assert.equal(furnace('YaeMiko'), 1)
+    assert.equal(furnace('Amber', 'Mitya', 'Anastasya'), 0)
+    assert.equal(furnace('Lisa', 'Qiqi'), 0)
+    assert.equal(furnace('Lisa', 'Qiqi', 'Mitya'), 1)
+    assert.equal(furnace('Kaeya', 'Mitya'), 1)
+    assert.equal(furnace('Venti', 'Qiqi'), 0)
+    assert.equal(furnace('Venti', 'Anastasya'), 1)
 })
 
 test('all single-character calculations share active coverage and restore manual values in custom mode', () => {
     const manual = vue.ref(defaults()), mode = vue.ref('auto')
-    const buffs = vue.reactive([{name: 'ShenheE'}])
+    const buffs = vue.reactive([{name: 'ATKPercentage', source_character: 'Anastasya'}])
     manual.value.config_scarlet_proof.rate = 0.35
     manual.value.config_heart_of_the_furnace.rate = 0
     const inputs = singleCalculatorInputs({character: {name: 'Venti'}, buffs}, [], manual, mode)
@@ -69,6 +78,7 @@ test('all single-character calculations share active coverage and restore manual
     assert.equal(inputs.panel().artifact_config.config_scarlet_proof.rate, 1)
     buffs.pop()
     assert.equal(inputs.optimize().artifact_config.config_scarlet_proof.rate, 0)
+    assert.equal(inputs.optimize().artifact_config.config_heart_of_the_furnace.rate, 0)
     assert.equal(previous.config_scarlet_proof.rate, 1)
     checkAll()
     mode.value = 'custom'
@@ -131,6 +141,8 @@ test('early sets distinguish wearer conditions from enabled BUFF elements in bot
     const manual = vue.ref(defaults()), mode = vue.ref('auto')
     const buffs = vue.reactive([{name: 'ResonanceElectro'}])
     manual.value.config_archaic_petra.element = 'Hydro'
+    manual.value.config_archaic_petra.rate = 0.75
+    manual.value.config_viridescent_venerer = {element: 'Electro', rate: 1}
     const input = name => singleCalculatorInputs({character: {name}, buffs,
         sources: [{sourceId: 'support', characterName: 'Bennett'}]}, [], manual, mode)
     const albedo = input('Albedo')
@@ -152,6 +164,7 @@ test('early sets distinguish wearer conditions from enabled BUFF elements in bot
     assert.equal(input('Amber').optimize().artifact_config.config_lavawalker.rate, 1)
     for (const [name, data] of Object.entries(characters)) {
         const cfg = singleSearchArtifactConfig(manual.value, name, [])
+        assert.deepEqual(cfg.config_viridescent_venerer, {element: 'Electro', rate: Number(data.element === 'Anemo')}, name)
         assert.deepEqual(cfg.config_archaic_petra, {element: 'Hydro', rate: Number(data.element === 'Geo')}, name)
         assert.equal(cfg.config_blizzard_strayer.critical_bonus, name === 'KamisatoAyaka' ? 0.4 : 0, name)
         assert.deepEqual(cfg.config_pale_flame, name === 'Eula' ? {avg_level: 2, full_rate: 1} : {avg_level: 0, full_rate: 0}, name)
@@ -248,12 +261,13 @@ test('single searches count distinct Moonsign owners, including the wearer, from
     }
     assert.deepEqual(optimize().artifact_config.config_a_day_carved_from_rising_winds, {rate: 1, is_completed_witch_homework: true})
     assert.deepEqual(singleSearchArtifactConfig({}, 'Amber', [{name:'MonaQ'}]).config_a_day_carved_from_rising_winds,
-        {rate: 0, is_completed_witch_homework: false})
+        {rate: 1, is_completed_witch_homework: false})
     mode.value = 'custom'
     assert.deepEqual(optimize().artifact_config, JSON.parse(JSON.stringify(manual.value)))
 })
 
-test('automatic search keeps both candidate effects available until team buffs are resolved', () => {
+test('automatic search keeps both candidate effects available until team buffs are resolved', async () => {
+    const {prepareLunarEquipmentBuffs} = await import('../beta-data/lunar-equipment-rules.mjs')
     const spin = {name: 'SpinMoonSerenade', config: {SpinMoonSerenade: {mode: 2, rate: 0.1}}}
     const realm = {name: 'RealmMirrorNight', config: {RealmMirrorNight: {rate: 0.1}}}
     for (const input of [[spin], prepareLunarEquipmentBuffs([spin]), [realm]]) {

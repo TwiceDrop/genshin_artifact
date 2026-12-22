@@ -183,6 +183,21 @@ function restoreRosterArtifactLinks(data) {
             entries: roster.entries.map(row => restored.get(row) ?? row) } }
 }
 
+// Rebuild a readable account in a new database without changing its ID or equipment links.
+export function accountRecords(account, target = account.id, data = account.data) {
+    const entries = []
+    for (const [field, type] of backupDomains) {
+        if (Object.hasOwn(data, field)) entries.push([accountKey(type, target), data[field]])
+    }
+    const key = historyKey(target), rows = []
+    for (const { row, detail } of account.history.records) {
+        rows.push({ ...row, accountId: target })
+        entries.push([key + '_' + row.id, detail])
+    }
+    entries.push([key, { nextId: account.history.nextId, entries: rows }])
+    return entries
+}
+
 export function appendBackup(pack, registry, keys) {
     const receipt = 'mona_imported_backup_' + pack.backupId
     if (keys.includes(receipt)) throw new Error('这份备份已导入')
@@ -193,16 +208,7 @@ export function appendBackup(pack, registry, keys) {
         if (!id(target)) throw new Error('无法分配新的本地账号编号')
         allAccounts.push({ id: target, name: account.name })
         imported.push(target)
-        const data = restoreRosterArtifactLinks(account.data)
-        for (const [field, type] of backupDomains) {
-            if (Object.hasOwn(data, field)) entries.push([accountKey(type, target), data[field]])
-        }
-        const key = historyKey(target), rows = []
-        for (const { row, detail } of account.history.records) {
-            rows.push({ ...row, accountId: target })
-            entries.push([key + '_' + row.id, detail])
-        }
-        entries.push([key, { nextId: account.history.nextId, entries: rows }])
+        entries.push(...accountRecords(account, target, restoreRosterArtifactLinks(account.data)))
     }
     entries.push(['mona_accounts', { ...registry, allAccounts, lastAccountId: imported.at(-1) }], [receipt, imported])
     return entries

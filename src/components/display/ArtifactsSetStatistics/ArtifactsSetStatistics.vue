@@ -17,8 +17,8 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="row in rows" :key="row.name" :class="{ selected: selection.includes(row) }">
-                            <td><UiCheckbox :label="row.title" :model-value="selection.includes(row)"
+                        <tr v-for="row in rows" :key="row.name" :class="{ selected: selection.has(row.name) }">
+                            <td><UiCheckbox :label="row.title" :model-value="selection.has(row.name)"
                                 @update:model-value="checked => selectRow(row, checked)" /></td>
                             <th scope="row">{{ row.title }}</th>
                             <td>{{ row.percentage ? `${(row.value * 100).toFixed(1)}%` : row.value.toFixed(0) }}</td>
@@ -133,15 +133,11 @@ const statData = computed((): Record<string, StatData> => {
     return result
 })
 
+const selection = ref(new Set<string>())
 const chartOptionForEChart = computed(() => {
-    let data = [];
-    for (let name in statData.value) {
-        data.push({
-            value: statData.value[name].eff,
-            // name: statData.value[name].chs
-            name: statData.value[name].title
-        })
-    }
+    const data = Object.values(statData.value)
+        .filter(row => !selection.value.size || selection.value.has(row.name))
+        .map(row => ({ value: row.eff, name: row.title }))
     data.sort((a, b) => a.value - b.value)
 
     return {
@@ -207,26 +203,26 @@ const rows = computed((): StatData[] => {
     return data
 })
 
-const selection = ref<StatData[]>([])
 const selectionState = computed(() => {
-    if (!selection.value.length) return false
-    return selection.value.length === rows.value.length ? true : 'indeterminate'
+    if (!selection.value.size) return false
+    return selection.value.size === rows.value.length ? true : 'indeterminate'
 })
 
-watch(rows, () => { selection.value = [] })
+watch(rows, () => selection.value.clear())
 
 function selectRow(row: StatData, checked: boolean) {
-    selection.value = checked ? [...selection.value, row] : selection.value.filter(item => item !== row)
+    if (checked) selection.value.add(row.name)
+    else selection.value.delete(row.name)
 }
 
 function toggleAllRows() {
-    selection.value = selectionState.value === true ? [] : [...rows.value]
+    selection.value = selectionState.value === true ? new Set() : new Set(rows.value.map(row => row.name))
 }
 
 const selectedEff = computed(() => {
     let sum = 0
-    for (let row of selection.value) {
-        sum += row.eff
+    for (const row of rows.value) {
+        if (selection.value.has(row.name)) sum += row.eff
     }
     return sum
 })

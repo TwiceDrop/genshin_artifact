@@ -25,7 +25,7 @@ const legacyEventFields = {
     sprint: [], aim: [], pickup: [],
 }
 
-export function sharedAxis(input, catalog) {
+export function sharedAxis(input, catalog, { includeSelections = false } = {}) {
     const actions = input.format === 'mona-action-axis'
     const axis = fields(input, ['format', 'formatVersion', 'id', 'title', 'initialActiveSlot', 'endHit',
         ...(actions ? ['rulesVersion'] : ['mechanics', 'revision', 'durationMs'])])
@@ -47,6 +47,13 @@ export function sharedAxis(input, catalog) {
         return event
     })
     if (actions) {
+        if (includeSelections && Object.hasOwn(input, 'selections')) {
+            axis.selections = input.selections.map(selection => ({
+                ...fields(selection, ['action', 'part']),
+                reactions: selection.reactions.map(reaction => typeof reaction === 'string'
+                    ? reaction : fields(reaction, ['Swirl', 'Crystallize'])),
+            }))
+        }
         validateCatalogAxis(axis, catalog)
         if (!axis.timeline.some(row => row.kind === 'action')) throw new Error('请先添加动作')
     } else {

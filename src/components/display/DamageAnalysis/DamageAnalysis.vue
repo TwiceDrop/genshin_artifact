@@ -2,17 +2,26 @@
     <template v-if="nativeResults.nativeResults">
         <UiSegmentedControl v-model="damageType" class="damage-type-control"
             label="伤害类型" :options="nativeChoices" />
-        <template v-if="nativeResults.nativeResults[damageType]">
+        <lunar-damage-detail v-if="selectedLunar" :state="selectedLunar" :calculation="lunarPreview" />
+        <template v-else-if="selectedStellarDetail">
+            <DamageMetrics :result="selectedActualResult" :format="formatStellarDamage" />
+            <stellar-damage-detail :state="selectedStellarDetail" :kind="damageType" />
+        </template>
+        <template v-else-if="nativeResults.nativeResults[damageType]">
             <span v-if="nativeResults.nativeResults[damageType].event_probability != null">
                 触发概率 {{ formatStellarDamage(nativeResults.nativeResults[damageType].event_probability * 100) }}%
             </span>
             <span v-if="isHeal || isShield" class="damage-display">{{ formatStellarDamage(nativeResults[damageType].expectation) }}</span>
-            <DamageMetrics v-else :result="nativeResults[damageType]" :format="formatStellarDamage" />
+            <DamageMetrics v-else :result="selectedActualResult" :format="formatStellarDamage" />
             <dl class="native-detail">
                 <div v-for="item in nativeFields" :key="item.key">
                     <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
                 </div>
             </dl>
+            <div v-if="selectedOrdinary" class="ordinary-sources">
+                <DamageAnalysisUtil v-for="(group, stat) in selectedOrdinary.groups" :key="damageType + stat"
+                    :title="group.title" :arr="group.rows" :precision="5" />
+            </div>
         </template>
     </template>
     <template v-else>
@@ -203,6 +212,7 @@ import {lunarDetailState, lunarCalculation} from '@/algorithms/lunar-detail.mjs'
 import { LEVEL_MULTIPLIER } from "@/constants/levelMultiplier"
 import { damageReactionOptions, defaultDamageReaction } from "@/algorithms/reaction-labels.mjs"
 import { DAMAGE_REACTION_LABELS } from '@/algorithms/reaction-labels.mjs'
+import { ordinaryDetailState, ordinaryCalculation } from '@/algorithms/ordinary-detail.mjs'
 import { nativeDetailRows } from '@/native/analysis.mjs'
 
 function sum(arr) {
@@ -232,6 +242,7 @@ export default {
             stellarResults: [],
             reactionOptions: [],
             nativeResults: {},
+            ordinaryStates: {},
             stellarDetailStates: {},
             lunarStates: {},
             independentState: [],
@@ -277,7 +288,20 @@ export default {
             this.isHeal = analysis.is_heal
             this.isShield = analysis.is_shield
             this.isDamage = !this.isHeal && !this.isShield
+            this.ordinaryStates = {}
             if (analysis.nativeResults) {
+                this.lunarStates = {}
+                this.stellarDetailStates = {}
+                for (const [key, row] of Object.entries(analysis.nativeResults)) {
+                    if (!row.detail?.sources) continue
+                    if (row.kind === 'damage' && !key.startsWith('direct_')) {
+                        this.ordinaryStates[key] = ordinaryDetailState(row, key)
+                    } else if (STELLAR_DETAIL_KEYS.includes(key)) {
+                        this.stellarDetailStates[key] = stellarDetailState(stellarDetail(analysis, key, row.panel.recipient))
+                    } else if (key.startsWith('direct_moon')) {
+                        this.lunarStates[key] = lunarDetailState(analysis, key, row.panel.recipient, this.enemyConfig)
+                    }
+                }
                 this.damageType = defaultDamageReaction(analysis) || Object.keys(analysis.nativeResults)[0]
                 return
             }
@@ -339,7 +363,10 @@ export default {
                     : value === 'normal' ? this.normalDamageName : DAMAGE_REACTION_LABELS[value],
             }))
         },
+        selectedOrdinary() { return this.ordinaryStates[this.damageType] },
+        nativeOrdinaryPreview() { return this.selectedOrdinary && ordinaryCalculation(this.selectedOrdinary) },
         nativeFields() {
+            if (this.nativeOrdinaryPreview) return nativeDetailRows(this.nativeOrdinaryPreview)
             return nativeDetailRows(this.nativeResults.nativeResults[this.damageType])
         },
         compositionOptions() {
@@ -352,6 +379,7 @@ export default {
         lunarPreview() { return this.selectedLunar && lunarCalculation(this.selectedLunar) },
         selectedStellarDetail() { return this.stellarDetailStates[this.damageType] },
         selectedActualResult() {
+            if (this.nativeOrdinaryPreview) return this.nativeOrdinaryPreview.result
             if (this.selectedLunar) return this.lunarPreview.result
             if (this.teamHit) {
                 const n = this.baseDamage * (1 + this.bonus) * this.defMultiplier * this.resRatio * this.eventProbability * this.targetCount
@@ -618,6 +646,8 @@ export default {
 }
 </script>
 <style scoped>
+.ordinary-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 12px 4px; }
+.ordinary-sources > .themed-composition { width: 100%; min-width: 0; }
 .native-detail { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); font-size: 13px; }
 .native-detail dt { color: var(--cx-dim); }
 .native-detail dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }

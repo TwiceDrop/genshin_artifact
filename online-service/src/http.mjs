@@ -135,6 +135,8 @@ export function createApi(options) {
                 if (id && method === 'DELETE') return send(200, await axisCatalog.remove(id, await bodyOf(request)))
                 return send(404, { error: { code: 'NOT_FOUND' } })
             }
+            if (method === 'GET' && path === '/v1/dsl-catalog/manifest') return send(200, await dslCatalog.manifest())
+            if (method === 'GET' && path === '/v1/dsl-catalog/batch') return send(200, await dslCatalog.batch(url.searchParams.get('ids')))
             if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
             if (catalogPath && method === 'PUT') {
                 dslCatalog.authorize(request.headers.authorization)

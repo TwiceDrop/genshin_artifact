@@ -227,6 +227,7 @@ export default {
         constSet: "限定套装",
         constMain: "限定主词条",
         panelRangeSettings: "面板范围设置",
+        panelRangeBasis: "按游戏内面板计算",
         panelRangeStat: "属性",
         panelRangeMin: "下限",
         panelRangeMax: "上限",

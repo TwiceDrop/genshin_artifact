@@ -87,7 +87,7 @@ pub struct Adjustment {
 
 impl Hit {
     #[inline]
-    fn category_keys(&self) -> Result<Option<(Stat, Stat, Stat, Stat)>> {
+    pub(crate) fn category_keys(&self) -> Result<Option<(Stat, Stat, Stat, Stat)>> {
         Ok(match self.def.category {
             BonusOther => None,
             category => Some(match category {
@@ -127,7 +127,7 @@ impl Hit {
     }
 
     #[inline]
-    fn element_flat(&self) -> Stat {
+    pub(crate) fn element_flat(&self) -> Stat {
         match self.def.element {
             Element::Pyro => ExtraDmgPyro,
             Element::Cryo => ExtraDmgCryo,

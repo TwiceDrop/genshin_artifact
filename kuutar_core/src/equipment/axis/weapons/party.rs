@@ -150,7 +150,7 @@ impl Rules {
                         p[active].add(
                             name,
                             EnhanceStellarSuperconduct,
-                            (if strong { 0.4 } else { 0.2 }) * k,
+                            crate::equipment::torrents_bonus(k, strong),
                         );
                     }
                 }

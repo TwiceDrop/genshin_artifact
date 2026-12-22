@@ -22,7 +22,18 @@ export interface ArtifactMainStat {
 
 export type ArtifactPosition = "flower" | "cup" | "feather" | "head" | "sand"
 
+// Last observed GOOD fields. Initial values stay in the file's units, keyed by stat.
+export interface GoodArtifactMetadata {
+    location: string
+    lock: boolean
+    totalRolls?: number
+    astralMark?: boolean
+    elixirCrafted?: boolean
+    initialValues: Record<string, number>
+}
+
 export interface IArtifact {
+    good?: GoodArtifactMetadata,
     setName: ArtifactSetName,
     position: ArtifactPosition,
     star: number,
@@ -47,6 +58,7 @@ export interface IArtifactWasm {
 }
 
 export interface IArtifactContentOnly {
+    good?: GoodArtifactMetadata,
     setName: string,
     position: ArtifactPosition,
     star: number,

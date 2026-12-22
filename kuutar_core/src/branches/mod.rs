@@ -415,6 +415,13 @@ impl Prepared {
         }
     }
 
+    pub(crate) fn ordinary_parts(&self) -> (crate::hit::Hit, crate::hit::Adjustment, f64) {
+        let Formula::Ordinary { hit, adjustment, fixed_atk_ratio } = self.formula else {
+            unreachable!("ordinary damage binding")
+        };
+        (hit, adjustment, fixed_atk_ratio)
+    }
+
     /// Talent coefficients without the live field's independent multiplier.
     pub(crate) fn team_ratios(&self) -> [f64; 4] {
         match &self.formula {
@@ -538,15 +545,20 @@ impl Prepared {
                 target_res,
             } => {
                 let stats = self.moonbloom_modifiers(p, prayer);
-                direct(
+                let mut trace = detail;
+                let damage = direct(
                     DirectKind::LunarBloom,
                     p[ReactionMastery],
                     ratio,
                     0.,
                     stats,
                     target_res - p[ResMinusBase] - p[ResMinusDendro],
-                    detail,
-                )
+                    trace.as_deref_mut(),
+                );
+                if let Some(out) = trace {
+                    out["prayer_ratio"] = json!(prayer);
+                }
+                damage
             }
         };
         for (key, x) in [

@@ -1,7 +1,7 @@
 import { computed, onActivated, onScopeDispose, reactive, shallowRef, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { characterData } from '@/assets/character'
-import { weaponByType, weaponData } from '@/assets/weapon'
+import { weaponByType } from '@/assets/weapon'
 import { buffData, buffFlat } from '@/assets/buff'
 import { targetFunctionByCharacterName } from '@/assets/target_function'
 import { useI18n } from '@/i18n/i18n'
@@ -9,12 +9,13 @@ import { useCharacter } from '@/composables/character'
 import { newEnemyConfig } from '@/composables/enemy'
 import { getWeaponDefaultConfigWasmInterface } from '@/utils/weapon'
 import { deepCopy, downloadString } from '@/utils/common'
-import { isPickerCharacter } from '@/import/character-summary.mjs'
+import { dslCatalog as catalog, dslUpdating, updateOnlineDsl } from '@/cloud/dsl-catalog'
+import { withDslService } from '@/cloud/dsl-service'
 import { nativeRequest } from '@/native/client.mjs'
 import { useAccountStore } from '@/store/pinia/account'
-import { cloudApi, cloudContextRevision } from '@/platform/cloud.mjs'
+import { cloudApi } from '@/platform/cloud.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
-import { listDslEntries, removeDslEntry, saveDslEntry, updateDistributedDslEntries } from '@/store/dsl-library'
+import { distributedDslRevision, listDslEntries, removeDslEntry, saveDslEntry } from '@/store/dsl-library'
 import { generateDsl } from '@/algorithms/dsl-generator.mjs'
 import { dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '@/algorithms/dsl-library.mjs'
 import { defaultTargetPreview } from './default-target-preview'
@@ -33,17 +34,6 @@ interface Editor {
     generator: IDslGeneratorState
     weapon: string
     buffs: DslNamedBuff[]
-}
-
-interface DslServiceContext {
-    url: string
-    userId?: string
-}
-
-interface DslOperationContext {
-    service: DslServiceContext
-    isCurrent: () => boolean
-    checkService: () => Promise<boolean>
 }
 
 interface ConfigField {
@@ -83,10 +73,6 @@ export function useDslManagement() {
     const account = useAccountStore()
     const roleDefaults = useCharacter()
     const previewRole = useCharacter()
-    const eligibleRoles = computed(() => Object.values(roles).filter(role =>
-        Object.prototype.hasOwnProperty.call(skillNames, role.name) && isPickerCharacter(role.name, ta(role.nameLocale))))
-    const catalog = computed(() => ({ characters: Object.fromEntries(eligibleRoles.value.map(role => [role.name, role])),
-        weapons: weaponData, buffs: buffData, skillNames }))
     const previewEnemy = newEnemyConfig()
     const wide = useMediaQuery('(min-width: 1100px)')
     const list = shallowRef<DslLibraryEntry[]>([])
@@ -96,7 +82,7 @@ export function useDslManagement() {
 
     const vm = reactive({
         character: roleDefaults.characterName.value,
-        characterOptions: computed(() => eligibleRoles.value
+        characterOptions: computed(() => (Object.values(catalog.value.characters) as CharacterCatalogEntry[])
             .map(role => ({ value: role.name, label: ta(role.nameLocale), avatar: role.avatar, element: role.element, star: role.star }))
             .sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'))),
         defaultFunction: computed(() => {
@@ -114,6 +100,7 @@ export function useDslManagement() {
         busy: false,
         error: '',
         onlineStatus: '',
+        dslUpdating,
         wide,
         canSave: computed((): boolean => {
             const current = vm.draft
@@ -182,7 +169,7 @@ export function useDslManagement() {
         }
     }
 
-    watch([account.currentAccountId, account.reloadGeneration], ([id]) => {
+    watch([account.currentAccountId, account.reloadGeneration, distributedDslRevision], ([id]) => {
         if (contextAccount !== id) {
             vm.draft = vm.deleteTarget = null
             vm.linkImportOpen = false
@@ -375,43 +362,9 @@ export function useDslManagement() {
         vm.shareLink = vm.error = ''
     }
 
-    function withDslService(action: (accountId: number, context: DslOperationContext) => Promise<void>) {
-        return run(async id => {
-            const revision = cloudContextRevision()
-            let invalidated = false
-            const invalidate = () => { invalidated = true }
-            const isCurrent = () => {
-                if (account.applyingCloud.value || account.currentAccountId.value !== id
-                    || cloudContextRevision() !== revision) invalidate()
-                return !invalidated
-            }
-
-            const stop = watch([account.currentAccountId, account.reloadGeneration, account.applyingCloud], invalidate, { flush: 'sync' })
-            window.addEventListener('mona-cloud-context-change', invalidate)
-            try {
-                if (!isCurrent()) return
-                const config = await cloudApi('config')
-                if (!isCurrent()) return
-                const service = { url: config.url, userId: config.user?.id }
-                const checkService = async () => {
-                    if (!isCurrent()) return false
-                    const latest = await cloudApi('config')
-                    if (latest.url !== service.url || latest.user?.id !== service.userId) invalidate()
-                    return isCurrent()
-                }
-                await action(id, { service, isCurrent, checkService })
-            } catch (error) {
-                if (isCurrent()) throw error
-            } finally {
-                stop()
-                window.removeEventListener('mona-cloud-context-change', invalidate)
-            }
-        })
-    }
-
     function importLink() {
         const link = vm.shareLink.trim()
-        return withDslService(async (accountId, { service, isCurrent, checkService }) => {
+        return run(accountId => withDslService(accountId, async ({ service, isCurrent, checkService }) => {
             const id = dslShareId(link, service.url)
             const result = await cloudApi('v1/dsl-shares/' + id, 'GET', undefined, service)
             if (!await checkService()) return
@@ -420,7 +373,7 @@ export function useDslManagement() {
                 vm.linkImportOpen = false
                 vm.shareLink = ''
             }
-        })
+        }))
     }
 
     function shareEntry(entry: DslLibraryEntry) {
@@ -430,26 +383,10 @@ export function useDslManagement() {
     }
 
     function updateOnline() {
-        const character = selectedRole()
         vm.onlineStatus = ''
-        return withDslService(async (id, guard) => {
-            const { service, isCurrent } = guard
-            const result = await cloudApi('v1/dsl-catalog/' + character, 'GET', undefined, service)
-            if (!isCurrent()) return
-            if (result.character !== character || !Number.isInteger(result.revision) || result.revision < 0 || !Array.isArray(result.entries)) {
-                throw new Error('kuutar_dsl 发布版本或条目列表无效')
-            }
-            const ids = new Set<string>()
-            const entries = result.entries.map((entry: { id: string; document: DslLibraryDocument }) => {
-                const document = validateDslDocument(entry.document, catalog.value)
-                if (document.character !== character || !/^[0-9a-f-]{36}$/.test(entry.id) || ids.has(entry.id)) {
-                    throw new Error('kuutar_dsl 条目标识、角色或重复项无效')
-                }
-                ids.add(entry.id)
-                return { ...document, id: 'online:' + service.url + ':' + entry.id, distribution: { service: service.url, revision: result.revision } }
-            })
-            const saved = await updateDistributedDslEntries(id, character, service.url, result.revision, entries, guard)
-            if (isCurrent() && acceptEntries(id, saved) && selectedRole() === character) vm.onlineStatus = '已更新'
+        return run(async id => {
+            const changed = await updateOnlineDsl()
+            if (contextAccount === id && changed) vm.onlineStatus = '已更新'
         })
     }
 

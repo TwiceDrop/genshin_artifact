@@ -206,11 +206,11 @@
 import { ref, computed, toRaw, watch } from 'vue';
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
     CheckboxIndicator, CheckboxRoot, RadioGroupItem, RadioGroupRoot } from 'radix-vue';
-import characters from '@/assets/_gen_character.js';
+import { characterData as characters, characterSettingFields } from '@character';
 import { weaponData } from '@weapon';
 import { buffData } from '@buff';
 import names from '../../../beta-data/dsl-skill-names.json';
-import { DSL_VALUES, DSL_DAMAGE_TYPES, skillRows, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
+import { DSL_VALUES, DSL_DAMAGE_TYPES, availableSkillRows, generateDsl, dslGeneratorInput } from '@/algorithms/dsl-generator.mjs';
 import { damageReactionOptions } from '@/algorithms/reaction-labels.mjs';
 import { single } from '@/native/single.mjs';
 import { useNativeResult } from '@/native/use-result.mjs';
@@ -234,7 +234,7 @@ const { t, ta } = useI18n();
 const state = computed(() => props.modelValue);
 const statesList = computed(() => state.value.states ?? []);
 const character = computed(() => characters[state.value.character]);
-const characterConfigs = computed(() => character.value.config);
+const characterConfigs = computed(() => characterSettingFields(character.value));
 const weaponConfigs = computed(() => weaponData[props.input.weapon.name].configs ?? []);
 const effectGroups = computed(() => [
     { kind: 'character', label: '角色参数', configs: characterConfigs.value },
@@ -481,7 +481,7 @@ const previewInput = computed(() => dslGeneratorInput(props.input, selectedDialo
 const visibleSkills = computed(() =>
     !props.active || !(props.wide || showSkills.value)
         ? []
-        : skillRows(character.value, names[state.value.character])
+        : availableSkillRows(character.value, names[state.value.character], previewInput.value.character)
 );
 
 const previewRequest = computed(() => {

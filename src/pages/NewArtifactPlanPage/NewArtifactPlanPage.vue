@@ -54,7 +54,7 @@
         <optimization-results-dialog v-if="showOptimizationResults && !panelResultSnapshot && !linkedTeam?.pending" v-model="showOptimizationResults" :results="optimizationResults" :input="damageAnalysisWasmInterface" :infusion="fumo" :get-artifact="getResultArtifact" :selected-index="reviewIndex"
             :charge-min="resultSearchInput?.constraint?.recharge_min" :objective-label="resultObjectiveLabel" :objective-before="reviewDsl?.before"
             :baseline-analysis="comparisonDamage.value" :baseline-label="reviewBaselineLabel" :skill-label="reviewSkill" @select="applyReviewCandidate" />
-        <panel-results-dialog v-if="showOptimizationResults && panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :snapshot="panelResultSnapshot" :selected-index="optimizationResultIndex" @select="applyReviewCandidate" />
+        <panel-results-dialog v-if="showOptimizationResults && panelResultSnapshot" v-model="showOptimizationResults" :results="optimizationResults" :snapshot="panelResultSnapshot" :selected-index="reviewIndex" @select="applyReviewCandidate" />
         <artifact-score-dialog v-if="showArtifactScore" v-model="showArtifactScore"
             :item="artifactItems[scoreArtifactIndex]" :context="artifactScoreContext" :equipped="artifactItems" :dynamic-result="useNewScore ? dynamicScore : null" @dynamic="showArtifactScore=false;openDynamicScore()"
             @replace="replaceScoredArtifact" />
@@ -141,7 +141,8 @@
                 </section>
                 <section class="calculation-settings-section">
                     <h3>{{ t('calcPage.constSet') }}</h3>
-                    <select-artifact-set shadcn multiple v-model="constraintArtifactSet" :placeholder="t('calcPage.constSet')" />
+                    <select-artifact-set shadcn multiple separate-chips v-model="constraintArtifactSet" :placeholder="t('calcPage.constSet')" />
+                    <ArtifactSetModeCheckboxes v-model="constraintSetTypes" :named="constraintArtifactSet.length > 0" />
                     <h3>{{ t('calcPage.constMain') }}</h3>
                     <div class="calculation-stat-row">
                         <span>{{ t('misc.sand') }}</span>
@@ -364,17 +365,17 @@
                         <UiAlert tone="success">保留{{ optimizationResults.length }}组圣遗物搭配</UiAlert>
                         <UiButton class="view-optimization-results" @click="optimizeSettingsOpen = false; showOptimizationResults = true">点开查看所有搭配</UiButton>
                         <UiNumberField
-                            :model-value="optimizationResultIndex"
+                            :model-value="reviewIndex || null"
                             label="配装结果"
                             :min="1"
                             :max="optimizationResults.length"
                             @update:model-value="$event !== null && handleUseNthOptimizationResult($event)"
                         />
                         <value-display
-                            v-if="!panelResultSnapshot"
+                            v-if="!panelResultSnapshot && reviewIndex"
                             class="optimization-result-value"
-                            :value="optimizationResults[0].value > 0 ? optimizationResults[optimizationResultIndex - 1].ratio : null"
-                            :extra="optimizationResults[optimizationResultIndex - 1].value.toFixed(1)"
+                            :value="optimizationResults[0].value > 0 ? optimizationResults[reviewIndex - 1].ratio : null"
+                            :extra="optimizationResults[reviewIndex - 1].value.toFixed(1)"
                         ></value-display>
                     </div>
 
@@ -561,19 +562,18 @@
                                 <div class="artifact-toolbar">
                                     <artifact-score-mode v-model="dynamicScoreEnabled" :disabled="optimizationRunning || dynamicScoreState.running"
                                         @settings="openScoreSettings" />
-                                    <div class="artifact-tool">
-                                        <preset-picker shadcn :character="characterName" @select="applyArtifactsToPreset" @create="createPresetFromResult" />
-                                        <UiButton class="export-artifact-loadout" size="small" :disabled="!canExportLoadout" @click="exportArtifactLoadout">导出圣遗物配装JSON</UiButton>
-
-                                        <UiButton v-if="useNewScore && dynamicScore" class="score-basis-button" size="small" @click="openScoreBasis">评分依据</UiButton>
-                                        <span v-else-if="useNewScore && dynamicScoreState.running" class="score-status" role="status">{{ dynamicScoreState.status }}</span>
-                                        <span v-else-if="useNewScore && dynamicScoreState.error" class="score-error" role="alert">{{ dynamicScoreState.error }}</span>
-                                    </div>
-                                </div>
-                                <div class="artifact-score-summary">
+                                    <UiButton v-if="useNewScore && dynamicScore" class="score-basis-button" size="small" @click="openScoreBasis">评分依据</UiButton>
+                                    <span v-else-if="useNewScore && dynamicScoreState.running" class="score-status" role="status">{{ dynamicScoreState.status }}</span>
+                                    <span v-else-if="useNewScore && dynamicScoreState.error" class="score-error" role="alert">{{ dynamicScoreState.error }}</span>
                                     <UiButton v-if="useNewScore" class="calculate-artifact-score" variant="primary" size="small"
                                         :disabled="optimizationRunning || dynamicScoreState.running || nativePending" :loading="dynamicScoreState.running"
                                         @click="dynamicScoreController?.start()">计算当前圣遗物新评分</UiButton>
+                                    <div class="artifact-tool">
+                                        <preset-picker shadcn :character="characterName" @select="applyArtifactsToPreset" @create="createPresetFromResult" />
+                                        <UiButton class="export-artifact-loadout" size="small" :disabled="!canExportLoadout" @click="exportArtifactLoadout">导出圣遗物配装JSON</UiButton>
+                                    </div>
+                                </div>
+                                <div class="artifact-score-summary">
                                     <div class="artifact-grade-summary" aria-label="角色圣遗物评分">
                                         <div v-if="useNewScore"><span>{{ artifactScoreContext.label }} · 新评分 · 单件合计</span><strong class="miao-score" :data-grade="dynamicTotalGrade">{{ displayedScoreTotal }}</strong></div>
                                         <div v-else><span>{{ artifactScoreContext.label }} · 喵喵总分</span><strong class="miao-score" :data-grade="artifactBuildScore.grade">{{ artifactBuildScore.total === null ? '—' : artifactBuildScore.total.toFixed(1) }}</strong><b class="miao-score" :data-grade="artifactBuildScore.grade">{{ artifactBuildScore.grade }}</b></div>
@@ -587,7 +587,7 @@
                                     class="artifact-item-or-button"
                                     :data-slot="index"
                                 >
-                                    <span class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
+                                    <span v-if="!artifactItems[index]" class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
                                     <artifact-display shadcn
                                         v-if="artifactItems[index]"
                                         :item="artifactItems[index]"
@@ -603,6 +603,9 @@
                                         @click="scoreArtifactIndex = index; showArtifactScore = true"
                                         class="artifact-display"
                                     >
+                                        <template #header>
+                                            <span class="slot-name"><img :src="slotIcons[positions[index]]" alt="" />{{ t("misc", positions[index]) }}</span>
+                                        </template>
                                         <template #footer><div class="artifact-piece-score"><span v-if="useNewScore">新评分：<span class="miao-score" :data-grade="dynamicPieceGrade(index)">{{ displayedPieceScore(index) }}</span></span><span v-else>喵喵评分：<span class="miao-score" :data-grade="artifactPieceScore(index).split(' ').pop()">{{ artifactPieceScore(index) }}</span></span><span v-if="artifactChanges[index]" class="artifact-change-marker">{{ artifactChanges[index] }}</span></div></template>
                                     </artifact-display>
                                     <button v-else type="button" class="add-button"
@@ -614,14 +617,22 @@
                                 </div>
                             </div>
                             <div class="artifact-bottom-actions">
-                                <UiButton size="small" @click="handleClickArtifactAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statAnalysis') }}</UiButton>
-                                <UiButton size="small" @click="handleClickSaveAsKumi"><i-ep-star-filled aria-hidden="true" />{{ t('calcPage.saveKumi') }}</UiButton>
-                                <UiButton size="small" @click="handleClickUseKumi"><i-ep-folder aria-hidden="true" />{{ t('calcPage.useKumi') }}</UiButton>
-                                <UiButton v-show="artifactCount > 0" size="small" @click="isAllLocked ? handleUnlockAll() : handleLockAll()">
-                                    <i-ep-unlock v-if="isAllLocked" aria-hidden="true" /><i-ep-lock v-else aria-hidden="true" />
-                                    {{ isAllLocked ? t('calcPage.unlockAll') : t('calcPage.lockAll') }}
-                                </UiButton>
-                                <UiButton size="small" :disabled="artifactCount === 0" @click="clearArtifacts(); recordUsage('action.clear-selected')">清空已选</UiButton>
+                                <div class="queue-actions">
+                                    <UiButton size="small" variant="primary" :loading="addingLoadout" :disabled="!canExportLoadout || loadoutBusy" @click="enqueueBuilds([currentLoadout()])"><i-ep-plus />加入换装队列</UiButton>
+                                    <UiButton size="small" @click="queueOpen=true"><i-ep-list />换装队列 · <span class="queue-count">{{ loadouts.entries.length }}</span></UiButton>
+                                </div>
+                                <div class="loadout-actions">
+                                    <UiButton size="small" @click="handleClickUseKumi"><i-ep-folder aria-hidden="true" />{{ t('calcPage.useKumi') }}</UiButton>
+                                    <UiButton size="small" @click="handleClickSaveAsKumi"><i-ep-star-filled aria-hidden="true" />{{ t('calcPage.saveKumi') }}</UiButton>
+                                    <UiButton size="small" @click="handleClickArtifactAnalysis"><i-ep-histogram aria-hidden="true" />{{ t('calcPage.statAnalysis') }}</UiButton>
+                                </div>
+                                <div class="selection-actions">
+                                    <UiButton v-show="artifactCount > 0" size="small" @click="isAllLocked ? handleUnlockAll() : handleLockAll()">
+                                        <i-ep-unlock v-if="isAllLocked" aria-hidden="true" /><i-ep-lock v-else aria-hidden="true" />
+                                        {{ isAllLocked ? t('calcPage.unlockAll') : t('calcPage.lockAll') }}
+                                    </UiButton>
+                                    <UiButton size="small" variant="danger" :disabled="artifactCount === 0" @click="clearArtifacts(); recordUsage('action.clear-selected')"><i-ep-delete aria-hidden="true" />清空已选</UiButton>
+                                </div>
                             </div>
                         </section>
                     </template>
@@ -632,18 +643,19 @@
                                 <button type="button" class="damage-mode" @click="openHeroSection('character')">当前模式：{{ damageMode.label }}（点击切换）</button>
                             </template>
                             <UiAlert v-if="comparisonDamage.error" tone="warning">{{ comparisonDamage.error }}</UiAlert>
-                            <damage-panel v-if="!betaCalculationError && displayDamage" layout="feature"
-                                :analysis-from-wasm="displayDamage" :baseline="displayComparisonDamage"
-                            ></damage-panel>
-                            <div v-if="characterNeedSkillConfig" style="margin-bottom: 16px;">
-                                <h3 class="common-title2">{{ t("calcPage.skillConfig") }}</h3>
-                                <item-config shadcn
-                                    v-model="characterSkillConfig"
-                                    :item-name="characterName"
-                                    :configs="characterSkillConfigConfig"
-                                ></item-config>
+                            <div class="damage-overview">
+                                <damage-panel v-if="!betaCalculationError && displayDamage" layout="feature"
+                                    :analysis-from-wasm="displayDamage" :baseline="displayComparisonDamage"
+                                ></damage-panel>
+                                <div v-if="characterNeedSkillConfig" class="damage-settings">
+                                    <h3 class="common-title2">{{ t("calcPage.skillConfig") }}</h3>
+                                    <item-config shadcn
+                                        v-model="characterSkillConfig"
+                                        :item-name="characterName"
+                                        :configs="characterSkillConfigConfig"
+                                    ></item-config>
+                                </div>
                             </div>
-
                             <details class="transformative-damage" @toggle="showTransformativeDamage = ($event.target as HTMLDetailsElement).open">
                                 <summary class="common-title2">{{ t("calcPage.dmg2") }}</summary>
                                 <transformative-damage v-if="showTransformativeDamage && !betaCalculationError && characterTransformativeDamage"
@@ -666,6 +678,7 @@ import ArtifactScoreMode from '@/components/display/ArtifactScoreMode.vue'
 import PresetPicker from '@/components/preset/PresetPicker.vue'
 import TeamBuffSources from '@/components/preset/TeamBuffSources.vue'
 import {applyPresetIdentity, restorePresetConfiguration} from '@/utils/preset-view'
+import {artifactSetSelectionError} from '@/utils/preset'
 import {useSingleCalculationRecovery} from '@/composables/singleCalculationRecovery'
 import {characterArtifactHighlights} from '@/utils/character-artifact-highlights'
 import {snapshotPreset, customPresetNameError, assertPresetArtifacts, presetEquipmentChanges, usesPresetGear} from '@/utils/preset-workflow.mjs'
@@ -687,6 +700,7 @@ import scoreWeapons from '@/assets/_gen_weapon'
 import scoreLocale from '@/i18n/generated/zh-cn.json'
 import { equippedScoreContext, getMarkClass } from '@/algorithms/artifact-score/score.mjs'
 import { useMarksBuild } from '@/native/use-marks.mjs'
+import {loadouts, queueOpen, enqueueBuilds, adding as addingLoadout, busy as loadoutBusy} from '@/store/artifact-loadout.mjs'
 import {canExportArtifactLoadout, createArtifactLoadout} from '@/algorithms/artifact-loadout-export.mjs'
 import {convertArtifact} from "@util/converter"
 import {deepCopy, downloadString} from "@/utils/common"
@@ -694,7 +708,7 @@ import {createOptimizationDebug} from "@/native/optimization-debug.mjs"
 import CalcErrorDialog from "@/components/CalcErrorDialog.vue"
 import {usageStatsDebugInfo, recordUsage, recordUsageUnlessCancelled, recordCharacterUsage} from "@/usage-stats/index.mjs"
 import {patchDebugInfo} from "@/platform/patch-info.mjs"
-import { nativeSingleOptimize, nativePanelOptimize } from '@/native/optimize.mjs'
+import { optimizeWithBaseline, selectedAlgorithm } from '@/native/optimize.mjs'
 import {newPanelSearchOptions} from '../../../beta-data/panel-search.mjs'
 import PanelSearchConfig from './PanelSearchConfig.vue'
 import PanelRangeFields from './PanelRangeFields.vue'
@@ -702,6 +716,7 @@ import PanelResultsDialog from './PanelResultsDialog.vue'
 import {useMediaQuery} from "@vueuse/core"
 import SelectArtifact from "@/components/select/SelectArtifact.vue"
 import SelectArtifactSet from "@c/select/SelectArtifactSet"
+import ArtifactSetModeCheckboxes from '@/components/select/ArtifactSetModeCheckboxes.vue'
 import SelectCharacterLevel from "@/components/select/SelectCharacterLevel.vue"
 import CharacterWeaponPicker from "@/components/select/CharacterWeaponPicker.vue"
 import {characterSignatureWeapons} from '@/utils/weapon'
@@ -717,7 +732,7 @@ import AttributePanel from "@c/display/AttributePanel"
 import ItemConfig from "@c/config/ItemConfig"
 import BuffItem from "./BuffItem"
 import SelectedBuffGroups from '@/components/display/SelectedBuffGroups.vue'
-import { excludedPresetArtifactIds, artifactGroupCharacterNames } from '@/algorithms/artifact-ownership.mjs'
+import { singleSearchReservedIds, artifactGroupCharacterNames } from '@/algorithms/artifact-ownership.mjs'
 import WeaponDisplay from "@/components/display/WeaponDisplay.vue"
 import {weaponEffectSummary} from '@/algorithms/weapon-effect-summary.mjs'
 import SaveAsKumi from "./SaveAsKumi.vue"
@@ -798,7 +813,7 @@ import {useAccountStore} from "@/store/pinia/account"
 import {artifactsData} from "@/assets/artifacts"
 
 import {buffData} from '@buff'
-import {onDeactivated, reactive} from 'vue'
+import {onDeactivated, provide, reactive} from 'vue'
 import {calculationHistory,calculationState,showCalculationNotice} from '@/store/calculation-history'
 import {historyMembers,buildIds} from '@/algorithms/calculation-history.mjs'
 import SelectElementType from "@/components/select/SelectElementType.vue";
@@ -816,7 +831,7 @@ const selectedGamePresetGear = computed(() => {
     return selection?.source === 'saved' && usesPresetGear(presetStore.getPreset(selection.name)?.item, true, selection.loadout)
 })
 const calculationPrompt = createArtifactPrompt()
-// 配装前穿着的五件（圣遗物 ID），供「恢复原装备」使用；从计算历史恢复的结果没有这份记录
+// 配装前穿着的五件（圣遗物 ID），供「恢复原装备」使用
 const preOptimizationIds = ref<number[] | null>(null)
 const optimizeSettingsOpen = ref(false)
 const characterDrawerOpen = ref(false)
@@ -1086,17 +1101,21 @@ const {
 } = use5Artifacts()
 const canExportLoadout = computed(() => canExportArtifactLoadout(artifactItems.value))
 
+function currentLoadout() {
+    return {
+        character: characterInterface.value,
+        name: scoreLocale[scoreCharacters[characterName.value].nameLocale],
+        weapon: weaponInterface.value,
+        items: artifactItems.value,
+        artifacts: artifactWasmFormat.value,
+        setLabel: (setName: string) => scoreLocale[artifactsData[setName].nameLocale],
+    }
+}
+
 async function exportArtifactLoadout() {
     if (!canExportLoadout.value) return
     try {
-        const plan = await createArtifactLoadout({
-            character: characterInterface.value,
-            name: scoreLocale[scoreCharacters[characterName.value].nameLocale],
-            weapon: weaponInterface.value,
-            items: artifactItems.value,
-            artifacts: artifactWasmFormat.value,
-            setLabel: (setName: string) => scoreLocale[artifactsData[setName].nameLocale],
-        })
+        const plan = await createArtifactLoadout(currentLoadout())
         await downloadString(JSON.stringify(plan, null, 2), 'application/json', 'plan.json')
     } catch (error: any) {
         showCalculationNotice('error', error.message || String(error))
@@ -1161,6 +1180,8 @@ const panelRangeTrigger = ref<{ $el: HTMLButtonElement } | null>(null)
 const {
     algorithm,
     constraintArtifactSet,
+    constraintSetTypes,
+    restoreSetConstraint,
     constraintSandMainStats,
     constraintGobletMainStats,
     constraintHeadMainStats,
@@ -1361,9 +1382,7 @@ function usePreset(name: string, historyItem?: IPreset, conditions: 'preset' | '
 
     // use constraint
     const constraint = item.constraint
-    if (constraint) {
-        constraintArtifactSet.value = constraint.setNames ?? []
-    }
+    restoreSetConstraint(constraint)
     restorePanelBounds(constraint)
 
     // use filter
@@ -1375,7 +1394,7 @@ function usePreset(name: string, historyItem?: IPreset, conditions: 'preset' | '
     }
 
     // use compute mode
-    algorithm.value = item.algorithm ?? "AStar"
+    algorithm.value = selectedAlgorithm(item.algorithm ?? "AStar")
     // disable heuristic algorithm in 5.11
     if (algorithm.value === "Heuristic") {
         algorithm.value = "AStar"
@@ -1426,6 +1445,7 @@ const teamContextResult = computed(() => {
         team_context: [], effectiveArtifactConfig: null}
 })
 const effectiveBuffs = computed(() => teamContextResult.value.buffs)
+provide('damageSourceBuffs', effectiveBuffs)
 const effectiveArtifactConfig = computed(() => 'effectiveArtifactConfig' in teamContextResult.value
     ? teamContextResult.value.effectiveArtifactConfig
     : artifactEffectMode.value === 'auto'
@@ -1768,7 +1788,11 @@ const panelResultSnapshot = shallowRef<any>(null)
 const optimizationResultIndex = ref(0)
 const resultHistoryId = ref<number | null>(null)
 const resultSearchInput=shallowRef<any>(null)
+// A search started from history can have two versions of the same artifact ID.
+type ArtifactItems = Record<number, IArtifact>
+const frozenRerun = ref<{originalItems: ArtifactItems, items: ArtifactItems} | null>(null)
 const reviewIndex=computed(()=>{
+    if (artifactSnapshot.value === frozenRerun.value?.originalItems) return 0
     const matches=(r:ResultEntry)=>buildIds(r).every((id:number|null,i:number)=>(id??-1)===artifactIds.value[i])
     const current=optimizationResults.value[optimizationResultIndex.value-1]
     if(current&&matches(current))return optimizationResultIndex.value
@@ -1880,9 +1904,10 @@ const comparisonEntry = computed(() => {
 const comparisonKey = computed(() => comparisonEntry.value?.key || `manual:${characterName.value}`)
 const ownershipUid = computed(() => comparisonEntry.value?.uid || miyousheStore.selectedUid.value)
 const exclusionGroups = computed(() => artifactExclusionGroups(miyousheStore.data.value, presetStore.presets.value, ownershipUid.value))
-const excludedPresets = computed(() => exclusionGroups.value.flatMap(group =>
-    group.choices.filter(choice => miyousheStore.data.value.excludedArtifactPresets?.[group.key]?.includes(choice.key))))
-const reservedArtifactIds = computed(() => excludedPresetArtifactIds(excludedPresets.value, artifactStore.artifacts.value))
+const reservedArtifactIds = computed(() => singleSearchReservedIds(
+    exclusionGroups.value, miyousheStore.data.value.excludedArtifactPresets,
+    comparisonEntry.value, artifactStore.artifacts.value,
+))
 const ownershipFilterKey = computed(() => JSON.stringify([ownershipUid.value, comparisonKey.value,
     [...reservedArtifactIds.value].sort((a,b) => a-b),
     [...selectedTeamArtifactIds.value].sort((a,b) => a-b),teamContextKey.value]))
@@ -1945,15 +1970,17 @@ const reviewBaselineLabel=computed(()=>!comparisonEnabled.value?'未启用对比
     comparisonMode.value==='game'?'游戏内穿戴':'此次计算前')
 // Snapshot IDs refer to the live inventory and can be -1 after import. A single
 // build evaluation only needs unique unsigned IDs for its own occupied slots.
-const comparisonArtifactsWasm = computed(() => comparisonBaseline.value?.flatMap((item: IArtifact | null, slot: number) =>
-    item ? [{ ...convertArtifact(item), id: slot }] : []))
+function snapshotArtifactsWasm(items: (IArtifact | null)[]) {
+    return items.flatMap((item, slot) => item ? [{ ...convertArtifact(item), id: slot }] : [])
+}
+const comparisonArtifactsWasm = computed(() => comparisonBaseline.value && snapshotArtifactsWasm(comparisonBaseline.value))
 const nativeDslReview = useNativeResult(async (signal: AbortSignal) => {
     if (!optimizationResults.value.length || optimizationMode.value !== 'damage' || !targetFunctionUseDSL.value ||
         !linkedTeam?.value.value || teamContextError.value) return null
     const input = getOptimizeArtifactWasmInterface()
     const [current, before] = await Promise.all([
-        single.dslScore(input, artifactWasmFormat.value, signal),
-        comparisonBaseline.value ? single.dslScore(input, comparisonArtifactsWasm.value, signal) : null,
+        single.targetScore(input, artifactWasmFormat.value, signal),
+        comparisonBaseline.value ? single.targetScore(input, comparisonArtifactsWasm.value, signal) : null,
     ])
     return {current, before, error: ''}
 })
@@ -1987,6 +2014,7 @@ function saveComparisonHistory() {
 function resetCharacterResults() {
     resetComparisonBaseline()
     preOptimizationIds.value = null
+    frozenRerun.value = null
     resultSearchInput.value = null
     showOptimizationResults.value = false
     panelResultSnapshot.value = null
@@ -2020,7 +2048,11 @@ const heroResult = computed(() => {
 })
 async function handleResultAction(action: string) {
     if (action === 'compare') showOptimizationResults.value = true
-    else if (action === 'restore' && preOptimizationIds.value) artifactIds.value = [...preOptimizationIds.value]
+    else if (action === 'restore' && preOptimizationIds.value) {
+        if (frozenRerun.value) artifactSnapshot.value = frozenRerun.value.originalItems
+        artifactIds.value = [...preOptimizationIds.value]
+        optimizationResultIndex.value = 0
+    }
     else if (action === 'prev' || action === 'next') {
         const current = reviewIndex.value || (action === 'next' ? 0 : 2)
         await applyReviewCandidate(current + (action === 'next' ? 1 : -1))
@@ -2048,6 +2080,7 @@ async function handleUseNthOptimizationResult(n: number) {
     temp.push(m(result.goblet))
     temp.push(m(result.head))
 
+    if (frozenRerun.value) artifactSnapshot.value = frozenRerun.value.items
     artifactIds.value = temp
     recordComparisonHistory(`计算结果 ${n}`)
 
@@ -2156,7 +2189,10 @@ function getArtifactsToBeCalculated(): IArtifactWasm[] {
 }
 
 const showOptimizationResults = ref(false)
-const getResultArtifact = (id: number) => artifactSnapshot.value ? artifactSnapshot.value[id] : artifactStore.artifacts.value.get(id)
+function getResultArtifact(id: number) {
+    const items = frozenRerun.value?.items ?? artifactSnapshot.value
+    return items ? items[id] : artifactStore.artifacts.value.get(id)
+}
 const showOptimizationProgress = ref(false)
 const backgroundButton = ref<InstanceType<typeof UiButton> | null>(null)
 const progressConfirmButton = ref<InstanceType<typeof UiButton> | null>(null)
@@ -2207,6 +2243,8 @@ async function exportOptimizationDebug() {
 function handleOptimizeArtifact() {
     if (optimizationRunning.value || dynamicScoreState.value.running || linkedTeam?.value.pending) return
     if (calculationState.active) { showCalculationNotice('info', '当前有计算线程正在进行'); return }
+    const setError = artifactSetSelectionError(constraintSetMode.value)
+    if (setError) return showCalculationNotice('warning', setError)
     const invalidBounds = optimizationMode.value === 'panel'
         ? invalidPanelSearchRange.value : invalidPanelRange.value
     if (invalidBounds) {
@@ -2231,12 +2269,16 @@ function handleOptimizeArtifact() {
     const start = new Date()
     const originalEquipment = snapshotEquipment(artifactItems.value)
     const originalIds = [...artifactIds.value]
+    const originalItems = artifactSnapshot.value
+        ? Object.fromEntries(originalEquipment.filter(Boolean).map((item: IArtifact) => [item.id, item]))
+        : null
     const originalKey = comparisonKey.value, originalAccount = accountStore.currentAccountId.value
     const originalGeneration = accountStore.reloadGeneration.value
     const originalPreset = miscCurrentPresetName.value
     const originalOwnershipFilter = ownershipFilterKey.value
+    const originalReservations = reservedArtifactIds.value
     const panelMode = optimizationMode.value === 'panel'
-    const originalGear = panelMode ? deepCopy(artifactWasmFormat.value) : null
+    const originalGear = originalItems ? snapshotArtifactsWasm(originalEquipment) : deepCopy(artifactWasmFormat.value)
     let panelSnapshot: any
 
     let optimizeInterface: any, artifacts: IArtifactWasm[]
@@ -2267,13 +2309,24 @@ function handleOptimizeArtifact() {
     activeOptimizationMode.value=panelMode?'panel':'damage'
     optimizationClock=setInterval(()=>{optimizationElapsed.value=Date.now()-start.getTime()},250)
 
-    const runOptimize = panelMode ? nativePanelOptimize : nativeSingleOptimize
     const items=Object.fromEntries([...artifactStore.artifacts.value.values()].map(a=>[a.id,deepCopy(a)]))
     const historyDetail={input:optimizeInterface,items,artifacts,view:{preset:getPresetItem(),skill:deepCopy(characterSkillInterface.value),enemy:deepCopy(enemyConfig.value),infusion:fumo.value,singleConfig:deepCopy(artifactConfig.value)}}
     const job=calculationHistory.start({accountId:originalAccount,kind:'single',label:characterLocale.value,members:historyMembers([optimizeInterface],items,[[]])},historyDetail,async ({signal,onProgress}:any)=>{
-        if (panelMode) panelSnapshot.baseline = await single.panelBaseline(optimizeInterface, originalGear, signal)
-        const results=await runOptimize(optimizeInterface,artifacts,{signal,onDebug:debug?debugEvent:undefined,onProgress:(progress:any)=>{onProgress(progress);optimizationProgress.value=progress;optimizationProgressReceivedElapsed.value=Date.now()-start.getTime()}})
-        return {detail:{...historyDetail,results,panelSnapshot:panelMode?panelSnapshot:null},summary:{members:historyMembers([optimizeInterface],items,[results.length?buildIds(results[0]):[]])}}
+        const {results, panelBaseline, keepOriginal} = await optimizeWithBaseline(optimizeInterface, artifacts, originalGear, {
+            reservedArtifactIds: originalReservations,
+            signal, onDebug: debug ? debugEvent : undefined,
+            onProgress(progress:any) {
+                onProgress(progress)
+                optimizationProgress.value = progress
+                optimizationProgressReceivedElapsed.value = Date.now() - start.getTime()
+            },
+        })
+        if (panelMode) panelSnapshot.baseline = panelBaseline
+        const appliedIds = keepOriginal ? originalIds : results.length ? buildIds(results[0]) : []
+        return {
+            detail: {...historyDetail, results, keepOriginal, originalItems, panelSnapshot: panelMode ? panelSnapshot : null},
+            summary: {members: historyMembers([optimizeInterface], keepOriginal && originalItems ? originalItems : items, [appliedIds])},
+        }
     })
     const controller=job.controller
     optimizationAbortController=controller
@@ -2302,11 +2355,13 @@ function handleOptimizeArtifact() {
         resultSearchInput.value=panelMode?null:optimizeInterface
         resultHistoryId.value = entry.id
         optimizationResults.value = results
-        artifactSnapshot.value = null
+        frozenRerun.value = originalItems ? {originalItems, items} : null
+        artifactSnapshot.value = detail.keepOriginal ? originalItems : null
         panelResultSnapshot.value = panelMode ? panelSnapshot : null
         beginArtifactComparison(originalEquipment)
         preOptimizationIds.value = originalIds
-        await handleUseNthOptimizationResult(1)
+        if (detail.keepOriginal) optimizationResultIndex.value = 0
+        else await handleUseNthOptimizationResult(1)
         if (controller.signal.aborted) { optimizationCancelled.value=true; return }
         if (optimizationInBackground || !calculationPageActive) {
             saveBackgroundResult()
@@ -2370,6 +2425,7 @@ watch(() => [accountStore.currentAccountId.value, accountStore.reloadGeneration.
     miscCurrentPresetName.value = null
     artifactIds.value = [-1, -1, -1, -1, -1]
     artifactSnapshot.value = null
+    frozenRerun.value = null
     restoredTeamContext.value = null
 })
 
@@ -2392,17 +2448,21 @@ async function restoreCalculationHistory(id:string) {
         fumo.value=detail.view.infusion
         await nextTick()
         restoredTeamContext.value=deepCopy(detail.input.team_context||null)
-        artifactSnapshot.value=deepCopy(detail.items)
+        const items = deepCopy(detail.items)
+        const originalItems = detail.originalItems ?? items
+        frozenRerun.value = detail.originalItems ? {originalItems, items} : null
+        artifactSnapshot.value = detail.keepOriginal ? originalItems : items
         resultSearchInput.value=detail.panelSnapshot?null:deepCopy(detail.input)
-        if(detail.view.preset.artifactIds)restoreSessionBaseline(detail.view.preset.artifactIds.map((id:number)=>detail.items[id]||null))
+        if(detail.view.preset.artifactIds)restoreSessionBaseline(detail.view.preset.artifactIds.map((id:number)=>originalItems[id]||null))
         resultHistoryId.value=Number(id)
         optimizationResults.value=deepCopy(detail.results||[])
         panelResultSnapshot.value=deepCopy(detail.panelSnapshot||null)
-        if (optimizationResults.value.length) {
+        optimizationResultIndex.value = 0
+        if (optimizationResults.value.length && !detail.keepOriginal) {
             artifactIds.value=buildIds(optimizationResults.value[0])
             optimizationResultIndex.value=1
         }
-        preOptimizationIds.value=null
+        preOptimizationIds.value = detail.keepOriginal ? [...artifactIds.value] : null
         showCalculatedEquipment()
         await nextTick()
     } catch(error:any) { showCalculationNotice('error', '读取计算历史失败：'+error.message) }
@@ -2416,6 +2476,7 @@ function captureDraft() {
         filteredKumi: [...filteredKumiIds.value], team: restoredTeamContext.value,
         historyId: optimizationResults.value.length ? resultHistoryId.value : null,
         candidate: optimizationResultIndex.value, originalIds: preOptimizationIds.value,
+        usingOriginalSnapshot: artifactSnapshot.value === frozenRerun.value?.originalItems,
         frozen: !!artifactSnapshot.value,
     }
 }
@@ -2436,13 +2497,16 @@ async function restoreDraft(draft: ReturnType<typeof captureDraft>) {
         }
         await nextTick()
         if (detail) {
+            frozenRerun.value = detail.originalItems ? {originalItems:detail.originalItems, items:detail.items} : null
+            if (draft.usingOriginalSnapshot) artifactSnapshot.value = detail.originalItems
             resultHistoryId.value = draft.historyId
             resultSearchInput.value = detail.panelSnapshot ? null : detail.input
             panelResultSnapshot.value = detail.panelSnapshot || null
             optimizationResults.value = detail.results
             optimizationResultIndex.value = draft.candidate
             preOptimizationIds.value = draft.originalIds
-            restoreSessionBaseline((draft.originalIds || detail.view.preset.artifactIds || []).map((id:number) => detail.items[id] || null))
+            const originalItems = detail.originalItems ?? detail.items
+            restoreSessionBaseline((draft.originalIds || detail.view.preset.artifactIds || []).map((id:number) => originalItems[id] || null))
             await nextTick()
         }
     } finally { restoringHistory = false }
@@ -2553,7 +2617,31 @@ const { pending: pendingDraft, restoring: resumingDraft, resume: resumeDraft, re
     .attributes-body :deep(.attribute-item .value > span) { white-space: normal; }
 }
 
-.transformative-damage{margin-top:24px}.transformative-damage summary{cursor:pointer}
+.damage-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px 32px;
+}
+.damage-settings { min-width: 0; }
+.damage-settings .common-title2 { margin: 0 0 8px; }
+.damage-settings .config-root { border-radius: 12px; }
+.damage-settings :deep(.config-title) { text-wrap: balance; }
+@container damage-results (min-width: 740px) {
+    .damage-overview:has(.damage-feature + .damage-settings) {
+        grid-template-columns: minmax(0, 1fr) min(44%, 460px);
+    }
+    .damage-feature + .damage-settings { grid-area: 1 / 2; }
+}
+.transformative-damage { border-top: 1px solid var(--cx-step-2); }
+.transformative-damage summary {
+    cursor: pointer;
+    padding: 12px 0;
+    margin: 0;
+    color: var(--cx-dim);
+}
+.transformative-damage summary:hover { color: var(--cx-gold); }
+.transformative-damage summary:focus-visible { outline: 2px solid var(--cx-gold); outline-offset: 2px; }
 .preset-menu { width: 360px; max-width: calc(100vw - 32px); }
 .preset-menu-filters { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--cx-step-2); }
 .preset-menu-list { max-height: min(55vh, 480px); overflow-y: auto; }
