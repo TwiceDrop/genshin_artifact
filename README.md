@@ -4,9 +4,14 @@
 
 <h1 align="center">霜月工坊 · KUUTAR LAB</h1>
 
-<p align="center">《原神》圣遗物自动配装、伤害计算与四人队伍优化工具<br>Windows · Android</p>
+<p align="center">
+  《原神》圣遗物自动配装、伤害计算与四人队伍优化工具 · Windows / Android<br>
+  <a href="README_en.md"><strong>English</strong></a> · <a href="#下载与安装">下载与安装</a> · <a href="#开源与维护">开源与维护</a> · <a href="https://github.com/TwiceDrop/genshin_artifact/issues">反馈问题</a>
+</p>
 
-霜月工坊由「莫娜占卜铺」更名而来。导入自己的圣遗物，选好角色和输出手法，就能比较换装前后的伤害，也可以让四名队员一起分配同一批圣遗物。
+两名队员都需要同一顶暴击头，给谁更划算？霜月工坊（原「莫娜占卜铺」）可以从同一份库存里为四名队员分配圣遗物，比较不同搭配下的全队伤害。只想换一件装备时，也可以固定其余四件，单独看这次替换的收益。
+
+[TwiceDrop](https://github.com/TwiceDrop) 维护 Windows 和 Android 两个版本及其共用的 [Rust 计算内核](kuutar_core)。截至 2026 年 12 月 24 日，[GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases) 共发布 **28 个版本**（含预发布），EXE、APK 和 ZIP 累计下载 **9,994 次**，含更新和重复下载，不含 CNB 镜像。
 
 ## 下载与安装
 
@@ -68,7 +73,7 @@
 
 ![丝柯克、芙宁娜、爱可菲和沃雅妮莎的动作时间轴](docs/screenshots/team-timeline.png)
 
-Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配装自动调度计算线程。四人联合配装在 Windows 上可选 GPU 加速，Android 当前使用 CPU。
+Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配装自动调度计算线程。四人联合配装在 Windows 上可选 [GPU 加速](kuutar_gpu)，Android 当前使用 CPU。
 
 ## 从莫娜占卜铺升级
 
@@ -76,11 +81,18 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 
 **旧四人轴需要重新计算。** 打开旧轴，点击「另存为新轴」，在新轴的时间轴中指定普通反应。如果这套手法无需手动指定反应，点击「确认无手动反应」后再计算。原轴会保留。
 
-## 项目来源与署名
+## 开源与维护
 
-霜月工坊源自 **wormtql** 开发的「莫娜占卜铺」，基于 [1803233552/genshin_artifact](https://github.com/1803233552/genshin_artifact) 继续开发。
+霜月工坊源自 **wormtql** 开发的「莫娜占卜铺」，基于 [1803233552/genshin_artifact](https://github.com/1803233552/genshin_artifact) 继续开发。项目按 [MIT 许可证](LICENSE) 发布，保留 wormtql 和 TwiceDrop 的版权声明。
 
-**[TwiceDrop](https://github.com/TwiceDrop)** 负责 [Kuutar Core](kuutar_core) 的架构设计，用 Rust 重写了计算内核，并优化了圣遗物配装搜索与剪枝算法。项目按 [MIT 许可证](LICENSE) 发布，保留 wormtql 和 TwiceDrop 的版权声明。
+主要维护者 **[TwiceDrop](https://github.com/TwiceDrop)** 负责处理玩家反馈和发布版本，设计了 [Kuutar Core](kuutar_core) 的架构，用 Rust 重写了计算内核，并优化了[配装搜索与剪枝算法](kuutar_core/src/search)。
+
+[搜索测试](kuutar_core/tests/search_enumeration.rs)会检查原装备是否符合指定的套装要求，即使它伤害更高，也不能例外。
+
+### 玩家反馈与修复
+
+- **切换角色后，怎样避免两人抢同一件圣遗物？** [#5](https://github.com/TwiceDrop/genshin_artifact/issues/5) 中的玩家每次都要手动卸下五件装备。[7.2.04](docs/release-7.2.04-final.md) 增加了「清空已选」，并按来源角色过滤装备。[回归测试](tests/filter-kumi-source-7204.test.mjs)检查清空操作是否保留库存、保存组和设置。
+- **炉火套增益重复生效。** 玩家在 [#8](https://github.com/TwiceDrop/genshin_artifact/issues/8) 反馈，调整两处覆盖率都会改变最终伤害。TwiceDrop 定位了问题，并在 [1.2.0 发布后确认修复](https://github.com/TwiceDrop/genshin_artifact/issues/8#issuecomment-7975610875)。
 
 ## 反馈与数据
 
