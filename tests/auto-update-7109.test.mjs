@@ -284,6 +284,18 @@ test('4. real update component compiles and runs source selection, download prog
     assert.equal(dev.updateVisible.value, false)
     assert.deepEqual(devNotices, [['success', '当前已是最新版本（'+displayVersion+'）']])
 
+    const unexpected = () => assert.fail('主播版不应启动在线手法、补丁或软件更新')
+    let mountStreamer, unmountStreamer
+    const streamer = {...bindings, process: {env: {MONA_STREAMER_EDITION: true, NODE_ENV: 'production'}},
+        onMounted: fn => { mountStreamer = fn }, onBeforeUnmount: fn => { unmountStreamer = fn },
+        updateOnlineDsl: unexpected, createReleaseCheckCoordinator: unexpected, refreshPatchInfo: unexpected,
+        startPatchChecks: unexpected, isAutomaticUpdateEnabled: unexpected, setInterval: unexpected,
+        window: {addEventListener: unexpected, removeEventListener: unexpected},
+    }
+    new Function(...Object.keys(streamer), body)(...Object.values(streamer))
+    mountStreamer()
+    unmountStreamer()
+
     const nextRelease = describeRelease(manifest, '7.2.06.04')
     for (const [kind, canInstall, release, shouldPrompt] of [
         ['tauri', false, nextRelease, true],

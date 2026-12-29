@@ -1,4 +1,5 @@
 import {canonical,createScoreCache,SCORE_VERSION} from './cache.mjs'
+import { requireFeature } from '../../platform/feature-control.mjs'
 
 export function createScoreWorkerClient(makeWorker) {
     let worker=null,sequence=0,pending=null
@@ -13,6 +14,7 @@ export function createScoreWorkerClient(makeWorker) {
         return saved ? {...saved,timing:{...saved.timing,resultCacheHit:true,totalMs:0}} : undefined
     }
     function run(request,onProgress=()=>{}) {
+        requireFeature('dynamic_score')
         if(pending)cancel()
         const saved=getCachedResult(request)
         if(saved)return Promise.resolve(saved)

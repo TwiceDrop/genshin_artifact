@@ -42,6 +42,8 @@ import DamagePanel from './DamagePanel.vue'
 import {convertArtifact} from '@/utils/converter'
 import {resultStatLabels} from '@/algorithms/optimization-results.mjs'
 import {single} from '@/native/single.mjs'
+import {nativeBuildTotals} from '@/native/roster.mjs'
+import {showGamePanel} from '@/store/panel-display.mjs'
 import {useNativeResult} from '@/native/use-result.mjs'
 import {visibleDamageReactionKeys,defaultDamageReaction,damageReactionLabel} from '@/algorithms/reaction-labels.mjs'
 import {sameHitBaseline,percentChange,displayScore} from '@/algorithms/single-result-comparison.mjs'
@@ -69,7 +71,13 @@ const candidates=computed(()=>!props.modelValue?[]:props.results.map((r,original
 const previews = useNativeResult(signal => {
  if (!candidates.value.length) return []
  const builds = candidates.value.map(row => row.items.filter(Boolean).map(convertArtifact))
- return single.builds(props.input, builds, props.infusion, signal)
+ const previews = single.builds(props.input, builds, props.infusion, signal)
+ if (!showGamePanel.value) return previews
+ return Promise.all([previews, nativeBuildTotals(props.input, builds, {signal})]).then(([rows, totals]) =>
+    rows.map((row, i) => row.error ? row : {
+       ...row, recharge: totals[i].recharge,
+       attributes: row.attributes.map(stat => ({...stat, value: totals[i][stat.key]})),
+    }))
 })
 const allRows=computed(()=>{
  if(previews.value.pending)return []

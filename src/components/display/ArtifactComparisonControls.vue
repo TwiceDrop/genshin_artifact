@@ -15,6 +15,7 @@
 </template>
 <script setup>
 import { computed } from 'vue'
+import { localDateTime } from '@/utils/local-date.mjs'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -29,7 +30,7 @@ const modes = [
 ]
 const historyOptions = computed(() => props.history.map(row => ({
     value: row.id,
-    label: `${new Date(row.time).toLocaleString()} · ${row.label}`,
+    label: `${localDateTime(row.time)} · ${row.label}`,
 })))
 </script>
 <style scoped>

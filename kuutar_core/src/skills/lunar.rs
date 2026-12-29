@@ -105,12 +105,16 @@ pub(super) fn conversion(s: &State<'_>, conv: &mut Conversion) {
                     Scale::from(DEF, 0.00007).cap(0.14),
                 );
             }
-            if c.name == "Linnea" && f.flag("talent3_enabled") {
-                conv.add(ElementalMastery, Scale::from(DEF, 0.05).cap(150.));
+            if c.name == "Linnea" && c.talent2() && f.flag("talent3_enabled") {
+                conv.add(ElementalMasteryExtra, Scale::from(DEF, 0.05));
             }
         }
         "Illuga" if f.flag("q_buff_active") => {
-            let party = f.n("team_hydro_geo_count") as usize;
+            let party = if c.talent2() {
+                f.n("team_hydro_geo_count") as usize
+            } else {
+                0
+            };
             conv.add(
                 ExtraDmgGeo,
                 Scale::from(ReactionMastery, SONG_GEO[c.skill3] + PARTY_GEO[party]),

@@ -21,12 +21,18 @@ export function importTeamDpsConfiguration(library,text){
  if(globalThis.crypto?.randomUUID)entry.shareSourceId=crypto.randomUUID();
  library.entries.push(entry);library.selectedId=entry.key;return entry;
 }
+function configurationIndex(library,key){
+ const index=library.entries.findIndex(e=>e.key===key);
+ if(index===-1)throw Error(`找不到本地计算配置（编号 ${key}）`);
+ return index;
+}
 export function updateTeamDpsConfiguration(library,key,axis){
+ const entry=library.entries[configurationIndex(library,key)];
  validateTeamDpsConfiguration(axis);
- library.entries.find(e=>e.key===key).axis=JSON.parse(JSON.stringify(axis));
+ entry.axis=JSON.parse(JSON.stringify(axis));
 }
 export function deleteTeamDpsConfiguration(library,key){
- library.entries.splice(library.entries.findIndex(e=>e.key===key),1);
+ library.entries.splice(configurationIndex(library,key),1);
  if(library.selectedId===key)library.selectedId=null;
 }
 export const exportTeamDpsConfiguration=axis=>JSON.stringify(validateTeamDpsConfiguration(axis),null,2)+'\n';

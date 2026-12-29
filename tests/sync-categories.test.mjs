@@ -47,7 +47,11 @@ function harness(initialLocal, remoteRevision) {
     const state = { local: initialLocal, remote: remoteRevision }
     const api = async (path, method = 'GET', body) => {
         if (path === 'config') return { url: 'https://x', user: { id: 'u' } }
-        if (method === 'PUT') { puts.push(body); return { revision: { revision: state.remote.revision + 1 } } }
+        if (method === 'PUT') {
+            puts.push(body)
+            if (state.failure) throw state.failure
+            return { revision: { revision: state.remote.revision + 1 } }
+        }
         if (path === 'v1/profiles' && method === 'POST') return { profile: { id: 'p' } }
         if (path === 'v1/profiles?includeDeleted=true') return { profiles: [] }
         if (path === 'v1/profiles/p') return { profile: { revision: state.remote.revision, deletedAt: null }, revision: state.remote }
@@ -63,6 +67,25 @@ function harness(initialLocal, remoteRevision) {
     })
     return { sync, puts, state, store }
 }
+
+test('明确超限后减少同步内容会重新组装档案，连接失败仍原样重试', async () => {
+    for (const status of [413, 502, undefined]) {
+        const h = harness(make('local'), { revision: 0, data: null })
+        h.state.failure = Object.assign(new Error('合成失败'), { status })
+        await h.sync.createCurrent()
+        assert.deepEqual(h.store.get(SYNC_KEY).bindings[0].pending.data, make('local'))
+        await h.sync.setSyncSettings({ artifacts: false })
+        h.state.failure = null
+        await h.sync.tick()
+        assert.equal(h.puts.length, 2)
+        if (status === 413) {
+            assert.notEqual(h.puts[1].operationId, h.puts[0].operationId)
+            assert.equal(h.puts[1].data.artifacts, null)
+        } else assert.deepEqual(h.puts[1], h.puts[0])
+        assert.deepEqual(h.state.local, make('local'))
+        assert.equal(h.store.get(SYNC_KEY).bindings[0].pending, null)
+    }
+})
 
 test('后台每分钟检查一次，修改同步设置不额外触发同步', async t => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })

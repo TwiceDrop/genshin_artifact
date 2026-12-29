@@ -11,19 +11,26 @@
 
 Who gets your best CRIT circlet when two characters need it? Kuutar Lab searches one shared inventory for four builds and compares the damage your team deals over a full rotation. To compare just two pieces, lock the other four slots on a character and check the difference.
 
-[TwiceDrop](https://github.com/TwiceDrop) maintains both apps and their shared [Rust engine](kuutar_core). As of December 24, 2026, [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases) recorded **9,994 downloads** of EXE, APK and ZIP files across **28 releases**, including prereleases. The total includes updates and repeat downloads and excludes the CNB mirror.
+[TwiceDrop](https://github.com/TwiceDrop) maintains both apps and their shared [Rust engine](kuutar_core). Before the 1.3.0 release on December 29, 2026, [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases) recorded **10,764 downloads** of EXE, APK and ZIP files across **28 releases**, including prereleases. The total includes updates and repeat downloads and excludes the CNB mirror.
 
 ## Download
 
-Before upgrading, export all local accounts from **设置 → 导出数据** and keep a backup. See the [backup and restore guide](docs/user-guide.md) and [1.2.0 release notes](docs/release-1.2.0-final.md) in Chinese.
+Before upgrading, export all local accounts from **设置 → 导出数据** and keep a backup. See the [backup and restore guide](docs/user-guide.md) and [1.3.0 release notes](docs/release-1.3.0-final.md) in Chinese.
 
-| Platform | Download 1.2.0 | Installation |
+| Platform | Download 1.3.0 | Installation |
 | --- | --- | --- |
-| Windows 10/11 (64-bit) | [Desktop EXE](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_windows_desktop_tauri_x64.exe) | Close the previous version and run the EXE. |
-| Android | [Stable APK](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_android.apk) | Install over an existing stable build. |
-| Android testing | [Test APK](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_mobiletest_android.apk) | Runs alongside the stable app with separate accounts and saves. |
+| Windows 10/11 (64-bit) | [Desktop EXE](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_windows_desktop_tauri_x64.exe) | Close the previous version and run the EXE. |
+| Android | [Stable APK](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_android.apk) | Install over an existing stable build. |
+| Android testing | [Test APK](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_mobiletest_android.apk) | Runs alongside the stable app with separate accounts and saves. |
 
-[All release files](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.1.0) · [CNB mirror](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.1.0) · [Migrating from the older Windows web app](README.md#下载与安装)
+[All release files](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.2.0) · [CNB mirror](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.2.0) · [Migrating from the older Windows web app](README.md#下载与安装)
+
+## What’s new in 1.3.0
+
+- **Simple mode.** Pick your character and teammates to compare average damage for a representative hit. See which pieces to swap and how much damage you could gain. Use team optimization to evaluate a full rotation.
+- **Professional mode.** Take the selected build into the full calculator while keeping teammates’ artifacts reserved. Restore your previous draft when you’re done.
+- **Set comparison.** Try a different set with the same main stats and substats. Pin a damage result to compare builds without changing your inventory.
+- **Inventory and saves.** Filter for artifacts with both CRIT substats. This release fixes issues with GOOD imports, deleting the wrong rotation from history, and saving or restoring large Android accounts.
 
 ## Try a build
 

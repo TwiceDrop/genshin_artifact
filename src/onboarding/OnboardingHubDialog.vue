@@ -9,8 +9,8 @@
                 <UiButton variant="primary" @click="beginQuickGuide">快速了解（3 步）</UiButton>
                 <UiButton :aria-expanded="importsOpen" @click="importsOpen = !importsOpen">先导入我的数据</UiButton>
                 <div v-if="importsOpen" class="import-options">
-                    <UiButton v-if="loggedIn" @click="chooseImport('/online-account')">从云端账号导入</UiButton>
-                    <UiButton @click="chooseImport('/uid-data')">通过 UID 导入</UiButton>
+                    <UiButton v-if="!streamerEdition && loggedIn" @click="chooseImport('/online-account')">从云端账号导入</UiButton>
+                    <UiButton @click="chooseImport('/uid-data')">{{ streamerEdition ? '导入角色' : '通过 UID 导入' }}</UiButton>
                     <UiButton @click="chooseImport('/artifacts?import=1')">导入圣遗物文件</UiButton>
                 </div>
             </div>
@@ -50,6 +50,7 @@ import {ONBOARDING_GUIDES} from './guides.mjs'
 
 const webTitle = process.env.MONA_TITLE
 const route = useRoute(), router = useRouter()
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const loggedIn = ref(false), importsOpen = ref(false)
 const eligiblePage = computed(() => route.matched.length > 0 && route.name !== 'login' && route.path !== '/import'
     && !(route.name === 'setup' && route.hash === '#export-data')
@@ -82,6 +83,7 @@ watch(eligiblePage, async (eligible, previous, onCleanup) => {
         console.error('判断是否显示首次欢迎卡失败', error)
         return
     }
+    if (streamerEdition) return
     try {
         loggedIn.value = !!(await cloudApi('config')).user
     } catch (error) {

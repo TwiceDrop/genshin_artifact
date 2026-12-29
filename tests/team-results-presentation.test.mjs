@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { teamResultSets, teamResultDamageDelta, teamResultSlots } from '../src/pages/TeamOptimizationPage/team-results-presentation.mjs'
+import { presetSets } from '../src/algorithms/artifact-set-summary.mjs'
+import { teamDamageShare, teamResultSets, teamResultDamageDelta, teamResultSlots } from '../src/pages/TeamOptimizationPage/team-results-presentation.mjs'
+
+test('an axis without hits has empty contribution bars and zero percent for each member', () => {
+    assert.equal(teamDamageShare(0, 0), 0)
+    assert.equal(teamDamageShare(0, 25), 0)
+    assert.equal(teamDamageShare(25, 100), 25)
+})
 
 const pieces = (...setNames) => setNames.map(setName => ({ setName }))
 const effects = items => teamResultSets(items).filter(set => set.effect).map(({ name, effect }) => ({ name, count: effect }))
@@ -11,6 +18,16 @@ test('effective set counts show only activated effects', () => {
     assert.deepEqual(effects(pieces('A', 'B', 'A', 'C', 'A')), [{ name: 'A', count: 2 }])
     assert.deepEqual(effects([...pieces('A', 'B', 'C', 'D'), undefined]), [])
     assert.deepEqual(teamResultSets(pieces('A', 'A', 'B', 'A', 'C')).map(set => set.count), [3, 1, 1])
+})
+
+test('preset summaries show the worn bonuses and only use an icon for a single set', () => {
+    const title = key => ({ A: '千岩牢固', B: '教官' })[key]
+    assert.deepEqual(presetSets(pieces('A', 'B', 'A', 'A', 'A'), title), { key: 'A', label: '千岩牢固 ×4' })
+    const pairs = presetSets(pieces('A', 'B', 'C', 'A', 'B'), title)
+    assert.equal(pairs.label, '千岩牢固 ×2 + 教官 ×2')
+    assert.equal(pairs.key, undefined)
+    assert.equal(presetSets(pieces('A', 'B', 'C', 'D', 'E'), title).label, '散件')
+    assert.equal(presetSets([...pieces('A', 'A', 'A', 'A'), null], title).label, '当前穿戴不完整')
 })
 
 test('relative damage uses the ranking baseline and omits a zero or negative baseline', () => {

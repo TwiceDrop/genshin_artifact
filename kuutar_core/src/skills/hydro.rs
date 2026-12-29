@@ -17,7 +17,7 @@ pub(super) fn passives(s: &State<'_>, p: &mut Panel) {
             ((f.n("current_hp") - 30.) * 0.006).clamp(0., 0.3),
         ),
         "Nilou" if c.talent1() => add(ElementalMastery, 100. * f.n("golden_rate")),
-        "Yelan" => add(
+        "Yelan" if c.talent1() => add(
             HPPercentage,
             [0., 0.06, 0.12, 0.18, 0.30][f.n("team_element_count") as usize],
         ),
@@ -37,10 +37,7 @@ pub(super) fn conversion(s: &State<'_>, conv: &mut Conversion) {
                 let r = s.params.n("golden_rate");
                 conv.add(
                     EnhanceBloom,
-                    Scale::from(HP, 0.09 * r)
-                        .above(30000.)
-                        .thousands()
-                        .cap(4. * r),
+                    Scale::from(HP, 0.00009 * r).above(30000.).cap(4. * r),
                 );
             }
         }
@@ -68,8 +65,7 @@ pub(super) fn skill(s: &State<'_>, opt: &Fields<'_>, h: &mut Prepared) {
             } else if h.index <= 4 {
                 h.adj.bonus += 0.2;
                 if c.talent2() {
-                    h.shifts
-                        .push(Shift::Bonus(Scale::from(HP, 0.005).thousands()));
+                    h.shifts.push(Shift::Bonus(Scale::from(HP, 0.000005)));
                 }
             }
         }

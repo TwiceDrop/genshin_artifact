@@ -5,6 +5,8 @@ const catalogue=read('src/assets/_gen_buff.js'),locale=read('src/i18n/generated/
 const schema=Object.fromEntries(Object.values(catalogue).map(b=>[b.name,{label:locale[b.nameLocale],fields:(b.config||[]).map(({name,type,default:value,min,max,options})=>({name,type,default:value,...(min===undefined?{}:{min}),...(max===undefined?{}:{max}),...(options?{optionCount:options.length}:{})}))}]));
 // UI sliders stop at effect saturation; linked source panels may exceed it.
 for(const [name,field]of [['OdetteTalent1','atk'],['ChevreuseTalent2','hp'],['AngelosHeptades','atk'],['AlbedoWitchEve','def'],['SongOfDaysPast4','regeneration']])schema[name].fields.find(x=>x.name===field).max=100000;
+// Integer slider steps do not limit the precision of calculated source panels.
+for(const [name,field] of [['FaruzanQ','base_atk'],['PeakPatrolSong','def']])schema[name].fields.find(x=>x.name===field).type='float';
 const source=fs.readFileSync('mona_core/src/attribute/attribute_name.rs','utf8');
 const enumBody=source.split('pub enum AttributeName {')[1].split('}')[0].replace(/\/\/[^\n]*/g,'');
 const attributes=enumBody.split(',').map(x=>x.trim()).filter(Boolean);

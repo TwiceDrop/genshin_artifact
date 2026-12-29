@@ -2,6 +2,7 @@ import http from 'node:http'
 import { createEnkaReader } from './enka.mjs'
 import { randomBytes } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LocalUpdater } from './updates.mjs'
@@ -10,6 +11,7 @@ import { createAuthPatchChannel } from './auth-patch-channel.mjs'
 import { PatchStore } from './patch-store.mjs'
 import { PatchUpdater } from './patch-updater.mjs'
 import { CloudGateway } from './cloud.mjs'
+import { isRevisionUpload, revisionTooLarge } from './cloud-response.mjs'
 import { forwardUsageStats } from './usage-stats-forward.mjs'
 import { forwardFeedback } from './feedback-forward.mjs'
 import { FEEDBACK_LIMITS } from './feedback-rules.mjs'
@@ -24,7 +26,14 @@ export function createLocalServer(options) {
     return server
 }
 
+// The web bundle is also used by the desktop launcher, which has no Vue build environment.
+function isStreamerBundle(root) {
+    const index = path.join(root, 'index.html')
+    return existsSync(index) && readFileSync(index, 'utf8').includes('name="mona-streamer-edition"')
+}
+
 export function createLocalRequestHandler(server, { clientFactory = communityClient, webLoginFactory = startHoyolabWebLogin, root = fileURLToPath(new URL('../dist/', import.meta.url)),
+    streamerEdition = isStreamerBundle(root),
     cloudGateway, allowMiyousheQr = true, devAuthPatch, updater = new LocalUpdater(),
     patchStore = new PatchStore({ directory: path.join(process.env.MONA_DATA_DIR || fileURLToPath(new URL('../.local-data/', import.meta.url)), 'patches') }),
     patchUpdater = new PatchUpdater({ store: patchStore }),
@@ -47,12 +56,21 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
         if (url.pathname.startsWith('/api/')) {
             if (req.headers['x-mona-local'] !== '1' || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return json({ error: '请求来源无效' }, 403)
             if (url.pathname === '/api/calculation/session' && req.method === 'GET') return json({id:calculationSession})
+            if (streamerEdition) return json({error: 'Not found'}, 404)
             const sid = req.headers.cookie?.split(';').map(x => x.trim()).find(x => x.startsWith('mona_mys='))?.slice(9)
             let session = sessions.get(sid)
             if (session && Date.now() > session.expires) { cleanup(session); sessions.delete(sid); session = null }
+            const revisionUpload = url.pathname.startsWith('/api/cloud/') && isRevisionUpload(url.pathname.slice('/api/cloud'.length), req.method)
             const input = async (limit = 20000) => {
                 const chunks = []; let size = 0
-                for await (const chunk of req) { size += chunk.length; if (size > limit) throw new Error('请求过大'); chunks.push(chunk) }
+                for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+                    size += chunk.length
+                    if (size > limit) {
+                        req.resume()
+                        throw Object.assign(new Error('请求过大'), { code: 'BODY_TOO_LARGE' })
+                    }
+                    chunks.push(chunk)
+                }
                 return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
             }
             const activate = (client, accountId = null) => {
@@ -94,8 +112,12 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                     cloud ||= new CloudGateway({ file: path.join(path.dirname(credentialStore.file), 'cloud-session.dpapi'), credentialStore })
                     const expectedContext = req.headers['x-mona-cloud-url'] || req.headers['x-mona-cloud-user']
                         ? { url: decodeURIComponent(req.headers['x-mona-cloud-url'] || ''), userId: req.headers['x-mona-cloud-user'] } : undefined
+                    const limit = revisionUpload ? 64 * 1024 * 1024
+                        : url.pathname.startsWith('/api/cloud/v1/profiles') ? 17 * 1024 * 1024
+                        : (url.pathname === '/api/cloud/v1/cookie-vaults' || url.pathname.startsWith('/api/cloud/v1/shares')) ? 524288 : 20000
                     const result = await cloud.handle(url.pathname.slice('/api/cloud'.length) + url.search, req.method,
-                        ['GET', 'HEAD'].includes(req.method) ? {} : await input(url.pathname.startsWith('/api/cloud/v1/profiles') ? 17 * 1024 * 1024 : (url.pathname === '/api/cloud/v1/cookie-vaults' || url.pathname.startsWith('/api/cloud/v1/shares')) ? 524288 : 20000), expectedContext)
+                        ['GET', 'HEAD'].includes(req.method) ? {} : await input(limit),
+                        expectedContext, req.headers['x-mona-update-version'])
                     return json(result.data, result.status)
                 }
                 // 内容补丁：本机服务启动后第一次被问到时把待生效的补丁换成当前补丁，之后这次运行里不再变化
@@ -242,6 +264,10 @@ export function createLocalRequestHandler(server, { clientFactory = communityCli
                 }
                 return json({ error: '接口不存在' }, 404)
             } catch (e) {
+                if (revisionUpload && e.code === 'BODY_TOO_LARGE') {
+                    const failure = revisionTooLarge()
+                    return json(failure.data, failure.status)
+                }
                 if (session?.accountId && !session.cancelled && Number.isFinite(e.retcode)) {
                     await credentialStore.update(session.accountId, { status: [-100, 10001, 10002].includes(e.retcode) ? 'expired' : 'error', lastError: e.message }).catch(() => {})
                 }

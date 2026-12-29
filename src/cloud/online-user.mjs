@@ -27,4 +27,4 @@ export async function loadOnlineUser() {
     return onlineUser.user
 }
 
-if (typeof window !== 'undefined') window.addEventListener('mona-cloud-context-change', () => { loadOnlineUser().catch(() => {}) })
+if (!process.env.MONA_STREAMER_EDITION && typeof window !== 'undefined') window.addEventListener('mona-cloud-context-change', () => { loadOnlineUser().catch(() => {}) })

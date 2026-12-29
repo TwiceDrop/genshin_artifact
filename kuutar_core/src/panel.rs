@@ -59,6 +59,11 @@ pub enum Stat {
     BonusElementalBurst,
     CriticalElementalBurst,
     IndependentBaseMultiplier,
+    FinalDamageMultiplier,
+    // The recipient of a single healing preview can differ from the skill owner.
+    TargetIncomingHealingBonus,
+    ExtraDmgMoonReaction,
+    StellarConductIndependentBaseMultiplier,
     ExtraDmgBase,
     ExtraDmgPlungingAttackLowHigh,
     ExtraDmgElectro,
@@ -420,7 +425,15 @@ impl Panel {
     }
 
     pub fn describe(&self, owner: &str) -> Value {
-        json!({"recipient":owner, "sources":self.sources, "atk":self[ATK],"hp":self[HP],"def":self[DEF],
+        let mut panel = self.describe_stats(owner);
+        if let Some(sources) = &self.sources {
+            panel["sources"] = json!(sources);
+        }
+        panel
+    }
+
+    pub(crate) fn describe_stats(&self, owner: &str) -> Value {
+        json!({"recipient":owner, "sources":null, "atk":self[ATK],"hp":self[HP],"def":self[DEF],
             "base_atk":self[ATKBase],"base_hp":self[HPBase],"base_def":self[DEFBase],
             "critical":self[CriticalRate],"critical_damage":self[CriticalDamage],"recharge":self[Recharge],
             "elemental_mastery":self[ReactionMastery],"elemental_mastery_convertible":self[ElementalMastery],

@@ -1,3 +1,5 @@
+import {formatElapsedTime} from './optimization-results.mjs';
+
 const copy=value=>JSON.parse(JSON.stringify(value));
 export const historyKey=accountId=>`mona_account_calculation_history_${accountId}`;
 const detailKey=(accountId,id)=>`${historyKey(accountId)}_${id}`;
@@ -7,7 +9,11 @@ const syncSummary=row=>copy(Object.fromEntries(summaryFields.filter(key=>row[key
 const canonical=value=>value&&typeof value==='object'?(Array.isArray(value)?value.map(canonical):Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))):value;
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 const busyError=()=>Object.assign(new Error('当前账号正在计算，历史同步将在计算结束后继续'),{code:'HISTORY_BUSY'});
-export const calculationDuration=ms=>{const s=Math.max(0,Math.floor(ms/1000));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;};
+export function calculationDuration(ms,kind){
+    if(kind==='single')return formatElapsedTime(ms);
+    const s=Math.max(0,Math.floor(ms/1000));
+    return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
 export const buildIds=build=>['flower','feather','sand','goblet','head'].map(key=>build[key]);
 export function historyMembers(profiles,items,builds=profiles.map(p=>p.artifactIds||[])){
     return profiles.map((p,i)=>({character:copy(p.character),weapon:copy(p.weapon),buffs:copy(p.buffs||[]),artifacts:builds[i].map(id=>items[id]||null)}));
@@ -162,7 +168,19 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
     }
     function start(metadata,initialDetail,execute,{stoppable=false}={}){
         if(activeJob)throw new Error('当前有计算线程正在进行');
-        const controller=new AbortController(),job={controller,accountId:metadata.accountId,id:null};
+        let row;
+        const controller=new AbortController(),job={
+            controller,accountId:metadata.accountId,id:null,
+            get elapsedMs(){
+                if(!row)return 0;
+                return row.status==='running'?Date.now()-row.startedAt:row.elapsedMs;
+            }
+        };
+        // Stop the dialog clock with the history row, before persisting or applying results.
+        function finish(status){
+            const finishedAt=Date.now();
+            Object.assign(row,{status,finishedAt,elapsedMs:finishedAt-row.startedAt});
+        }
         const stopController=stoppable?new AbortController():null;
         activeJob=job;state.active={accountId:metadata.accountId,id:null,kind:metadata.kind};
         job.stop=()=>{
@@ -171,7 +189,6 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
             stopController.abort();
         };
         job.promise=(async()=>{
-            let row;
             try{
                 await load(metadata.accountId);await writes.get(metadata.accountId);
                 const account=state.accounts[metadata.accountId];
@@ -180,14 +197,19 @@ export function createCalculationHistory({storage,state,notify=(_type,_message,_
                 row=account.entries[0];state.active.id=job.id;
                 await persist(metadata.accountId,row,initialDetail);
                 if(controller.signal.aborted)throw new DOMException('计算已取消','AbortError');
-                const value=await execute({signal:controller.signal,stopSignal:stopController?.signal,onProgress:progress=>{row.progress=copy(progress);row.elapsedMs=Date.now()-row.startedAt;}});
+                const value=await execute({signal:controller.signal,stopSignal:stopController?.signal,onProgress:progress=>{row.progress=copy(progress);row.elapsedMs=job.elapsedMs;}});
                 if(controller.signal.aborted)throw new DOMException('计算已取消','AbortError');
-                Object.assign(row,copy(value.summary||{}),{status:'completed',finishedAt:Date.now(),elapsedMs:Date.now()-row.startedAt});
+                Object.assign(row,copy(value.summary||{}));
+                finish('completed');
                 await persist(metadata.accountId,row,value.detail);
-                notify('success',`${row.label} ${row.kind==='single'?'单次计算':'多人配装计算'} 已完成 用时：${calculationDuration(row.elapsedMs)}`,metadata.accountId);
+                notify('success',`${row.label} ${row.kind==='single'?'单次计算':'多人配装计算'} 已完成 用时：${calculationDuration(row.elapsedMs,row.kind)}`,metadata.accountId);
                 return {entry:row,detail:value.detail};
             }catch(error){
-                if(row){Object.assign(row,{status:error.name==='AbortError'?'cancelled':'failed',error:error.message||String(error),finishedAt:Date.now(),elapsedMs:Date.now()-row.startedAt});await persist(metadata.accountId,row,initialDetail);}
+                if(row){
+                    row.error=error.message||String(error);
+                    finish(error.name==='AbortError'?'cancelled':'failed');
+                    await persist(metadata.accountId,row,initialDetail);
+                }
                 throw error;
             }finally{if(activeJob===job){activeJob=null;state.active=null;}}
         })();

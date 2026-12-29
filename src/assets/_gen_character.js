@@ -14321,8 +14321,17 @@ export default {
         "default": 1
       },
       {
-        "name": "honors",
+        "name": "cryo_honors",
         "title": 3813,
+        "help": 3882,
+        "type": "floatInput",
+        "min": 0,
+        "max": 4,
+        "default": 0
+      },
+      {
+        "name": "non_cryo_honors",
+        "title": 3954,
         "help": 3882,
         "type": "floatInput",
         "min": 0,

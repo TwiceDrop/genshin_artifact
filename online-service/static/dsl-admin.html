@@ -24,6 +24,9 @@
                     <button type="button" data-admin-section="dsl" aria-controls="dsl-panel" aria-current="page">手法下发</button>
                     <button type="button" data-admin-section="axes" aria-controls="axis-catalog-panel">四人轴下发</button>
                     <button type="button" data-admin-section="legal" aria-controls="legal-panel">协议管理</button>
+                    <button type="button" data-admin-section="versions" aria-controls="version-panel">版本限制</button>
+                    <button type="button" data-admin-section="features" aria-controls="feature-panel">功能云控</button>
+                    <button type="button" data-admin-section="credits" aria-controls="credits-panel">感谢名单</button>
                 </nav>
             </aside>
 
@@ -88,6 +91,51 @@
                     </div>
                 </section>
 
+                <section id="credits-panel" aria-labelledby="credits-title" hidden>
+                    <header class="section-heading">
+                        <h1 id="credits-title" tabindex="-1">感谢名单</h1>
+                        <div class="actions">
+                            <button id="credits-reload" type="button">刷新</button>
+                            <button id="credits-save" class="primary" type="submit" form="credits-form" disabled>保存</button>
+                        </div>
+                    </header>
+                    <p id="credits-status" class="section-status" role="status"></p>
+                    <form id="credits-form" class="editor-form">
+                        <div class="panel">
+                            <label for="credits-intro">致谢语</label>
+                            <textarea id="credits-intro" rows="3" disabled></textarea>
+                        </div>
+                        <section class="panel" data-credits="sponsors">
+                            <header class="panel-heading"><h2>赞助 · <span></span></h2><button type="button">添加赞助</button></header>
+                            <ol class="entry-list"></ol>
+                        </section>
+                        <section class="panel" data-credits="specialThanks">
+                            <header class="panel-heading"><h2>特别鸣谢 · <span></span></h2><button type="button">添加特别鸣谢</button></header>
+                            <ol class="entry-list"></ol>
+                        </section>
+                        <section class="panel" data-credits="contributors">
+                            <header class="panel-heading"><h2>突出贡献 · <span></span></h2><button type="button">添加突出贡献</button></header>
+                            <ol class="entry-list"></ol>
+                        </section>
+                    </form>
+                    <template id="credits-person">
+                        <li class="credits-row">
+                            <input aria-label="姓名" placeholder="姓名" autocomplete="off">
+                            <input aria-label="徽章" placeholder="徽章" autocomplete="off">
+                            <select aria-label="徽章颜色">
+                                <option value="gold">金色</option>
+                                <option value="rose">粉色</option>
+                                <option value="sky">蓝色</option>
+                            </select>
+                            <div class="entry-actions">
+                                <button type="button">上移</button>
+                                <button type="button">下移</button>
+                                <button type="button" class="danger">删除</button>
+                            </div>
+                        </li>
+                    </template>
+                </section>
+
                 <section id="legal-panel" aria-labelledby="legal-title" hidden>
                     <header class="section-heading">
                         <h1 id="legal-title" tabindex="-1">协议管理</h1>
@@ -107,6 +155,58 @@
                             <textarea id="legal-privacy" rows="14" required disabled></textarea>
                         </div>
                     </form>
+                </section>
+
+                <section id="version-panel" aria-labelledby="version-title" hidden>
+                    <header class="section-heading">
+                        <div>
+                            <h1 id="version-title" tabindex="-1">在线服务版本限制</h1>
+                            <p class="section-meta">当前生效<strong id="version-current"></strong></p>
+                        </div>
+                        <div class="actions">
+                            <button id="version-reload" type="button">刷新</button>
+                            <button id="version-save" class="primary" type="submit" form="version-form" disabled>保存</button>
+                        </div>
+                    </header>
+                    <p id="version-status" class="section-status" role="status"></p>
+                    <form id="version-form" class="panel editor-form">
+                        <div>
+                            <label for="version-mode">访问规则</label>
+                            <select id="version-mode" disabled>
+                                <option value="off">不限制</option>
+                                <option value="minimum">最低版本</option>
+                                <option value="latest">仅限最新版</option>
+                            </select>
+                        </div>
+                        <div id="version-field" hidden>
+                            <label for="version-number">四段更新号</label>
+                            <input id="version-number" type="text" required disabled autocomplete="off">
+                        </div>
+                    </form>
+                </section>
+
+                <section id="feature-panel" aria-labelledby="feature-title" hidden>
+                    <header class="section-heading">
+                        <div>
+                            <h1 id="feature-title" tabindex="-1">功能云控</h1>
+                            <p class="section-meta" id="feature-current"></p>
+                        </div>
+                        <div class="actions">
+                            <button id="feature-reload" type="button">刷新</button>
+                            <button id="feature-save" class="primary" type="submit" form="feature-form" disabled>保存</button>
+                        </div>
+                    </header>
+                    <p id="feature-status" class="section-status" role="status"></p>
+                    <form id="feature-form" class="panel"></form>
+                    <template id="feature-platform">
+                        <div class="feature-platform">
+                            <label class="feature-toggle"><input type="checkbox"><span></span></label>
+                            <div class="feature-bounds" hidden>
+                                <label>起始更新号（含）<input type="text" placeholder="不限" autocomplete="off"></label>
+                                <label>截止更新号（含）<input type="text" placeholder="不限" autocomplete="off"></label>
+                            </div>
+                        </div>
+                    </template>
                 </section>
             </div>
         </div>

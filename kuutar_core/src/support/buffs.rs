@@ -48,7 +48,7 @@ impl<'a> Donor<'a> {
         self.emit(name, params, Some(format!("{}:{name}", self.id)));
     }
 
-    fn equipment(&mut self, grant: Grant) -> Result<(), String> {
+    fn equipment(&mut self, grant: Grant, secret_arts_recipient: bool) -> Result<(), String> {
         let w = self.weapon;
         let tier = usize::from(w.refine - 1);
         // The donor's own passive was already applied by Loadout. Only the
@@ -63,7 +63,8 @@ impl<'a> Donor<'a> {
                     Some(format!("{}:AthameArtis:team-attack", self.id)),
                 );
             }
-            Grant::Damage { rate } if self.front => {
+            Grant::Damage { rate } if self.front || secret_arts_recipient => {
+                let rate = if self.front { rate } else { rate * 0.5 };
                 let increment = [0.10, 0.13, 0.16, 0.19, 0.22][tier];
                 let cap = [0.26, 0.34, 0.42, 0.50, 0.58][tier];
                 let amount = (self.panel[ATK] / 1000. * increment).min(cap) * rate;
@@ -251,6 +252,7 @@ pub(super) fn generate<'a>(
     triggers: &'a Value,
     stellar: bool,
     grant: Grant,
+    secret_arts_recipient: bool,
 ) -> Result<Vec<Effect<'a>>, String> {
     let mut source = Donor {
         id,
@@ -261,7 +263,7 @@ pub(super) fn generate<'a>(
         front: triggers["recipientOnField"] != false,
         effects: Vec::new(),
     };
-    source.equipment(grant)?;
+    source.equipment(grant, secret_arts_recipient)?;
     match input.character.name.as_str() {
         "Vodyanitsa" => source.vodyanitsa(stellar),
         "Vesna" => source.vesna(),

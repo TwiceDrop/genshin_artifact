@@ -3,7 +3,7 @@ import {artifactEff, artifactTags} from "@/constants/artifact"
 import objectHash from "object-hash"
 import {artifactsData} from "@/assets/artifacts"
 import { toSnakeCase, deepCopy } from "@/utils/common"
-import {convertArtifact, convertArtifactStatName, convertArtifactStatNameBack} from "@/utils/converter"
+import {convertArtifact, convertArtifactNameBack, convertArtifactStatName, convertArtifactStatNameBack} from "@/utils/converter"
 import { artifactUpgradeHits } from '@/algorithms/artifact-upgrade-hits.mjs'
 import type {
     ArtifactPosition,
@@ -122,7 +122,10 @@ export function mergeMonaWarehouse(rawObj: any, removeNonExisting: boolean, back
     for (const position of positions) {
         if (rawObj?.[position] !== undefined && !Array.isArray(rawObj[position])) throw new Error(`圣遗物部位 ${position} 必须是数组`)
     }
-    const importFlat = positions.flatMap(position => rawObj?.[position] ?? [])
+    // Mona exports can use the set's name2. Match and store by the same key as the inventory.
+    const importFlat = positions.flatMap(position => rawObj?.[position] ?? []).map(artifact => ({
+        ...artifact, setName: convertArtifactNameBack(artifact.setName)
+    }))
     if (importFlat.length === 0) throw new Error('文件中没有可导入的圣遗物')
     const zeroMatches = levelZeroMatches([...inventory.artifacts.value.values()], importFlat)
     const matchesInitialSubstats = (previous: IArtifact, next: IArtifactContentOnly) =>

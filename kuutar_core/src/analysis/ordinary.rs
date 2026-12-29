@@ -94,6 +94,7 @@ pub(super) fn attach(
             DEFRatioChargedAttack if d.category == BonusChargedAttack => "def_ratio",
             DEFRatioElementalSkill if d.category == BonusElementalSkill => "def_ratio",
             IndependentBaseMultiplier => "base_bonus",
+            FinalDamageMultiplier => "final_multiplier",
             DefMinus => "def_minus",
             DefPenetration => "penetration",
             s if reaction.is_some_and(|(stat, _)| s == stat) => "reaction_bonus",

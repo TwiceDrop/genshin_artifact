@@ -75,7 +75,7 @@
                                 </span>
                             </span>
                         </button>
-                        <p v-if="!visibleEntries.length" class="character-picker-empty" role="status">{{ entries.length ? '暂无该元素的已导入角色' : '暂无已导入角色，请先同步账号或恢复角色快照' }}</p>
+                        <p v-if="!visibleEntries.length" class="character-picker-empty" role="status">{{ entries.length ? '暂无该元素的已导入角色' : streamerEdition ? '暂无已导入角色' : '暂无已导入角色，请先同步账号或恢复角色快照' }}</p>
                     </div>
                 </CharacterResultsTransition>
             </div>
@@ -117,6 +117,7 @@ import locale from '@/i18n/generated/zh-cn.json'
 import { characterSummary, isPickerCharacter } from '@/import/character-summary.mjs'
 import elementIcons from "@/assets/element-icons"
 import CharacterPortrait from '@/components/display/CharacterPortrait.vue'
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const props = defineProps({ disabled: Boolean, roster: Boolean, shadcn: Boolean, animateHeightChange: Function, returnManualFocus: Function })
 const emit = defineEmits(['apply'])
 const { t } = useI18n()

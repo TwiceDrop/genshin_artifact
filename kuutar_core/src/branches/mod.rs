@@ -503,7 +503,7 @@ impl Prepared {
                     base_bonus: p[EnhanceMoonbloomBase],
                     reaction_bonus: p[EnhanceMoonReaction] + p[EnhanceMoonbloom],
                     multiplier: 1. + p[MoonReactionDamageMultiplier],
-                    flat: p[ReactionMastery] * prayer + p[ExtraDmgMoonbloom],
+                    flat: p[ReactionMastery] * prayer + p[ExtraDmgMoonbloom] + p[ExtraDmgMoonReaction],
                     elevation: p[ElevateMoonbloom],
                     critical_rate: cr + p[CriticalMoonReaction] + p[CriticalMoonbloom],
                     critical_damage: cd
@@ -529,9 +529,10 @@ impl Prepared {
             Formula::Stellar(strike) => strike.compute(p, detail),
             Formula::Heal { stat, ratio, fixed } => {
                 let scaling = p[stat] * ratio;
-                let amount = (scaling + fixed) * (1. + p[HealingBonus]);
+                let bonus = p[HealingBonus] + p[TargetIncomingHealingBonus];
+                let amount = (scaling + fixed) * (1. + bonus);
                 if let Some(out) = detail {
-                    *out = json!({"stat":stat,"value":p[stat],"ratio":ratio,"scaling":scaling,"fixed":fixed,"bonus":p[HealingBonus]});
+                    *out = json!({"stat":stat,"value":p[stat],"ratio":ratio,"scaling":scaling,"fixed":fixed,"bonus":bonus});
                 }
                 Damage {
                     non_critical: amount,
@@ -553,6 +554,7 @@ impl Prepared {
                     0.,
                     stats,
                     target_res - p[ResMinusBase] - p[ResMinusDendro],
+                    1. + p[FinalDamageMultiplier],
                     trace.as_deref_mut(),
                 );
                 if let Some(out) = trace {
@@ -579,6 +581,7 @@ fn direct(
     addend: f64,
     stats: Modifiers,
     res: f64,
+    final_multiplier: f64,
     detail: Option<&mut Value>,
 ) -> Damage {
     let scaling = stat * ratio;
@@ -586,9 +589,9 @@ fn direct(
         *out = json!({"stat":stat,"ratio":ratio,"scaling":scaling,"coefficient":kind.coefficient(),"base_addend":addend,
             "mastery":stats.mastery,"base_bonus":stats.base_bonus,"reaction_bonus":stats.reaction_bonus,
             "mastery_bonus":6.*stats.mastery/(2000.+stats.mastery),"flat":stats.flat,
-            "multiplier":stats.multiplier,"elevation":stats.elevation,
+            "multiplier":stats.multiplier,"elevation":stats.elevation,"final_multiplier":final_multiplier,
             "critical_rate":stats.critical_rate.clamp(0.,1.),"critical_damage":stats.critical_damage,
             "raw_resistance":res,"resistance":crate::reaction::resistance(res)});
     }
-    direct_damage_with_base_addend(kind, scaling, addend, stats, res)
+    direct_damage_with_base_addend(kind, scaling, addend, stats, res, final_multiplier)
 }

@@ -29,4 +29,4 @@ export async function refreshPatchInfo({fetchImpl = globalThis.fetch, version = 
 }
 
 // Debug 导出用，随时同步读取最近一次的状态；是否配置和玩家开关在导出时现读
-export const patchDebugInfo = () => ({configured: patchChannelAvailable, automatic: isAutomaticPatchEnabled(), ...snapshot})
+export const patchDebugInfo = () => ({configured: patchChannelAvailable, automatic: !process.env.MONA_STREAMER_EDITION && isAutomaticPatchEnabled(), ...snapshot})

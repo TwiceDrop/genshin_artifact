@@ -28,6 +28,19 @@ fn close(value: &Value, expected: f64) {
 }
 
 #[test]
+fn build_totals_keep_the_order_and_in_game_stats_of_each_loadout() {
+    let bare = equipment(json!([]));
+    let equipped = equipment(json!([{"set_name":"GladiatorsFinale",
+        "main_stat":["ATKFixed",311.],"sub_stats":[["CriticalRate",0.035],["Recharge",0.11]]}]));
+    let rows = run(json!({"kind":"build_totals","builds":[bare,equipped,bare]}));
+    assert_eq!(rows[0], rows[2]);
+    close(&rows[0]["critical"], 0.05);
+    close(&rows[1]["critical"], 0.085);
+    close(&rows[1]["recharge"], 1.11);
+    close(&rows[1]["atk"], 18.6984 + 23.245 + 311.);
+}
+
+#[test]
 fn roster_keeps_unrounded_display_bases_and_labels() {
     let gear = equipment(json!([
         {"set_name":"GladiatorsFinale","main_stat":["HPFixed",4780.],"sub_stats":[["ATKPercentage",0.058]]},

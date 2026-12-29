@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core'
+import { saveAndroidText } from './android-text.mjs'
 export const isNative = Capacitor.isNativePlatform()
 export const MonaLocal = registerPlugin('MonaLocal')
 let browserCalculationSession
@@ -29,7 +30,7 @@ export async function nativeFetch(url, options = {}) {
     return { ok: response.status >= 200 && response.status < 300, status: response.status, json: async () => typeof response.data === 'string' ? JSON.parse(response.data) : response.data }
 }
 export async function saveText(text, type, filename) {
-    if (isNative) return MonaLocal.saveFile({ text, mimeType: type, filename })
+    if (isNative) return saveAndroidText(MonaLocal, text, type, filename)
     const blob = new Blob([text], { type }), url = URL.createObjectURL(blob), a = document.createElement('a')
     a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

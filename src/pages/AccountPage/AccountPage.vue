@@ -3,7 +3,7 @@
         <header class="account-bar" data-tour="account.header">
             <h2>{{ t('nav.account') }} <PageGuideButton guide-id="detail-account-sync" /></h2>
             <span class="account-actions">
-                <button v-if="onlineUser.ready && !onlineUser.user" type="button" class="account-login" @click="router.push({ name: 'login' })"><icon-ep-user aria-hidden="true" />登录在线账号</button>
+                <button v-if="!streamerEdition && onlineUser.ready && !onlineUser.user" type="button" class="account-login" @click="router.push({ name: 'login' })"><icon-ep-user aria-hidden="true" />登录在线账号</button>
                 <button type="button" class="account-add" @click="handleAddAccount"><icon-ep-plus aria-hidden="true" />{{ t('accountPage.addAccount') }}</button>
             </span>
         </header>
@@ -25,6 +25,7 @@
                     :editable="true"
                     class="account-name"
                 ></click-edit-label>
+                <span v-if="accountSuffixes.get(id)" class="account-number">{{ accountSuffixes.get(id) }}</span>
                 <icon-ep-circle-check-filled v-if="id === accountStore.currentAccountId.value" class="account-check" aria-hidden="true" />
                 <!-- 删除控件的点击不能冒泡到卡片去切换账号 -->
                 <span v-else class="account-delete-wrap" @click.stop>
@@ -60,11 +61,14 @@ import IconEpDelete from "~icons/ep/delete"
 
 import { useAccountStore, addAccount, deleteAccount, changeAccount, changeAccountName } from "@/store/pinia/account"
 import { showCalculationNotice } from "@/store/calculation-history"
+import { accountNameSuffixes } from '@/utils/account-label.mjs'
 
 // i18n
 const { t } = useI18n()
 
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const accountStore = useAccountStore()
+const accountSuffixes = computed(() => accountNameSuffixes(accountStore.allAccounts))
 const router = useRouter()
 const loadingMessage = ref('')
 
@@ -242,6 +246,12 @@ async function handleChangeName(id: number, oldName: string, newName: string) {
     :deep(.border) {
         background: var(--cx-gold);
     }
+}
+
+.account-number {
+    flex: none;
+    color: var(--cx-dim);
+    font-size: 13px;
 }
 
 .account-check {

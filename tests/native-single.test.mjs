@@ -5,6 +5,23 @@ import { setImmediate as settle } from 'node:timers/promises'
 import { createSingleCalculator } from '../src/native/single.mjs'
 import { useNativeResult } from '../src/native/use-result.mjs'
 import { nativeScoringTask } from '../src/native/scoring.mjs'
+import { readFileSync } from 'node:fs'
+import { nativeBatch } from '../beta-tools/native-stream.mjs'
+
+test('DSL 直接计算只用当前穿戴，换装后重算且不搜索库存', { skip: !process.env.KUUTAR_NATIVE_BIN }, async () => {
+    const { input, inventory, targets } = JSON.parse(readFileSync(
+        new URL('../docs/specs/native-rust-kernel/baseline/search.json', import.meta.url)))
+    const selected = inventory.filter((piece, index) => inventory.findIndex(p => p.slot === piece.slot) === index)
+    const config = { ...input, target_function: { name: 'MaxATK', params: 'NoConfig', use_dsl: true, dsl_source: targets.repeated } }
+    const calculator = createSingleCalculator(request => {
+        assert.equal(request.operation, 'score')
+        assert.equal(request.goal.dsl_source, targets.repeated)
+        assert.equal(request.inventory, undefined)
+        return nativeBatch(process.env.KUUTAR_NATIVE_BIN, [request])[0]
+    })
+    assert.ok(Math.abs(await calculator.targetScore(config, []) - 3724.806993) < 0.00001)
+    assert.ok(Math.abs(await calculator.targetScore(config, selected) - 10788.588819) < 0.00001)
+})
 
 function fixture() {
     return reactive({

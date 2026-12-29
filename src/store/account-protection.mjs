@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { accountRecords, captureBackup, validateBackup } from './account-backup.mjs'
 import { lastAllocatedAccountId, nextAccountId } from './account-storage.mjs'
 
@@ -36,15 +37,33 @@ function recoveredDatabase(current, previous) {
 }
 
 export function createAccountProtection() {
-    let vault, readWeb, version = '', previous, current, failure, blocked, database
+    let vault, readWeb, version = '', previous, current, blocked, database, hasRetained = false
+    const failure = shallowRef()
     let fingerprint, recovering = false, headKnown = false
     function stop(error) {
-        failure = error
+        failure.value = error
         blocked?.(error)
     }
     function assertWritable() {
-        if (failure) throw failure
+        if (failure.value) throw failure.value
         if (recovering) throw new Error('Account storage paused')
+    }
+    // Android consumes one field at a time. A recovered database includes both
+    // account sets, so defer each serialization until its upload can start.
+    function commit(pack, next, recover, retainPrevious = false) {
+        return vault.commit({
+            expected: version, recover, retainPrevious,
+            get backup() { return JSON.stringify(pack) },
+            get database() { return next ? JSON.stringify([...next]) : undefined }
+        })
+    }
+    async function publish(next, signature, retainPrevious = false) {
+        const result = await commit(current, next, false, retainPrevious)
+        version = result.version
+        database = next
+        previous = current
+        fingerprint = signature
+        if (retainPrevious) hasRetained = true
     }
     async function checkpoint(next = database) {
         assertWritable()
@@ -53,14 +72,9 @@ export function createAccountProtection() {
             current = next ? await snapshot(next, previous.appVersion) : await readWeb()
             if (!current && !previous) return
             if (!current) throw new Error('Missing account registry')
-            const signature = contents(current)
+            const signature = next ? undefined : contents(current)
             if (!next && signature === fingerprint) return
-            const result = await vault.commit({expected:version, backup:JSON.stringify(current),
-                database:next ? JSON.stringify([...next]) : undefined, recover:false})
-            version = result.version
-            database = next
-            previous = current
-            fingerprint = signature
+            await publish(next, signature)
         } catch (error) {
             stop(error)
             throw error
@@ -77,23 +91,36 @@ export function createAccountProtection() {
                 try {
                     saved = await vault.read()
                     version = saved.version
+                    hasRetained = saved.hasRetained
                     headKnown = typeof version === 'string'
                     if (saved.backup) previous = validateBackup(JSON.parse(saved.backup))
                     if (saved.error || !headKnown) throw new Error(saved.error || 'Missing backup generation')
                 } catch (error) { readError = error }
                 if (saved?.privateDatabase || saved?.database != null) {
                     database = new Map(JSON.parse(saved.database))
+                    saved = null
                     current = await snapshot(database, previous?.appVersion)
-                } else current = await readWeb()
+                } else {
+                    saved = null
+                    current = await readWeb()
+                }
                 if (readError) throw readError
-                if (version && (!previous || !current || contents(previous) !== contents(current))) {
+                if (version && (!previous || !current)) {
                     throw new Error('Account state differs from private backup')
                 }
-                if (previous) fingerprint = contents(previous)
-                else if (current) await checkpoint()
+                if (current) {
+                    // IndexedDB may have committed just before Android stopped the WebView.
+                    // Publish the verified current snapshot and retain the displaced export.
+                    const signature = contents(current)
+                    // Only IndexedDB checkpoints can skip a write based on this
+                    // value. Private generations also contain non-exported fields.
+                    fingerprint = database ? undefined : signature
+                    if (!previous || contents(previous) !== signature) {
+                        await publish(database, fingerprint, !!previous)
+                    }
+                }
             } catch (error) {
-                if (!failure) stop(error)
-                return
+                stop(error)
             }
             return run()
         },
@@ -112,15 +139,19 @@ export function createAccountProtection() {
             recovering = true
             try {
                 const backup = await snapshot(next, original.appVersion)
-                await vault.commit({expected:version, backup:JSON.stringify(backup),
-                    database:JSON.stringify([...next]), recover:true})
+                await commit(backup, next, true)
                 return true
             } catch (error) {
                 recovering = false
                 throw error
             }
         },
-        get canRecover() { return !!(failure && headKnown && (previous || current) && !recovering) },
+        get hasRetained() { return !!hasRetained },
+        async retainedBackup() {
+            const { backup } = await vault.readRetained()
+            return validateBackup(JSON.parse(backup))
+        },
+        get canRecover() { return !!(failure.value && headKnown && (previous || current) && !recovering) },
         async recover() {
             if (!this.canRecover) throw new Error('Recovery unavailable')
             recovering = true
@@ -128,8 +159,7 @@ export function createAccountProtection() {
                 const source = previous || current
                 const next = recoveredDatabase(previous ? current : null, source)
                 const backup = await snapshot(next,source.appVersion)
-                await vault.commit({expected:version, backup:JSON.stringify(backup),
-                    database:JSON.stringify([...next]), recover:true})
+                await commit(backup, next, true)
             } catch (error) {
                 recovering = false
                 throw error
@@ -140,7 +170,7 @@ export function createAccountProtection() {
         get previous() { return previous },
         get database() { return database },
         get active() { return !!vault },
-        get blocked() { return !!failure }
+        get blocked() { return !!failure.value }
     }
 }
 

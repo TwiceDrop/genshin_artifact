@@ -8,6 +8,49 @@ import characters from '../src/assets/_gen_character.js'
 import { groupCharacterBuffs, characterBuffProfile, buffAvailability, bindBuffConfig, availableCharacterBuffs, groupSelectedBuffs } from '../src/algorithms/buff-groups/index.mjs'
 const rules = JSON.parse(fs.readFileSync(new URL('../src/algorithms/buff-groups/ownership.json',import.meta.url)))
 
+test('单人自定义 BUFF 各有一个数值输入，目录与原生参数一致', () => {
+    const locale = lang => JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/' + lang + '.json', import.meta.url)))
+    const zh = locale('zh-cn'), en = locale('en')
+    const effects = JSON.parse(fs.readFileSync(new URL('../kuutar_core/src/effects.json', import.meta.url)))
+    for (const [name, label, initial, flat] of [
+        ['DefPenetration', '无视防御力', 0],
+        ['EnhanceOrdinaryReaction', '普通元素反应伤害加成', 0],
+        ['ExtraDmgMoonReaction', '月曜反应基础伤害定额增加', 0, true],
+        ['ExtraDmgStellarReaction', '星烁反应基础伤害定额增加', 0, true],
+        ['StellarConductDamageMultiplier', '直接星超导-造成原本伤害%', 100],
+        ['FinalDamageMultiplier', '最终伤害倍率', 100],
+        ['ShieldStrength', '护盾强效', 0],
+        ['IncomingHealingBonus', '受治疗加成', 0],
+    ]) {
+        const item = buffs[name]
+        assert.equal(item?.genre, 'Common', name)
+        assert.notEqual(item.selectable, false)
+        assert.equal(zh[item.nameLocale], label)
+        assert.ok(en[item.nameLocale])
+        const fields = [{name:flat ? 'value' : 'p', type:flat ? 'floatInput' : 'floatPercentageInput', default:initial}]
+        assert.deepEqual(item.config.map(({title, ...field}) => field), fields)
+        assert.deepEqual(BUFF_RULE_SCHEMA[name], {label, fields})
+        assert.deepEqual(effects[name].fields, fields)
+    }
+})
+
+test('角色设置和队友 BUFF 分别填写冰与非冰来源的荣勋', () => {
+    const zh = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url)))
+    const effects = JSON.parse(fs.readFileSync(new URL('../kuutar_core/src/effects.json', import.meta.url)))
+    const buff = buffs.AnastasyaHonors
+    for (const config of [characters.Anastasya.config, buff.config]) {
+        const fields = config.filter(field => field.name.endsWith('honors'))
+        assert.deepEqual(fields.map(field => [field.name, zh[field.title]]), [
+            ['cryo_honors', '冰元素角色的荣勋'], ['non_cryo_honors', '非冰元素角色的荣勋'],
+        ])
+    }
+    assert.deepEqual(buff.config.map(({title, ...field}) => field), effects.AnastasyaHonors.fields)
+    assert.deepEqual(BUFF_RULE_SCHEMA.AnastasyaHonors.fields, effects.AnastasyaHonors.fields)
+    const manual = {AnastasyaHonors:{cryo_honors:0.5, non_cryo_honors:1.5}}
+    assert.deepEqual(bindBuffConfig(buff, {constellation:1}, manual).AnastasyaHonors,
+        {...manual.AnastasyaHonors, c1:true, c4:false})
+})
+
 test('春潮可从武器 BUFF 选择，默认精一初段，沿用武器描述和强化开关', () => {
     const zh = JSON.parse(fs.readFileSync(new URL('../src/i18n/generated/zh-cn.json', import.meta.url)))
     const item = Object.values(buffs).find(b => b.genre === 'Weapon' && b.selectable !== false && zh[b.nameLocale] === '春潮·侍者的律准')

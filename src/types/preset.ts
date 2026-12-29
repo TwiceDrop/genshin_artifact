@@ -67,7 +67,7 @@ export interface IPreset {
     targetMode?: 'normal' | 'dsl' | 'generator',
     optimizationMode?: 'damage' | 'panel',
     panelSearch?: {metric:string, direction:'asc'|'desc', resultLimit:number, minArtifactLevel:number, bounds:PanelBounds},
-    dslGenerator?: IDslGeneratorState,
+    dslGenerator?: IDslGeneratorState & { simpleAverage?: true },
     filter?: IPresetArtifactFilter,
     character: ICharacter,
     weapon: IWeapon,

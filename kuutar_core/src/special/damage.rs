@@ -96,6 +96,7 @@ impl Damage {
         addend: Interval,
         stats: (Modifiers, Modifiers),
         enemy_resistance: Interval,
+        final_multiplier: Interval,
     ) -> Option<(Self, Self)> {
         let (lo, hi) = stats;
         let stat = Interval::new;
@@ -109,8 +110,10 @@ impl Damage {
             resistance(enemy_resistance.hi),
             resistance(enemy_resistance.lo),
         );
-        let amount =
-            (body + stat(lo.flat, hi.flat)) * (1. + stat(lo.elevation, hi.elevation)) * res;
+        let amount = (body + stat(lo.flat, hi.flat))
+            * (1. + stat(lo.elevation, hi.elevation))
+            * res
+            * final_multiplier;
         Self::scaled_range(
             amount,
             stat(lo.critical_rate, hi.critical_rate),
@@ -133,7 +136,7 @@ pub fn direct_damage(
     modifiers: Modifiers,
     enemy_resistance: f64,
 ) -> Damage {
-    direct_damage_with_base_addend(kind, base, 0.0, modifiers, enemy_resistance)
+    direct_damage_with_base_addend(kind, base, 0.0, modifiers, enemy_resistance, 1.)
 }
 
 /// Ice Condensation adds ATK after the Conduct coefficient and before
@@ -144,11 +147,13 @@ pub(crate) fn direct_damage_with_base_addend(
     addend: f64,
     modifiers: Modifiers,
     enemy_resistance: f64,
+    final_multiplier: f64,
 ) -> Damage {
     damage(
         base * kind.coefficient() + addend,
         modifiers,
         enemy_resistance,
+        final_multiplier,
     )
 }
 
@@ -172,11 +177,14 @@ impl Modifiers {
     }
 }
 
-fn damage(base: f64, stats: Modifiers, enemy_resistance: f64) -> Damage {
+fn damage(base: f64, stats: Modifiers, enemy_resistance: f64, final_multiplier: f64) -> Damage {
     let (n, d) = mastery_terms(stats.mastery);
     let bonus = stats.reaction_bonus + n / d;
     let body = base * (1.0 + stats.base_bonus) * (1.0 + bonus) * stats.multiplier;
-    let amount = (body + stats.flat) * (1.0 + stats.elevation) * resistance(enemy_resistance);
+    let amount = (body + stats.flat)
+        * (1.0 + stats.elevation)
+        * resistance(enemy_resistance)
+        * final_multiplier;
     Damage {
         non_critical: amount,
         critical: amount * (1.0 + stats.critical_damage),
@@ -307,7 +315,7 @@ impl Impact {
                 for (&(role, member), &res) in members.iter().zip(&resistances) {
                     let (level, stats) = operands(shot, role, member);
                     rolls.push((
-                        damage(level * self.coefficient, stats, res),
+                        damage(level * self.coefficient, stats, res, 1.),
                         stats.critical_rate.clamp(0.0, 1.0),
                     ));
                 }

@@ -3812,7 +3812,7 @@
   "Base bonus (%)",
   "Steady uses the core's beacon-consumption hit. Overload uses the special Charged Attack's Stellar Superconduct hit. Without a core, the target is a normal Charged Attack.",
   "Maximizes expected damage from a single Mortar special Charged Attack.",
-  "Honors on this hit",
+  "Accolades from Cryo characters",
   "Burst active",
   "C2 skill effect",
   "C6 follow-up attack and Stellar Reaction elevation (30s)",
@@ -3892,7 +3892,7 @@
   "C1 unlocked",
   "C4 unlocked",
   "Anastasya – Honors",
-  "For 20s after using her Skill, each share grants 12% CRIT DMG. At C1 it also grants 15% ATK to Cryo or 60 EM to other elements. C4 increases these bonuses by 30%.",
+  "For 20s after Anastasya uses her Elemental Skill, each Accolade grants 12% CRIT DMG. At C1, each Accolade from a Cryo character also grants 15% ATK, and each Accolade from a non-Cryo character grants 60 Elemental Mastery. C4 increases these bonuses by 30%.",
   "Anastasya – Mercy Burst",
   "Using her Burst under Mercy increases party Stellar reaction damage by {bonus} for 20s.",
   "Anastasya – Ascension 4",
@@ -3936,5 +3936,14 @@
   "Flins C2",
   "Ineffa C1",
   "During Moonsign Ascendant Gleam, when Flins hits an enemy with an Electro attack while on the field, that enemy's Electro RES decreases by 25% for 7s.",
-  "After Ineffa deploys her shield, all nearby party members gain 2.5% Lunar-Charged DMG for every 100 points of Ineffa's ATK, up to 50%, for 20s."
+  "After Ineffa deploys her shield, all nearby party members gain 2.5% Lunar-Charged DMG for every 100 points of Ineffa's ATK, up to 50%, for 20s.",
+  "Accolades from non-Cryo characters",
+  "DEF Ignore",
+  "Ordinary Elemental Reaction DMG Bonus",
+  "Lunar Reaction Flat DMG Bonus",
+  "Stellar Glimmer Reaction Flat DMG Bonus",
+  "Direct Stellar Superconduct DMG Multiplier",
+  "Final DMG Multiplier",
+  "Shield Strength",
+  "Incoming Healing Bonus"
 ]

@@ -76,6 +76,7 @@ export function lunarDetailState(a, key, characterName, enemy) {
     add('resMinus', '减抗', a.res_minus)
     add('elevation', family.name + '擢升', a['elevate_' + suffix + '_compose'])
     add('commonElevation', '月曜反应伤害擢升', a.elevate_moon_reaction_compose)
+    add('finalMultiplier', '最终伤害倍率增量', native?.sources?.final_multiplier)
     const state = {groups, harmony, masteryBonus, usesMastery, stat, name: family.name, result: a.team_hit ? a.normal : a[key], event, targets: event?.targets ?? a.target_count ?? 1,
         archivedHarmony: harmony && !event}
     if (harmony && event) {
@@ -87,31 +88,45 @@ export function lunarDetailState(a, key, characterName, enemy) {
 
 function lunarTerms(state) {
     const sum = id => state.groups[id]?.rows.reduce((total, row) => total + (row.checked ? row.value : 0), 0) ?? 0
-    const body = state.harmony ? sum('level') : sum('scaling') * sum('ratio')
-    const base = (body * sum('coefficient') + sum('baseFlat')) * (1 + sum('veil')) * (1 + sum('baseBonus'))
+    const scaling = state.harmony ? sum('level') : sum('scaling') * sum('ratio')
+    const coefficient = sum('coefficient'), baseAddend = sum('baseFlat')
+    const veil = sum('veil'), baseBonus = sum('baseBonus')
+    const base = (scaling * coefficient + baseAddend) * (1 + veil) * (1 + baseBonus)
     const em = sum(state.stat === 'em' && !state.harmony ? 'scaling' : 'em')
     const mastery = state.usesMastery ? 6 * em / (em + 2000) : 0
-    const amplified = base * (1 + mastery + sum('bonus') + sum('commonBonus')) * (1 + sum('independent'))
+    const personal = sum('bonus'), common = sum('commonBonus')
+    const boost = 1 + mastery + personal + common
+    const independent = 1 + sum('independent')
+    const amplified = base * boost * independent
     const flat = sum('flat') + sum('commonFlat') + sum('emRatio') * sum(state.groups.em ? 'em' : 'scaling')
         + sum('defRatio') * sum(state.groups.def ? 'def' : 'scaling')
     const res = rules.resistance(sum('resistance') - sum('resMinus'))
     const elevation = 1 + sum('elevation') + sum('commonElevation')
     const cr = Math.min(1, Math.max(0, sum('critical') + sum('familyCritical') + sum('moonCritical')))
     const cd = sum('criticalDamage') + sum('familyCriticalDamage') + sum('moonCriticalDamage')
-    const roll = extra => rules.damage((amplified + flat + extra) * elevation, 0, 1, res, state.targets, cr, cd)
-    return {base, mastery, amplified, flat, res, elevation, roll, cr}
+    const finalMultiplier = 1 + sum('finalMultiplier')
+    const roll = extra => rules.damage((amplified + flat + extra) * elevation * finalMultiplier, 0, 1, res, state.targets, cr, cd)
+    const observed = state.event?.observedCritical
+    return {
+        scaling, coefficient, baseAddend, baseBonus, base, independent, boost, amplified, flat,
+        veil: state.groups.veil?.rows.length ? veil : undefined,
+        em: state.usesMastery ? em : undefined, mastery, bonus: personal + common,
+        res, elevation, finalMultiplier, cr, cd, observed, roll,
+        // Ranked moon shards use each participant's roll, not one expected multiplier.
+        critMultiplier: state.harmony ? undefined : 1 + (observed ?? cr) * cd,
+    }
 }
 
 export function lunarCalculation(state) {
     // Archived ranked events contain the final contribution but not the other members' rolls.
     if (state.archivedHarmony) return {result: state.result}
-    const {base, mastery, amplified, flat, res, elevation, roll, cr} = lunarTerms(state)
+    const {roll, ...stages} = lunarTerms(state)
+    const {cr, observed} = stages
     if (!state.harmony) {
         const recomposed = roll(0)
-        const observed = state.event?.observedCritical
         if (observed !== undefined) recomposed.expectation = (1 - observed) * recomposed.non_critical + observed * recomposed.critical
         const edited = Object.values(state.groups).some(group => group.rows.some(row => !row.checked || row.value !== row.original))
-        return {base, mastery, amplified, flat, res, elevation, observed, recomposed, result: edited ? recomposed : state.result}
+        return {...stages, recomposed, result: edited ? recomposed : state.result}
     }
     const result = {non_critical: 0, critical: 0, expectation: 0}
     const {member, cases} = state.event
@@ -133,5 +148,5 @@ export function lunarCalculation(state) {
         return {weight: scenario.weight, flat: scenario.flat[member], own, ranked,
             members: rolls.map((row, i) => ({...row, role: scenario.rolls[i].role, ranked: all[i]}))}
     })
-    return {base, mastery, amplified, flat, res, elevation, contributions, result}
+    return {...stages, contributions, result}
 }

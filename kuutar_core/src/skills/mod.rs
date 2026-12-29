@@ -27,7 +27,7 @@ use crate::{
         elements, Panel,
         Stat::{self, *},
     },
-    special::{direct_damage, Damage, DirectKind, Modifiers},
+    special::{direct_damage_with_base_addend, Damage, DirectKind, Modifiers},
     timeline::Element::{self, *},
     Failure, Result,
 };
@@ -502,7 +502,9 @@ impl Prepared {
         };
         let (adj, scale) = self.terms(p);
         let (kind, stats, resistance) = self.direct_terms(p, kind, adj);
-        let damage = direct_damage(kind, scale, stats.mastery_ceiling(), resistance);
+        let damage = direct_damage_with_base_addend(
+            kind, scale, 0., stats.mastery_ceiling(), resistance, 1. + p[FinalDamageMultiplier],
+        );
         for v in [damage.expectation, damage.non_critical, damage.critical] {
             finite("hit", self.name, v)?;
         }
@@ -632,6 +634,7 @@ impl Prepared {
                 };
                 *trace = json!({
                     "scaling":scale, "modifiers":mods, "target_resistance":res,
+                    "final_multiplier":1. + p[FinalDamageMultiplier],
                     "ratio":ratio, "coefficient":kind.coefficient(),
                     "skill_flat":adj.flat + self.direct_flat,
                     "skill_bonus":self.lunar_bonus, "skill_elevation":self.elevation,
@@ -639,13 +642,13 @@ impl Prepared {
                     "extra_em_ratio":if matches!(kind, DirectKind::StellarConduct { .. }) { def.em } else { 0. },
                 });
             }
-            direct_damage(kind, scale, mods, res)
+            direct_damage_with_base_addend(kind, scale, 0., mods, res, 1. + p[FinalDamageMultiplier])
         } else if self.kind == "heal" || self.kind == "shield" {
             let shield = self.kind == "shield";
             let bonus = if shield {
                 p[ShieldStrength]
             } else {
-                p[HealingBonus]
+                p[HealingBonus] + p[TargetIncomingHealingBonus]
             };
             let amount = (scale + def.fixed + adj.flat) * (1. + bonus) * self.amount;
             if let Some(trace) = detail {
@@ -719,7 +722,7 @@ impl Prepared {
             base_bonus: 0.,
             reaction_bonus: self.lunar_bonus + p[EnhanceMoonReaction],
             multiplier: 1. + p[MoonReactionDamageMultiplier],
-            flat: adj.flat + self.direct_flat,
+            flat: adj.flat + self.direct_flat + p[ExtraDmgMoonReaction],
             elevation: self.elevation,
             critical_rate: cr + adj.critical_rate + p[CriticalMoonReaction],
             critical_damage: cd + adj.critical_damage + p[CriticalDamageMoonReaction],
@@ -759,7 +762,7 @@ impl Prepared {
                     mastery: p[ReactionMastery],
                     base_bonus: p[StellarConductBaseBonus],
                     reaction_bonus: p[EnhanceStellarSuperconduct] + self.lunar_bonus,
-                    multiplier: 1.,
+                    multiplier: 1. + p[StellarConductIndependentBaseMultiplier],
                     flat: p[StellarConductFlat] + p[flat] + adj.flat,
                     elevation: p[StellarConductElevation] + self.elevation,
                     critical_rate: cr + p[StellarConductCritRate] + adj.critical_rate,

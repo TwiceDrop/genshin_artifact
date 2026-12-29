@@ -9,7 +9,7 @@ export const developmentPreset: IPreset = {
     character: {
         name: 'Anastasya', level: 90, ascend: false, constellation: 6,
         skill1: 12, skill2: 12, skill3: 12,
-        params: {Anastasya: {protection: 2, radiance: 1, honors: 3, burst_active: true}},
+        params: {Anastasya: {protection: 2, radiance: 1, cryo_honors: 3, non_cryo_honors: 0, burst_active: true}},
     },
     weapon: {name: 'Silverdawn', level: 90, ascend: false, refine: 1, params: {Silverdawn: {silverdawn: false}}},
     targetFunction: {name: 'AnastasyaDefault', params: 'NoConfig', use_dsl: false},

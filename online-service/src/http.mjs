@@ -3,11 +3,14 @@ import { createShares } from './axis-shares.mjs'
 import { renderShare, renderShareError, shareAsset, shareHeaders } from './share-page.mjs'
 import { createServer } from 'node:http'
 import { createLegalDocuments } from './legal-documents.mjs'
+import { createCredits } from './credits.mjs'
+import { createClientVersionPolicy } from './client-version.mjs'
+import { createFeaturePolicy } from './feature-policy.mjs'
 import { createAxisCatalog } from './axis-catalog.mjs'
 import { ApiError, invalid } from './errors.mjs'
 import { createAuth } from './auth.mjs'
 import { createCookieVaults, COOKIE_VAULT_BODY_LIMIT, COOKIE_VAULT_BATCH_LIMIT } from './cookie-vaults.mjs'
-import { createProfiles, SYNC_BODY_LIMIT } from './profiles.mjs'
+import { createProfiles, REVISION_BODY_LIMIT, SYNC_BODY_LIMIT } from './profiles.mjs'
 import { createFeedback, feedbackPageFile } from './feedback.mjs'
 import { FEEDBACK_LIMITS } from '../../server/feedback-rules.mjs'
 import { createUsageStats, USAGE_UPLOAD_LIMITS, USAGE_STATS_PAGE_POLICY, usageStatsPageFile } from './usage-stats.mjs'
@@ -16,7 +19,7 @@ export function logError(error, event = 'request_error') {
     console.error(JSON.stringify({ event, name: error.name, code: error.code || 'INTERNAL_ERROR', retcode: error.retcode, command: error.command, responseCode: error.responseCode, causeCode: error.cause?.code,
         frames: error.stack?.split('\n').slice(1, 5).map(frame => frame.trim()) }))
 }
-async function bodyOf(request, maximumBytes = 32768) {
+async function bodyOf(request, maximumBytes = 32768, tooLargeMessage = '请求内容过大') {
     if (!['POST','PATCH','PUT','DELETE'].includes(request.method)) return {}
     const chunks = []
     let size = 0
@@ -24,7 +27,7 @@ async function bodyOf(request, maximumBytes = 32768) {
         size += chunk.length
         if (size > maximumBytes) {
             request.resume()
-            throw new ApiError(413, 'BODY_TOO_LARGE', '请求内容过大')
+            throw new ApiError(413, 'BODY_TOO_LARGE', tooLargeMessage)
         }
         chunks.push(chunk)
     }
@@ -44,6 +47,9 @@ export function createApi(options) {
     const dslCatalog = createDslCatalog(options)
     const usageStats = createUsageStats(options)
     const legalDocuments = createLegalDocuments(pool)
+    const credits = createCredits(pool)
+    const clientVersion = createClientVersionPolicy(pool)
+    const featurePolicy = createFeaturePolicy(pool)
     const axisCatalog = createAxisCatalog(pool)
     const feedback = createFeedback(options)
     return createServer(async (request, response) => {
@@ -56,35 +62,47 @@ export function createApi(options) {
             const url = new URL(request.url, 'http://service.local')
             const path = url.pathname
             const method = request.method
+            if (method === 'GET' && path === '/v1/feature-policy') {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                return send(200, await featurePolicy.read())
+            }
+            if (method === 'GET' && path === '/v1/credits') {
+                response.setHeader('Access-Control-Allow-Origin', '*')
+                return send(200, (await credits.read()).content)
+            }
             if (method === 'GET' && path === '/v1/legal') {
                 response.setHeader('Access-Control-Allow-Origin', '*')
                 const { terms, privacy } = await legalDocuments.read()
                 return send(200, { terms, privacy })
             }
             const catalogPath = /^\/v1\/dsl-catalog\/([A-Za-z0-9]+)$/.exec(path)
+            const adminCatalog = /^\/v1\/admin\/dsl-catalog(?:\/([A-Za-z0-9]+))?$/.exec(path)
             const legalAdminPath = path === '/v1/admin/legal'
+            const creditsAdminPath = path === '/v1/admin/credits'
+            const versionAdminPath = path === '/v1/admin/client-version'
+            const featureAdminPath = path === '/v1/admin/feature-policy'
             const axisAdminPath = /^\/v1\/admin\/axis-catalog(?:\/([^/]+))?$/.exec(path)
             const axisCatalogPath = /^\/v1\/axis-catalog(?:\/([^/]+))?$/.exec(path)
-            if (method === 'GET' && axisCatalogPath) {
+            const axisRead = axisCatalogPath && (method === 'GET' || method === 'OPTIONS')
+            if (axisRead) {
                 response.setHeader('Access-Control-Allow-Origin', '*')
-                return send(200, axisCatalogPath[1] ? await axisCatalog.read(axisCatalogPath[1]) : await axisCatalog.list())
             }
             const publicRead = method === 'GET' && (path.startsWith('/s/') || path.startsWith('/share-assets/'))
             const origin = request.headers.origin
             const adminFeedback = /^\/v1\/admin\/feedback(?:\/(\d{1,9})(?:\/attachments\/(\d{1,9}))?)?$/.exec(path)
             // Browsers send Origin for the admin pages' same-origin writes and for their module scripts as well.
-            const sameOriginAdmin = (((catalogPath || legalAdminPath) && method === 'PUT')
+            const sameOriginAdmin = (((catalogPath || legalAdminPath || creditsAdminPath || versionAdminPath || featureAdminPath) && method === 'PUT')
                 || (axisAdminPath && ['POST', 'PUT', 'DELETE'].includes(method))
                 || (adminFeedback && ['PATCH', 'DELETE'].includes(method))
                 || (method === 'GET' && path.startsWith('/admin/')))
                 && (origin === 'https://' + request.headers.host || origin === 'http://' + request.headers.host)
-            if (origin && !publicRead && !sameOriginAdmin) {
+            if (origin && !publicRead && !axisRead && !sameOriginAdmin) {
                 if (!config.allowedOrigins.includes(origin)) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', '此来源不能访问在线服务')
                 response.setHeader('Access-Control-Allow-Origin', origin)
                 response.setHeader('Vary', 'Origin')
             }
             if (request.method === 'OPTIONS') {
-                response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Max-Age': '600' })
+                response.writeHead(204, { 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Mona-Update-Version,X-Mona-Platform', 'Access-Control-Max-Age': '600' })
                 response.end(); return
             }
             if (method === 'GET' && path === '/healthz') {
@@ -93,11 +111,6 @@ export function createApi(options) {
             }
             const ip = config.trustProxy && request.headers['x-forwarded-for']
                 ? request.headers['x-forwarded-for'].split(',')[0].trim() : request.socket.remoteAddress || 'unknown'
-            if (method === 'POST' && path === '/v1/auth/email/request') return send(200, await auth.requestCode(await bodyOf(request), ip))
-            if (method === 'POST' && path === '/v1/auth/email/verify') return send(200, await auth.verifyCode(await bodyOf(request), ip))
-            if (method === 'POST' && path === '/v1/auth/register') return send(200, await auth.register(await bodyOf(request), ip))
-            if (method === 'POST' && path === '/v1/auth/password/login') return send(200, await auth.passwordLogin(await bodyOf(request), ip))
-            if (method === 'POST' && path === '/v1/auth/password/reset') return send(200, await auth.resetPassword(await bodyOf(request), ip))
             if (method === 'POST' && path === '/v1/usage-stats') return send(200, await usageStats.ingest(await bodyOf(request, USAGE_UPLOAD_LIMITS.bodyBytes), ip))
             if (method === 'GET' && path === '/v1/usage-stats/summary') return send(200, await usageStats.summary(url.searchParams, request.headers.authorization))
             if (method === 'POST' && path === '/v1/feedback') {
@@ -119,25 +132,36 @@ export function createApi(options) {
                     return response.end(file.data)
                 }
             }
-            if (method === 'GET' && path === '/v1/admin/dsl-catalog') {
+            if (method === 'GET' && adminCatalog) {
                 dslCatalog.authorize(request.headers.authorization)
-                return send(200, await dslCatalog.list())
+                return send(200, adminCatalog[1] ? await dslCatalog.read(adminCatalog[1]) : await dslCatalog.list())
+            }
+            if (creditsAdminPath && (method === 'GET' || method === 'PUT')) {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, method === 'GET' ? await credits.read() : await credits.save(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
             }
             if (legalAdminPath && (method === 'GET' || method === 'PUT')) {
                 dslCatalog.authorize(request.headers.authorization)
                 return send(200, method === 'GET' ? await legalDocuments.read() : await legalDocuments.save(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
             }
+            if (versionAdminPath && (method === 'GET' || method === 'PUT')) {
+                dslCatalog.authorize(request.headers.authorization)
+                return send(200, method === 'GET' ? await clientVersion.read() : await clientVersion.save(await bodyOf(request)))
+            }
+            if (featureAdminPath && (method === 'GET' || method === 'PUT')) {
+                dslCatalog.authorize(request.headers.authorization)
+                const policy = method === 'GET' ? await featurePolicy.read() : await featurePolicy.save(await bodyOf(request))
+                return send(200, { ...policy, features: featurePolicy.features })
+            }
             if (axisAdminPath) {
                 dslCatalog.authorize(request.headers.authorization)
                 const id = axisAdminPath[1]
+                if (!id && method === 'GET') return send(200, await axisCatalog.list())
                 if (!id && method === 'POST') return send(201, await axisCatalog.publish(await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
                 if (id && method === 'PUT') return send(200, await axisCatalog.update(id, await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
                 if (id && method === 'DELETE') return send(200, await axisCatalog.remove(id, await bodyOf(request)))
                 return send(404, { error: { code: 'NOT_FOUND' } })
             }
-            if (method === 'GET' && path === '/v1/dsl-catalog/manifest') return send(200, await dslCatalog.manifest())
-            if (method === 'GET' && path === '/v1/dsl-catalog/batch') return send(200, await dslCatalog.batch(url.searchParams.get('ids')))
-            if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
             if (catalogPath && method === 'PUT') {
                 dslCatalog.authorize(request.headers.authorization)
                 return send(200, await dslCatalog.publish(catalogPath[1], await bodyOf(request, DSL_CATALOG_BODY_LIMIT)))
@@ -175,6 +199,20 @@ export function createApi(options) {
                 response.writeHead(200, { ...shareHeaders, 'Content-Type':'text/html; charset=utf-8' })
                 return response.end(renderShare(published, publicLink[1]))
             }
+            // 客户端接口统一在此检查，包含匿名读取与已登录的请求。旧版仍可退出登录。
+            if (path.startsWith('/v1/') && !(method === 'POST' && path === '/v1/auth/logout')) {
+                await clientVersion.check(request.headers['x-mona-update-version'])
+                await featurePolicy.check(path, request.headers['x-mona-platform'], request.headers['x-mona-update-version'])
+            }
+            if (axisRead) return send(200, axisCatalogPath[1] ? await axisCatalog.read(axisCatalogPath[1]) : await axisCatalog.list())
+            if (method === 'POST' && path === '/v1/auth/email/request') return send(200, await auth.requestCode(await bodyOf(request), ip))
+            if (method === 'POST' && path === '/v1/auth/email/verify') return send(200, await auth.verifyCode(await bodyOf(request), ip))
+            if (method === 'POST' && path === '/v1/auth/register') return send(200, await auth.register(await bodyOf(request), ip))
+            if (method === 'POST' && path === '/v1/auth/password/login') return send(200, await auth.passwordLogin(await bodyOf(request), ip))
+            if (method === 'POST' && path === '/v1/auth/password/reset') return send(200, await auth.resetPassword(await bodyOf(request), ip))
+            if (method === 'GET' && path === '/v1/dsl-catalog/manifest') return send(200, await dslCatalog.manifest())
+            if (method === 'GET' && path === '/v1/dsl-catalog/batch') return send(200, await dslCatalog.batch(url.searchParams.get('ids')))
+            if (catalogPath && method === 'GET') return send(200, await dslCatalog.read(catalogPath[1]))
             const dslShare = /^\/v1\/dsl-shares\/([^/]+)$/.exec(path)
             if (method === 'GET' && dslShare) {
                 const published = await shares.read(dslShare[1])
@@ -223,7 +261,10 @@ export function createApi(options) {
                 const [, id, collection, item] = profilePath
                 if (!collection && method === 'GET') return send(200, await profiles.get(userId, id))
                 if (!collection && method === 'DELETE') return send(200, await profiles.remove(userId, id, await bodyOf(request)))
-                if (collection === 'revisions' && !item && method === 'PUT') return send(200, await profiles.commit(userId, id, await bodyOf(request, SYNC_BODY_LIMIT)))
+                if (collection === 'revisions' && !item && method === 'PUT') {
+                    const input = await bodyOf(request, REVISION_BODY_LIMIT, '云档案过大，请减少同步内容后重试。')
+                    return send(200, await profiles.commit(userId, id, input))
+                }
                 if (collection === 'revisions' && !item && method === 'GET') return send(200, await profiles.revisions(userId, id, url.searchParams))
                 if (collection === 'revisions' && item && method === 'GET') return send(200, await profiles.revision(userId, id, item))
                 if (collection === 'history' && !item && method === 'POST') return send(200, await profiles.appendHistory(userId, id, await bodyOf(request, SYNC_BODY_LIMIT)))

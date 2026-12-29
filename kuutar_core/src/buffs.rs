@@ -40,6 +40,10 @@ fn repeatable(name: &str) -> bool {
         name,
         "CustomMoonReactionBase"
             | "CustomStellarReactionBase"
+            | "IncomingHealingBonus"
+            | "ExtraDmgMoonReaction"
+            | "ExtraDmgStellarReaction"
+            | "EnhanceOrdinaryReaction"
             | "CustomElementalBonus"
             | "EnhanceStellarGlimmerReaction"
             | "ElevateStellarGlimmerReaction"
@@ -72,6 +76,28 @@ fn repeatable(name: &str) -> bool {
 pub(crate) struct SharedSets(HashMap<(&'static str, Stat), f64>);
 
 impl SharedSets {
+    // One maximum per stat, including the recipient's own active weapon.
+    pub(crate) fn movement(&mut self, panel: &mut Panel, source: &str, name: &str, factor: f64) {
+        let mut grant = |stat, base| {
+            panel.add(
+                source,
+                stat,
+                self.claim("MillennialMovement", stat, base * factor),
+            )
+        };
+        grant(ATKPercentage, 0.20);
+        match name {
+            "FreedomSworn" => {
+                for stat in [BonusNormalAttack, BonusChargedAttack, BonusPlungingAttack] {
+                    grant(stat, 0.16);
+                }
+            }
+            "SongOfBrokenPines" => grant(SpeedNormalAttack, 0.12),
+            "ElegyOfTheEnd" => grant(ElementalMastery, 100.),
+            _ => unreachable!(),
+        }
+    }
+
     fn combined(set: &str, previous: f64, amount: f64) -> f64 {
         if set == "SongOfDaysPast" {
             // Multiple healers share one record, capped at 15,000 HP.
@@ -96,8 +122,11 @@ impl SharedSets {
     }
 }
 
-pub(crate) fn apply(input: &Input, panel: &mut Panel) -> Result<SharedSets> {
-    let mut shared = SharedSets::default();
+pub(crate) fn apply(
+    input: &Input,
+    panel: &mut Panel,
+    mut shared: SharedSets,
+) -> Result<SharedSets> {
     let who = &input.character.name;
     let mut seen = HashSet::new();
     let mut anastasya = None;
@@ -127,29 +156,27 @@ pub(crate) fn apply(input: &Input, panel: &mut Panel) -> Result<SharedSets> {
             }
             continue;
         }
-        if !repeatable(name) && support::shared_set(name).is_none() && !seen.insert(name) {
+        // Separate copies of these weapons stack. Linked duplicates carry the same source.
+        if matches!(
+            name,
+            "AThousandFloatingDreams"
+                | "XiphosMoonlight"
+                | "MakhairaAquamarine"
+                | "WanderingEvenstar"
+        ) {
+            if let Some(id) = b.source.as_deref() {
+                if !seen.insert((name, Some(id))) {
+                    continue;
+                }
+            }
+        } else if !repeatable(name)
+            && support::shared_set(name).is_none()
+            && !seen.insert((name, None))
+        {
             continue;
         }
         if effects::has_rule(name) {
             effects::apply(b, input, panel).map_err(|e| e.at(path))?;
-            continue;
-        }
-        if matches!(name, "ShieldStrength" | "DefPenetration") {
-            let c = crate::input::Config::read(
-                &b.config,
-                name,
-                &format!("buffs[{i}].config"),
-                &["p", "active"],
-            )?;
-            panel.add(
-                source,
-                if name == "ShieldStrength" {
-                    ShieldStrength
-                } else {
-                    DefPenetration
-                },
-                c.number("p")? / 100.,
-            );
             continue;
         }
         let cfg = effects::parameters(b).map_err(|e| e.at(&path))?;
@@ -218,10 +245,14 @@ fn apply_manual(
     };
     match name {
         "IndependentDamageMultiplier"
+        | "StellarConductDamageMultiplier"
+        | "FinalDamageMultiplier"
         | "StellarSwirlDamageMultiplier"
         | "MoonReactionDamageMultiplier" => {
             let key = match name {
                 "IndependentDamageMultiplier" => IndependentBaseMultiplier,
+                "FinalDamageMultiplier" => FinalDamageMultiplier,
+                "StellarConductDamageMultiplier" => StellarConductIndependentBaseMultiplier,
                 "StellarSwirlDamageMultiplier" => StellarSwirlIndependentBaseMultiplier,
                 _ => MoonReactionDamageMultiplier,
             };
@@ -242,6 +273,15 @@ fn apply_manual(
             [StellarConductBaseBonus, StellarSwirlBaseBonus][n("reaction") as usize],
             pct(),
         ),
+        "EnhanceOrdinaryReaction" => {
+            for stat in [
+                EnhanceMelt, EnhanceVaporize, EnhanceAggravate, EnhanceSpread,
+                EnhanceOverload, EnhanceElectroCharged, EnhanceSuperconduct, EnhanceSwirl,
+                EnhanceShatter, EnhanceBurning, EnhanceBloom, EnhanceHyperbloom, EnhanceBurgeon,
+            ] {
+                add(stat, pct());
+            }
+        }
         "EnhanceStellarGlimmerReaction" => {
             add(StellarSwirlBonus, pct());
             add(EnhanceStellarSuperconduct, pct());
@@ -256,6 +296,12 @@ fn apply_manual(
             add(crate::panel::affix(name)?, n("value"))
         }
         "BaseDmg" => add(ExtraDmgBase, n("value")),
+        "ExtraDmgMoonReaction" => add(ExtraDmgMoonReaction, n("value")),
+        "ExtraDmgStellarReaction" => {
+            add(StellarSwirlFlat, n("value"));
+            add(StellarConductFlat, n("value"));
+        }
+        "IncomingHealingBonus" => add(TargetIncomingHealingBonus, pct()),
         "EnhanceMoonReaction"
         | "ElevateMoonbloom"
         | "ElevateMoonCrystallize"
@@ -271,6 +317,8 @@ fn apply_manual(
         | "Critical"
         | "CriticalDamage"
         | "Recharge"
+        | "ShieldStrength"
+        | "DefPenetration"
         | "HealingBonus" => {
             let key = match name {
                 "CustomBonus" => BonusBase,

@@ -2,7 +2,8 @@ import mainStats from './data/good-main-stat.json'
 import { goodArtifactSlots, goodArtifactStats } from './data/good-artifact-keys.mjs'
 import { artifactsData } from '@/assets/artifacts'
 import { characterData } from '@/assets/character'
-import { mainStatMap } from '@/constants/artifact'
+import { artifactTags, mainStatMap } from '@/constants/artifact'
+import { hasSubstatConflict } from '@/algorithms/artifact-substat-rolls.mjs'
 import { convertArtifactName, convertArtifactNameBack } from '@/utils/converter'
 import { useI18n } from '@/i18n/i18n'
 import type { ArtifactPosition, ArtifactStatName, IArtifact, IArtifactContentOnly, IArtifactTag } from '@/types/artifact'
@@ -47,31 +48,36 @@ function convertGoodArtifact(a: any, label: string, ta: ReturnType<typeof useI18
         const key = s?.key
         if (!['hp', 'hp_', 'atk', 'atk_', 'def', 'def_', 'eleMas', 'enerRech_', 'critRate_', 'critDMG_'].includes(key) || !Number.isFinite(s.value))
             throw new GoodArtifactError(`${label}：副词条无法识别 ${key}`)
+        if (s.value <= 0)
+            throw new GoodArtifactError(`${label}：副词条数值必须大于 0（${artifactTags[stats[key]].chs}）`)
         if (s.initialValue !== undefined) initialValues[key] = s.initialValue
         return { name: stats[key], value: key.endsWith('_') ? s.value / 100 : s.value }
     }
     // Only the explicit empty slot is padding. Unknown stats still report the piece number.
     const filled = (s: any) => !(source === 'Moongazer' && s?.key === '' && s.value === 0)
     if (!Array.isArray(a.substats)) throw new GoodArtifactError(`${label}：副词条无法识别 substats`)
-    const normalTags = a.substats.filter(filled).map(convertSubstat)
+    const normalTags: IArtifactTag[] = a.substats.filter(filled).map(convertSubstat)
     let unactivatedTags: IArtifactContentOnly['normalTags'] = []
     if ((a.level === 0 || (a.rarity === 5 && a.level < 4)) && normalTags.length === 3 && a.unactivatedSubstats?.length) {
         if (!Array.isArray(a.unactivatedSubstats)) throw new GoodArtifactError(`${label}：副词条无法识别 unactivatedSubstats`)
         const pending = a.unactivatedSubstats.filter(filled)
         if (pending.length === 1) unactivatedTags = pending.map(convertSubstat)
     }
+    if (hasSubstatConflict(name, [...normalTags, ...unactivatedTags].map(tag => tag.name)))
+        throw new GoodArtifactError(`${label}：副词条不能重复或与主词条相同`)
     let equip = a.location
     const character = characterData[a.location as keyof typeof characterData]
     if (character) equip = ta(character.nameLocale)
     else if (locations[equip]) equip = locations[equip]
-    // MonaArtifact re-exports keep the extended fields even though the source changes.
+    // GOOD stores the original wearer key and game lock independently of the
+    // scanner, translated display name and local optimizer exclusion (omit).
     const { location, lock, totalRolls, astralMark, elixirCrafted } = a
-    const extended = source === 'Moongazer' || (source === 'MonaArtifact' && (
-        location || typeof lock === 'boolean' || totalRolls !== undefined || astralMark !== undefined || elixirCrafted !== undefined ||
-        Object.keys(initialValues).length > 0))
+    const hasMetadata = typeof location === 'string' || typeof lock === 'boolean' || source === 'Moongazer' ||
+        (source === 'MonaArtifact' && (totalRolls !== undefined || astralMark !== undefined ||
+            elixirCrafted !== undefined || Object.keys(initialValues).length > 0))
     return {
         setName, position, star: a.rarity, level: a.level,
-        ...(extended ? { good: { location, lock, totalRolls, astralMark, elixirCrafted, initialValues } } : {}),
+        ...(hasMetadata ? { good: { location, lock, totalRolls, astralMark, elixirCrafted, initialValues } } : {}),
         mainTag: { name, value },
         normalTags, unactivatedTags, equip
     }

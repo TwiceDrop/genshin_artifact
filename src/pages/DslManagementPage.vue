@@ -31,13 +31,17 @@
           >
             导入文件
           </UiButton>
-          <UiButton variant="outline" :disabled="vm.loading || vm.busy" @click="openFrom($event, vm.openLinkImport)">
+          <UiButton v-if="!streamerEdition" variant="outline" :disabled="vm.loading || vm.busy" @click="openFrom($event, vm.openLinkImport)">
             导入链接
           </UiButton>
-          <UiButton variant="outline" :loading="vm.dslUpdating" :disabled="vm.loading || vm.busy" @click="vm.updateOnline">
+          <UiButton v-if="!streamerEdition" variant="outline" :loading="vm.dslUpdating" :disabled="vm.loading || vm.busy" @click="vm.updateOnline">
             在线更新
           </UiButton>
-          <span role="status">{{ vm.onlineStatus }}</span>
+          <template v-if="vm.fileValidation">
+            <span role="status">{{ vm.fileValidation === 'waiting' ? '正在等待后台配装完成' : '正在校验手法' }}</span>
+            <UiButton size="small" @click="vm.cancelFileCheck()">取消</UiButton>
+          </template>
+          <span v-else-if="!streamerEdition" role="status">{{ vm.onlineStatus }}</span>
           <input
             ref="fileInputRef"
             type="file"
@@ -71,13 +75,13 @@
       <li v-for="entry in vm.entries" :key="entry.id" class="cx-panel dsl-item">
         <header class="cx-panel-heading">
           <h2 class="cx-panel-title">{{ entry.name }}</h2>
-          <span v-if="entry.distribution">在线手法</span>
+          <span v-if="!streamerEdition && entry.distribution">在线手法</span>
         </header>
         <div class="cx-panel-body dsl-item-main">
           <p v-if="entry.description?.trim()" class="dsl-item-desc dsl-item-desc--multiline">{{ entry.description }}</p>
           <DslEntryPreview :title="entry.name" :hits="entry.generator?.entries" :source="entry.source" />
           <div class="dsl-item-actions">
-            <UiButton variant="outline" size="small" :disabled="vm.busy" :aria-label="'分享 ' + entry.name" @click="vm.shareEntry(entry)">
+            <UiButton v-if="!streamerEdition" variant="outline" size="small" :disabled="vm.busy" :aria-label="'分享 ' + entry.name" @click="vm.shareEntry(entry)">
               在线分享
             </UiButton>
             <UiButton
@@ -116,7 +120,7 @@
     <UiEmpty v-else-if="!vm.loading" class="cx-panel" data-tour="dsl.list" />
 
     <UiDialog
-      v-if="pageActive"
+      v-if="!streamerEdition && pageActive"
       :model-value="vm.linkImportOpen"
       title="导入分享链接"
       width="min(460px, 96vw)"
@@ -303,6 +307,7 @@ import { useDslManagement } from './dsl-management/useDslManagement'
 import PageGuideButton from '@/onboarding/PageGuideButton.vue'
 
 const { t } = useI18n()
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const vm = useDslManagement()
 const preview = useNativeResult(vm.defaultSource)
 const fileInputRef = ref<HTMLInputElement | null>(null)

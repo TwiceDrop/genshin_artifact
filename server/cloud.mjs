@@ -1,5 +1,6 @@
 import { CredentialStore, publicAccount } from './credentials.mjs'
 import { isPublicDslPath, withDefaultCloudUrl } from './cloud-config.mjs'
+import { isRevisionUpload, nonJsonCloudResponse, revisionTooLarge } from './cloud-response.mjs'
 import desktopCloudUrl from './desktop-cloud-url.cjs'
 
 export function cloudServiceUrl(value) {
@@ -26,12 +27,12 @@ export class CloudGateway {
         this.fetcher = fetcher
         this.queue = Promise.resolve()
     }
-    handle(route, method, body = {}, expectedContext) {
-        const task = this.queue.then(() => this.request(route, method, body, expectedContext))
+    handle(route, method, body = {}, expectedContext, updateVersion) {
+        const task = this.queue.then(() => this.request(route, method, body, expectedContext, updateVersion))
         this.queue = task.catch(() => {})
         return task
     }
-    async request(route, method, body, expectedContext) {
+    async request(route, method, body, expectedContext, updateVersion) {
         let saved = withDefaultCloudUrl(await this.store.get('online'), desktopCloudUrl)
         if (expectedContext && (saved?.url !== expectedContext.url || saved?.user?.id !== expectedContext.userId)) {
             return { status: 409, data: { error: { code: 'CLOUD_CONTEXT_CHANGED', message: '在线账号或服务已切换，本次同步已停止' } } }
@@ -62,7 +63,8 @@ export class CloudGateway {
         }
         const remoteUrl = new URL(route, 'https://local.invalid')
         if (!remoteRoute.test(remoteUrl.pathname) || remoteUrl.origin !== 'https://local.invalid') return { status: 404, data: { error: '接口不存在' } }
-        const headers = { 'Content-Type': 'application/json' }
+        const headers = { 'Content-Type': 'application/json', 'X-Mona-Platform': 'windows' }
+        if (updateVersion) headers['X-Mona-Update-Version'] = updateVersion
         const readingPublicDsl = isPublicDslPath(remoteUrl.pathname)
         if (readingPublicDsl && method !== 'GET') return { status: 405, data: { error: '接口不支持此操作' } }
         if (saved.sessionToken && !readingPublicDsl) headers.Authorization = `Bearer ${saved.sessionToken}`
@@ -70,16 +72,13 @@ export class CloudGateway {
             method, headers, redirect: 'error', signal: AbortSignal.timeout(60000),
             ...(!['GET', 'HEAD'].includes(method) ? { body: JSON.stringify(body) } : {}),
         })
+        if (response.status === 413 && isRevisionUpload(remoteUrl.pathname, method)) return revisionTooLarge()
         let data
         try {
             data = await response.json()
         } catch (error) {
             if (!(error instanceof SyntaxError)) throw error
-            if (response.status === 413) {
-                return { status: 413, data: { error: { code: 'BODY_TOO_LARGE', message: '请求内容过大（HTTP 413）' } } }
-            }
-            return { status: response.ok ? 502 : response.status,
-                data: { error: { message: `在线服务返回了非 JSON 内容（HTTP ${response.status}）` } } }
+            return nonJsonCloudResponse(response.status)
         }
         if (response.ok && sessionRoutes.has(route)) {
             await this.store.upsert({ id: 'online', url: saved.url, sessionToken: data.sessionToken, user: data.user, expiresAt: data.expiresAt })

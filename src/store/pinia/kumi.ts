@@ -209,8 +209,21 @@ export function createKumiStore() {
 
     // Titles are editable and may also belong to a manually created favorite.
     function syncImportSets(source: string, equipped: Map<string, { title: string, ids: (number | null)[] }>,
-        { partial, backup }: { partial: boolean, backup: boolean }) {
+        { partial, backup, unseen }: { partial: boolean, backup: boolean, unseen?: ReadonlySet<number> }) {
         const existing = new Map(kumisByDirId.value[1].map(item => [item.importKey, item] as const))
+        // A full warehouse scan may omit a wearer entirely. Release only missing
+        // pieces in this source's automatic sets before checking saved references.
+        if (unseen?.size) {
+            const prefix = source + ':'
+            for (const [key, item] of existing) {
+                if (!key?.startsWith(prefix)) continue
+                const wearer = key.slice(prefix.length)
+                if (equipped.has(wearer) || !item.artifactIds?.some(id => id !== null && unseen.has(id))) continue
+                const ids = item.artifactIds.map(id => id !== null && unseen.has(id) ? null : id)
+                equipped.set(wearer, { title: item.title, ids })
+            }
+            if (!equipped.size) return
+        }
         if (backup) backupImportDir()
         for (const [wearer, { title, ids: incoming }] of equipped) {
             const key = source + ':' + wearer

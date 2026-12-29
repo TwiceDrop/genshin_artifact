@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { MysClient } from '../server/mys.mjs'
 const prefix = '/game_record/app/genshin/api/character/'
 const proof = { geetest_challenge: 'synthetic-challenge', geetest_validate: 'synthetic-validate', geetest_seccode: 'synthetic-validate|jordan' }
-function setup(endpoint = 'list') {
+function setup(endpoint = 'list', recordError = 1034) {
     const calls = []
     let rejectVerify = false, holdVerify = null
     const client = new MysClient(async (url, options) => {
@@ -16,7 +16,7 @@ function setup(endpoint = 'list') {
             retcode = rejectVerify ? 1034 : 0
             data = { challenge: 'verified-token' }
         } else if (path.startsWith(prefix)) {
-            if (path === prefix + endpoint && options.headers['x-rpc-challenge'] !== 'verified-token') retcode = 1034
+            if (path === prefix + endpoint && options.headers['x-rpc-challenge'] !== 'verified-token') retcode = recordError
             data = path.endsWith('/list') ? { list: [{ id: 10000021 }] } : { list: [{ base: { id: 10000021 }, relics: [] }] }
         } else throw new Error('Unexpected request')
         return { ok: true, json: async () => ({ retcode, data }) }
@@ -26,10 +26,10 @@ function setup(endpoint = 'list') {
     client.roles = [{ uid: '123456789', region: 'cn_gf01' }, { uid: '987654321', region: 'cn_qd01' }]
     return { client, calls, reject: () => { rejectVerify = true }, hold: p => { holdVerify = p } }
 }
-for (const endpoint of ['list', 'detail']) test(`human verification targets ${endpoint}, keeps identity, and retries only after official acceptance`, async () => {
-    const { client, calls } = setup(endpoint)
+for (const code of [1034, 10035]) for (const endpoint of ['list', 'detail']) test(`human verification for ${code} targets ${endpoint}, keeps identity, and retries only after official acceptance`, async () => {
+    const { client, calls } = setup(endpoint, code)
     await assert.rejects(client.startVerification(), /先同步/)
-    await assert.rejects(client.snapshot('123456789'), e => e.retcode === 1034)
+    await assert.rejects(client.snapshot('123456789'), { retcode: code, message: /米游社要求验证/ })
     const params = await client.startVerification()
     assert.deepEqual(Object.keys(params).sort(), ['challenge', 'flowId', 'gt'])
     const create = calls.at(-1)
@@ -51,6 +51,11 @@ for (const endpoint of ['list', 'detail']) test(`human verification targets ${en
     assert.ok(calls.filter(c => c.path === prefix + (endpoint === 'list' ? 'detail' : 'list')).every(c => !c.headers['x-rpc-challenge']))
     assert.equal(client.verifiedChallenges.size, 0)
     assert.equal(client.cookie, 'synthetic-cookie')
+})
+test('record rejection 5003 does not start human verification', async () => {
+    const { client } = setup('list', 5003)
+    await assert.rejects(client.snapshot('123456789'), { retcode: 5003, message: /战绩请求被拒绝/ })
+    await assert.rejects(client.startVerification(), /先同步/)
 })
 test('cancel, replaced flows, failed verification and cleared accounts cannot authorize a retry', async () => {
     const { client, calls, reject } = setup()

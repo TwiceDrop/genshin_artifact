@@ -10,7 +10,7 @@ import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import TeamDialog from './TeamDialog.vue'
 import TeamResultArtifactPreview from './TeamResultArtifactPreview.vue'
-import { teamResultDamageDelta, teamResultSets, teamResultSlots } from './team-results-presentation.mjs'
+import { teamDamageShare, teamResultDamageDelta, teamResultSets, teamResultSlots } from './team-results-presentation.mjs'
 
 type Metric = 'expectation' | 'critical' | 'non_critical'
 type Damage = Record<Metric, number>
@@ -83,7 +83,7 @@ const cards = computed(() => {
                 return {
                     ...member,
                     damage,
-                    share: total > 0 ? damage / total * 100 : 0,
+                    share: teamDamageShare(damage, total),
                     sets: sets.filter(set => set.effect).map(set => ({ ...set, label: setTitle(set.name) })),
                     setSummary: sets.map(set => `${setTitle(set.name)} ×${set.count}`).join(' / '),
                     slots: slots.map(slot => {

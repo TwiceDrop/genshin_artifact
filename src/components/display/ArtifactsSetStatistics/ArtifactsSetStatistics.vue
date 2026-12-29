@@ -143,14 +143,8 @@ const chartOptionForEChart = computed(() => {
     return {
         tooltip: {
             trigger: "item",
-            formatter: (params: any) => {
-                // console.log(params)
-                const value = params.value
-                const p = params.percent
-
-                return `${value.toFixed(1)}/${p.toFixed(0)}%`
-            },
-            // backgroundColor: 'rgb(236, 245, 255)'
+            confine: true,
+            formatter: ({name, value, percent}: any) => `${name} ${value.toFixed(1)}/${percent.toFixed(0)}%`,
         },
         visualMap: {
             show: false,
@@ -170,10 +164,8 @@ const chartOptionForEChart = computed(() => {
             {
                 name: "有效词条分布",
                 type: "pie",
-                // radius: ["40%", "70%"],
-                label: {
-                    // show: false
-                },
+                label: { overflow: 'break', bleedMargin: 2, distanceToLabelLine: 3 },
+                labelLine: { length: '2%', length2: '2%' },
                 // itemStyle: {
                 //     borderRadius: 5,
                 //     borderColor: '#fff',

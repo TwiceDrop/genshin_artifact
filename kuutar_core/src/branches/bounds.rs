@@ -37,7 +37,7 @@ impl Prepared {
             }
             Formula::Stellar(strike) => strike.range(lo,hi),
             Formula::Heal { stat, ratio, fixed } => {
-                let amount = (prop(stat)*ratio + fixed) * (1. + prop(HealingBonus));
+                let amount = (prop(stat)*ratio + fixed) * (1. + (prop(HealingBonus) + prop(TargetIncomingHealingBonus)));
                 let value = |x| Damage { non_critical:x, critical:x, expectation:x };
                 amount.finite().then(||(value(amount.lo),value(amount.hi)))
             }
@@ -51,6 +51,7 @@ impl Prepared {
                     Interval::point(0.),
                     (self.moonbloom_modifiers(lo,prayer),self.moonbloom_modifiers(hi,prayer)),
                     target_res - prop(ResMinusBase) - prop(ResMinusDendro),
+                    1. + prop(FinalDamageMultiplier),
                 )
             }
         }
@@ -75,15 +76,18 @@ impl Strike {
                 Interval::new(odette::independent_at(atk.lo),odette::independent_at(atk.hi))
             }
         };
-        if self.reaction == Reaction::Swirl {
-            factor = factor * (1. + prop(StellarSwirlIndependentBaseMultiplier));
-        }
+        let independent = match self.reaction {
+            Reaction::Swirl => StellarSwirlIndependentBaseMultiplier,
+            Reaction::Conduct => StellarConductIndependentBaseMultiplier,
+        };
+        factor = factor * (1. + prop(independent));
         l.multiplier = factor.lo;
         h.multiplier = factor.hi;
         Damage::direct_range(
             prop(self.stat) * self.ratio,
             Interval::new(a.coefficient(),b.coefficient()),
-            prop(ATK)*self.base_atk_ratio, (l,h), Interval::new(res_low,res_high)
+            prop(ATK)*self.base_atk_ratio, (l,h), Interval::new(res_low,res_high),
+            1. + prop(FinalDamageMultiplier),
         )
     }
 }

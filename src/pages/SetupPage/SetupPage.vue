@@ -18,6 +18,16 @@
 
         <section class="setup-card setup-rows">
             <div class="setup-row">
+                <span class="setup-row-label">{{ t('setupPage.panelDisplay') }}</span>
+                <UiSegmentedControl :label="t('setupPage.panelDisplay')" :model-value="panelDisplay"
+                    :options="[{value:'game', label:t('setupPage.gamePanel')}, {value:'final', label:t('setupPage.finalPanel')}]"
+                    @update:model-value="setPanelDisplay" />
+            </div>
+            <div v-if="streamerEdition" class="setup-row">
+                <span class="setup-row-label">自动配装</span>
+                <UiSwitch :model-value="autoEquipVisible" aria-label="自动配装" @update:model-value="setAutoEquipVisible" />
+            </div>
+            <div class="setup-row">
                 <span class="setup-row-label">使用引导</span>
                 <div class="guide-actions">
                     <button type="button" class="setup-plain" @click="openHub">打开引导中心</button>
@@ -25,7 +35,7 @@
                 </div>
             </div>
             <!-- 在线账号的资料、同步和云端内容都在账户管理与同步页 -->
-            <div class="setup-row">
+            <div v-if="!streamerEdition" class="setup-row">
                 <span class="setup-row-label">在线账号</span>
                 <button type="button" class="setup-plain" @click="router.push('/online-account')">账户管理与同步</button>
             </div>
@@ -65,8 +75,9 @@
         </section>
 
         <section class="setup-card migration-actions" data-tour="setup.migration" aria-label="数据迁移">
-            <button id="export-data" type="button" class="setup-plain" :disabled="transferring" @click="exportAccounts">导出数据</button>
-            <button ref="backupTrigger" type="button" class="setup-plain" :disabled="transferring" @click="backupFile?.click()">导入数据</button>
+            <button v-if="!accountProtection.blocked" id="export-data" type="button" class="setup-plain" :disabled="transferring" @click="exportAccounts">导出数据</button>
+            <AccountBackupActions v-if="accountProtection.blocked || accountProtection.hasRetained" />
+            <button ref="backupTrigger" type="button" class="setup-plain" :disabled="transferring || accountProtection.blocked" @click="backupFile?.click()">导入数据</button>
             <button type="button" class="setup-plain" :disabled="transferring || !Object.keys(roster.data.value.snapshots).length" @click="exportSnapshots">导出角色快照</button>
             <input ref="backupFile" type="file" accept=".json,application/json" hidden @change="previewFile">
         </section>
@@ -99,10 +110,14 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiLoadingOverlay from '@/components/ui/UiLoadingOverlay.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
+import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
+import {panelDisplay, setPanelDisplay} from '@/store/panel-display.mjs'
+import {autoEquipVisible, setAutoEquipVisible} from '@/store/auto-equip.mjs'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
 import { saveText } from '@/platform/native.mjs'
 import localforage from "localforage"
 import {accountProtection} from '@/store/account-protection.mjs'
+import AccountBackupActions from './AccountBackupActions.vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import backend from '@/store/backend'
 import { accountReady, useAccountStore, reload } from '@/store/pinia/account'
@@ -110,6 +125,7 @@ import { calculationState, calculationHistory, showCalculationNotice } from '@/s
 import { flushTeamDpsWrites } from '../../../beta-data/team-dps-library.mjs'
 import { backupCounts, validateBackup } from '@/store/account-backup.mjs'
 import { downloadString } from '@/utils/common'
+import { localDay } from '@/utils/local-date.mjs'
 import {colorMode,setColorMode} from "@/styles/color-mode.mjs"
 import {useI18n} from "@/i18n/i18n"
 import {usageStatsAvailable, usageStatsConsent, setUsageStatsConsent, refreshUsageStatsConsent, recordUsage, recordUsageUnlessCancelled} from "@/usage-stats/index.mjs"
@@ -126,6 +142,7 @@ const modes = [
     { value: "auto", label: "setupPage.system" },
 ]
 
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const { t, setLocale, locale } = useI18n()
 const roster = useMiyousheStore()
 const router = useRouter()
@@ -168,7 +185,7 @@ async function exportAccounts() {
     try {
         await settlePlayerData()
         const pack = await backend.exportBackup(process.env.MONA_VERSION, { locale: locale.value, colorMode: colorMode.value })
-        await downloadString(JSON.stringify(pack), 'application/json', '霜月工坊-backup-' + pack.exportedAt.slice(0, 10) + '.json')
+        await downloadString(JSON.stringify(pack), 'application/json', '霜月工坊-backup-' + localDay(new Date(pack.exportedAt)) + '.json')
     } catch (error) { showCalculationNotice('error', '导出失败：' + String(error)) }
     finally { transferring.value = false }
 }
@@ -205,7 +222,7 @@ async function importAccounts() {
     finally { transferring.value = false }
 }
 
-const automaticPatches = ref(isAutomaticPatchEnabled())
+const automaticPatches = ref(!streamerEdition && isAutomaticPatchEnabled())
 function changeAutomaticPatches(enabled: boolean) {
     if (setAutomaticPatchEnabled(enabled)) automaticPatches.value = enabled
 }

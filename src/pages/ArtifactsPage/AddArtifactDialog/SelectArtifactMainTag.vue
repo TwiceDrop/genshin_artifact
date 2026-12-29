@@ -1,6 +1,6 @@
 <template>
     <ArtifactStatField :model-value="modelValue.value" :label="t('misc.mainStat')"
-        :percentage="isPercentage" @update:model-value="handleValueChange">
+        :percentage="isPercentage" :invalid="invalid" @update:model-value="handleValueChange">
         <UiSelect :model-value="modelValue.name" :label="t('misc.mainStat')" :options="tagOptions" @update:model-value="handleTagChange" />
     </ArtifactStatField>
 </template>
@@ -24,6 +24,7 @@ const tagData = {
 export default {
     name: "SelectArtifactMainTag",
     props: {
+        invalid: Boolean,
         modelValue: {
             type: Object,
             required: true,

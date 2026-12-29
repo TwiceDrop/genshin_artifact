@@ -75,7 +75,7 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         ),
         "LumidouceElegy" => e.add(BonusBase, (0.18 + 0.05 * r.step()) * r.stack()?),
         "FootprintOfTheRainbow" => e.add(DEFPercentage, 0.16 * k * r.rate()?),
-        "MountainBracingBolt" => e.group(ELEMENTS, 0.12 * k * (1. + r.rate()?)),
+        "MountainBracingBolt" => e.add(BonusElementalSkill, 0.12 * k * (1. + r.rate()?)),
         "TamayurateiNoOhanashi" => e.add(ATKPercentage, 0.20 * k * r.rate()?),
         "FracturedHalo" => {
             if r.flag("after_skill_burst")? {

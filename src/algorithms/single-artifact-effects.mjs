@@ -23,9 +23,27 @@ const directStellar = new Set([...conductEnablers, ...swirlEnablers,
     'Cyno', 'Qiqi', 'Wriothesley', 'YaeMiko', 'YumemizukiMizuki'])
 const fieldElements = ['None', 'Electro', 'Pyro', 'Cryo', 'Dendro', 'Geo', 'Anemo', 'Hydro']
 
+export const isNightsoul = name => nightsoul.has(name)
+export const isMagus = name => hexerei.has(name)
+export const enablesStellarSwirl = name => swirlEnablers.has(name)
+export const enablesStellarConduct = name => conductEnablers.has(name)
+
 export function singleSearchArtifactConfig(manual, character, activeBuffs, linkedSources = []) {
+    return partyArtifactConfig(manual, character, buffSourceCharacters(activeBuffs, linkedSources))
+}
+
+// A party that enables a stellar reaction still needs a wearer who can trigger it.
+export function stellarSetTriggers(character, party, partyElements) {
     const element = characters[character].element
-    const sourceCharacters = buffSourceCharacters(activeBuffs, linkedSources)
+    const superconduct = (element === 'Electro' && partyElements.has('Cryo'))
+        || (element === 'Cryo' && partyElements.has('Electro'))
+    const stellarConduct = superconduct && party.some(enablesStellarConduct)
+    const stellarSwirl = element === 'Anemo' && partyElements.has('Cryo') && party.some(enablesStellarSwirl)
+    return { superconduct, stellarSwirl, furnace: directStellar.has(character) || stellarConduct || stellarSwirl }
+}
+
+export function partyArtifactConfig(manual, character, sourceCharacters) {
+    const element = characters[character].element
     const sourceElements = new Set([...sourceCharacters].map(name => characters[name]?.element))
     const teammateElements = [...sourceCharacters]
         .filter(name => name !== character && characters[name]?.element)
@@ -37,13 +55,9 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
     const night = Number(nightsoul.has(character))
     const magic = hexerei.has(character)
     const secretArts = magic && [...sourceCharacters].some(name => name !== character && hexerei.has(name))
-    const superconduct = (element === 'Electro' && sourceElements.has('Cryo'))
-        || (element === 'Cryo' && sourceElements.has('Electro'))
     const hunterActive = character === 'Neuvillette' || character === 'Wriothesley' || sourceCharacters.has('Furina')
     const naviaCoverage = Number(character === 'Navia')
-    const party = [character, ...sourceCharacters]
-    const stellarConduct = superconduct && party.some(name => conductEnablers.has(name))
-    const stellarSwirl = element === 'Anemo' && sourceElements.has('Cryo') && party.some(name => swirlEnablers.has(name))
+    const { superconduct, stellarSwirl, furnace } = stellarSetTriggers(character, [character, ...sourceCharacters], partyElements)
 
     return {
         ...manual,
@@ -84,6 +98,6 @@ export function singleSearchArtifactConfig(manual, character, activeBuffs, linke
         config_disenchantment_in_deep_shadow: {rate: Number(superconduct)},
         config_epochal_advent: {rate: 1},
         config_scarlet_proof: {rate: Number(stellarSwirl)},
-        config_heart_of_the_furnace: {rate: Number(directStellar.has(character) || stellarConduct || stellarSwirl)},
+        config_heart_of_the_furnace: {rate: Number(furnace)},
     }
 }

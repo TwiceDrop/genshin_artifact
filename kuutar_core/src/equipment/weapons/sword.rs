@@ -21,13 +21,6 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
                 r.table("emblem_level", &[0., 0.08, 0.16, 0.28])? * k,
             );
         }
-        "FreedomSworn" => {
-            e.add(ATKPercentage, 0.20 * k * r.rate()?);
-            e.group(
-                &[BonusNormalAttack, BonusChargedAttack, BonusPlungingAttack],
-                0.16 * k * r.rate()?,
-            );
-        }
         "PrimordialJadeCutter" => e.convert(HP, &[ATKFromSecondaryConversion], 0.012 * k),
         "TheBlackSword" => e.group(NORMAL_CHARGED, 0.20 * k),
         "TheAlleyFlash" => e.add(BonusBase, 0.12 * k * r.rate()?),
@@ -59,7 +52,7 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         }
         "XiphosMoonlight" => e.convert(ElementalMastery, &[Recharge], 0.00036 * k * r.rate()?),
         "KeyOfKhajNisut" => {
-            e.convert(HP, &[ElementalMastery], 0.0012 * k * r.stack()?);
+            e.convert(HP, &[ElementalMasteryExtra], 0.0012 * k * r.stack()?);
             e.convert(HP, &[ElementalMasteryExtra], 0.002 * k * r.rate()?);
         }
         "ToukabouShigure" => e.add(BonusBase, 0.16 * k * r.rate()?),
@@ -106,12 +99,11 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
             );
         }
         "FluteOfEzpitzal" => e.add(DEFPercentage, 0.16 * k * r.rate()?),
-        // This small white ATK contribution is the legacy combat result.
-        "SturdyBone" => e.add(ATKBase, 0.16 * k * r.rate()?),
+        "SturdyBone" => e.add(ATKRatioNormalAttack, 0.16 * k * r.rate()?),
         "PeakPatrolSong" => {
             e.add(DEFPercentage, 0.08 * k * r.stack()?);
             e.group(ELEMENTS, 0.10 * k * r.stack()?);
-            e.capped(DEF, ALL_TYPES, 0.00008 * k, 0., 0.256 * k, r.rate()?);
+            e.capped(DEF, ELEMENTS, 0.00008 * k, 0., 0.256 * k, r.rate()?);
         }
         "CalamityOfEshu" => {
             e.group(NORMAL_CHARGED, 0.20 * k * r.rate()?);

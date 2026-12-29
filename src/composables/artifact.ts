@@ -1,4 +1,5 @@
 import {useArtifactStore} from "@/store/pinia/artifact"
+import {editedPresetSnapshot} from "@/utils/preset-workflow.mjs"
 import type {ArtifactSetName, IArtifact, IArtifactWasm} from "@/types/artifact"
 // @ts-ignore
 import {artifactsData, artifactEffectFields} from "@artifact"
@@ -24,7 +25,7 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
         set: value => { artifactConfigValues.value = { ...artifactConfigValues.value, ...value } }
     })
 
-    const artifactItems = computed(() => {
+    const actualArtifactItems = computed(() => {
         const equipped = equippedItems?.()
         if (equipped) return equipped
         let temp: (IArtifact | null)[] = []
@@ -42,6 +43,22 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
         }
         return temp
     })
+
+    // Keep the inventory and any historical snapshot intact. Only the displayed
+    // pieces and the calculator see the substituted sets.
+    const previewSets = ref<(ArtifactSetName | null)[]>([])
+    function previewArtifactSets(sets: (ArtifactSetName | null)[]) {
+        previewSets.value = sets.slice()
+    }
+    function restoreArtifactSets() {
+        previewSets.value = []
+    }
+    watch(artifactIds, restoreArtifactSets, {flush: 'sync'})
+    const artifactItems = computed(() => actualArtifactItems.value.map((piece, index) => {
+        const setName = previewSets.value[index]
+        return piece && setName && setName !== piece.setName ? {...piece, setName} : piece
+    }))
+    const simulatingSets = computed(() => artifactItems.value.some((piece, i) => piece !== actualArtifactItems.value[i]))
 
     const artifactSetCount = computed(() => {
         let temp: Record<ArtifactSetName, number> = {}
@@ -131,19 +148,8 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
         return []
     })
 
-    const artifactWasmFormat = computed((): IArtifactWasm[] => {
-        let temp: IArtifactWasm[] = []
-        for (let id of artifactIds.value) {
-            if (id >= 0) {
-                const a = readArtifact(id)
-                if (a) {
-                    const artifactWasm = convertArtifact(a)
-                    temp.push(artifactWasm)
-                }
-            }
-        }
-        return temp
-    })
+    const artifactWasmFormat = computed((): IArtifactWasm[] =>
+        artifactItems.value.flatMap(piece => piece ? [convertArtifact(piece)] : []))
 
     const artifactConfigForCalculator = computed(() => {
         let base = newDefaultArtifactConfigForWasm()
@@ -168,13 +174,13 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
     })
 
     function setArtifact(index: number, id: number) {
-        artifactSnapshot.value = null
+        previewSets.value[index] = null
         artifactIds.value[index] = id
+        artifactSnapshot.value = editedPresetSnapshot(artifactIds.value, artifactSnapshot.value, artifactStore.artifacts.value)
     }
 
     function removeArtifact(index: number) {
-        artifactSnapshot.value = null
-        artifactIds.value[index] = -1
+        setArtifact(index, -1)
     }
 
     function clearArtifacts() {
@@ -198,6 +204,11 @@ export function use5Artifacts(equippedItems?: () => (IArtifact | null)[] | undef
         artifactWasmFormat,
 
         artifactItems,
+        actualArtifactItems,
+        previewSets,
+        simulatingSets,
+        previewArtifactSets,
+        restoreArtifactSets,
         artifactSetCount,
         artifactNeedConfig4,
         artifactNeedConfig2,

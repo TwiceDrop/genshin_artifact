@@ -13,6 +13,8 @@ import { dslCatalog as catalog, dslUpdating, updateOnlineDsl } from '@/cloud/dsl
 import { withDslService } from '@/cloud/dsl-service'
 import { nativeRequest } from '@/native/client.mjs'
 import { useAccountStore } from '@/store/pinia/account'
+import { calculationState } from '@/store/calculation-history'
+import { isNative } from '@/platform/native.mjs'
 import { cloudApi } from '@/platform/cloud.mjs'
 import { openContentShare } from '@/components/share/content-share.mjs'
 import { distributedDslRevision, listDslEntries, removeDslEntry, saveDslEntry } from '@/store/dsl-library'
@@ -98,6 +100,8 @@ export function useDslManagement() {
         shareLink: '',
         loading: true,
         busy: false,
+        fileValidation: '' as '' | 'waiting' | 'checking',
+        cancelFileCheck,
         error: '',
         onlineStatus: '',
         dslUpdating,
@@ -183,7 +187,7 @@ export function useDslManagement() {
 
     onActivated(() => { if (!vm.loading && !vm.busy) void refresh(contextAccount) })
     let fileCheck: AbortController | undefined
-    const cancelFileCheck = () => fileCheck?.abort()
+    function cancelFileCheck() { fileCheck?.abort() }
     onScopeDispose(cancelFileCheck)
     watch([account.currentAccountId, account.reloadGeneration, account.applyingCloud], cancelFileCheck, {flush: 'sync'})
 
@@ -322,6 +326,22 @@ export function useDslManagement() {
         })
     }
 
+    // Android runs validation and optimization on one worker. Keep a waiting
+    // import cancellable here instead of submitting it behind a long search.
+    function waitForCalculation(signal: AbortSignal) {
+        return new Promise<void>(resolve => {
+            const stop = watch(() => calculationState.active, active => {
+                if (!active) finish()
+            })
+            function finish() {
+                stop()
+                signal.removeEventListener('abort', finish)
+                resolve()
+            }
+            signal.addEventListener('abort', finish)
+        })
+    }
+
     function importFile(file: File) {
         return run(async id => {
             const generation = account.reloadGeneration.value
@@ -333,11 +353,19 @@ export function useDslManagement() {
                 const raw = await file.text()
                 if (!isCurrent()) return
                 const document: DslLibraryDocument = importDslDocument(raw, catalog.value)
+                if (isNative && calculationState.active) {
+                    vm.fileValidation = 'waiting'
+                    await waitForCalculation(job.signal)
+                    if (!isCurrent()) return
+                }
+                vm.fileValidation = 'checking'
                 await nativeRequest({operation: 'validate_dsl', source: document.source}, {signal: job.signal})
+                vm.fileValidation = ''
                 if (isCurrent()) await addImportedDocument(id, document, isCurrent)
             } catch (error) {
                 if (isCurrent()) throw error
             } finally {
+                vm.fileValidation = ''
                 fileCheck = undefined
             }
         })

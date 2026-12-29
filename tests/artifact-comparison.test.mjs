@@ -14,6 +14,25 @@ test('comparison detects replacements, removals and same-ID edits while snapshot
     assert.equal(compareEquipment(items, [])[0], '新增')
     assert.equal(compareEquipment(items, null)[0], '')
 })
+test('original gear stays fixed across candidates and comparison modes, including restored results', () => {
+    const key = ref('first'), items = ref([artifact(1)])
+    const c = useArtifactComparison({storage: ref({}), settings: ref({enabled: false, mode: 'game'}),
+        key, items, gameBaseline: ref({items: [artifact(9)]})})
+    assert.equal(c.sessionBaseline.value, null)
+    c.begin(items.value)
+    items.value[0].normalTags[0].value = .3
+    items.value = [artifact(2)]
+    assert.equal(c.baseline.value, null)
+    assert.equal(c.sessionBaseline.value[0].normalTags[0].value, .1)
+    c.enabled.value = true
+    assert.equal(c.baseline.value[0].id, 9)
+    assert.equal(c.sessionBaseline.value[0].id, 1)
+    c.restore([null, artifact(3)])
+    assert.equal(c.sessionBaseline.value[0], null)
+    assert.equal(c.sessionBaseline.value[1].id, 3)
+    key.value = 'second'
+    assert.equal(c.sessionBaseline.value, null)
+})
 test('switch game/session/history baselines, disable comparison, retain history by UID through reload', () => {
     const storage = ref({}), key = ref('111111111:21:Pyro'), items = ref([artifact(1)]), gameBaseline = ref({ items: snapshotEquipment(items.value), description: '游戏内穿戴' })
     const settings = ref({ enabled: true, mode: 'session' })

@@ -1,4 +1,5 @@
 import {artifactFingerprint, BREAKS, POSITIONS} from '../import/miyoushe.mjs'
+import {rosterEquipment} from '../import/character-summary.mjs'
 import {torrentsSettings} from '../../beta-data/torrents-of-spring.mjs'
 
 const copy = value => JSON.parse(JSON.stringify(value))
@@ -9,6 +10,40 @@ export function presetSource(item) {
 
 export function usesPresetGear(item, keepConditions, loadout) {
     return !keepConditions || (!!item?.miyousheKey && !loadout)
+}
+
+// Native calculations need distinct unsigned IDs even for pieces that only
+// exist in the character card. Never reuse a snapshot's old warehouse ID.
+export function gamePresetGear(item, row, inventory) {
+    const saved = item.artifactIds ?? row?.artifactIds ?? []
+    const gear = rosterEquipment(saved, inventory, row?.equippedArtifacts)
+    const snapshot = {}
+    let temporary = Number.MAX_SAFE_INTEGER
+    const ids = POSITIONS.map((position, index) => {
+        const piece = gear.find(a => a?.position === position)
+        if (!piece) return -1
+        if (inventory.get(piece.id) === piece) {
+            snapshot[piece.id] = piece
+            return piece.id
+        }
+        while (inventory.has(temporary)) temporary--
+        const id = temporary--
+        snapshot[id] = {...copy(piece), id, presetArtifactId: saved[index] ?? -1}
+        return id
+    })
+    return {ids, snapshot: temporary === Number.MAX_SAFE_INTEGER ? null : snapshot}
+}
+
+export function savedPresetIds(ids, snapshot) {
+    return ids.map(id => snapshot?.[id]?.presetArtifactId ?? id)
+}
+
+// Editing a slot normally returns to live inventory. Keep the remaining
+// character-card pieces available until the last one is removed.
+export function editedPresetSnapshot(ids, snapshot, inventory) {
+    if (!ids.some(id => snapshot?.[id]?.presetArtifactId != null)) return null
+    return Object.fromEntries(ids.filter(id => id >= 0).map(id =>
+        [id, snapshot[id]?.presetArtifactId != null ? snapshot[id] : inventory.get(id)]))
 }
 
 export const gameRosterPresetLabel = uid => `游戏内-${uid}`
@@ -80,9 +115,27 @@ export function moveLegacyWeaponSettings(preset) {
     delete settings.silverdawn
 }
 
+// Only migrate the working copy. Old shares used the recipient's element.
+export function splitLegacyHonors(config, element) {
+    if (!config || !Object.hasOwn(config, 'honors')) return
+    if (!Object.hasOwn(config, 'cryo_honors') && !Object.hasOwn(config, 'non_cryo_honors')) {
+        const cryo = (config.recipient_element ?? element) === 'Cryo'
+        config.cryo_honors = cryo ? config.honors : 0
+        config.non_cryo_honors = cryo ? 0 : config.honors
+    }
+    delete config.honors
+}
+
 export function readPresetConfiguration(item, defaults) {
     const result = snapshotPreset(item)
     moveLegacyWeaponSettings(result)
+    const queen = result.character?.name === 'Anastasya'
+    for (const state of [result, ...(result.dslGenerator?.states ?? [])]) {
+        if (queen) splitLegacyHonors(state === result ? result.character.params?.Anastasya : state.character, 'Cryo')
+        for (const buff of state.buffs ?? []) {
+            if (buff.name === 'AnastasyaHonors') splitLegacyHonors(buff.config?.AnastasyaHonors, defaults.element)
+        }
+    }
     for (const field of ['enemy', 'infusion', 'skill']) {
         if (result[field] === undefined) result[field] = copy(defaults[field])
     }

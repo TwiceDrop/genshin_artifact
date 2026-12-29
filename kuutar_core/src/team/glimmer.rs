@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 pub(super) fn neutral(name: &str) -> Value {
     match name {
         "Anastasya" => {
-            json!({"Anastasya":{"protection":0,"radiance":0,"honors":0,"burst_active":false}})
+            json!({"Anastasya":{"protection":0,"radiance":0,"cryo_honors":0,"non_cryo_honors":0,"burst_active":false}})
         }
         "Danica" => {
             json!({"Danica":{"form":0,"radiance":false,"ode":0,"burst_active":false,"cleaning_stacks":0,"order":false}})
@@ -24,54 +24,61 @@ pub(super) fn neutral(name: &str) -> Value {
     }
 }
 
+// Each share keeps the element of the character who received it on cast.
+fn honor_shares(
+    elements: &[Element; 4],
+    role: usize,
+    owner: usize,
+    c1: bool,
+    self_sealed: Option<bool>,
+    all: bool,
+) -> (f64, f64) {
+    let own = if elements[role] == Element::Cryo {
+        (1., 0.)
+    } else {
+        (0., 1.)
+    };
+    if all || (self_sealed == Some(false) && role == owner) {
+        let cryo = elements.iter().filter(|&&e| e == Element::Cryo).count() as f64;
+        return (cryo, 4. - cryo);
+    }
+    match self_sealed {
+        None => own,
+        // When Anastasya is sealed, each teammate inherits her Cryo share.
+        Some(true) if role != owner => (own.0 + if c1 { 1. } else { 1. / 3. }, own.1),
+        Some(_) if c1 => own,
+        Some(_) => (0., 0.),
+    }
+}
+
 impl Plan<'_> {
-    fn honor(&self, role: usize, owner: usize, at: Position) -> f64 {
+    fn honor(&self, role: usize, owner: usize, at: Position) -> (f64, f64) {
         let c = &self.team.rotation.characters[owner];
         if !c.talent1() || !self.compiled.covered("anastasya.honor", at) {
-            return 0.;
+            return (0., 0.);
         }
-        let scale = if c.constellation >= 4 { 1.3 } else { 1. };
+
         let seal = self
             .compiled
             .windows
             .iter()
             .rev()
             .find(|w| w.key.starts_with("anastasya.seal/") && w.covers(at));
-        let Some(w) = seal else {
-            return scale;
-        };
-        if owner == role
-            && at.time + Time::ms(8000) >= w.end
+        let all = owner == role
+            && seal.is_some_and(|w| at.time + Time::ms(8000) >= w.end)
             && self
                 .compiled
                 .segments
                 .iter()
-                .any(|s| s.role == owner && s.index == 33 && s.at == at)
-        {
-            return 4. * scale;
-        }
-        let self_sealed = w.key == "anastasya.seal/1";
-        let sealed = if self_sealed {
-            role == owner
-        } else {
-            role != owner
-        };
-        let n = if sealed {
-            if c.constellation >= 1 {
-                1.
-            } else {
-                0.
-            }
-        } else if self_sealed {
-            if c.constellation >= 1 {
-                2.
-            } else {
-                4. / 3.
-            }
-        } else {
-            4.
-        };
-        n * scale
+                .any(|s| s.role == owner && s.index == 33 && s.at == at);
+        honor_shares(
+            &self.elements,
+            role,
+            owner,
+            c.constellation >= 1,
+            seal.map(|w| w.key == "anastasya.seal/1"),
+            all,
+        )
     }
 
     pub(super) fn glimmer_panels(&self, p: &mut [Panel; 4], at: Position, hp: Health) {
@@ -79,14 +86,12 @@ impl Plan<'_> {
         let party = &self.team.rotation.characters;
         if let Some(i) = self.role("Anastasya") {
             for (role, member) in p.iter_mut().enumerate() {
-                let n = self.honor(role, i, at);
-                member.add("Anastasya", CriticalDamage, 0.12 * n);
+                let (cryo, other) = self.honor(role, i, at);
+                let scale = if party[i].constellation >= 4 { 1.3 } else { 1. };
+                member.add("Anastasya", CriticalDamage, 0.12 * (cryo + other) * scale);
                 if party[i].constellation >= 1 {
-                    if self.elements[role] == Element::Cryo {
-                        member.add("Anastasya", ATKPercentage, 0.15 * n);
-                    } else {
-                        member.add("Anastasya", ElementalMastery, 60. * n);
-                    }
+                    member.add("Anastasya", ATKPercentage, 0.15 * cryo * scale);
+                    member.add("Anastasya", ElementalMastery, 60. * other * scale);
                 }
             }
         }
@@ -308,4 +313,36 @@ impl Plan<'_> {
             }
         }
     }
+}
+
+#[test]
+fn honor_sources_follow_the_original_holders() {
+    use Element::{Cryo, Electro};
+    let party = [Electro, Cryo, Cryo, Electro];
+    assert_eq!(
+        honor_shares(&party, 1, 1, true, Some(false), false),
+        (2., 2.)
+    );
+    assert_eq!(
+        honor_shares(&party, 0, 1, true, Some(false), false),
+        (0., 1.)
+    );
+    assert_eq!(
+        honor_shares(&party, 0, 1, true, Some(true), false),
+        (1., 1.)
+    );
+    assert_eq!(
+        honor_shares(&party, 2, 1, true, Some(true), false),
+        (2., 0.)
+    );
+    assert_eq!(
+        honor_shares(&party, 0, 1, false, Some(true), false),
+        (1. / 3., 1.)
+    );
+    assert_eq!(
+        honor_shares(&party, 1, 1, false, Some(true), false),
+        (0., 0.)
+    );
+    assert_eq!(honor_shares(&party, 1, 1, true, Some(true), true), (2., 2.));
+    assert_eq!(honor_shares(&party, 0, 1, true, None, false), (0., 1.));
 }

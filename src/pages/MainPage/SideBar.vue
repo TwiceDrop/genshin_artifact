@@ -64,6 +64,7 @@ import IconEpQuestionFilled from "~icons/ep/question-filled"
 import IconEpHouse from "~icons/ep/house"
 import IconEpDocument from "~icons/ep/document"
 import IconEpDocumentChecked from "~icons/ep/document-checked"
+import IconEpMedal from "~icons/ep/medal"
 import {useFeatureLinks} from "./useFeatureLinks"
 import IconEpDownload from "~icons/ep/download"
 import IconEpChatLineSquare from "~icons/ep/chat-line-square"
@@ -99,7 +100,7 @@ const groups = computed(() => [
         features.value.character,
     ] },
     { key: "compute", title: t("nav.compute"), items: [
-        features.value.calculate, features.value.team, features.value.history,
+        features.value.calculate, ...(features.value.team ? [features.value.team] : []), features.value.history,
     ] },
     { key: "repo", title: t("nav.repo"), items: [
         features.value.artifacts, features.value.kumi,
@@ -110,14 +111,15 @@ const groups = computed(() => [
         ...(feedbackAvailable ? [{ path: "/feedback", label: "反馈", icon: IconEpChatLineSquare }] : []),
     ] },
     { key: "about", title: t("nav.about"), items: [
+        ...(!process.env.MONA_STREAMER_EDITION ? [{ path: "/credits", label: t("nav.credits"), icon: IconEpMedal }] : []),
         { path: "/copyright", label: t("nav.copyrightNotice"), icon: IconEpDocumentChecked },
     ] },
 ])
 
 const accountItems = computed(() => [
-    { path: '/online-account', to: onlineUser.user ? '/online-account' : '/login',
+    ...(!process.env.MONA_STREAMER_EDITION ? [{ path: '/online-account', to: onlineUser.user ? '/online-account' : '/login',
         label: onlineUser.user ? onlineUser.user.username || onlineUser.user.email : '点击登录',
-        icon: IconEpAvatar, avatar: onlineUser.user && avatarUrl(onlineUser.user.avatar) },
+        icon: IconEpAvatar, avatar: onlineUser.user && avatarUrl(onlineUser.user.avatar) }] : []),
     { path: '/account', label: t('nav.account') + ' / ' + currentAccountName.value, icon: IconEpUser },
     { path: '/setup', label: t('nav.setup'), icon: IconEpSetting },
 ])

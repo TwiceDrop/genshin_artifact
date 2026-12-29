@@ -1,4 +1,4 @@
-import generated from "./_gen_buff"
+import generated from "./_gen_buff.js"
 import {MOONLIGHT_SETS} from '../../beta-data/moonsign.mjs'
 import {mercyBurstBonusByLevel} from '../../beta-data/anastasya-talent-values.mjs'
 // import _data from "!../../loaders/meta_loader.js?type=buff!./meta"

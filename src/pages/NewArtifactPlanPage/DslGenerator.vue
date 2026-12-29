@@ -625,7 +625,8 @@ function reset() {
 .check-field :deep(.generator-check) { display: grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border: 1px solid var(--cx-dim); border-radius: 4px; background: var(--cx-card); color: var(--cx-gold-on); cursor: pointer; }
 .check-field :deep(.generator-check[data-state="checked"]) { border-color: var(--cx-gold); background: var(--cx-gold); }
 .check-field :deep(.generator-check svg) { display: block; width: 12px; height: 12px; }
-.generator-picker { max-height: min(62vh, 600px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+/* Let the dialog keep scrolling when a nested list ends below the visible area. */
+.generator-picker { max-height: min(62vh, 600px); overflow: auto; scrollbar-gutter: stable; }
 .generator-picker-content { display: grid; min-width: 0; gap: 12px; }
 .picker-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; }
 .generator-field { display: grid; gap: 5px; min-width: 0; color: var(--cx-dim); font-size: 12px; font-weight: 600; }
@@ -643,7 +644,7 @@ function reset() {
 .skill-name code { white-space: normal; }
 .skill-error { color: var(--cx-up); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .skill-add { align-self: start; }
-.generator-entries { max-height: min(34vh, 300px); overflow-y: auto; overscroll-behavior: contain; }
+.generator-entries { max-height: min(34vh, 300px); overflow-y: auto; }
 .generator-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 0 0 10px; border-bottom: 1px solid var(--cx-step-2); }
 .entry-heading, .entry-state-field { grid-column: 1 / -1; }
 .generated-code-details { min-width: 0; }

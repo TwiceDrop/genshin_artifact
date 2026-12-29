@@ -19,7 +19,7 @@
                 </a>
             </nav>
             <span class="welcome-version">V{{ version }}</span>
-            <div class="welcome-update" @click.stop>
+            <div v-if="!streamerEdition" class="welcome-update" @click.stop>
                 <UiButton class="welcome-update-button" @click="requestManualUpdateCheck">{{ t('intro.checkForUpdates') }}</UiButton>
                 <label class="welcome-update-preference" :class="{ active: automaticUpdates }">
                     <UiSwitch :model-value="automaticUpdates" :aria-label="t('intro.automaticUpdateCheck')"
@@ -87,11 +87,14 @@ const githubLinks = [
 ]
 
 const { t } = useI18n()
-const automaticUpdates = ref(isAutomaticUpdateEnabled())
+const streamerEdition = process.env.MONA_STREAMER_EDITION
+const automaticUpdates = ref(!streamerEdition && isAutomaticUpdateEnabled())
 const refreshAutomaticUpdates = () => { automaticUpdates.value = isAutomaticUpdateEnabled() }
-onActivated(refreshAutomaticUpdates)
-onMounted(() => window.addEventListener(AUTOMATIC_UPDATE_CHANGED_EVENT, refreshAutomaticUpdates))
-onBeforeUnmount(() => window.removeEventListener(AUTOMATIC_UPDATE_CHANGED_EVENT, refreshAutomaticUpdates))
+if (!streamerEdition) {
+    onActivated(refreshAutomaticUpdates)
+    onMounted(() => window.addEventListener(AUTOMATIC_UPDATE_CHANGED_EVENT, refreshAutomaticUpdates))
+    onBeforeUnmount(() => window.removeEventListener(AUTOMATIC_UPDATE_CHANGED_EVENT, refreshAutomaticUpdates))
+}
 function changeAutomaticUpdates(enabled: boolean) {
     if (!setAutomaticUpdateEnabled(enabled)) {
         refreshAutomaticUpdates()

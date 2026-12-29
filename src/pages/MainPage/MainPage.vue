@@ -67,7 +67,7 @@
 import SideBar from "./SideBar.vue"
 import ArtifactLoadoutQueue from "@/components/ArtifactLoadoutQueue.vue"
 import SidebarSheet from "@/components/ui/sidebar/SidebarSheet.vue"
-import {onMounted, watch} from "vue"
+import {onBeforeUnmount, onMounted, watch} from "vue"
 import {loadOnlineUser} from "@/cloud/online-user.mjs"
 import { default as MonaFooter } from "./Footer.vue"
 import IconEpMenu from "~icons/ep/menu"
@@ -77,7 +77,7 @@ import {useScreen} from "@/composables/screen"
 import { isNative } from '@/platform/native.mjs'
 
 const { geSmall } = useScreen()
-onMounted(() => { loadOnlineUser().catch(() => {}) })
+if (!process.env.MONA_STREAMER_EDITION) onMounted(() => { loadOnlineUser().catch(() => {}) })
 
 const drawerVisible = ref(false)
 
@@ -87,6 +87,25 @@ const route = useRoute()
 const bare = computed(() => !!route.meta.bare)
 
 watch([geSmall, () => route.fullPath], () => { drawerVisible.value = false })
+
+function handleAndroidBack(event: Event) {
+    const modal = document.querySelector<HTMLDialogElement>('dialog[open]')
+    if (modal) {
+        event.preventDefault()
+        if (modal.dispatchEvent(new Event('cancel', { cancelable: true }))) modal.close()
+        return
+    }
+    // Radix dispatches Escape only to the topmost dismissable layer, including nested pickers.
+    if (!document.querySelector(':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])[data-state="open"]')) return
+    event.preventDefault()
+    const target = document.activeElement ?? document
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+}
+
+if (isNative) {
+    onMounted(() => window.addEventListener('mona-android-back', handleAndroidBack))
+    onBeforeUnmount(() => window.removeEventListener('mona-android-back', handleAndroidBack))
+}
 
 function handleSelect(index: string) {
     drawerVisible.value = false

@@ -7,22 +7,21 @@ import "./styles/global.scss";
 import "./styles/select.css";
 import './styles/mobile.scss'
 
-import { createApp } from 'vue'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { accountProtection } from './store/account-protection.mjs'
+import { androidAccountVault } from './platform/android-text.mjs'
 import backend from './store/backend'
-import AccountRecovery from './pages/AccountRecovery.vue'
+import { startFeatureControl } from './platform/feature-control.mjs'
 
-function showRecovery(error: unknown) {
-    console.error('Android account protection', error)
-    window.monaApp?.unmount()
-    createApp(AccountRecovery).mount('#app')
-}
+if (!process.env.MONA_STREAMER_EDITION) startFeatureControl({
+    platform: Capacitor.getPlatform() === 'android' ? 'android' : 'windows',
+    version: process.env.MONA_UPDATE_VERSION,
+})
 
 // Router and store imports initialize accounts and subscribe to cloud mutations.
 accountProtection.start(
-    Capacitor.getPlatform() === 'android' ? registerPlugin('AccountVault') : null,
+    Capacitor.getPlatform() === 'android' ? androidAccountVault(registerPlugin('AccountVault')) : null,
     () => backend.captureWebAccounts(),
     async () => (await import('./mount-application')).mount(),
-    showRecovery
+    (error: unknown) => console.error('Android account protection', error)
 ).catch(console.error)

@@ -55,7 +55,7 @@
    <aside class="dps-card character-panel">
     <header class="card-heading"><h3><i-ep-tickets/>所选搭配面板</h3></header>
     <div class="panel-identity"><img :src="characterData[roles[editingRole]].avatar" alt=""/><div><h3>{{ labels[editingRole] }}</h3><div v-if="panelProfile" class="panel-badges"><span>Lv.{{ panelProfile.character.level }}</span><span>C{{ panelProfile.character.constellation }}</span><span>R{{ panelProfile.weapon.refine }}</span></div></div></div>
-    <template v-if="selected?.panels"><dl class="panel-stats"><div v-for="[key,title,factor] in panelFields" :key="key"><dt>{{ title }}</dt><dd>{{ number(panelSum(selected.panels[editingRole][key])*factor) }}{{ factor===100?'%':'' }}</dd></div></dl><div class="panel-weapon"><img :src="weaponData[panelProfile.weapon.name].url" alt=""/><span>{{ locale[weaponData[panelProfile.weapon.name].nameLocale] }}</span></div></template>
+    <template v-if="displayPanels"><dl class="panel-stats"><div v-for="[key,title,factor] in panelFields" :key="key"><dt>{{ title }}</dt><dd>{{ number(panelSum(displayPanels[editingRole][key])*factor) }}{{ factor===100?'%':'' }}</dd></div></dl><div class="panel-weapon"><img :src="weaponData[panelProfile.weapon.name].url" alt=""/><span>{{ locale[weaponData[panelProfile.weapon.name].nameLocale] }}</span></div></template>
     <div v-else class="panel-empty">暂无计算结果</div>
    </aside>
   </div>
@@ -72,12 +72,14 @@
    <UiCheckbox v-if="members.some(p=>p.weapon.name==='SwordOfNarzissenkreuz')" v-model="narzissenkreuzEnabled" :disabled="busy">计算水仙十字追加</UiCheckbox>
   </div>
   <div class="actions">
-   <UiButton variant="primary" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
-   <UiButton :disabled="busy||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
+   <UiButton variant="primary" :disabled="!busy && !axisReady" @click="busy ? reopenProgress() : run('optimize')">{{ busy?'查看进度':'开始计算' }}</UiButton>
+   <UiButton :disabled="busy||!axisReady||!canEvaluate" @click="run('evaluate')">计算当前配装</UiButton>
    <UiButton v-if="canRestoreEquipment" :disabled="busy" @click="restoreEquipment">恢复原装备</UiButton>
    <UiCheckbox v-model="debug">Debug</UiCheckbox><UiButton v-if="debug&&lastInput" @click="exportDebug">导出Debug</UiButton>
   </div>
   </section>
+  <UiAlert v-if="nativePreview.preview.value?.duration===0" tone="warning">动作轴时长为 0 秒，请在管理计算配置中添加动作。</UiAlert>
+  <UiAlert v-if="gamePanels.error" tone="error">{{ gamePanels.error }}</UiAlert>
   <UiAlert v-if="nativePreview.error.value" tone="error">{{ nativePreview.error.value }}</UiAlert>
   <UiAlert v-if="error" tone="error">{{ error }}</UiAlert>
   <CalcErrorDialog v-model="errorDialog" :message="error" @export="exportDebug"/>
@@ -87,7 +89,7 @@
    <div v-if="selected" class="summary"><div class="metric-total"><span>总伤害</span><strong>{{ number(selected[sortMetric]) }}</strong></div><div class="metric-dps"><span>DPS</span><strong>{{ number(selected[sortMetric]/selected.duration) }}</strong></div><div class="metric-time"><span>轴长</span><strong>{{ number(selected.duration) }}<small>s</small></strong></div></div>
    <div class="result-toolbar"><div class="metric-switch"><button v-for="[key,title] in damageModes" :key="key" :class="{active:sortMetric===key}" :aria-pressed="sortMetric===key" @click="sortMetric=key">{{ title }}</button></div><label v-if="!output.manual" class="selection">当前搭配 <TeamNumberInput :model-value="selectedIndex" :min="1" :max="output.results.length" :precision="0" aria-label="当前搭配" @update:model-value="selectResult($event-1)"/></label></div>
    <div v-if="!output.manual" class="result-meta"><span>已评估 {{ output.evaluated_teams }} 组</span><span v-if="output.legal_teams!=null">合法组合 {{ output.legal_teams }} 组</span><span v-else-if="output.feasible_teams!=null">已找到合法组合 {{ output.feasible_teams }} 组</span><span>保留 {{ output.results.length }} 套</span><span v-if="output.search_stats">剪枝 {{ output.search_stats.pruned_nodes }} 个分支</span><span v-if="output.search_stop_reason==='stopped'">已停止并保留结果</span><span v-else-if="output.search_stop_reason==='time_limit'">搜索时间已到</span><span v-else-if="output.search_stats">{{ output.search_complete?'搜索完成':'有限预算结果' }}</span><span v-if="resultHasFurina && selected.fanfare!=null">最高气氛 {{ number(selected.fanfare) }}</span></div>
-   <div v-if="selected" class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:selected.character_damage[r][sortMetric]/selected[sortMetric]*100+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(selected.character_damage[r][sortMetric]/selected[sortMetric]*100) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
+   <div v-if="selected" class="contribution-list"><div v-for="(role,r) in roles" :key="role" class="contribution-row"><button class="contribution-person" @click="editingRole=r"><img :src="characterData[role].avatar" alt=""/><span>{{ labels[r] }}</span></button><div class="contribution-damage"><div class="contribution-track"><span :style="{width:damageShares[r]+'%',background:elementColors[characterData[role].element]}"/></div><strong>{{ number(selected.character_damage[r][sortMetric]) }} <small>（{{ number(damageShares[r]) }}%）</small></strong></div><div class="contribution-equipment"><span>C{{ selected.profiles[r].character.constellation }} · R{{ selected.profiles[r].weapon.refine }} {{ locale[weaponData[selected.profiles[r].weapon.name].nameLocale] }}</span><span>{{ resultSetLabel(r) }}</span></div></div></div>
    </section>
    <section class="dps-card builds-card"><header class="card-heading"><h3><i-ep-box/>四人装备</h3>
     <div class="actions">
@@ -97,7 +99,7 @@
    </header>
    <section v-for="(role,r) in roles" :key="role" class="result-member">
     <h3>{{ labels[r] }} <span v-if="selected" class="damage">期望 {{ number(selected.character_damage[r].expectation) }} · 暴击 {{ number(selected.character_damage[r].critical) }} · 非暴击 {{ number(selected.character_damage[r].non_critical) }}</span></h3>
-    <div v-if="selected?.panels" class="build-panel"><span>攻击力 {{ number(panelSum(selected.panels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(selected.panels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(selected.panels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(selected.panels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(selected.panels[r].recharge)*100) }}%</span></div>
+    <div v-if="displayPanels" class="build-panel"><span>攻击力 {{ number(panelSum(displayPanels[r].atk)) }}</span><span>生命值上限 {{ number(panelSum(displayPanels[r].hp)) }}</span><span>暴击率 {{ number(panelSum(displayPanels[r].critical)*100) }}%</span><span>暴击伤害 {{ number(panelSum(displayPanels[r].critical_damage)*100) }}%</span><span>元素充能效率 {{ number(panelSum(displayPanels[r].recharge)*100) }}%</span></div>
     <TeamArtifactGear :key="equipmentRoster[r].uid" :entry="equipmentRoster[r]" :roster="equipmentRoster" :items="equipmentItems"
      :available-set="availableArtifactSet" :disabled="busy||detailBusy"
      @equip="(slot,item)=>equipPiece(r,slot,item)"/>
@@ -226,6 +228,7 @@ import ArtifactSetModeCheckboxes from '@/components/select/ArtifactSetModeCheckb
 import UiAlert from '@/components/ui/UiAlert.vue'
 import TeamDialog from './TeamDialog.vue'
 import TeamResultsDialog from './TeamResultsDialog.vue'
+import {teamDamageShare} from './team-results-presentation.mjs'
 import TeamDisclosure from './TeamDisclosure.vue'
 import TeamNumberInput from './TeamNumberInput.vue'
 import TeamSlider from './TeamSlider.vue'
@@ -237,10 +240,14 @@ import {usePresetStore} from '@/store/pinia/preset'
 import {useArtifactStore} from '@/store/pinia/artifact'
 import {useAccountStore} from '@/store/pinia/account'
 import {useMiyousheStore} from '@/store/pinia/miyoushe'
-import {artifactSetSelectionError, convertPresetToWasmInterface} from '@/utils/preset'
+import {artifactSetSelectionError, convertPresetToWasmInterface, teamPresetConflicts} from '@/utils/preset'
+import {slotLabels} from '@/import/uid-import-review.mjs'
 import {AUTO_WEAPON_FIELDS,AUTO_ARTIFACT_SETS} from '../../../beta-data/equipment-axis-rules.mjs'
 import {teamDpsWeaponAvailable,teamDpsArtifactAvailable,INCOMPLETE_ARTIFACT_SETS} from '../../../beta-data/team-dps-equipment-support.mjs'
 import {MANUAL_WEAPON_OPTIONS,defaultWeaponOptions,WIDSITH_THEMES} from '../../../beta-data/team-dps-weapon-options.mjs'
+import {showGamePanel} from '@/store/panel-display.mjs'
+import {nativeRoster} from '@/native/roster.mjs'
+import {useNativeResult} from '@/native/use-result.mjs'
 import {convertArtifact,convertArtifactName} from '@/utils/converter'
 import {teamDps} from '@/native/team_dps'
 import {loadouts, queueOpen, enqueueBuilds, busy as loadoutBusy} from '@/store/artifact-loadout.mjs'
@@ -253,7 +260,8 @@ import {changeTeamConstellation,defaultTeamCharacter} from '../../../beta-data/t
 import {teamDpsObjectiveValue} from '../../../beta-data/team-dps-numeric-rules.mjs'
 import {TEAM_DPS_RESULT_VERSION,canRestoreTeamDpsResult,createTeamDpsResultPacker,unpackTeamDpsResult,teamDamageAnalysis,teamProbabilityText} from '../../../beta-data/team-dps-result-view.mjs'
 import {exportTeamDpsResult} from '../../native/team-dps-result-export.mjs'
-import {usageStatsDebugInfo, recordUsage, recordCharacterUsage} from '../../usage-stats/index.mjs'
+import {usageStatsDebugInfo, recordUsage, recordUsageUnlessCancelled, recordCharacterUsage} from '../../usage-stats/index.mjs'
+import {isNative,saveText} from '@/platform/native.mjs'
 import {patchDebugInfo} from '../../platform/patch-info.mjs'
 import {normalizeEnemy} from '../../../beta-data/enemy-interface.mjs'
 import TeamDpsEvents from './TeamDpsEvents.vue'
@@ -287,6 +295,7 @@ import {formatComputeTime} from '@/algorithms/optimization-results.mjs'
 import {teamDpsProgressText,teamDpsProgressValue,teamDpsSearchActive,teamDpsSearchRemaining,teamDpsDisplayProgress} from '../../../beta-data/team-dps-progress.mjs'
 const props=defineProps<{configuration:any,taskKey:number,tasks:Record<string,any>,axisFileName:string,historyDetail?:any}>()
 const axisDurationMs=computed(()=>(nativePreview.preview.value?.duration??0)*1000)
+const axisReady=computed(()=>axisDurationMs.value>0)
 const engineRulesVersion=TEAM_ACTION_RULES_VERSION
 const emit=defineEmits(['save-task'])
 const roles=props.configuration.members.map((m:any)=>m.character),labels=roles.map((role:string)=>locale[characterData[role].nameLocale])
@@ -455,6 +464,8 @@ const canEvaluate=computed(()=>members.value.every(p=>{
  })
 }))
 const selected=computed(()=>output.value?.manual ? output.value.manual.result : output.value?.results[selectedIndex.value-1])
+const damageShares=computed(()=>selected.value.character_damage.map((member:any)=>
+ teamDamageShare(member[sortMetric.value],selected.value[sortMetric.value])))
 const selectedTrace=computed(()=>{
  const trace=selected.value?.eventTrace
  return trace?traceLabels(props.configuration,trace):trace
@@ -475,6 +486,12 @@ const equipmentItems=computed(()=>{
 const selectedItems=computed(()=>equipmentIds.value?.map((ids:any[])=>ids
  .filter(id=>id!=null&&id!==-1)
  .map(id=>equipmentItems.value.get(id)))??[])
+const gamePanels=useNativeResult((signal:AbortSignal)=>{
+ if(!showGamePanel.value || !selected.value?.panels)return null
+ return Promise.all(selected.value.profiles.map((profile:any,r:number)=>
+  nativeRoster({...profile,artifacts:selectedItems.value[r].map(convertArtifact)},{signal})))
+})
+const displayPanels=computed(()=>showGamePanel.value?gamePanels.value.value:selected.value?.panels)
 const completeTeam=computed(()=>selectedItems.value.length===roles.length && selectedItems.value.every(canExportArtifactLoadout))
 function queueTeam(){
  const builds=selectedItems.value.map((items:any[],i:number)=>({
@@ -583,7 +600,18 @@ async function run(mode:string){
    const setError = artifactSetSelectionError(profile.constraint?.set_mode)
    if (setError) return showCalculationNotice('warning', setError)
   }
+  const conflicts = teamPresetConflicts(members.value, artifactStore.artifacts.value)
+  if (conflicts.length) {
+   const details = conflicts.map(({roles, slots}) => {
+    const names = roles.map((r:number) => labels[r])
+    const wearers = names.slice(0, -1).join('、') + '和' + names[names.length - 1]
+    const pieces = slots.map((slot:number) => slotLabels[slot]).join('、')
+    return `${wearers}的预设共用了${pieces}。`
+   }).join('')
+   return showCalculationNotice('warning', details + '请先调整角色预设，确保每件圣遗物只由一名角色穿戴，再重新配装。')
+  }
  }
+ if(!axisReady.value)return
  detailController?.abort();showHitAnalysis.value=false;activeHit.value=null;
  const level=mode==='optimize'?searchLevels[searchIntensity.value]:null;
  const input=JSON.parse(JSON.stringify({single_interfaces:profiles,team_dps:{axis:props.configuration,initial_ids:members.value.map(p=>p.artifactIds),initial_hp:initialHp.value.map(v=>v/100),enemy:enemyConfig.value,enemy_is_slime:enemyIsSlime.value,enemy_count:enemyCount.value,damage_scope:damageScope.value,narzissenkreuz_enabled:narzissenkreuzEnabled.value,weapon_conditions:weaponConditions.value,widsith_mode:widsithMode.value,frozen:frozen.value,objective:objective.value,metric:metric.value,search_algorithm:'auto',...sessionBackend(computeBackend.value),result_count:count.value,...(level?{search_duration_ms:level.ms}:{}),minimum_artifact_level:minLevel.value}}))
@@ -609,10 +637,32 @@ async function run(mode:string){
    else await selectResult(0);
   }
  }
- catch(e:any){if(e.name==='AbortError'){if(controller===task)showCalculationNotice('info', '计算已取消')}else{console.error(e);if(controller===task)error.value=e.message}}
+ catch(e:any){
+  if(e.name==='AbortError'){
+   if(controller===task)showCalculationNotice('info', '计算已取消')
+  }else{
+   console.error(e)
+   if(controller===task && accountStore.currentAccountId.value===accountId && loadedUid===uid){
+    clearResults()
+    error.value=e.message
+   }
+  }
+ }
  finally{clearInterval(taskTimer);if(controller===task){clock.value=performance.now();busy.value=false;showProgress.value=false;controller=null;timer=null}}
 }
-async function exportDebug(){try{const blob=await exportTeamDpsResult({resultVersion:TEAM_DPS_RESULT_VERSION,input:lastInput,result_input:resultContext.value?.input,result:packResult(output.value),error:error.value,usageStats:usageStatsDebugInfo(),contentPatch:patchDebugInfo()}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='team-dps-debug.json';a.click();URL.revokeObjectURL(url);recordUsage('action.debug-export')}catch(e:any){console.error(e);error.value=e.message}}
+async function exportDebug(){
+ try{
+  const blob=await exportTeamDpsResult({resultVersion:TEAM_DPS_RESULT_VERSION,input:lastInput,result_input:resultContext.value?.input,result:packResult(output.value),error:error.value,usageStats:usageStatsDebugInfo(),contentPatch:patchDebugInfo()})
+  const filename='team-dps-debug.json'
+  if(isNative){
+   recordUsageUnlessCancelled(await saveText(await blob.text(),'application/json',filename),'action.debug-export')
+   return
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement('a')
+  a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  recordUsage('action.debug-export')
+ }catch(e:any){console.error(e);showCalculationNotice('error',e.message)}
+}
 for(let r=0;r<4;r++){
  watch(()=>names.value[r],()=>{if(!restoringTask&&presetStore.presets.value[names.value[r]]?.item)loadPreset(r)},{flush:'sync'});
  watch(()=>presetStore.presets.value[names.value[r]]?.item,(item:any)=>{if(item&&!restoringTask&&!taskRestored)loadPreset(r)},{deep:true,flush:'sync'});

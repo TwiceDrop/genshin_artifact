@@ -110,7 +110,13 @@ for (const [name, weapon] of Object.entries({
     const input = {
         character:sample?.character ?? {name,level:90,ascend:false,constellation:6,skill1:9,skill2:9,skill3:9,params:config(name,table.params)},
         weapon:sample?.weapon ?? {name:weapon,level:90,ascend:false,refine:1,params:'NoConfig'},
-        artifacts:[], buffs:[{name:'ElementalMastery',config:{ElementalMastery:{value:500}}}],
+        artifacts:[], buffs:[
+            {name:'ElementalMastery',config:{ElementalMastery:{value:500}}},
+            {name:'ExtraDmgMoonReaction',config:{ExtraDmgMoonReaction:{value:480}}},
+            {name:'ExtraDmgStellarReaction',config:{ExtraDmgStellarReaction:{value:720}}},
+            {name:'StellarConductDamageMultiplier',config:{StellarConductDamageMultiplier:{p:135}}},
+            {name:'FinalDamageMultiplier',config:{FinalDamageMultiplier:{p:120}}},
+        ],
     }
     const indices = table ? table.rows.filter(r=>r.direct).map(r=>r.index) : name==='Sandrone' ? [5,18] : [14,15]
     const skills = indices.map(index=>({index,config:sample?.skill.config ?? config(name,table.options)}))
@@ -122,15 +128,32 @@ for (const [name, weapon] of Object.entries({
         const key = state.damageType
         const lunar = key.startsWith('direct_moon')
         assert.ok(lunar ? state.selectedLunar : state.selectedStellarDetail, name+index+key)
+        const summary = () => Object.fromEntries(state.stageFields.map(({label,value})=>[label,value]))
+        const trace = row.value.nativeResults[key].detail
+        const terms = trace.modifiers ?? trace
+        const percent = value => value.toLocaleString('zh-CN',{style:'percent',maximumFractionDigits:4})
+        const initial = summary()
+        assert.equal(initial['暴击率'],percent(Math.min(1,Math.max(0,terms.critical_rate))))
+        assert.equal(initial['暴击伤害'],percent(terms.critical_damage))
+        assert.equal(initial['反应增伤'],percent(terms.reaction_bonus))
+        assert.equal(initial['独立乘区'],'1.2')
+        assert.ok(!('防御乘区' in initial) && !('增幅反应' in initial))
+        const final = lunar ? state.selectedLunar.groups.finalMultiplier.rows : state.selectedStellarDetail.final_multiplier
+        assert.equal(final.length,1)
         const actual = lunar ? state.lunarPreview.recomposed : state.selectedActualResult
         for (const field of ['critical','non_critical','expectation']) {
             const expected = row.value[key][field]
             assert.ok(Math.abs(actual[field]-expected)<1e-7, name+index+' '+field+' '+actual[field]+' vs '+expected)
         }
+        final[0].checked = false
+        assert.equal(summary()['独立乘区'],'1')
+        assert.ok(Math.abs(state.selectedActualResult.expectation * 1.2 - actual.expectation) < 1e-7)
+        final[0].checked = true
         const em = lunar ? (state.selectedLunar.groups.em ?? state.selectedLunar.groups.scaling).rows : state.selectedStellarDetail.mastery
         const buff = em.find(r=>r.value===500)
         assert.ok(buff)
         buff.checked=false
+        assert.notEqual(summary()['元素精通增伤'],initial['元素精通增伤'])
         assert.ok(state.selectedActualResult.expectation < actual.expectation)
     }
 })

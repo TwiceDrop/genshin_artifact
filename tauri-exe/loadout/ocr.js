@@ -21,8 +21,11 @@ export function ocrLabelPattern(names, allowPunctuation = true) {
 }
 
 function setNameCharacters(name) {
-    return [...clean(name)].map(character => /[黄黃]/.test(character)
-        ? '[黄黃]' : escapeText(character));
+    return [...clean(name)].map(character => {
+        if (/[黄黃]/.test(character)) return '[黄黃]';
+        if (character === '烬') return '[烬炽炊]';
+        return escapeText(character);
+    });
 }
 
 export function setFilterMatcher(name) {

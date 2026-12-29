@@ -4,6 +4,7 @@
         content-class="artifact-add-dialog" :width="geSmall ? '1120px' : '520px'"
         :max-width="geSmall ? 'calc(100vw - 32px)' : 'calc(100vw - 20px)'"
         :max-height="geSmall ? 'min(90dvh, 740px)' : '90dvh'"
+        @escape-key-down="confirmBack"
         @update:model-value="emits('update:modelValue', $event)">
         <div class="add-fields">
             <div class="add-preview">
@@ -31,9 +32,12 @@
                 <h3 class="item-title">{{ t('misc.lvl') }}</h3>
                 <ArtifactLevelField v-model="level" :max="artifactLevelCaps[star]" slider />
             </div>
-            <div class="add-main-stat">
+            <div ref="mainStatSection" class="add-main-stat">
                 <h3 class="item-title">{{ t('misc.mainStat') }}</h3>
-                <SelectArtifactMainTag v-model="mainTag" :position="position" />
+                <SelectArtifactMainTag v-model="mainTag" :position="position" :invalid="validationRequested && !mainStatValid" />
+                <UiAlert v-if="validationRequested && !mainStatValid" tone="error">
+                    {{ t('artPage.badMainValue').replace('{max}', mainStatLimit + (artifactTags[mainTag.name].percentage ? '%' : '')) }}
+                </UiAlert>
             </div>
             <div ref="substatSection" class="add-sub-stats">
                 <div class="sub-stat-heading">
@@ -74,8 +78,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { artifactMainValue } from '@/import/good'
+import { mainStatWithinLimit, warehouseArtifactEdit } from '@/import/warehouse-edits.mjs'
 import ArtifactIcon from '@/components/display/ArtifactIcon.vue'
 import { useScreen } from '@/composables/screen'
+import { isNative } from '@/platform/native.mjs'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -122,15 +128,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 interface Emits {
     (e: "update:modelValue", v: boolean): void,
+    (e: "discard"): void,
     (e: "confirm", v: IArtifactContentOnly): void
 }
 const emits = defineEmits<Emits>()
-
-function convertPercentage(item: IArtifactTag) {
-    item.value = getArtifactRealValue(item.name, item.value);
-
-    return item;
-}
 
 // The edit dialog mounts once per edit. Keep its draft separate from the warehouse and the add dialog.
 const initial = props.initial
@@ -172,7 +173,34 @@ const normalTags = ref<(SubstatDraft | null)[]>(Array.from({ length: 4 }, (_, in
     }
 }))
 
+function draftSnapshot() {
+    return JSON.stringify([setName.value, position.value, star.value, level.value, mainTag.value, normalTags.value])
+}
+let openedDraft: string
+watch(() => props.modelValue, open => {
+    if (open) openedDraft = draftSnapshot()
+}, { immediate: true })
+
+async function confirmBack(event: KeyboardEvent) {
+    if (!isNative || draftSnapshot() === openedDraft) return
+    event.preventDefault()
+    try {
+        await prompt.value!.confirm('放弃未保存的修改吗？', t('misc.hint'), { type: 'warning' })
+    } catch (reason) {
+        if (reason === 'cancel' || reason === 'close') return
+        throw reason
+    }
+    emits('update:modelValue', false)
+    if (!initial) emits('discard')
+}
+
 const validationRequested = ref(false)
+const mainStatSection = ref<HTMLElement | null>(null)
+const mainStatLimit = computed(() => {
+    const name = mainTag.value.name
+    return convertDisplayTagValue(name, artifactMainValue(name, star.value, level.value))
+})
+const mainStatValid = computed(() => mainStatWithinLimit(mainTag.value.value, mainStatLimit.value))
 const substatSection = ref<HTMLElement | null>(null)
 const parsedSubstats = computed(() => normalTags.value.map(row => row && readSubstatDraft(row)))
 const analysis = computed(() => analyzeArtifactSubstats(star.value, level.value,
@@ -232,18 +260,8 @@ function getArtifact(): IArtifactContentOnly {
 
 function getArtifactMainTag(): IArtifactTag {
     if (mainTag.value.value === String(convertDisplayTagValue(main.name, main.value))) return { ...main }
-
-    let temp: IArtifactTag = {
-        name: mainTag.value.name,
-        value: parseFloat(mainTag.value.value)
-    }
-
-    if (isNaN(temp.value)) {
-        temp.value = 0;
-    }
-
-    convertPercentage(temp);
-    return temp
+    const { name, value } = mainTag.value
+    return { name, value: getArtifactRealValue(name, Number(value)) }
 }
 
 function getArtifactNormalTags(): IArtifactTag[] {
@@ -280,6 +298,11 @@ function shuffleSubstatUpgrades() {
 
 async function onConfirm() {
     validationRequested.value = true
+    if (!mainStatValid.value) {
+        await nextTick()
+        mainStatSection.value?.scrollIntoView({ block: 'nearest' })
+        return
+    }
     if (!analysis.value.valid) {
         await nextTick()
         const firstInvalid = analysis.value.invalidRows[0]
@@ -290,7 +313,7 @@ async function onConfirm() {
         return
     }
     validationRequested.value = false
-    let result = getArtifact()
+    const result = getArtifact()
 
     if (!initial && isArtifactExists(result)) {
         prompt.value?.confirm(t('artPage.dup'), t('misc.hint'), {
@@ -298,7 +321,7 @@ async function onConfirm() {
             cancelButtonText: t('misc.cancel'),
         }).then(() => emits('confirm', result), () => {})
     } else {
-        emits("confirm", result)
+        emits('confirm', initial ? warehouseArtifactEdit(initial, result, analysis.value.totalRange!) : result)
     }
 }
 

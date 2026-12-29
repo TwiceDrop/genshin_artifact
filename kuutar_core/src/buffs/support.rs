@@ -30,6 +30,7 @@ pub fn lunar_strength(name: &str, p: &Value) -> f64 {
 
 pub(super) fn shared_set(name: &str) -> Option<&'static str> {
     match name {
+        "FreedomSworn" | "SongOfBrokenPines" | "ElegyOfTheEnd" => Some("MillennialMovement"),
         "Instructor4" => Some("Instructor"),
         "NoblesseOblige4" => Some("NoblesseOblige"),
         "ArchaicPetra4" => Some("ArchaicPetra"),
@@ -82,16 +83,7 @@ pub fn apply(
     let allowed = !status.contains(&Some(false));
     match name {
         "FreedomSworn" | "SongOfBrokenPines" | "ElegyOfTheEnd" => {
-            add(ATKPercentage, 0.15 + 0.05 * r());
-            match name {
-                "FreedomSworn" => {
-                    for slot in [BonusNormalAttack, BonusChargedAttack, BonusPlungingAttack] {
-                        add(slot, 0.12 + 0.04 * r());
-                    }
-                }
-                "SongOfBrokenPines" => add(SpeedNormalAttack, 0.09 + 0.03 * r()),
-                _ => add(ElementalMastery, 75. + 25. * r()),
-            }
+            shared.movement(panel, source, name, 0.75 + 0.25 * r())
         }
         "AthameArtis" => {
             if front && !flag("recipient_is_wielder") {
@@ -115,7 +107,7 @@ pub fn apply(
             ATKFromSecondaryConversion,
             (0.18 + 0.06 * r()) * n("em") * 0.3,
         ),
-        "KeyOfKhajNisut" => add(ElementalMastery, (0.0015 + 0.0005 * r()) * n("hp")),
+        "KeyOfKhajNisut" => add(ElementalMasteryExtra, (0.0015 + 0.0005 * r()) * n("hp")),
         "PeakPatrolSong" => {
             let amount = (n("def") * 0.001 * (0.06 + 0.02 * r())).min(0.192 + 0.064 * r()) * rate();
             for slot in [

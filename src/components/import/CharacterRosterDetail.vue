@@ -144,7 +144,11 @@ import { BREAKS, POSITIONS, createMysConverter } from '@/import/miyoushe.mjs'
 import { characterLevelLabel, highCharacterLevels } from '@/utils/character-level.mjs'
 import { convertArtifact } from '@/utils/converter'
 import { nativeRoster } from '@/native/roster.mjs'
-import { latest } from '@/native/use-result.mjs'
+import { latest, useNativeResult } from '@/native/use-result.mjs'
+import { showGamePanel } from '@/store/panel-display.mjs'
+import { restorePresetConfiguration } from '@/utils/preset-view'
+import { nativeSingleTeamContext } from '@/native/support.mjs'
+import { single } from '@/native/single.mjs'
 import { displayedTagParts } from '@/utils/artifacts'
 import { equippedSetEffects } from '@/import/character-summary.mjs'
 import { useRosterLoadout } from '@/composables/roster-loadout'
@@ -324,7 +328,28 @@ function readPanel(signal) {
         return nativeRoster(gear, {sources, signal}).then(value => ({value}), e => ({error: e.message}))
     } catch (e) { return { error: e.message } }
 }
-const panel = latest(readPanel, {})
+const gamePanel = latest(readPanel, {})
+const finalPanel = useNativeResult(async signal => {
+    const saved = displayEntry.value.preset
+    if (showGamePanel.value || !saved?.character || !saved.weapon) return null
+    const preset = restorePresetConfiguration(saved)
+    const artifacts = slots.value.filter(slot => slot.item).map(({item}, id) => ({...convertArtifact(item), id}))
+    const recipient = {
+        character: preset.character, weapon: preset.weapon, target_function: preset.targetFunction,
+        equipped_artifact_ids: preset.artifactIds, artifacts: [],
+        buffs: preset.buffs?.filter(buff => !buff.lock),
+        team_effects: {stellar_mode: preset.teamContextStellarMode ? 'stellar' : 'ordinary'},
+    }
+    const context = await nativeSingleTeamContext(recipient, preset.teamContext, presets.presets.value,
+        id => inventory.getArtifact(id), convertArtifact, {
+            signal, artifactConfig: preset.singleConfig,
+            artifactEffectMode: preset.artifactEffectMode ?? (saved.artifactConfig || saved.singleConfig ? 'custom' : 'auto'),
+        })
+    if (context.issues.length) throw new Error(context.issues.join(' '))
+    return single.attributes({character: preset.character, weapon: preset.weapon, artifacts,
+        enemy: preset.enemy, buffs: context.buffs, artifact_config: context.effectiveArtifactConfig}, signal)
+})
+const panel = computed(() => showGamePanel.value ? gamePanel.value : finalPanel.value)
 const highlightedStats = computed(() => panelHighlights[props.entry.characterName])
 function sharePreset(title) {
     const {content,equipment} = presetPreview(displayEntry.value.preset,title,equippedItems.value,name=>t('stat',name))
@@ -336,7 +361,7 @@ const scoreContext = computed(() => {
     return equippedScoreContext({
         character: preset?.character ?? { name: characterName, constellation }, label, element,
         weaponName: preset?.weapon ? locale[weapons[preset.weapon.name]?.nameLocale] : raw?.weapon?.name,
-        weaponAffix: preset?.weapon?.refine ?? raw?.weapon?.affix_level, panel: panel.value.value,
+        weaponAffix: preset?.weapon?.refine ?? raw?.weapon?.affix_level, panel: gamePanel.value.value,
         items: equippedItems.value, sets: artifacts, locale
     })
 })

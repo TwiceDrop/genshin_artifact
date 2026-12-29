@@ -1,7 +1,8 @@
 const fields=['scaling','ratio','extra_base','independent','base_multiplier','base_bonus','bonus','flat','critical','critical_damage','reaction_critical','reaction_critical_damage','res_minus','elevation','universal_elevation','final_multiplier'];
 export const STELLAR_DETAIL_KEYS=['direct_stellarconduct','direct_stellarswirl'];
-function nativeStellarDetail(row, key, em) {
+function nativeStellarDetail(row, key) {
  const d = row.detail, s = d.sources
+ const em = d.scales_with_mastery
  const skill = (sources, value) => value ? {...sources, 技能: value} : sources
  const fixed = key === 'direct_stellarswirl' || d.fixed_coefficient
  return {
@@ -22,7 +23,7 @@ export function stellarDetail(analysis,key,characterName){
  if(!analysis[key])return null;
  if(analysis.stellar_detail)return analysis.stellar_detail;
  const family=key==='direct_stellarconduct'?'stellarconduct':'stellarswirl',em=characterName==='YumemizukiMizuki';
- if(analysis.nativeResults?.[key]?.detail?.sources)return nativeStellarDetail(analysis.nativeResults[key],key,em);
+ if(analysis.nativeResults?.[key]?.detail?.sources)return nativeStellarDetail(analysis.nativeResults[key],key);
  return {element:analysis.element,scaling_name:em?'元素精通':'攻击力',active:true,
   scaling:em?analysis.em:analysis.atk,ratio:analysis[key+'_ratio'],extra_base:analysis[key+'_extra_damage'],independent:{},
   base_multiplier:{'基础倍率':analysis[key+'_base_multiplier']},base_bonus:analysis[key+'_base_compose'],bonus:analysis[key+'_compose'],flat:analysis[key+'_extra_fixed'],
@@ -36,15 +37,27 @@ export function stellarDetailState(detail){
  return state
 }
 const sum=rows=>rows.reduce((s,item)=>s+(item.checked?Number(item.value):0),0);
-export function stellarDetailResult(state,enemy){
+export function stellarCalculation(state,enemy){
  const value=key=>sum(state[key])
  const em=state.native ? value('mastery') : 0
  const scaling=value('scaling')*value('ratio')+(state.native ? em*value('em_ratio') : value('extra_base'))
- const body=scaling*value('base_multiplier')+(state.native ? value('scaling')*value('atk_addend') : 0)
+ const coefficient=value('base_multiplier')
+ const baseAddend=state.native ? value('scaling')*value('atk_addend') : 0
+ const body=scaling*coefficient+baseAddend
  const independent=(1+value('independent'))*(state.native ? 1+value('skill_multiplier') : 1)
- const base=body*independent*(1+value('base_bonus'))*(1+value('bonus')+6*em/(2000+em))
+ const baseBonus=value('base_bonus'), bonus=value('bonus'), mastery=6*em/(2000+em)
+ const boost=1+bonus+mastery
+ const amplified=body*independent*(1+baseBonus)*boost
  const resistance=(state.native ? value('resistance') : enemy[state.element.toLowerCase()+'_res'])-value('res_minus'),res=resistance<0?1-resistance/2:resistance>.75?1/(1+4*resistance):1-resistance;
- const n=state.active?(base+value('flat'))*res*(1+value('elevation')+value('universal_elevation'))*(1+value('final_multiplier')):0;
+ const flat=value('flat'), elevation=1+value('elevation')+value('universal_elevation'), finalMultiplier=1+value('final_multiplier')
+ const n=state.active?(amplified+flat)*res*elevation*finalMultiplier:0;
  const cr=Math.max(0,Math.min(1,value('critical')+value('reaction_critical'))),cd=value('critical_damage')+value('reaction_critical_damage');
- return {non_critical:n,critical:n*(1+cd),expectation:n*(1+cr*cd)};
+ const critMultiplier=1+cr*cd
+ const result={non_critical:n,critical:n*(1+cd),expectation:n*critMultiplier}
+ return {scaling,coefficient,baseAddend,baseBonus,independent,bonus,boost,amplified,flat,
+  em:state.native ? em : undefined,mastery:state.native ? mastery : undefined,
+  res,elevation,finalMultiplier,cr,cd,critMultiplier,result}
+}
+export function stellarDetailResult(state,enemy){
+ return stellarCalculation(state,enemy).result
 }

@@ -74,6 +74,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { STATS, combinationCount, rollValue } from '@/algorithms/stat-gain/curve.mjs'
 import { damageReactionOptions, defaultDamageReaction } from '@/algorithms/reaction-labels.mjs'
 import { statGainCache } from '@/store/stat-gain-cache'
+import { showGamePanel } from '@/store/panel-display.mjs'
 import { nativeRequest } from '@/native/client.mjs'
 import { nativeScoringTask } from '@/native/scoring.mjs'
 import { darkMode } from '@/styles/color-mode.mjs'
@@ -128,7 +129,7 @@ async function start() {
     invalidate()
     if (!selectedStats.value.length || !reaction.value || tooMany.value) return
     snapshot = JSON.parse(JSON.stringify({ input: props.input, reaction: reaction.value, fumo: props.fumo, options: { stats: selectedStats.value, tier: tier.value, maxRolls: 20 } }))
-    const key = JSON.stringify(['kuutar_core', snapshot])
+    const key = JSON.stringify(['kuutar_core', 'game_panel', snapshot])
     const request = generation
     running.value = true; status.value = '正在载入计算核心…'
     let cache
@@ -188,11 +189,12 @@ const marginalOptions = computed(() => ({
 }))
 const panelRows = computed(() => {
     if (!activePoint.value) return []
+    const field = showGamePanel.value ? 'game_panel' : 'panel'
     const labels = { atk: '攻击力', hp: '生命值', def: '防御力', elemental_mastery: '元素精通', critical: '暴击率', critical_damage: '暴击伤害', recharge: '元素充能效率' }
     return Object.entries(labels).map(([key, label]) => {
         const percentage = ['critical', 'critical_damage', 'recharge'].includes(key)
         const format = value => percentage ? `${number(value * 100)}%` : number(value)
-        return { label, before: format(points.value[0].panel?.[key]), after: format(activePoint.value.panel?.[key]) }
+        return { label, before: format(points.value[0][field][key]), after: format(activePoint.value[field][key]) }
     })
 })
 function exportResults() {

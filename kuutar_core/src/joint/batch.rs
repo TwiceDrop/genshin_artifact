@@ -5,7 +5,7 @@ use crate::{
     error::finite,
     panel::{Panel, Piece},
     search::filters::InventoryItem,
-    team::{self, Plan, Report, Team},
+    team::{self, Plan, PlanMode, Report, Team},
     Failure, Result, SearchControl, SearchProgress,
 };
 use serde::{Deserialize, Serialize};
@@ -89,7 +89,11 @@ pub(crate) struct Evaluator<'a> {
 
 impl<'a> Evaluator<'a> {
     pub fn new(team: &'a Team) -> Result<Self> {
-        let plans = vec![(Vec::new(), Plan::prepare(team, &[])?)];
+        Self::with_mode(team, PlanMode::Score)
+    }
+
+    fn with_mode(team: &'a Team, mode: PlanMode) -> Result<Self> {
+        let plans = vec![(Vec::new(), Plan::prepare(team, &[], mode)?)];
         Ok(Self { team, plans })
     }
 
@@ -119,8 +123,8 @@ impl<'a> Evaluator<'a> {
                 // number of resident plans grows with pulse depth, never
                 // with the number of possible outcome combinations.
                 self.plans.truncate(depth);
-                self.plans
-                    .push((key.to_vec(), Plan::prepare(self.team, key)?));
+                let plan = Plan::prepare(self.team, key, self.plans[0].1.mode)?;
+                self.plans.push((key.to_vec(), plan));
             }
         }
         Ok(&self.plans[depth].1)
@@ -166,7 +170,7 @@ pub(crate) fn reference(
 /// Commit each path to the display trace before scoring the next one. A
 /// five-slot inventory is unnecessary when evaluating an existing loadout.
 pub(crate) fn integrated_trace(team: &Team, control: &SearchControl<'_>) -> Result<Value> {
-    let mut evaluator = Evaluator::new(team)?;
+    let mut evaluator = Evaluator::with_mode(team, PlanMode::View)?;
     let mut gear = std::array::from_fn(|_| Vec::new());
     for (i, profile) in team.profiles.iter().enumerate() {
         gear[i] = crate::panel::pieces(&profile.artifacts)
@@ -176,12 +180,12 @@ pub(crate) fn integrated_trace(team: &Team, control: &SearchControl<'_>) -> Resu
     let panels: Vec<_> = panels
         .iter()
         .enumerate()
-        .map(|(i, p)| p.describe(&team.profiles[i].character.name))
+        .map(|(i, p)| p.describe_stats(&team.profiles[i].character.name))
         .collect();
     let mut summary = Summary::default();
     let mut trace = team::trace::Trace::default();
     let complete = probability::visit(
-        |bits| evaluator.plan(bits)?.score_for_view(&gear, bits),
+        |bits| evaluator.plan(bits)?.score_with_decisions(&gear, true, bits),
         |r| &r.rolls,
         |weight, report| {
             summary.add(weight, &report);

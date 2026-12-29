@@ -101,7 +101,7 @@ fn extra(e: &Event) -> (&'static str, &'static str) {
 }
 
 pub(super) fn evaluate(team: &Team) -> Result<Value> {
-    let plan = Plan::prepare_inner(team, &[], false)?;
+    let plan = Plan::prepare(team, &[], super::PlanMode::Preview)?;
     let c = &plan.compiled;
     let mut base = [[0.; 4]; 4];
     let mut effective = base;

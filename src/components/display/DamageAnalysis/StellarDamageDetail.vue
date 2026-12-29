@@ -34,7 +34,7 @@ const sections = computed(() => {
         ]],
         ['抗性乘区', [['resistance', '敌人基础抗性'], ['res_minus', '减抗']]],
         ['擢升乘区', [['elevation', family + '擢升'], ['universal_elevation', '星烁反应伤害擢升']]],
-        ['独立乘区', [['final_multiplier', '星烁反应伤害提升']]],
+        ['独立乘区', [['final_multiplier', props.state.native ? '最终伤害倍率增量' : '星烁反应伤害提升']]],
     ]
     return layout.map(([label, groups]) => ({
         label,

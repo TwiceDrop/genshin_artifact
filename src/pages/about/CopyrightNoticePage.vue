@@ -31,7 +31,7 @@
                 </section>
             </article>
         </div>
-        <OnlineLegalDialog v-model:document="legalDocument" />
+        <OnlineLegalDialog v-if="!streamerEdition" v-model:document="legalDocument" />
     </main>
 </template>
 
@@ -55,6 +55,7 @@ const title = '版权与免责声明'
 const introduction = `${webTitle}是玩家开发与维护的《原神》圣遗物配装与伤害计算工具。`
 const contentsLabel = '本页目录'
 const projectUrl = 'https://github.com/TwiceDrop/genshin_artifact'
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const sections: NoticeSection[] = [
     {
         id: 'copyright-unofficial',
@@ -92,7 +93,7 @@ const sections: NoticeSection[] = [
             '涉及权属时，请说明相关内容的位置和权属依据。公开反馈请勿附带 Cookie、登录凭据或未脱敏存档。'],
         links: [{ href: `${projectUrl}/issues`, label: 'GitHub Issues' }],
     },
-]
+].filter(section => !streamerEdition || !['copyright-privacy', 'copyright-feedback'].includes(section.id))
 
 function jumpToSection(id: string) {
     const heading = document.getElementById(id)

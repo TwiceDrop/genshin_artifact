@@ -11,7 +11,9 @@ const IconsResolver = require("unplugin-icons/resolver")
 const Icons = require("unplugin-icons/webpack")
 const webpack = require('webpack')
 
-const { displayVersion, updateVersion, devPatchBaseVersion } = JSON.parse(readFileSync("./package.json").toString())
+const { displayVersion, updateVersion, devPatchBaseVersion, streamerEditionVersion } = JSON.parse(readFileSync("./package.json").toString())
+// Only this derivative opts in. A normal release or a new update number uses the main product.
+const streamerEdition = Boolean(streamerEditionVersion && streamerEditionVersion === updateVersion && process.env.MONA_EDITION !== 'mainline')
 const patchBaseVersion = process.env.NODE_ENV === "development" && devPatchBaseVersion ? devPatchBaseVersion : updateVersion
 const revision = displayVersion
 console.log("revision: ", revision)
@@ -53,6 +55,12 @@ function convertKVToDefinePlugin(obj) {
 }
 
 const customEnv = getEnv()
+if (streamerEdition) {
+    customEnv.MONA_PATCH_BASE_URL = ''
+    customEnv.MONA_PATCH_PUBLIC_KEY = ''
+    customEnv.MONA_USAGE_STATS_URL = ''
+    customEnv.MONA_FEEDBACK_URL = ''
+}
 
 
 const now = new Date()
@@ -82,6 +90,7 @@ module.exports = {
                 }
                 localHandler ||= import("./server/local.mjs").then(({ createLocalRequestHandler }) =>
                     createLocalRequestHandler(devServer.server, {
+                        streamerEdition,
                         devAuthPatch: process.env.NODE_ENV === 'development' && customEnv.MONA_PATCH_PUBLIC_KEY && customEnv.MONA_PATCH_BASE_URL
                             ? {version: patchBaseVersion, publicKey: customEnv.MONA_PATCH_PUBLIC_KEY, baseUrl: customEnv.MONA_PATCH_BASE_URL} : undefined,
                     }))
@@ -89,7 +98,7 @@ module.exports = {
             } })
             return middlewares
         },
-        proxy: {
+        proxy: streamerEdition ? {} : {
             "^/api/compute_result/analysis": {
                 // target: "http://localhost:8000"
                 target: "https://www.mona-uranai.com/"
@@ -153,6 +162,14 @@ module.exports = {
         },
     },
     chainWebpack: config => {
+        config.plugin("html").tap(args => {
+            args[0].streamerEdition = streamerEdition
+            return args
+        })
+        if (streamerEdition) config.plugin("copy").tap(args => {
+            args[0].patterns[0].globOptions.ignore.push("**/mys-verification.html")
+            return args
+        })
         // use custom i18n loader
         config.module.rule("i18n-js")
             .test(/\.i18n$/)
@@ -163,7 +180,8 @@ module.exports = {
         config.plugin("define").tap(definitions => {
             const definePluginConverted = convertKVToDefinePlugin(customEnv)
             definitions[0]["process.env"] = Object.assign(definitions[0]["process.env"], definePluginConverted, {
-                VUE_APP_MONA_CLOUD_URL: JSON.stringify(process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
+                MONA_STREAMER_EDITION: JSON.stringify(streamerEdition),
+                VUE_APP_MONA_CLOUD_URL: JSON.stringify(streamerEdition ? '' : process.env.VUE_APP_MONA_CLOUD_URL || require('./server/desktop-cloud-url.cjs')),
                 MONA_VERSION: `"${version}"`,
                 MONA_UPDATE_VERSION: JSON.stringify(updateVersion),
                 MONA_PATCH_BASE_VERSION: JSON.stringify(patchBaseVersion),

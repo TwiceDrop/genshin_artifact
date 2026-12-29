@@ -22,6 +22,8 @@ pub(super) struct Neighborhood {
     rounds_left: usize,
     stage: Stage,
     builds: [Option<(f64, [u64; 5])>; 4],
+    closest: Option<(f64, TeamIds)>,
+    columns: [Option<(f64, [u64; 4])>; 5],
     best: Option<(f64, TeamIds)>,
     proposals: VecDeque<TeamIds>,
     pub(super) visited: HashMap<TeamIds, Option<f64>>,
@@ -54,6 +56,8 @@ impl Neighborhood {
             visited: HashMap::from([(base, None)]),
             stage: Stage::Pieces,
             builds: [None; 4],
+            closest: None,
+            columns: [None; 5],
             best: None,
             proposals: VecDeque::new(),
         }
@@ -69,6 +73,21 @@ impl Neighborhood {
 
     pub(super) fn active(&self) -> bool {
         !matches!(self.stage, Stage::Exact)
+    }
+
+    pub(super) fn seeking_feasible(&self) -> bool {
+        self.active() && self.best.is_none()
+    }
+
+    pub(super) fn rejected(&mut self, ids: TeamIds, penalty: f64) {
+        keep(&mut self.closest, -penalty, ids);
+        if matches!(self.stage, Stage::Pieces) {
+            for (slot, pick) in self.columns.iter_mut().enumerate() {
+                if ids == self.base || (0..4).any(|r| ids[r][slot] != self.base[r][slot]) {
+                    keep(pick, -penalty, ids.map(|row| row[slot]));
+                }
+            }
+        }
     }
 
     pub(super) fn scored(&mut self, ids: &TeamIds, value: f64) {
@@ -95,6 +114,21 @@ impl Neighborhood {
     pub(super) fn advance(&mut self, s: &Space<'_>, stop: impl Fn() -> bool) {
         match self.stage {
             Stage::Pieces => {
+                // A column contains the entire swap, including the donor.
+                // Combine independent slots and recheck sets before scoring.
+                if self.best.is_none() {
+                    let mut ids = self.base;
+                    for (slot, pick) in self.columns.iter().enumerate() {
+                        if let Some((_, column)) = pick {
+                            for r in 0..4 {
+                                ids[r][slot] = column[r];
+                            }
+                        }
+                    }
+                    if (0..4).all(|r| s.reachable(&ids, 20, r)) {
+                        self.proposals.push_back(ids);
+                    }
+                }
                 self.build_moves(s, stop);
                 self.stage = Stage::Builds;
             }
@@ -105,6 +139,7 @@ impl Neighborhood {
             Stage::Teams | Stage::Improve | Stage::Pairs => {
                 if let Some((_, ids)) = self
                     .best
+                    .or(self.closest)
                     .filter(|(_, ids)| ids != &self.base && self.rounds_left > 0)
                 {
                     self.rounds_left -= 1;
@@ -121,6 +156,7 @@ impl Neighborhood {
                     self.cursor = 0;
                     self.count = sweep_size(&s.pools);
                     self.builds = [None; 4];
+                    self.columns = [None; 5];
                     self.stage = Stage::Pieces;
                 } else {
                     self.stage = Stage::Exact;

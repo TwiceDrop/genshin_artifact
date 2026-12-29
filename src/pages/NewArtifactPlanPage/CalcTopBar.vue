@@ -3,36 +3,43 @@
         <div class="calc-top-leading">
             <div class="calc-top-heading">
                 <h2 class="calc-top-title">单次计算</h2>
-                <PageGuideButton guide-id="detail-calculate" />
+                <PageGuideButton v-if="!simple" guide-id="detail-calculate" />
+                <slot name="mode" />
             </div>
-            <div class="calc-top-preset" data-tour="calc.preset">
+            <div v-if="!simple" class="calc-top-preset" data-tour="calc.preset">
                 <slot name="preset" />
             </div>
         </div>
+        <template v-if="!simple">
         <button type="button" class="calc-top-chip calc-top-target" data-tour="calc.target" aria-haspopup="dialog" @click="emit('target')">
             <small>配装目标</small>
             <b>{{ targetLabel }}</b>
             <icon-ep-arrow-down aria-hidden="true" />
         </button>
+        <slot name="dsl" />
         <span class="calc-top-spacer"></span>
         <div class="calc-top-settings" data-tour="calc.settings">
-            <button type="button" class="calc-top-chip" @click="emit('calculation-settings')">计算设置</button>
+            <button v-if="autoEquipVisible" type="button" class="calc-top-chip" @click="emit('calculation-settings')">计算设置</button>
             <button type="button" class="calc-top-chip" @click="emit('artifact-settings')">圣遗物设置</button>
         </div>
-        <button type="button" class="calc-top-run" data-tour="calc.run" :disabled="running" @click="emit('run')">
+        <button v-if="autoEquipVisible" type="button" class="calc-top-run" data-tour="calc.run" :disabled="running" @click="emit('run')">
             <icon-ep-loading v-if="running" class="calc-top-spin" aria-hidden="true" />
             <span v-else aria-hidden="true">✦</span>
             {{ running ? '计算中' : '自动配装' }}
         </button>
+        </template>
+        <CalculationOwnerNotice />
     </header>
 </template>
 
 <script setup lang="ts">
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
+import CalculationOwnerNotice from '@/components/CalculationOwnerNotice.vue'
+import {autoEquipVisible} from '@/store/auto-equip.mjs'
 import IconEpArrowDown from "~icons/ep/arrow-down"
 import IconEpLoading from "~icons/ep/loading"
 
-defineProps<{ targetLabel: string, running: boolean }>()
+defineProps<{ targetLabel: string, running: boolean, simple?: boolean }>()
 const emit = defineEmits<{
     (e: "target"): void
     (e: "calculation-settings"): void
@@ -197,7 +204,9 @@ const emit = defineEmits<{
 @container single-calculator (max-width: 820px) {
     .calc-top-leading {
         flex: 1 1 100%;
+        flex-wrap: wrap;
     }
+    .calc-top-heading { flex-wrap: wrap; flex: 1 1 auto; }
 
     .calc-top-chip b {
         max-width: 8em;

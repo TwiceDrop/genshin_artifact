@@ -52,14 +52,16 @@ export const scoreCharacterNames = Object.keys(data.usefulAttr)
     .flatMap(name => name === '旅行者' ? Object.keys(travelerElements).map(elem => `旅行者（${elem}）`) : [name])
     .concat('薇斯纳', '薇斯纳·星扩散')
 
+export class ScoreArtifactError extends Error {}
+
 export function toScoreArtifact(item) {
     if (!item) return null
     const pos = POSITIONS.indexOf(item.position)
     const convert = tag => {
-        if (!STAT_KEYS[tag?.name] || !Number.isFinite(tag.value) || tag.value < 0) throw new Error('圣遗物词条数据无效')
+        if (!STAT_KEYS[tag?.name] || !Number.isFinite(tag.value) || tag.value < 0) throw new ScoreArtifactError('圣遗物词条数据无效')
         return [STAT_KEYS[tag.name], tag.value * (FLAT.has(tag.name) ? 1 : 100)]
     }
-    if (pos < 0) throw new Error('圣遗物部位无效')
+    if (pos < 0) throw new ScoreArtifactError('圣遗物部位无效')
     const [mainKey, mainValue] = convert(item.mainTag)
     return { pos, mainKey, mainValue, subs: Object.fromEntries(item.normalTags.map(convert)), setName: item.setName }
 }

@@ -1,6 +1,7 @@
 import { h, nextTick, ref } from 'vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import { accountNameSuffixes } from '@/utils/account-label.mjs'
 import backend from '@/store/backend'
 import { accountReady, commitUidImport, getImportRevision, useAccountStore } from '@/store/pinia/account'
 import { useMiyousheStore } from '@/store/pinia/miyoushe'
@@ -42,9 +43,12 @@ async function importDestination(accounts, uid, currentUid, origin, dialogs) {
             selectedAccount.value = value
             match = matches.find(m => String(m.account.id) === value)
         }
-        const options = matches.map(m => ({ value: String(m.account.id), label: m.account.name }))
+        const suffixes = accountNameSuffixes(accounts.allAccounts)
+        const options = matches.map(({ account: { id, name } }) => ({
+            value: String(id), label: name + suffixes.get(id),
+        }))
         const AccountSelect = () => h(UiSelect, { label, modelValue: selectedAccount.value, options, 'onUpdate:modelValue': selectAccount })
-        const picker = matches.length === 1 ? '本地账户「' + match.account.name + '」已保存 UID ' + uid + '。'
+        const picker = matches.length === 1 ? '本地账户「' + options[0].label + '」已保存 UID ' + uid + '。'
             : h('div', ['多个本地账户已保存 UID ' + uid + '。', h(AccountSelect)])
         try {
             await dialogs.confirm(picker, '已找到相同 UID', { confirmButtonText: '刷新已有账户', cancelButtonText: '重新新建',

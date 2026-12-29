@@ -24,6 +24,8 @@ import artifactsData from '../src/assets/_gen_artifact.js'
 import desktop from '../src/native/desktop.cjs'
 import { nativeDevices } from '../src/native/client.mjs'
 import { teamDps } from '../src/native/team_dps.js'
+import { slotLabels } from '../src/import/uid-import-review.mjs'
+import { teamDamageShare } from '../src/pages/TeamOptimizationPage/team-results-presentation.mjs'
 
 const read = name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const binary = process.env.KUUTAR_NATIVE_BIN
@@ -37,7 +39,7 @@ function setupScript() {
     const preset = read('src/utils/preset.js').split('export function artifactSetNamesToConstraintSetMode')[1]
     const code = [converter,upgrade,snake,'function artifactSetNamesToConstraintSetMode'+preset,page,
         'globalThis.ui={run,selected,selectedItems,selectedTrace,canEvaluate,computeBackend,nativeBackends,members,error,saveTask,readTaskFields,restoreTask,count,restoreEquipment,canRestoreEquipment,axisDurationMs};',
-        'Object.assign(globalThis.ui,{equipPiece,selectResult,clearResults,output});',
+        'Object.assign(globalThis.ui,{equipPiece,selectResult,clearResults,output,nativePreview,damageShares,sortMetric,exportDebug});',
     ].join('\n').replace(/^import .*$/mg,'').replace(/^export /mg,'')
     return ts.transpileModule(code,{
         compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
@@ -57,31 +59,13 @@ function inventory() {
     return all
 }
 
-test('native team page evaluates empty slots, scores and reopens a real candidate, then restores the original slots', {skip:!binary}, async t=>{
-    const previous=process.env.VUE_APP_KUUTAR_NATIVE
-    process.env.VUE_APP_KUUTAR_NATIVE='1'
+function mountPage(t, overrides={}) {
     const scope=effectScope(),cleanup=[]
     t.after(()=>{
         cleanup.forEach(fn=>fn())
         scope.stop()
-        if(previous===undefined)delete process.env.VUE_APP_KUUTAR_NATIVE
-        else process.env.VUE_APP_KUUTAR_NATIVE=previous
     })
-    const jobs=[]
-    t.mock.method(desktop,'isTauri',()=>true)
-    t.mock.method(desktop,'devices',async()=>({gpu:[{index:3,name:'Test',double_precision:true,extended_doubles:true}]}))
-    t.mock.method(desktop,'cancel',async()=>{})
-    t.mock.method(desktop,'open',async()=>({
-        async run(job) {
-            jobs.push(job)
-            const request={...job.request}
-            if(request.operation==='joint')request.max_evaluations=1
-            const child=spawnSync(binary,[],{input:JSON.stringify(request),encoding:'utf8',maxBuffer:16*1024*1024})
-            if(child.error)throw child.error
-            if(child.status!==0)throw Error(child.stderr+child.stdout.slice(0,500))
-            return JSON.parse(child.stdout)
-        },
-    }))
+    const notices=[]
     const { team }=JSON.parse(read('docs/specs/native-rust-kernel/baseline/team-lunar-input.json'))
     const configuration={...team.rotation.axis,selections:[{action:'columbina-e',part:'skill.cycle',reactions:['Vaporize']}]}
     const tasks={},uid='synthetic',account={currentAccountId:ref(1),applyingCloud:ref(false)}
@@ -100,14 +84,99 @@ test('native team page evaluates empty slots, scores and reopens a real candidat
         useAccountStore:()=>account,useArtifactStore:()=>({artifacts:ref(inventory())}),
         useMiyousheStore:()=>({selectedUid:ref(uid),data:ref({entries:[]})}),
         useEnemy:()=>({enemyConfig:ref({level:100})}),
-        recordUsage:()=>{},recordCharacterUsage:()=>{},showCalculationNotice:()=>{},
+        slotLabels, useNativeResult:()=>shallowRef({value:null,error:'',pending:false}),
+        recordUsage:()=>{},recordCharacterUsage:()=>{},showCalculationNotice:(...args)=>notices.push(args),
+        teamDamageShare,...overrides,
     }
     vm.createContext(context)
     scope.run(()=>vm.runInContext(setupScript(),context))
-    await new Promise(resolve=>setImmediate(resolve))
-    const page=context.ui
+    return {page:context.ui,notices,uid,tasks,presets,savedPresets,history:context.calculationHistory}
+}
+
+test('zero-duration runs are blocked and a failed search cannot reuse or export the previous result', async t=>{
+    const preview=shallowRef({duration:0}), calls=[], files=[], errors=[]
+    const damage={expectation:0,critical:0,non_critical:0}
+    const {page,uid,tasks,history}=mountPage(t,{
+        nativeDevices:async()=>({gpu:[]}),
+        useNativePreview:()=>({preview,error:ref('')}),
+        teamDps:async(input, artifacts, {mode})=>{
+            calls.push(mode)
+            if(mode==='optimize')throw new Error('no matching team')
+            return {results:[{...damage,duration:6.55,artifacts:[{},{},{},{}],
+                character_damage:[damage,damage,damage,damage],eventTrace:{events:[]}}]}
+        },
+        isNative:true, exportTeamDpsResult:async data=>new Blob([JSON.stringify(data)]),
+        saveText:async(text,type,name)=>files.push({data:JSON.parse(text),type,name}),
+        usageStatsDebugInfo:()=>({}),patchDebugInfo:()=>({}),recordUsageUnlessCancelled:()=>{},
+        console:{...console,error:e=>errors.push(e.message)},
+    })
+    await page.run('evaluate')
+    await page.run('optimize')
+    assert.deepEqual(calls,[])
+    preview.value={duration:6.55}
+    await page.run('evaluate')
+    for(const mode of ['expectation','critical','non_critical']) {
+        page.sortMetric.value=mode
+        assert.deepEqual([...page.damageShares.value],[0,0,0,0])
+    }
+    await page.exportDebug()
+    assert.equal(files[0].data.result.results[0].duration,6.55)
+    await page.run('optimize')
+    assert.deepEqual(errors,['no matching team'])
+    assert.equal(page.output.value,null)
+    assert.equal(page.selectedItems.value.length,0)
+    assert.equal(tasks[uid].output,null)
+    assert.equal(tasks[uid].context,null)
+    assert.equal((await history.read(1,1)).output.results[0].duration,6.55)
+    await page.exportDebug()
+    assert.equal(files[1].data.error,'no matching team')
+    assert.equal(files[1].data.result,null)
+    for(const file of files) {
+        assert.equal(file.name,'team-dps-debug.json')
+        assert.equal(file.type,'application/json')
+    }
+})
+
+test('native team page blocks shared gear, then evaluates empty slots, scores a candidate and restores the original slots', {skip:!binary}, async t=>{
+    const previous=process.env.VUE_APP_KUUTAR_NATIVE
+    process.env.VUE_APP_KUUTAR_NATIVE='1'
+    t.after(()=>{
+        if(previous===undefined)delete process.env.VUE_APP_KUUTAR_NATIVE
+        else process.env.VUE_APP_KUUTAR_NATIVE=previous
+    })
+    const jobs=[]
+    t.mock.method(desktop,'isTauri',()=>true)
+    t.mock.method(desktop,'devices',async()=>({gpu:[{index:3,name:'Test',double_precision:true,extended_doubles:true}]}))
+    t.mock.method(desktop,'cancel',async()=>{})
+    t.mock.method(desktop,'open',async()=>({
+        async run(job) {
+            jobs.push(job)
+            const request={...job.request}
+            if(request.operation==='joint')request.max_evaluations=1
+            const child=spawnSync(binary,[],{input:JSON.stringify(request),encoding:'utf8',maxBuffer:16*1024*1024})
+            if(child.error)throw child.error
+            if(child.status!==0)throw Error(child.stderr+child.stdout.slice(0,500))
+            return JSON.parse(child.stdout)
+        },
+    }))
+    const {page,notices,uid,tasks,presets,savedPresets}=mountPage(t)
+    await new Promise(resolve=>watch([page.nativePreview.preview,page.nativePreview.error],resolve,{once:true}))
+    assert.equal(page.nativePreview.error.value,'')
+    assert.ok(page.axisDurationMs.value>0)
     assert.equal(page.computeBackend.value,'cpu')
     assert.deepEqual(page.nativeBackends.value.map(d=>d.value),['cpu','gpu/3'])
+    const original=page.members.value.map(p=>p.artifactIds)
+    const overlapping=[[1,2,3,4,5],[101,102,103,104,105],[1,202,3,204,205],[301,302,303,304,305]]
+    page.members.value.forEach((p,r)=>{p.artifactIds=overlapping[r].slice()})
+    const advice='请先调整角色预设，确保每件圣遗物只由一名角色穿戴，再重新配装。'
+    await page.run('optimize')
+    assert.deepEqual(notices,[['warning','兹白和莉奈娅的预设共用了生之花、时之沙。'+advice]])
+    assert.equal(JSON.stringify(page.members.value.map(p=>p.artifactIds)),JSON.stringify(overlapping))
+    page.members.value[3].artifactIds[1]=102
+    await page.run('optimize')
+    assert.deepEqual(notices[1],['warning','兹白和莉奈娅的预设共用了生之花、时之沙。哥伦比娅和叶洛亚的预设共用了死之羽。'+advice])
+    assert.equal(jobs.some(job=>job.request.operation==='joint'),false)
+    page.members.value.forEach((p,r)=>{p.artifactIds=original[r]})
     const slots=[-1,null,-1,null,-1]
     page.members.value[0].artifactIds=[...slots]
     assert.equal(page.canEvaluate.value,true)

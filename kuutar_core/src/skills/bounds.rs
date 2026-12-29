@@ -142,13 +142,19 @@ impl Prepared {
                 Interval::point(0.),
                 (lower, upper),
                 Interval::new(min_res, max_res),
+                1. + Interval::new(lo[FinalDamageMultiplier], hi[FinalDamageMultiplier]),
             );
         }
         if matches!(self.kind, "heal" | "shield") {
             let shield = self.kind == "shield";
-            let key = if shield { ShieldStrength } else { HealingBonus };
+            let bonus = if shield {
+                Interval::new(lo[ShieldStrength], hi[ShieldStrength])
+            } else {
+                Interval::new(lo[HealingBonus], hi[HealingBonus])
+                    + Interval::new(lo[TargetIncomingHealingBonus], hi[TargetIncomingHealingBonus])
+            };
             let amount = (scale() + self.hit.def.fixed + Interval::new(low.flat, high.flat))
-                * (1. + Interval::new(lo[key], hi[key]))
+                * (1. + bonus)
                 * self.amount;
             return if shield {
                 Damage::shield_range(amount)

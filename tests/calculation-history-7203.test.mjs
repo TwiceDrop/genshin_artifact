@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCalculationHistory,historyKey} from '../src/algorithms/calculation-history.mjs';
+import {calculationDuration,createCalculationHistory,historyKey} from '../src/algorithms/calculation-history.mjs';
 
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 function fixture(saved=new Map()){
@@ -14,6 +14,33 @@ function fixture(saved=new Map()){
  return {manager,state,messages,storage,saved};
 }
 const meta=accountId=>({accountId,kind:'single',label:'测试角色',members:[]});
+
+test('单次配装结束或取消后，弹窗计时与历史一致，不计入结果存盘时间',async t=>{
+ let now=10000;
+ t.mock.method(Date,'now',()=>now);
+ const x=fixture(),write=x.storage.setItem;
+ x.storage.setItem=async(key,value)=>{
+  if(key===historyKey(1)&&value.entries[0].status!=='running')now+=2500;
+  await write(key,value);
+ };
+ const completed=x.manager.start(meta(1),{},async()=>{
+  now+=1060;
+  return {detail:{results:[]}};
+ });
+ const {entry}=await completed.promise;
+ assert.equal(completed.elapsedMs,1060);
+ assert.equal(entry.elapsedMs,1060);
+ assert.equal(calculationDuration(entry.elapsedMs,entry.kind),'00:01.060');
+ assert.equal(x.messages[0][1],'测试角色 单次计算 已完成 用时：00:01.060');
+ const cancelled=x.manager.start(meta(1),{},async()=>{
+  now+=27642;
+  cancelled.controller.abort();
+  return {detail:{}};
+ });
+ await assert.rejects(cancelled.promise,{name:'AbortError'});
+ assert.equal(cancelled.elapsedMs,27642);
+ assert.equal(x.saved.get(historyKey(1)).entries[0].elapsedMs,27642);
+});
 
 test('batch delete removes only terminal rows and cannot resurrect them when a running job finishes',async()=>{
  const x=fixture(),started=deferred(),finish=deferred(),writing=deferred(),commit=deferred();

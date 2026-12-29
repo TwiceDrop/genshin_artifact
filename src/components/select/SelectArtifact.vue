@@ -4,6 +4,7 @@
 <!--            <span>主词条：</span>-->
             <select-artifact-main-stat
                 v-model="filterMainTag"
+                :position="props.position === 'any' ? 'all' : props.position"
                 :shadcn="true"
                 placeholder="主词条"
             ></select-artifact-main-stat>
@@ -58,6 +59,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import type {ArtifactMainStatName, ArtifactPosition, ArtifactSetName, IArtifact} from "@/types/artifact"
 import {useArtifactStore} from "@/store/pinia/artifact"
+import {mainStatMap} from "@/constants/artifact"
 import {defaultArtifactSortFunction} from "@/utils/artifacts"
 import {useI18n} from "@/i18n/i18n";
 
@@ -97,6 +99,14 @@ const artifactListUnfiltered = computed((): IArtifact[] => {
 const pickerState = props.state ?? reactive<NonNullable<Props['state']>>({ page: 1, mainTag: 'any', setName: 'any' })
 const filterMainTag = toRef(pickerState, 'mainTag')
 const filterArtifactSetName = toRef(pickerState, 'setName')
+// 套装和单人配装会在重开弹窗时复用上一次的筛选。
+watch(() => props.position, position => {
+    const stat = filterMainTag.value
+    if (position !== 'any' && stat !== 'any' && !mainStatMap[position].includes(stat)) {
+        filterMainTag.value = 'any'
+        pickerState.page = 1
+    }
+}, { immediate: true })
 
 const artifactListFiltered = computed((): IArtifact[] => {
     let temp: IArtifact[] = []

@@ -82,16 +82,12 @@ test('old library entries remain unchanged when a new axis is copied, edited, ex
     assert.throws(() => exportTeamDpsConfiguration(saved.axis),/selections\[0\].*missing/)
 })
 
-test('the editor saves a fresh key for either old format and keeps the original selected until use', async t=>{
+async function mountAxisEditor(t,old,history) {
     const source=readFileSync(new URL('../src/pages/TeamOptimizationPage/TeamOptimizationWrapper.vue',import.meta.url),'utf8')
     const setup=source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*$/mg,'')
-    const code=ts.transpileModule(setup+'\nglobalThis.ui={draft,openManager,copyNativeDraft,confirmNoReactions,library,edit,saveDraft,applyReactions,autoSaveDraft,editingKey,createDraft,toggleMember,confirmMembers};',{
+    const code=ts.transpileModule(setup+'\nglobalThis.ui={draft,openManager,copyNativeDraft,confirmNoReactions,library,edit,saveDraft,applyReactions,autoSaveDraft,editingKey,createDraft,toggleMember,confirmMembers,openHistory,editingHistory,configurationOptions,selected,choose,pageRoot,setRowTime};',{
         compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.None},
     }).outputText
-    const {axis}=fixture()
-    const legacy=JSON.parse(readFileSync(new URL('../examples/team-dps/skirk-vodyanitsa-20_5.mona-axis.json',import.meta.url)))
-    const old=emptyTeamDpsLibrary()
-    for(const sample of [legacy,axis])importTeamDpsConfiguration(old,JSON.stringify(sample))
     const key=libraryApi.teamDpsLibraryKey(1)
     const data=new Map([[key,structuredClone(old)]])
     const account={currentAccountId:ref(1),reloadGeneration:ref(0),applyingCloud:ref(false)}
@@ -99,6 +95,8 @@ test('the editor saves a fresh key for either old format and keeps the original 
         ...teamEditorEnvironment,...libraryApi,...actionApi,validateTeamDpsConfiguration,legacyActionAxis,
         ref,shallowRef,computed,watch,onBeforeUnmount:fn=>t.after(fn),nativeEnabled:()=>true,
         useAccountStore:()=>account,useNativePreview:()=>({preview:shallowRef(null),error:ref('')}),
+        useRoute:()=>({path:'/team-optimization',query:history?{history:'7'}:{}}),
+        calculationHistory:{read:async()=>history},
         backend:{getItem:async k=>structuredClone(data.get(k)),setItem:async(k,v)=>data.set(k,structuredClone(v))},
         characterData:{},locale:{},console,
     }
@@ -108,7 +106,87 @@ test('the editor saves a fresh key for either old format and keeps the original 
     scope.run(()=>vm.runInContext(code,env))
     await nextTick()
     await new Promise(resolve=>setImmediate(resolve))
-    const ui=env.ui
+    return {ui:env.ui,data,key}
+}
+
+test('missing local keys cannot delete the last axis or overwrite any configuration',()=>{
+    const library=emptyTeamDpsLibrary()
+    const {settings:{axis}}=fixture()
+    for(const title of ['甲','乙','丙'])importTeamDpsConfiguration(library,JSON.stringify({...axis,title}))
+    library.selectedId=2
+    const before=structuredClone(library)
+    for(const absent of [-7,8]){
+        assert.throws(()=>libraryApi.deleteTeamDpsConfiguration(library,absent),/找不到本地计算配置/)
+        assert.throws(()=>libraryApi.updateTeamDpsConfiguration(library,absent,axis),/找不到本地计算配置/)
+        assert.deepEqual(library,before)
+    }
+    libraryApi.deleteTeamDpsConfiguration(library,2)
+    assert.deepEqual(library.entries.map(entry=>entry.key),[1,3])
+    assert.equal(library.selectedId,null)
+})
+
+test('history shows the snapshot and saves a separate axis without replacing other configurations',async t=>{
+    const {settings:{axis}}=fixture()
+    const old=emptyTeamDpsLibrary()
+    for(const title of ['甲','乙'])importTeamDpsConfiguration(old,JSON.stringify({...axis,title}))
+    const snapshot={...axis,title:'历史甲',selections:[{action:'columbina-e',part:'skill.cycle',reactions:['Vaporize']}]}
+    const history={input:{team_dps:{axis:snapshot}},view:{axisFileName:'sample.json'}}
+    const {ui,data,key}=await mountAxisEditor(t,old,history)
+    await ui.openHistory()
+    const active=ui.configurationOptions.value.find(o=>o.value===String(ui.selected.value.key))
+    assert.equal(active.label,'历史记录 · 历史甲')
+    await ui.choose(Number(active.value))
+    ui.openManager()
+    assert.equal(ui.editingHistory.value,true)
+    assert.equal(ui.draft.value.title,'历史甲')
+    await ui.saveDraft(false)
+    assert.equal(ui.editingHistory.value,false)
+    assert.equal(data.get(key).selectedId,2)
+    assert.deepEqual(data.get(key).entries.slice(0,2),old.entries)
+    assert.equal(data.get(key).entries[2].axis.title,'历史甲（副本）')
+    assert.deepEqual(data.get(key).entries[2].axis.selections,snapshot.selections)
+    ui.draft.value.title='独立新轴'
+    await ui.saveDraft(true)
+    assert.equal(ui.selected.value.key,3)
+    assert.equal(ui.selected.value.axis.title,'独立新轴')
+    assert.equal(snapshot.title,'历史甲')
+    assert.equal(data.get(key).entries.length,3)
+    assert.equal(data.get(key).selectedId,3)
+    await ui.openHistory()
+    ui.openManager()
+    ui.draft.value.title='直接用于计算'
+    await ui.saveDraft(true)
+    assert.equal(ui.selected.value.key,4)
+    assert.equal(ui.selected.value.axis.title,'直接用于计算')
+    assert.deepEqual(data.get(key).entries.slice(0,2),old.entries)
+})
+
+test('autosave waits for focused input and retains the edited row and committed milliseconds',async t=>{
+    const {settings:{axis}}=fixture()
+    const old=emptyTeamDpsLibrary()
+    importTeamDpsConfiguration(old,JSON.stringify(axis))
+    const {ui,data,key}=await mountAxisEditor(t,old)
+    ui.openManager()
+    const row=ui.draft.value.timeline[1]
+    ui.draft.value.title='时间测试'
+    let focused=true
+    ui.pageRoot.value={querySelector:()=>focused?{}:null}
+    await ui.autoSaveDraft()
+    assert.deepEqual(data.get(key),old)
+    ui.setRowTime(row,6.55)
+    focused=false
+    await ui.autoSaveDraft()
+    assert.equal(ui.draft.value.timeline[1],row)
+    assert.equal(data.get(key).entries[0].axis.timeline[1].timeMs,6550)
+    assert.equal(data.get(key).entries[0].axis.title,'时间测试')
+})
+
+test('the editor saves a fresh key for either old format and keeps the original selected until use', async t=>{
+    const {axis}=fixture()
+    const legacy=JSON.parse(readFileSync(new URL('../examples/team-dps/skirk-vodyanitsa-20_5.mona-axis.json',import.meta.url)))
+    const old=emptyTeamDpsLibrary()
+    for(const sample of [legacy,axis])importTeamDpsConfiguration(old,JSON.stringify(sample))
+    const {ui,data,key}=await mountAxisEditor(t,old)
     ui.openManager()
     for(const [index,original] of old.entries.entries()) {
         const beforeCopy=structuredClone(data.get(key).entries)

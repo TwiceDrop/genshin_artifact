@@ -321,7 +321,7 @@ impl Anastasya {
         s.state["honorProtection"] = json!(self.protection);
         if p.rotation.characters[s.role].name == "Anastasya" {
             s.params = json!({"Anastasya":{"protection":s.state["anastasyaProtection"],
-                "radiance":s.state["anastasyaRadiance"].as_u64().unwrap_or(0),"honors":0,
+                "radiance":s.state["anastasyaRadiance"].as_u64().unwrap_or(0),"cryo_honors":0,"non_cryo_honors":0,
                 "burst_active":s.at.time<self.mercy,"c2_tap":p.covered("anastasya.tap",s.at),
                 "c2_hold":p.covered("anastasya.hold",s.at),"c6_active":s.at.time<self.c6}});
         }

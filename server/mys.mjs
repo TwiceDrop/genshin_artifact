@@ -2,6 +2,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { MihoyoApiClient } from './vendor/twicedrop/mihoyo-api.mjs'
 import { deviceFpBody, recordDevice, recordUserAgent } from './device-fp.mjs'
+import { needsMiyousheVerification } from './mys-verification.mjs'
 const RECORD = 'https://api-takumi-record.mihoyo.com'
 const FP = 'https://public-data-api.mihoyo.com'
 const stages = {
@@ -61,11 +62,12 @@ export class MysClient {
         if (data.retcode !== 0) {
             // Never relay arbitrary upstream bodies/URLs: they may contain credentials.
             const code = Number(data.retcode)
+            const needsVerification = needsMiyousheVerification(code)
             const hint = code === 5003 ? '战绩请求被拒绝，可能涉及设备或账号校验；仅凭此代码无法确定具体原因。请在米游社 App「我的角色」查看原神战绩，如有验证请完成后重试。'
-                : code === 1034 ? '米游社要求验证。'
+                : needsVerification ? '米游社要求验证。'
                 : [-100, 10001, 10002].includes(code) ? '登录凭证已失效，请重新扫码更新；已保存账号会保留。'
                 : '尚未完成同步，请稍后重试。'
-            if (base === RECORD && code === 1034 && body?.role_id && ['/game_record/app/genshin/api/character/list', '/game_record/app/genshin/api/character/detail'].includes(path)) {
+            if (base === RECORD && needsVerification && body?.role_id && ['/game_record/app/genshin/api/character/list', '/game_record/app/genshin/api/character/detail'].includes(path)) {
                 this.challengeRequest = { path, uid: String(body.role_id) }
                 this.verification = null
                 this.verifiedChallenges.delete(challengeKey)

@@ -5,10 +5,13 @@ import {ONBOARDING_STORAGE_KEY, loadOnboardingState, markGuideCompleted, markWel
 
 const {geSmall} = useScreen()
 export const controller = reactive({
-    hubOpen: false, welcomeOpen: false, activeGuideId: null, activeStepIndex: 0,
+    hubOpen: false, welcomeOpen: false, activeGuideId: null, activeStepIndex: 0, introOnly: false,
     completedIds: loadOnboardingState().completedIds, locating: false, targetRect: null, fallbackCentered: false,
 })
-export const activeGuide = computed(() => getGuideById(controller.activeGuideId))
+export const activeGuide = computed(() => {
+    const guide = getGuideById(controller.activeGuideId)
+    return guide && controller.introOnly ? {...guide, steps: guide.steps.slice(0, 1)} : guide
+})
 export const activeStep = computed(() => activeGuide.value?.steps[controller.activeStepIndex])
 
 window.addEventListener('storage', event => {
@@ -63,6 +66,9 @@ function refreshRect() {
         element.scrollIntoView({behavior: reduced ? 'instant' : 'smooth', block: 'center', inline: 'nearest'})
     }
     target = element
+    if (controller.activeStepIndex === 0 && element) {
+        controller.introOnly = element.hasAttribute('data-tour-intro-only')
+    }
     controller.targetRect = element?.getBoundingClientRect() ?? null
     controller.fallbackCentered = !element
 }
@@ -113,6 +119,7 @@ async function showStep(index, router) {
 
 export function startGuide(guideId, router) {
     closeHub()
+    controller.introOnly = false
     controller.activeGuideId = guideId
     return showStep(0, router)
 }
@@ -128,7 +135,7 @@ export function stopGuide() {
     controller.locating = false
 }
 export function finishGuide() {
-    controller.completedIds = markGuideCompleted(controller.activeGuideId).completedIds
+    if (!controller.introOnly) controller.completedIds = markGuideCompleted(controller.activeGuideId).completedIds
     stopGuide()
 }
 export function nextStep(router) {

@@ -96,6 +96,9 @@ type Sources = Vec<Vec<String>>;
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Query {
+    BuildTotals {
+        builds: Vec<Equipment>,
+    },
     Panel {
         equipment: Equipment,
         sources: Option<Sources>,
@@ -148,6 +151,16 @@ impl Weapon {
 
 pub(crate) fn evaluate(query: &Query) -> Result<Value> {
     match query {
+        Query::BuildTotals { builds } => {
+            // Project the same character cards as the detail view in one host request.
+            let rows = builds.iter().enumerate().map(|(i, gear)| {
+                let card = panel::build(gear, None, panel::Subs::Shown)
+                    .map_err(|e| e.at(format!("builds[{i}]")))?;
+                ranges::STATS.iter().map(|&(_, key)| Ok((key, card.total(key)?)))
+                    .collect::<Result<BTreeMap<_, _>>>()
+            }).collect::<Result<Vec<_>>>()?;
+            Ok(json!(rows))
+        }
         Query::Weapons { weapons } => {
             let rows = weapons
                 .iter()

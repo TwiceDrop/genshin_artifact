@@ -67,14 +67,14 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         }
         "AThousandFloatingDreams" => {
             e.add(ElementalMastery, 32. * k * r.number("same_count")?.min(3.));
-            e.group(
-                ELEMENTS,
+            e.add(
+                elements(r.element).0,
                 (0.10 + 0.04 * r.step()) * r.number("diff_count")?.min(3.),
             );
         }
         "TulaytullahsRemembrance" => e.add(BonusNormalAttack, 0.048 * k * r.stack()?),
         "JadeFallsSplendor" => e.dependent.push(Scale::PerThousandHp {
-            target: Some(elements(r.element).0),
+            target: elements(r.element).0,
             amount: 0.003 + 0.002 * r.step(),
             limit: 0.12 + 0.08 * r.step(),
             rate: r.rate()?,
@@ -85,37 +85,35 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         }
         "FlowingPurity" => {
             e.group(ELEMENTS, 0.08 * k * r.number("rate1")?);
-            e.dependent.push(Scale::PerThousandHp {
-                target: None,
-                amount: 0.02 * k,
-                limit: 0.12 * k,
-                rate: r.number("rate2")?,
-            });
+            // Single hits clear the weapon's own bond. The axis uses actual cleared HP.
+            e.capped(
+                HP,
+                ELEMENTS,
+                0.24 * 0.00002 * k,
+                0.,
+                0.12 * k,
+                r.number("rate2")?,
+            );
         }
         "BalladOfTheBoundlessBlue" => {
             e.add(BonusNormalAttack, 0.08 * k * r.stack()?);
             e.add(BonusChargedAttack, 0.06 * k * r.stack()?);
         }
         "CashflowSupervision" => {
-            // The release family differs from the extension values.
-            let normal = if crate::catalog::uses_extension(r.owner) {
-                0.16 * k
-            } else {
-                0.052 + 0.04 * r.step()
-            };
-            e.add(BonusNormalAttack, normal * r.stack()?);
-            e.group(
-                &[BonusChargedAttack, EnhanceStellarSuperconduct],
-                0.14 * k * r.stack()?,
-            );
+            let layers = r.stack()?;
+            e.add(BonusNormalAttack, 0.16 * k * layers);
+            e.add(BonusChargedAttack, 0.14 * k * layers);
+            if layers >= 3. {
+                e.add(SpeedNormalAttack, 0.08 * k);
+            }
         }
         "TomeOfTheEternalFlow" => e.add(BonusChargedAttack, (0.14 + 0.04 * r.step()) * r.stack()?),
         "CranesEchoingCall" => e.add(BonusPlungingAttack, (0.28 + 0.13 * r.step()) * r.rate()?),
         "RingOfYaxche" => e.dependent.push(Scale::PerThousandHp {
-            target: Some(BonusNormalAttack),
+            target: BonusNormalAttack,
             amount: 0.006 + 0.001 * r.step(),
             limit: 0.16 * k,
-            rate: 1.,
+            rate: r.rate()?,
         }),
         "SurfsUp" => e.add(BonusNormalAttack, 0.12 * k * r.stack()?),
         "WaveridingWhirl" => e.add(

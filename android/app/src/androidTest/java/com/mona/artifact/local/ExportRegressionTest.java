@@ -281,7 +281,13 @@ public class ExportRegressionTest {
             importCharacterFile(activity, fixture, "synthetic-source-" + run + ".json");
             until(activity, "document.body.innerText.includes('新增 2500 件')");
             // Observe the existing public bridge without substituting the picker or storage.
-            js(activity, "(()=>{const original=window.Capacitor.nativePromise.bind(window.Capacitor);window.Capacitor.nativePromise=(p,m,o)=>{if(p==='MonaLocal'&&m==='saveFile'){window.__exportExpected=o.text;window.__exportOutcome=null;return original(p,m,o).then(r=>{window.__exportOutcome=r;return r}).catch(e=>{window.__exportOutcome={error:e.message};throw e})}return original(p,m,o)}})()");
+            js(activity, "(()=>{const original=window.Capacitor.nativePromise.bind(window.Capacitor),parts=new Map();" +
+                "window.Capacitor.nativePromise=(p,m,o)=>{" +
+                "if(p==='MonaLocal'&&m==='appendText')parts.set(o.token,(parts.get(o.token)||'')+o.text);" +
+                "if(p==='MonaLocal'&&m==='saveFile'){" +
+                "window.__exportExpected=o.textToken?parts.get(o.textToken):o.text;parts.delete(o.textToken);" +
+                "window.__exportOutcome=null;return original(p,m,o).then(r=>{window.__exportOutcome=r;return r})" +
+                ".catch(e=>{window.__exportOutcome={error:e.message};throw e})}return original(p,m,o)}})()");
             js(activity, "Array.from(document.querySelectorAll('.mys-add')).find(b=>b.textContent.includes('导出角色')).click()");
             String roleText = systemSave(activity, roleFilename);
             org.json.JSONArray roles = new org.json.JSONArray(roleText);

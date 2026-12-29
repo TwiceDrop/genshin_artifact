@@ -19,6 +19,21 @@ const api = {}
 vm.runInNewContext(outputText,{exports:api,computed,ref,PANEL_STATS,artifactsData:{}})
 const copy = value => JSON.parse(JSON.stringify(value))
 
+test('team preset conflicts group slots by wearer and ignore empty or missing pieces', () => {
+    const inventory = new Set([0, 1, 2, 3, 4, 5])
+    const members = [
+        {artifactIds:[0, 1, 2, -1, 999]},
+        {artifactIds:[3, 1, 4, null, 999]},
+        {artifactIds:[0, 1, 2, -1, null]},
+        {artifactIds:[5, -1, null, null, 999]},
+    ]
+    assert.deepEqual(copy(api.teamPresetConflicts(members, inventory)), [
+        {roles:[0, 2], slots:[0, 2]},
+        {roles:[0, 1, 2], slots:[1]},
+    ])
+    assert.deepEqual(copy(api.teamPresetConflicts([{}, {artifactIds:[]}, members[0], members[3]], inventory)), [])
+})
+
 test('empty effective set selection warns before starting damage, panel or team searches', async () => {
     const notices = []
     const controls = api.useComputeConstraint()

@@ -1,7 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { presetSource, presetDisplayName, filterPresets, createCustomPreset, refreshGamePreset, readPresetConfiguration,
-    snapshotPreset, applyPresetArtifacts, usesPresetGear } from '../src/utils/preset-workflow.mjs'
+    snapshotPreset, applyPresetArtifacts, usesPresetGear, gamePresetGear, savedPresetIds,
+    editedPresetSnapshot } from '../src/utils/preset-workflow.mjs'
+
+test('旧荣勋按原受益者读取，编辑后的两项独立保存', () => {
+    const defaults = {enemy:{}, infusion:'None', skill:{}, singleConfig:{}}
+    const queen = {character:{name:'Anastasya',params:{Anastasya:{honors:3.5}}}}
+    assert.deepEqual(readPresetConfiguration(queen, defaults).character.params.Anastasya,
+        {cryo_honors:3.5, non_cryo_honors:0})
+    const old = {character:{name:'Danica'}, buffs:[{name:'AnastasyaHonors',config:{AnastasyaHonors:{honors:2,c1:true}}}]}
+    const edited = readPresetConfiguration(old, {...defaults, element:'Electro'})
+    const shares = edited.buffs[0].config.AnastasyaHonors
+    assert.deepEqual(shares, {cryo_honors:0, non_cryo_honors:2, c1:true})
+    Object.assign(shares, {cryo_honors:1, non_cryo_honors:1})
+    assert.deepEqual(readPresetConfiguration(edited, {...defaults, element:'Cryo'}).buffs, edited.buffs)
+    assert.equal(old.buffs[0].config.AnastasyaHonors.honors, 2)
+    assert.equal(queen.character.params.Anastasya.honors, 3.5)
+})
+
+test('游戏内预设只从角色卡补齐缺件，换一件不清掉其余快照', () => {
+    const positions = ['flower', 'feather', 'sand', 'cup', 'head']
+    const row = {equippedArtifacts: positions.map((position, i) => ({position, id: i + 1, level: 16})).reverse()}
+    const item = {artifactIds: [1, -1, 3, 4, -1]}
+    const inventory = new Map([[1, {id: 1, position: 'flower', level: 20}],
+        [7, {id: 7, position: 'cup', level: 20}], [Number.MAX_SAFE_INTEGER, {position: 'head'}]])
+    const original = structuredClone({item, row, inventory})
+    const {ids, snapshot} = gamePresetGear(item, row, inventory)
+    assert.deepEqual(ids.map(id => snapshot[id].position), positions)
+    assert.deepEqual(ids.map(id => snapshot[id].level), [20, 16, 16, 16, 16])
+    assert.equal(new Set(ids).size, 5)
+    assert.ok(ids.slice(1).every(id => !inventory.has(id)))
+    assert.deepEqual(savedPresetIds(ids, snapshot), item.artifactIds)
+    ids[3] = 7
+    ids[1] = -1
+    const edited = editedPresetSnapshot(ids, snapshot, inventory)
+    assert.equal(edited[7], inventory.get(7))
+    assert.equal(edited[ids[2]].position, 'sand')
+    assert.deepEqual(savedPresetIds(ids, edited), [1, -1, 3, 7, -1])
+    assert.equal(editedPresetSnapshot([1, -1, -1, 7, -1], edited, inventory), null)
+    assert.deepEqual({item, row, inventory}, original)
+})
+
+test('整套来自角色卡时不依赖旧编号，确实为空的部位保持为空', () => {
+    const row = {equippedArtifacts: ['flower','feather','sand','cup','head'].map(position => ({position}))}
+    const {ids, snapshot} = gamePresetGear({artifactIds: [-1,-1,-1,-1,-1]}, row, new Map())
+    assert.equal(new Set(ids).size, 5)
+    assert.ok(ids.every(id => id >= 0 && snapshot[id].id === id))
+    const inventory = new Map([[2, {id:2, position:'feather'}]])
+    assert.deepEqual(gamePresetGear({artifactIds:[-1,2,-1,-1,-1]}, {}, inventory),
+        {ids:[-1,2,-1,-1,-1], snapshot:null})
+})
 
 test('读取旧角色配置时只补编辑副本，独立设置的星超导层数优先', () => {
     const defaults = {enemy: {}, infusion: 'None', skill: {config: {Venti: {wind_active: false}}}, singleConfig: {}}

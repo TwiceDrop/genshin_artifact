@@ -11,19 +11,19 @@
 
 两名队员都需要同一顶暴击头，给谁更划算？霜月工坊（原「莫娜占卜铺」）可以从同一份库存里为四名队员分配圣遗物，比较不同搭配下的全队伤害。只想换一件装备时，也可以固定其余四件，单独看这次替换的收益。
 
-[TwiceDrop](https://github.com/TwiceDrop) 维护 Windows 和 Android 两个版本及其共用的 [Rust 计算内核](kuutar_core)。截至 2026 年 12 月 24 日，[GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases) 共发布 **28 个版本**（含预发布），EXE、APK 和 ZIP 累计下载 **9,994 次**，含更新和重复下载，不含 CNB 镜像。
+[TwiceDrop](https://github.com/TwiceDrop) 维护 Windows 和 Android 两个版本及其共用的 [Rust 计算内核](kuutar_core)。截至 2026 年 12 月 29 日 1.3.0 发布前，[GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases) 共发布 **28 个版本**（含预发布），EXE、APK 和 ZIP 累计下载 **10,764 次**，含更新和重复下载，不含 CNB 镜像。
 
 ## 下载与安装
 
-准备升级的玩家可先阅读 [1.2.0 更新说明](docs/release-1.2.0-final.md) 和 [存档备份与恢复指南](docs/user-guide.md)。升级前请导出所有本地账号并保留备份文件。
+准备升级的玩家可先阅读 [1.3.0 更新说明](docs/release-1.3.0-final.md) 和 [存档备份与恢复指南](docs/user-guide.md)。升级前请导出所有本地账号并保留备份文件。
 
-| 平台 | 下载 1.2.0 | 安装说明 |
+| 平台 | 下载 1.3.0 | 安装说明 |
 | --- | --- | --- |
-| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
-| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
-| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.1.0/genshin_artifact_V1.2.0_mobiletest_android.apk) | 可与正式版并存。两版的本地账号和存档相互独立。 |
+| Windows 10/11 64 位 | [CNB Tauri EXE](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_windows_desktop_tauri_x64.exe) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_windows_desktop_tauri_x64.exe) | 推荐 Tauri 桌面版。退出旧版后，直接运行下载的 EXE。 |
+| Android | [CNB APK 安装包](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_android.apk) | 日常使用选正式版，可覆盖安装旧正式版。 |
+| Android 试用渠道 | [CNB mobiletest APK](https://cnb.cool/twicedrop/genshin_artifact/-/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_mobiletest_android.apk) · [GitHub](https://github.com/TwiceDrop/genshin_artifact/releases/download/v8.0.2.0/genshin_artifact_V1.3.0_mobiletest_android.apk) | 可与正式版并存。两版的本地账号和存档相互独立。 |
 
-完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.1.0) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.1.0)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
+完整附件见 [CNB 发布页](https://cnb.cool/twicedrop/genshin_artifact/-/releases/tag/v8.0.2.0) 或 [GitHub Releases](https://github.com/TwiceDrop/genshin_artifact/releases/tag/v8.0.2.0)。Windows 7.2.05EA 用户需手动替换一次桌面版，从 7.2.06 起可在软件内更新。
 
 <details>
 <summary>还在用 Windows 网页版？展开查看旧存档迁移步骤和下载链接</summary>
@@ -51,13 +51,13 @@
 2. **设定目标。** 在计算器中选择香菱，以旋火轮的期望伤害为目标，填入队伍需要的最低元素充能效率，并设置队友提供的增益。
 3. **比较结果。** 查看候选搭配与当前装备的面板和伤害差异。想单独比较两只沙漏，可以固定其余四件，查看替换后的收益。
 
-## 1.2.0 更新亮点
+## 1.3.0 更新亮点
 
-- 单人和四人配装都按游戏内面板筛选属性，避免战斗增益干扰充能和双暴范围。修复限定套装、原装备保留和历史重算时的圣遗物保护问题。
-- 新增菲林斯二命、伊涅芙一命的队友增益，补齐安娜丝塔夏、达妮卡、瓦列里的喵喵评分。
-- 伤害构成支持查看来源、调整数值并重算。单次配装可直接导出 Debug，历史记录支持单条和批量删除。
-- 改进角色预设跨设备迁移、GOOD 锁定状态和 BetterGI 换装进度反馈。Windows 版会记住窗口大小。
-- 补充原作者 wormtql 与 TwiceDrop 的署名和贡献说明，保留双方的 MIT 版权声明。
+- **简化计算模式。** 选好目标角色和队友，就能比较当前穿戴与仓库最优配装的期望伤害，看到提升比例和需要更换的部位。简化模式按代表技能的一次命中计算，完整循环请用「多人优化」。
+- **带入专业模式。** 选中候选方案后继续微调，队友占用的圣遗物会保留。还可以恢复之前的专业模式草稿。
+- **同词条换套。** 保留主副词条，模拟整套或逐件换套，固定伤害结果后比较收益。设置中可以切换游戏内面板和最终面板。
+- **仓库和存档。** 新增双暴副词条筛选，改进 GOOD 锁定与穿戴信息保留，修复多人历史误删配置和 Android 大存档保存、导出及恢复时的闪退。
+- **计算修正。** 调整部分角色、武器和圣遗物套装的增益判定，改进多名角色同时有充能要求时的四人联合搜索。[查看完整更新说明](docs/release-1.3.0-final.md)
 
 ## 主要功能
 
@@ -77,7 +77,7 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 
 ## 从莫娜占卜铺升级
 
-1.2.0 沿用 7.2.07 的应用标识和存储位置。升级前建议先在「设置 → 导出数据」备份全部账号。原有手法文件仍可使用。
+1.3.0 沿用 7.2.07 的应用标识和存储位置。升级前建议先在「设置 → 导出数据」备份全部账号。原有手法文件仍可使用。
 
 **旧四人轴需要重新计算。** 打开旧轴，点击「另存为新轴」，在新轴的时间轴中指定普通反应。如果这套手法无需手动指定反应，点击「确认无手动反应」后再计算。原轴会保留。
 
@@ -100,4 +100,4 @@ Windows 和 Android 共用 Rust 原生计算内核 **Kuutar Core**，单人配�
 - **单次配装反馈**可在计算结束弹窗或配装结果栏点击「导出 Debug」。计算出错时，点击「导出错误报告」。包内含角色、装备和计算配置，请勿在公开 Issue 中上传含个人数据的文件。
 - **存档与统计**可在设置中管理。统计内容包括功能和角色的使用情况，不含 UID、圣遗物或计算配置。
 
-[1.2.0 更新说明](docs/release-1.2.0-final.md) · [1.1.4 更新说明](docs/release-1.1.4-final.md) · [1.1.3 更新说明](docs/release-1.1.3-final.md) · [1.1.2 更新说明](docs/release-1.1.2-final.md) · [1.1.1 更新说明](docs/release-1.1.1-final.md) · [1.1.0 更新说明](docs/release-1.1.0-final.md) · [7.2.07 更新日志](docs/release-7.2.07-final.md) · [开源许可](LICENSE) · [第三方模块说明](THIRD_PARTY_NOTICES.md)
+[1.3.0 更新说明](docs/release-1.3.0-final.md) · [1.2.0 更新说明](docs/release-1.2.0-final.md) · [1.1.4 更新说明](docs/release-1.1.4-final.md) · [1.1.3 更新说明](docs/release-1.1.3-final.md) · [1.1.2 更新说明](docs/release-1.1.2-final.md) · [1.1.1 更新说明](docs/release-1.1.1-final.md) · [1.1.0 更新说明](docs/release-1.1.0-final.md) · [7.2.07 更新日志](docs/release-7.2.07-final.md) · [开源许可](LICENSE) · [第三方模块说明](THIRD_PARTY_NOTICES.md)

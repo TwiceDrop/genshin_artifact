@@ -11,6 +11,7 @@
 
 - [玩家使用手册](user-guide.md)按导入、单人配装、四人轴和换机备份讲解当前入口。
 - [本地功能详解](local-features.md)收录了词条收益曲线、评分和穿戴保护的操作示例。7.2.06.04 发布版的米游社扫码入口暂时关闭，开放状态见[当前版本状态](dev/current-state.md)。
+- [1.3.0 更新说明](release-1.3.0-final.md)介绍简化计算、同词条换套、配装与增益修正，以及 Android 大存档处理。
 - [1.2.0 更新说明](release-1.2.0-final.md)介绍游戏内面板筛选、伤害构成、评分适配、历史管理和项目署名。
 - [1.1.4 更新说明](release-1.1.4-final.md)介绍套装多选、自动配装修正、换装队列与望月导入。
 - [1.1.3 更新说明](release-1.1.3-final.md)介绍技能设置、套装加成、角色导入和云端手法更新。
@@ -37,8 +38,8 @@
 
 ## 发布记录与历史归档
 
-- 当前正式版：[霜月工坊 1.2.0](release-1.2.0-final.md)
-- 上一正式版：[霜月工坊 1.1.2](release-1.1.2-final.md)
+- 当前正式版：[霜月工坊 1.3.0](release-1.3.0-final.md)
+- 上一正式版：[霜月工坊 1.2.0](release-1.2.0-final.md)
 - 过渡版：[莫娜占卜铺 7.2.07](release-7.2.07-final.md)
 - 7.2 系列：[7.2.06.04](release-7.2.06.04-final.md) · [7.2.06.03](release-7.2.06.03-final.md) · [7.2.06.02](release-7.2.06.02-final.md) · [7.2.06-hotfix1](release-7.2.06-hotfix1-final.md) · [7.2.06](release-7.2.06-final.md) · [7.2.05EA](release-7.2.05EA.md) · [7.2.05](release-7.2.05-final.md) · [7.2.04](release-7.2.04-final.md) · [7.2.03](release-7.2.03-final.md) · [7.2.02](release-7.2.02-final.md) · [7.2.01](release-7.2.01-final.md)
 - 7.1 系列：[7.1.12](release-7.1.12-final.md) · [7.1.11](release-7.1.11-final.md) · [7.1.10](release-7.1.10-final.md) · [7.1.09](release-7.1.09-final.md) · [7.1.08](release-7.1.08-final.md) · [7.1.07](release-7.1.07-final.md)

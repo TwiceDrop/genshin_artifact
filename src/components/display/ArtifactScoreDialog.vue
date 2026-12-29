@@ -1,7 +1,9 @@
 <template>
     <UiDialog :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)"
         :title="dynamicResult ? '圣遗物详情 · 动态伤害 / 喵喵评分' : '圣遗物详情 · 喵喵评分'" width="min(1020px, 95vw)" top="6vh">
-        <div v-if="item && ranking" class="score-dialog">
+        <p v-if="rankingState.error" role="alert">评分失败：{{ rankingState.error }}</p>
+        <p v-else-if="item && rankingState.pending" role="status">{{ loadingMessage }}</p>
+        <div v-else-if="item && ranking" class="score-dialog">
             <section v-if="context" class="dynamic-detail"><h3>{{ context.label || context.name }} · 动态伤害评分</h3>
                 <UiButton @click="emit('dynamic')">{{ dynamicResult ? '查看动态评分条件与参照' : '启用动态伤害评分' }}</UiButton>
                 <dl v-if="dynamicRow"><dt>动态替换效率 / 70</dt><dd>{{ dynamicRow.score?.toFixed(2) ?? '不可定义' }}</dd><dt>单件替换伤害提升</dt><dd>{{ dynamicRow.replacementPercent===null?'不可定义':(dynamicRow.replacementPercent*100).toFixed(2)+'%' }}</dd><dt>Shapley 增量伤害</dt><dd>{{ dynamicRow.shapleyDamage.toFixed(2) }}</dd><dt>整套参照增伤分 / 350</dt><dd>{{ dynamicResult.score?.toFixed(2) ?? '不可定义' }} · 基准 {{ dynamicResult.basis }} · 未证明全局最优</dd></dl>
@@ -15,6 +17,8 @@
                     <div class="score-overview">
                         <div><span>喵喵普通评分</span><strong class="miao-score" :data-grade="ranking.grade">{{ ranking.score.toFixed(1) }} <small>{{ ranking.grade }}</small></strong></div>
                         <div v-if="details"><span>{{ inspection.label || inspection.name }} · 喵喵评分</span><strong class="miao-score" :data-grade="details.grade">{{ details.score.toFixed(1) }} <small>{{ details.grade }}</small></strong></div>
+                        <p v-else-if="detailsState.error" role="alert">评分失败：{{ detailsState.error }}</p>
+                        <p v-else-if="detailsState.pending" role="status">{{ loadingMessage }}</p>
                     </div>
                     <UiButton v-if="context" size="small" @click="rankName = ''">查看当前角色：{{ context.label || context.name }}</UiButton>
                     <table class="stat-table">
@@ -63,6 +67,7 @@ import characters from '@/assets/_gen_character'
 import locale from '@/i18n/generated/zh-cn.json'
 import { rankingContext } from '@/algorithms/artifact-score/score.mjs'
 import { useMarksBuild, useMarksRanking, useMarksDetails } from '@/native/use-marks.mjs'
+import { calculationState } from '@/store/calculation-history'
 
 const props = defineProps({ modelValue: Boolean, item: Object, context: Object, dynamicResult: Object, initialCharacter: { type: String, default: '' }, equipped: { type: Array, default: () => [] } })
 const emit = defineEmits(['update:modelValue', 'replace', 'dynamic'])
@@ -74,11 +79,14 @@ const hits = computed(() => props.item ? displayedUpgradeHits(props.item) : [])
 const piece = computed(() => set.value?.[props.item?.position])
 const positionLabel = computed(() => ({ flower: '生之花', feather: '死之羽', sand: '时之沙', cup: '空之杯', head: '理之冠' }[props.item?.position]))
 const inspectedItem = () => props.modelValue ? props.item : null
-const ranking = useMarksRanking(inspectedItem)
+const loadingMessage = computed(() => calculationState.active ? '正在等待后台配装完成' : '正在加载评分')
+const rankingState = useMarksRanking(inspectedItem)
+const ranking = computed(() => rankingState.value.value)
 const visibleRanking = computed(() => ranking.value?.characters.map((e, i) => ({ ...e, rank: i + 1 })).filter(e => e.name.includes(search.value.trim())))
 const inspection = computed(() => rankName.value ? rankingContext(rankName.value) : props.context || rankingContext(ranking.value?.characters[0]?.name || ''))
 const highlightedTags = computed(() => scoreContextHighlights(inspection.value))
-const details = useMarksDetails(inspectedItem, inspection, () => !rankName.value && props.context ? props.equipped : [])
+const detailsState = useMarksDetails(() => ranking.value ? inspectedItem() : null, inspection, () => !rankName.value && props.context ? props.equipped : [])
+const details = computed(() => detailsState.value.value)
 const build = useMarksBuild(computed(() => props.equipped), computed(() => props.modelValue ? props.context : null))
 const portraits = Object.fromEntries(Object.values(characters).map(c => [locale[c.nameLocale], c.splash || c.avatar]))
 </script>

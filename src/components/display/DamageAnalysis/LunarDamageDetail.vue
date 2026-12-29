@@ -1,11 +1,5 @@
 <template>
     <div class="lunar-detail">
-        <dl v-if="!state.archivedHarmony" class="stage-list">
-            <div v-for="[key, label] in stages" :key="key">
-                <dt>{{ label }}</dt><dd>{{ format(calculation[key]) }}</dd>
-            </div>
-            <div v-if="calculation.observed !== undefined"><dt>本次命中暴击占比</dt><dd>{{ format(calculation.observed * 100) }}%</dd></div>
-        </dl>
         <div class="composition-sections">
             <section v-for="section in sections" :key="section.label" class="composition-region"
                 :class="{ compact: section.columns.length <= 2 }">
@@ -51,13 +45,12 @@
 import {computed} from 'vue'
 import DamageAnalysisUtil from './DamageAnalysisUtil.vue'
 const props = defineProps({state: Object, calculation: Object})
-const stages = [['base', '基础伤害'], ['mastery', '元素精通增伤'], ['amplified', '加成后本体'], ['flat', '固定伤害合计'], ['res', '抗性乘区'], ['elevation', '擢升乘区']]
 const layout = [
     ['基础伤害', ['scaling','level','ratio','coefficient','baseFlat','veil','baseBonus']],
     ['伤害加成', ['em','bonus','commonBonus','independent']],
     ['额外固定伤害', ['flat','commonFlat','emRatio','def','defRatio']],
     ['暴击', ['critical','criticalDamage','familyCritical','familyCriticalDamage','moonCritical','moonCriticalDamage']],
-    ['抗性与擢升', ['resistance','resMinus','elevation','commonElevation']],
+    ['抗性与擢升', ['resistance','resMinus','elevation','commonElevation','finalMultiplier']],
 ]
 const sections = computed(() => layout.map(([label, keys]) => ({
     label, columns: keys.map(key => props.state.groups[key]).filter(group => group?.rows.length),

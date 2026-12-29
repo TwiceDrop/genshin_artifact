@@ -65,6 +65,8 @@
 .hero-equipment { --tool-height: 30px; --tool-rule: color-mix(in srgb, var(--hairline) 55%, transparent); }
 .artifact-toolbar, .artifact-toolbar .artifact-tool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; }
 .artifact-toolbar { flex: 1 1 420px; overflow-wrap: anywhere; }
+.artifact-toolbar .set-replacement { margin-left: auto; }
+.hero-equipment .artifact-item-or-button.simulated-set { border-color: var(--cx-gold); }
 .artifact-toolbar :deep(.ui-segmented) { padding: 2px; }
 .artifact-toolbar :deep(.ui-segment) { min-height: calc(var(--tool-height) - 6px); padding: 2px 9px; }
 .hero-equipment .card-heading :deep(.ui-button) { min-height: var(--tool-height); margin: 0; padding: 3px 8px; font-size: 12px; }
@@ -92,6 +94,7 @@
     .hero-equipment .artifact-grade-summary { grid-column: 2; grid-row: 1; justify-self: end; }
     .hero-equipment .calculate-artifact-score { grid-column: 1 / -1; justify-self: start; }
     .artifact-toolbar > * { grid-column: 1 / -1; }
+    .artifact-toolbar .set-replacement { margin-left: 0; }
     .artifact-bottom-actions .selection-actions { width: 100%; justify-content: flex-end; }
 }
 @container single-gear (560px <= width < 900px) {
@@ -127,9 +130,14 @@
 }
 .hero-equipment .artifacts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .hero-equipment .artifact-item-or-button { border-radius: 12px; overflow: hidden; }
+.original-gear-toggle { display: inline-flex; align-items: center; gap: 7px; width: fit-content; font-size: 13px; cursor: pointer; }
+.hero-equipment .original-gear { border-top: 1px solid var(--rule); background: var(--surface-inset); }
+.hero-equipment .original-gear .slot-name { color: var(--quiet); }
+.original-gear-empty { display: grid; place-items: center; min-height: 112px; font-size: 13px; color: var(--quiet); }
 .hero-equipment .slot-name { padding: 8px 10px; border-radius: 0; }
 .hero-equipment :deep(.artifact) { display: flex; flex-direction: column; }
 .hero-equipment :deep(.artifact .up) { flex-wrap: wrap; padding: 4px 10px; background: var(--surface-inset); border-bottom: 0; }
+.hero-equipment .simulated-set :deep(.artifact .up) { background: var(--cx-picked); }
 .hero-equipment .artifact-display .slot-name { padding: 0; border: 0; background: transparent; }
 .hero-equipment :deep(.artifact .buttons) { margin-left: auto; }
 .hero-equipment :deep(.artifact .down) { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; }

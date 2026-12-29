@@ -196,6 +196,42 @@ fn every_legal_team_matches_independent_enumeration_and_the_unchanged_baseline()
 }
 
 #[test]
+fn short_search_can_meet_recharge_limits_requiring_multiple_roles_to_change() {
+    let mut q = basic();
+    q["roles"] = json!([
+        {"constraint":{"recharge_min":1.2}}, {"constraint":{"recharge_min":1.0}},
+        {"constraint":{"recharge_min":1.6}}, {"constraint":{"recharge_min":2.5}}
+    ]);
+    q["max_evaluations"] = json!(500);
+    let items = q["inventory"].as_array_mut().unwrap();
+    for item in items.iter_mut() {
+        item["sub_stats"] = json!([]);
+    }
+    // Two spare sets. Four 25% rolls and a 51.8% sand reach 251.8%.
+    for id in 401..=410 {
+        let mut piece = items[(id - 401) % 5].clone();
+        piece["id"] = json!(id);
+        if id % 5 == 3 {
+            piece["main_stat"] = json!(["Recharge", 0.518]);
+        } else {
+            piece["sub_stats"] = json!([["Recharge", 0.25]]);
+        }
+        items.push(piece);
+    }
+    let output = run(&q);
+    assert!(!output["results"].as_array().unwrap().is_empty());
+    for row in output["results"].as_array().unwrap() {
+        for (role, required) in [0.2, 0., 0.6, 1.5].iter().enumerate() {
+            let bonus: f64 = row["ids"][role].as_array().unwrap().iter()
+                .filter(|id| id.as_u64().unwrap() > 400)
+                .map(|id| if id.as_u64().unwrap() % 5 == 3 { 0.518 } else { 0.25 })
+                .sum();
+            assert!(bonus >= *required);
+        }
+    }
+}
+
+#[test]
 fn joint_ranges_use_each_candidates_character_card_before_team_resonance() {
     let mut q = party(
         include_str!("../../docs/specs/native-rust-kernel/baseline/team-freeze-song-input.json"),

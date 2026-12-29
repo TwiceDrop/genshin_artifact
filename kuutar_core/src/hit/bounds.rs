@@ -251,7 +251,8 @@ impl Hit {
             .mul(amp)
             .mul(defense)
             .mul(res)
-            .mul(1. + adj(low.final_bonus, high.final_bonus));
+            .mul(1. + adj(low.final_bonus, high.final_bonus))
+            .mul(1. + p(FinalDamageMultiplier));
         let rate = adj(rate_lo, rate_hi) + cr + adj(low.critical_rate, high.critical_rate);
         let damage =
             adj(damage_lo, damage_hi) + cd + adj(low.critical_damage, high.critical_damage);

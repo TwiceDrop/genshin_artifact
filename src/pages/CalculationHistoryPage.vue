@@ -5,8 +5,9 @@
         <h2><i-ep-clock aria-hidden="true" />历史记录 <PageGuideButton guide-id="detail-history" /></h2>
         <RadioGroupRoot v-model="kind" class="history-kinds" data-tour="history.filters" aria-label="计算类型" orientation="horizontal">
           <RadioGroupItem value="single">单次计算</RadioGroupItem>
-          <RadioGroupItem value="team">多人配装计算</RadioGroupItem>
+          <RadioGroupItem v-if="!streamerEdition" value="team">多人配装计算</RadioGroupItem>
         </RadioGroupRoot>
+        <CalculationOwnerNotice />
       </header>
 
       <p v-if="error" class="history-alert" data-tone="error" role="alert">{{ error }}</p>
@@ -28,7 +29,7 @@
             </div>
             <div v-if="batchMode" class="list-actions">
               <UiCheckbox :model-value="allChecked" :disabled="deleting || !deletable.length" @update:model-value="toggleAll">全选</UiCheckbox>
-              <UiConfirmPopover :title="`删除选中的 ${checked.size} 条计算记录？仅删除本机记录，不影响角色预设、圣遗物和云端记录。`"
+              <UiConfirmPopover :title="`删除选中的 ${checked.size} 条计算记录？仅删除本机记录，不影响角色预设、圣遗物${streamerEdition ? '' : '和云端记录'}。`"
                 confirm-text="删除" cancel-text="取消" side="bottom" @confirm="removeRecords(Array.from(checked))">
                 <UiButton size="small" variant="danger" :disabled="!checked.size" :loading="deleting">删除（{{ checked.size }}）</UiButton>
               </UiConfirmPopover>
@@ -74,14 +75,14 @@
           <header class="detail-head">
             <div>
               <div class="detail-title"><h3>记录详情</h3><span class="status" :class="selected.status">{{ statuses[selected.status] }}</span></div>
-              <div class="timestamp"><time>{{ date(selected.startedAt) }}</time><span>{{ selected.status === 'running' ? '已用时间' : '用时' }} {{ calculationDuration(selected.status === 'running' ? now - selected.startedAt : selected.elapsedMs) }}</span></div>
+              <div class="timestamp"><time>{{ date(selected.startedAt) }}</time><span>{{ selected.status === 'running' ? '已用时间' : '用时' }} {{ calculationDuration(selected.status === 'running' ? now - selected.startedAt : selected.elapsedMs, selected.kind) }}</span></div>
             </div>
             <div v-if="selected.status === 'running'" class="history-running-actions">
               <UiButton @click="calculationHistory.cancel(account.currentAccountId.value, selected.id)">取消计算</UiButton>
               <UiButton v-if="canStopTeamSearch || stopping" variant="primary" :loading="stopping" @click="calculationHistory.stop(account.currentAccountId.value, selected.id)">停止并保留结果</UiButton>
             </div>
             <div v-else class="history-running-actions">
-              <UiConfirmPopover v-if="!batchMode" title="删除这条计算记录？仅删除本机记录，不影响角色预设、圣遗物和云端记录。"
+              <UiConfirmPopover v-if="!batchMode" :title="`删除这条计算记录？仅删除本机记录，不影响角色预设、圣遗物${streamerEdition ? '' : '和云端记录'}。`"
                 confirm-text="删除" cancel-text="取消" @confirm="removeRecords([selected.id])">
                 <UiButton variant="danger" :loading="deleting">删除</UiButton>
               </UiConfirmPopover>
@@ -138,6 +139,7 @@
 
 <script setup>
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
+import CalculationOwnerNotice from '@/components/CalculationOwnerNotice.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ProgressIndicator, ProgressRoot, RadioGroupItem, RadioGroupRoot } from 'radix-vue'
@@ -145,6 +147,7 @@ import IconSearch from '~icons/ep/search'
 import { useAccountStore } from '@/store/pinia/account'
 import { calculationHistory, calculationState, removeCalculationRecords, showCalculationNotice } from '@/store/calculation-history'
 import { calculationDuration } from '@/algorithms/calculation-history.mjs'
+import { localDateTime as date } from '@/utils/local-date.mjs'
 import { teamDpsProgressText, teamDpsProgressValue, teamDpsCanStop, teamDpsSearchActive, teamDpsSearchRemaining, teamDpsDisplayProgress } from '../../beta-data/team-dps-progress.mjs'
 import ArtifactCard from '@/components/display/ArtifactCard.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -160,6 +163,7 @@ import { buffData } from '@buff'
 import locale from '@/i18n/generated/zh-cn.json'
 
 const account = useAccountStore(), router = useRouter()
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const kind = ref('single'), page = ref(1), query = ref(''), selectedId = ref(null)
 const searchInput = ref(null), recordList = ref(null)
 const mobileDetail = ref(false), backButton = ref(null), detailCard = ref(null)
@@ -240,6 +244,7 @@ function clearSearch() {
   searchInput.value?.$el.focus()
 }
 watch(() => account.currentAccountId.value, async id => {
+  if (calculationState.active?.accountId === id) kind.value = calculationState.active.kind
   loading.value = true; error.value = ''
   try { await calculationHistory.load(id) }
   catch (e) { if (id === account.currentAccountId.value) error.value = e.message }
@@ -268,10 +273,6 @@ async function backToList() {
   lastTrigger?.focus()
 }
 const number = value => value.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
-const date = value => {
-  const d = new Date(value), pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
 const stopping = computed(() => {
   const active = calculationState.active
   return active?.stopping === true && active.accountId === account.currentAccountId.value && active.id === selected.value?.id

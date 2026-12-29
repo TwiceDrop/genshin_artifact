@@ -1,12 +1,12 @@
 <template>
-    <ContentShareDialog />
+    <ContentShareDialog v-if="!streamerEdition" />
     <CalculationToaster />
-    <ArtifactPromptDialog :controller="legacyArtifactShareDialogs" width="min(420px, calc(100vw - 32px))" />
+    <ArtifactPromptDialog v-if="!streamerEdition" :controller="legacyArtifactShareDialogs" width="min(420px, calc(100vw - 32px))" />
     <main-page></main-page>
-    <usage-stats-notice />
+    <usage-stats-notice v-if="!streamerEdition" />
     <OnboardingHubDialog />
     <OnboardingOverlay />
-    <UiDialog v-model="updateVisible" title="发现新版本" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
+    <UiDialog v-if="!streamerEdition" v-model="updateVisible" title="发现新版本" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
         content-class="app-dialog release-update-dialog" focus-container hide-close prevent-outside
         @escape-key-down="$event.preventDefault()">
         <template v-if="availableRelease">
@@ -49,7 +49,7 @@
             <UiButton v-else :disabled="busy" @click="declineUpdate">下次再说</UiButton>
         </template>
     </UiDialog>
-    <UiDialog v-model="otherSourcesVisible" title="其他下载源" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
+    <UiDialog v-if="!streamerEdition" v-model="otherSourcesVisible" title="其他下载源" width="var(--app-dialog-width, 600px)" top="var(--app-dialog-top)"
         content-class="app-dialog release-update-dialog" focus-container :return-focus="restoreOtherSourceFocus">
         <UiButton v-if="platform?.canInstall" :loading="testing" @click="testSources">检测线路</UiButton>
         <RadioGroupRoot v-model="otherSource" class="update-sources" orientation="vertical" aria-label="其他下载源" :disabled="testing">
@@ -75,6 +75,7 @@ import {createPatchChecker, startPatchChecks} from '@/platform/patch-update.mjs'
 import {refreshPatchInfo} from '@/platform/patch-info.mjs'
 import {ProgressIndicator, ProgressRoot, RadioGroupIndicator, RadioGroupItem, RadioGroupRoot} from 'radix-vue'
 import {showCalculationNotice} from '@/store/calculation-history'
+import {accountProtection, rollbackMessage} from '@/store/account-protection.mjs'
 import {updateOnlineDsl} from '@/cloud/dsl-catalog'
 import ContentShareDialog from '@/components/share/ContentShareDialog.vue'
 import CalculationToaster from '@/components/CalculationToaster.vue'
@@ -93,6 +94,7 @@ import {createReleaseCheckCoordinator, isAutomaticUpdateEnabled, setAutomaticUpd
     sourceUrl, getUpdatePlatform, probeUpdateSource,
     startUpdateDownload, getUpdateStatus, getResumableUpdateStatus, cancelUpdateDownload, installDownloadedUpdate} from '@/platform/release-update.mjs'
 
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const updateVisible = ref(false), availableRelease = ref(null), suppressAutomaticUpdates = ref(false)
 const platform = ref(null), sources = ref([]), otherSourcesVisible = ref(false)
 const otherSource = ref('github'), testing = ref(false), busy = ref(false), updateError = ref('')
@@ -104,7 +106,7 @@ const percentage = computed(() => progress.value.total > 0 ?
     Math.min(100, Math.round(progress.value.downloaded / progress.value.total * 100)) : 0)
 const formatBytes = value => (Math.max(0, value || 0) / 1048576).toFixed(2) + ' MB'
 const displayVersion = process.env.MONA_VERSION
-const runUpdateCheck = createReleaseCheckCoordinator(process.env.MONA_UPDATE_VERSION)
+const runUpdateCheck = !streamerEdition && createReleaseCheckCoordinator(process.env.MONA_UPDATE_VERSION)
 
 async function checkForUpdates(manual = false) {
     if (updateVisible.value) return
@@ -211,11 +213,15 @@ async function acceptUpdate(source = 'cnb') {
 }
 let automaticTimer, patchChecks
 const route = useRoute()
+watch(() => accountProtection.blocked, blocked => {
+    if (blocked) showCalculationNotice('error', rollbackMessage)
+}, { immediate: true })
 // 内容补丁：打开计算页时也查一次（不短于最小间隔），装好的补丁下次启动生效
-watch(() => route.name, name => { if (name === 'calculate') patchChecks?.requestCheck() })
+if (!streamerEdition) watch(() => route.name, name => { if (name === 'calculate') patchChecks?.requestCheck() })
 const manualCheck = () => { recordUsage('action.update-check'); return checkForUpdates(true) }
 onMounted(() => {
-    void updateOnlineDsl().catch(console.error)
+    if (streamerEdition) return
+    void updateOnlineDsl({ automatic: true }).catch(console.error)
     window.addEventListener(MANUAL_UPDATE_EVENT, manualCheck)
     refreshPatchInfo()
     patchChecks = startPatchChecks({check: createPatchChecker({onResult: () => refreshPatchInfo()})})
@@ -224,6 +230,7 @@ onMounted(() => {
     automaticTimer = setInterval(() => {if (isAutomaticUpdateEnabled()) checkForUpdates()}, 60 * 60 * 1000)
 })
 onBeforeUnmount(() => {
+    if (streamerEdition) return
     clearInterval(automaticTimer)
     patchChecks?.stop()
     window.removeEventListener(MANUAL_UPDATE_EVENT, manualCheck)

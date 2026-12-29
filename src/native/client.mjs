@@ -1,6 +1,7 @@
 // Both supported clients require a native transport.
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import windows from './desktop.cjs'
+import { requireFeature } from '../platform/feature-control.mjs'
 
 const android = registerPlugin('KuutarCore')
 
@@ -30,6 +31,7 @@ function failure(error) {
 export function createNativeClient(transport) {
     return async (request, { signal, onProgress, backend = 'cpu', adapter = null } = {}) => {
         if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
+        requireFeature(request.operation)
         const id = crypto.randomUUID()
         let channel, cancelFailure, cancellation
         const abort = () => {

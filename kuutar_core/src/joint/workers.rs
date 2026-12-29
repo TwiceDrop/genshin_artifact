@@ -89,7 +89,7 @@ impl<'a> Job<'a> {
                 .is_some_and(|limit| self.started.elapsed() >= limit)
     }
 
-    fn issue(&self) -> Option<TeamIds> {
+    fn issue(&self) -> Option<(TeamIds, bool)> {
         let mut state = self.state.lock().expect("joint search state");
         if self
             .request
@@ -100,17 +100,19 @@ impl<'a> Job<'a> {
         }
         let ids = state.next.next(|| self.stop())?;
         state.issued += 1;
-        Some(ids)
+        Some((ids, state.next.seeking_feasible()))
     }
 
-    fn record(&self, scored: Option<(&TeamIds, f64, f64)>) {
+    fn record(&self, ids: &TeamIds, scored: Option<(f64, f64)>, penalty: Option<f64>) {
         let mut state = self.state.lock().expect("joint search state");
         state.progress.evaluated += 1;
-        if let Some((ids, value, dps)) = scored {
+        if let Some((value, dps)) = scored {
             let best = state.progress.best_dps;
             state.progress.best_dps = Some(best.map_or(dps, |old| old.max(dps)));
             state.progress.matched += 1;
             state.next.scored(ids, value);
+        } else if let Some(gap) = penalty {
+            state.next.rejected(*ids, gap);
         }
         state.progress.pruned_by_set = state.next.pruned;
         state.progress.covered = state.progress.evaluated + state.next.pruned;
@@ -153,7 +155,7 @@ impl<'a> Job<'a> {
             },
             self.request.limit.get(),
         );
-        self.record(Some((&ids, value, dps)));
+        self.record(&ids, Some((value, dps)), None);
         Ok(())
     }
 
@@ -204,15 +206,16 @@ impl<'a> Job<'a> {
         } else {
             0
         };
-        while let Some(ids) = self.issue() {
+        while let Some((ids, seeking)) = self.issue() {
             let field = |e: Failure| e.at(format!("candidate{ids:?}"));
             let gear = self.catalog.select(&ids).map_err(field)?;
             // Both scoring backends use the same in-game card for eligibility.
-            if self.ranges.iter().any(|(role, range)| {
-                let pieces = std::array::from_fn::<_, 5, _>(|slot| &gear[*role][slot]);
-                !range.accepts(&pieces)
-            }) {
-                self.record(None);
+            let pieces = |role: usize| std::array::from_fn::<_, 5, _>(|slot| &gear[role][slot]);
+            if self.ranges.iter().any(|(r, range)| !range.accepts(&pieces(*r))) {
+                let penalty = seeking.then(|| {
+                    self.ranges.iter().map(|(r, range)| range.penalty(&pieces(*r))).sum()
+                });
+                self.record(&ids, None, penalty);
                 continue;
             }
             #[cfg(feature = "numeric")]

@@ -1,5 +1,5 @@
 import {
-    characterScoreProfiles, incompleteGrade, selectedScoreProfile, STAT_KEYS, toScoreArtifact, unsupportedScore
+    characterScoreProfiles, incompleteGrade, ScoreArtifactError, selectedScoreProfile, STAT_KEYS, toScoreArtifact, unsupportedScore
 } from '../algorithms/artifact-score/score.mjs'
 
 // Both transports preserve array order. The order of object keys is not a
@@ -45,13 +45,20 @@ export function createNativeMarks(request) {
         },
         async inventory(items, context, options) {
             // Rust applies the main-stat conditions to each item in this batch.
-            const submitted = [...items]
-            const entries = submitted.map(item => {
-                const a = toScoreArtifact(item)
-                return [wire(a), selectedScoreProfile(context, [a]).profile]
-            })
+            const submitted = [], entries = [], invalid = []
+            for (const item of items) {
+                try {
+                    const a = toScoreArtifact(item)
+                    entries.push([wire(a), selectedScoreProfile(context, [a]).profile])
+                    submitted.push(item)
+                } catch (error) {
+                    if (!(error instanceof ScoreArtifactError)) throw error
+                    invalid.push({ item, score: null, grade: undefined, error: error.message })
+                }
+            }
+            if (!entries.length) return invalid
             const rows = await run({ kind: 'inventory', entries }, options)
-            return rows.map(({index, score, grade}) => ({ item: submitted[index], score, grade }))
+            return rows.map(({index, score, grade}) => ({ item: submitted[index], score, grade })).concat(invalid)
         },
     }
 }

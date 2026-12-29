@@ -27,16 +27,6 @@ const ELEMENTS: &[Stat] = &[
     AnemoBonus,
     DendroBonus,
 ];
-const ALL_TYPES: &[Stat] = &[
-    PyroBonus,
-    CryoBonus,
-    HydroBonus,
-    ElectroBonus,
-    GeoBonus,
-    AnemoBonus,
-    DendroBonus,
-    PhysicalBonus,
-];
 const NORMAL_CHARGED: &[Stat] = &[BonusNormalAttack, BonusChargedAttack];
 const STELLAR: &[Stat] = &[StellarSwirlBonus, EnhanceStellarSuperconduct];
 const STELLAR_CD: &[Stat] = &[StellarSwirlCritDamage, StellarConductCritDamage];
@@ -106,7 +96,7 @@ enum Scale {
         rate: f64,
     },
     PerThousandHp {
-        target: Option<Stat>,
+        target: Stat,
         amount: f64,
         limit: f64,
         rate: f64,
@@ -258,10 +248,7 @@ impl Scale {
     fn targets(&self) -> &[Stat] {
         match self {
             Self::From { targets, .. } => targets,
-            Self::PerThousandHp {
-                target: Some(stat), ..
-            } => std::slice::from_ref(stat),
-            Self::PerThousandHp { target: None, .. } => ALL_TYPES,
+            Self::PerThousandHp { target, .. } => std::slice::from_ref(target),
             Self::Royal(_) => &[CriticalAttacking],
         }
     }
@@ -349,6 +336,7 @@ impl Passive {
         owner: &str,
         element: Element,
         p: &mut Panel,
+        shared: &mut crate::buffs::SharedSets,
     ) -> Result<Self> {
         let name = w.name.as_str();
         let fields =
@@ -369,6 +357,9 @@ impl Passive {
             config,
             axis: None,
         };
+        if matches!(name, "FreedomSworn" | "SongOfBrokenPines" | "ElegyOfTheEnd") {
+            shared.movement(p, name, name, r.factor() * r.rate()?);
+        }
         Ok(Self {
             name: w.name.clone(),
             dependent: Self::effects(r, kind, p)?,
@@ -387,6 +378,8 @@ impl Passive {
         }
         let k = r.factor();
         match name {
+            // Party effects are shared in prepare or granted on the timeline.
+            "FreedomSworn" | "SongOfBrokenPines" | "ElegyOfTheEnd" => (),
             "SummitShaper" | "TheUnforged" | "VortexVanquisher" | "MemoryOfDust" => e.add(
                 ATKPercentage,
                 0.04 * k * r.stack()? * (1. + r.number("shield_rate")?),

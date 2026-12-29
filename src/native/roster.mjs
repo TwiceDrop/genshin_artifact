@@ -15,6 +15,9 @@ export function createNativeRoster(request) {
     const run = (query, options) => request({ operation: 'roster', query }, options)
     const composition = rows => Object.fromEntries(rows.map(([key, entries]) => [key, Object.fromEntries(entries)]))
     return {
+        nativeBuildTotals(input, builds, options) {
+            return run({ kind: 'build_totals', builds: builds.map(artifacts => equipment({...input, artifacts})) }, options)
+        },
         async nativeRoster(gear, { sources, ...options } = {}) {
             return composition(await run({ kind: 'panel', equipment: equipment(gear), sources }, options))
         },
@@ -32,4 +35,4 @@ export function createNativeRoster(request) {
     }
 }
 
-export const { nativeRoster, nativeExportPanel, nativeWeaponStats, nativeCompareRolls } = createNativeRoster(nativeRequest)
+export const { nativeRoster, nativeBuildTotals, nativeExportPanel, nativeWeaponStats, nativeCompareRolls } = createNativeRoster(nativeRequest)

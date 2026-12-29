@@ -76,7 +76,8 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
     }
     async function push(binding, scope, baseRevision, replacePending = false) {
         await ensureCreated(binding, scope)
-        if (!binding.pending || replacePending) {
+        // 只有明确被拒收的快照可以按最新同步选项重建。断网时原请求可能已写入云端，必须原样重试。
+        if (!binding.pending || binding.pending.rejectedForSize || replacePending) {
             const captured = await snapshot(binding)
             let paused = {}
             if (hasDisabledProfileFields(metadata.syncSettings)) {
@@ -99,6 +100,7 @@ export function createProfileSync({ api, storage, capture, restore, createLocal,
             binding.syncedGeneration = generation; binding.pending = null; binding.conflictRevision = null; binding.conflictGeneration = null; binding.conflictOperationId = null
             binding.status = binding.localGeneration === generation ? 'synced' : 'dirty'; binding.error = ''; binding.lastSyncedAt = new Date().toISOString(); await persist()
         } catch (error) {
+            if (error.status === 413) binding.pending.rejectedForSize = true
             if (error.code === 'PROFILE_CONFLICT') {
                 binding.status = 'conflict'; binding.conflictRevision = error.revision?.revision; binding.conflictGeneration = generation
                 binding.conflictOperationId = body.operationId

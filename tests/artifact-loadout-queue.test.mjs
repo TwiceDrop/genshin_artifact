@@ -3,7 +3,8 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { createLoadoutQueue } from '../src/algorithms/artifact-loadout-queue.mjs'
-import { parsePlan, matchesOcrValue } from '../tauri-exe/loadout/plan.js'
+import { parsePlan, matchesArtifact, matchesOcrValue } from '../tauri-exe/loadout/plan.js'
+import { readArtifact } from '../tauri-exe/loadout/ocr.js'
 import { runLoadout } from '../tauri-exe/loadout/run.js'
 import { createDebug } from '../tauri-exe/loadout/debug.js'
 
@@ -98,6 +99,26 @@ test('one batch verifies both characters, skips worn pieces and protects the pre
     const stopped = await run()
     assert.equal(stopped.status, 'cancelled')
     assert.equal(stopped.characters.length, 1)
+})
+
+test('圣遗物详情允许烬城的烬误读为炽或炊，仍核对其余套装名和词条', () => {
+    const target = { ...build('安柏', 1).role.artifacts[2], setName: '烬城勇者绘卷',
+        subStats: [{ key: 'critRate_', value: '7.0%' }] }
+    const matches = (name, value = '7.0%') => {
+        const cells = [
+            { text: '时之沙', x: 1500, y: 185 },
+            { text: '攻击力46.6%', x: 1600, y: 230 },
+            { text: '+20', x: 1490, y: 320 },
+            { text: '·暴击率+' + value, x: 1550, y: 365 },
+            { text: name + '：(1)', x: 1560, y: 400 },
+        ]
+        return matchesArtifact(readArtifact(cells, 5, target).artifact, target)
+    }
+    for (const name of ['烬城勇者绘卷', '炽城勇者绘卷', '炊城勇者绘卷']) {
+        assert.equal(matches(name), true, name)
+    }
+    assert.equal(matches('炽城勇士绘卷'), false)
+    assert.equal(matches('炊城勇者绘卷', '3.5%'), false)
 })
 
 test('retain the supplied script’s OCR tolerance for extra digits and missing decimal points', () => {

@@ -5,11 +5,12 @@
    <UiSelect v-model="sortMetric" label="面板结果排序" :options="sortOptions" />
    <UiSegmentedControl v-model="sortDirection" label="排序方向" :options="directionOptions" />
   </div>
-  <div class="panel-table-wrap" tabindex="0" role="region" aria-label="面板配装结果">
+  <p v-if="gameTotals.error" role="alert">{{ gameTotals.error }}</p>
+  <div v-if="baseline" class="panel-table-wrap" tabindex="0" role="region" aria-label="面板配装结果">
    <table class="panel-table">
     <thead><tr><th>全局排名</th><th v-for="stat in PANEL_STATS" :key="stat.key">{{ stat.label }}</th><th>操作</th></tr></thead>
     <tbody>
-     <tr class="panel-baseline"><th>计算前装备</th><td v-for="stat in PANEL_STATS" :key="stat.key">{{ format(snapshot.baseline[stat.key],stat) }}</td><td></td></tr>
+     <tr class="panel-baseline"><th>计算前装备</th><td v-for="stat in PANEL_STATS" :key="stat.key">{{ format(baseline[stat.key],stat) }}</td><td></td></tr>
      <tr v-for="row in visibleRows" :key="row.index" :class="{'is-selected':row.index===detailIndex}">
       <td>{{ row.index+1 }}</td><td v-for="stat in PANEL_STATS" :key="stat.key">{{ format(row.panel[stat.key],stat) }}</td>
       <td><div class="panel-row-actions"><UiButton size="small" :aria-pressed="detailIndex===row.index" @click="detailIndex=row.index">详情</UiButton><UiButton size="small" @click="apply(row.index)">应用</UiButton></div></td>
@@ -36,6 +37,10 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
 import ArtifactDisplay from '@/components/display/ArtifactDisplay.vue'
+import {showGamePanel} from '@/store/panel-display.mjs'
+import {nativeBuildTotals} from '@/native/roster.mjs'
+import {useNativeResult} from '@/native/use-result.mjs'
+import {convertArtifact} from '@/utils/converter'
 import {PANEL_STATS,PANEL_SLOTS,comparePanelBuilds} from '../../../beta-data/panel-search.mjs'
 const props=defineProps({modelValue:Boolean,results:Array,snapshot:Object,selectedIndex:Number})
 const emit=defineEmits(['update:modelValue','select'])
@@ -43,15 +48,27 @@ const sortMetric=ref('critical_damage'),sortDirection=ref('desc'),detailIndex=re
 const sortOptions = PANEL_STATS.map(({ key: value, label }) => ({ value, label }))
 const directionOptions = [{ value: 'desc', label: '从高到低' }, { value: 'asc', label: '从低到高' }]
 const targetLabel=computed(()=>PANEL_STATS.find(s=>s.key===props.snapshot.options.metric).label)
-const rows=computed(()=>props.results.map((r,index)=>({...r,index})).sort((a,b)=>comparePanelBuilds(a,b,sortMetric.value,sortDirection.value)))
+const buildItems = row => PANEL_SLOTS.map(slot => props.snapshot.items[row[slot.toLowerCase()]])
+const gameTotals = useNativeResult(signal => {
+ if (!showGamePanel.value) return null
+ const builds = props.results.map(row => buildItems(row).map(convertArtifact))
+ return nativeBuildTotals(props.snapshot.input, [props.snapshot.originalGear, ...builds], {signal})
+})
+const baseline = computed(() => showGamePanel.value ? gameTotals.value.value?.[0] : props.snapshot.baseline)
+const displayed = computed(() => {
+ if (!baseline.value) return []
+ return props.results.map((row,index) => ({...row,index,
+    panel:showGamePanel.value ? gameTotals.value.value[index+1] : row.panel}))
+})
+const rows=computed(()=>[...displayed.value].sort((a,b)=>comparePanelBuilds(a,b,sortMetric.value,sortDirection.value)))
 const visibleRows=computed(()=>rows.value.slice(0,limit.value))
-const detail=computed(()=>props.results[detailIndex.value])
-const detailArtifacts=computed(()=>PANEL_SLOTS.map(slot=>props.snapshot.items[detail.value[slot.toLowerCase()]]))
+const detail=computed(()=>displayed.value[detailIndex.value])
+const detailArtifacts=computed(()=>buildItems(detail.value))
 const panelNumber=(value,stat)=>(stat.percent?value*100:value).toFixed(1)
 const format=(value,stat)=>panelNumber(value,stat)+(stat.percent?'%':'')
 const detailStats=computed(()=>PANEL_STATS.map(stat=>{
  const value=detail.value.panel[stat.key]
- const change=Number(panelNumber(value,stat))-Number(panelNumber(props.snapshot.baseline[stat.key],stat))
+ const change=Number(panelNumber(value,stat))-Number(panelNumber(baseline.value[stat.key],stat))
  return {key:stat.key,label:stat.label,total:format(value,stat),delta:change
   ? (change>0?'+':'')+change.toFixed(1)+(stat.percent?' 个百分点':'') : ''}
 }))

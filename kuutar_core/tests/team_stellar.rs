@@ -65,6 +65,39 @@ fn retained_water(id: &str, co: u8, rows: &mut Vec<Value>) {
     }
 }
 
+// The captured C6 run counted Danica's share as a fourth Cryo share.
+// Only the Queen's hits from Glory Q onward have all four shares here.
+fn mixed_honors(rows: &mut [Value], donor: f64) {
+    let atk = |n: f64| 541. * (1. + 3. * 0.466 + n * 0.195) + 311. + donor * 0.236;
+    let atk_ratio = atk(3.) / atk(4.);
+    for row in rows {
+        let time = row[0].as_u64().unwrap();
+        if time < 31200 || row[1] != 0 {
+            continue;
+        }
+        let ratio = match row[2].as_u64().unwrap() {
+            19..=23 | 27 | 29..=31 => {
+                // Diona's 200 EM and 40% expire before Judgment III.
+                let (em, bonus) = if time < 51300 {
+                    (300., 0.4)
+                } else {
+                    (100., 0.)
+                };
+                let factor = |x: f64| 1. + bonus + donor * 0.0001 + 6. * x / (2000. + x);
+                let body_ratio = atk_ratio * factor(em + 78.) / factor(em);
+                // Ode is flat damage, after EM and before elevation and resistance.
+                let flat = donor * 0.8 * 1.4 * 1.1;
+                1. + (body_ratio - 1.) * (1. - flat / row[4].as_f64().unwrap())
+            }
+            15 | 17 | 18 | 28 => atk_ratio,
+            index => panic!("unexpected Glory hit {index}"),
+        };
+        for j in 3..=5 {
+            row[j] = (row[j].as_f64().unwrap() * ratio).into();
+        }
+    }
+}
+
 fn compare(id: &str, request: &str, scores: &str) {
     let scores: Value = serde_json::from_str(scores).unwrap();
     for co in [0, 6] {
@@ -88,6 +121,9 @@ fn compare(id: &str, request: &str, scores: &str) {
                 for j in 0..3 {
                     rows[i][j + 3] = correction[j + 1].clone();
                 }
+            }
+            if co == 6 {
+                mixed_honors(&mut rows, 1817.492);
             }
         }
         let mut roles = [0.; 4];

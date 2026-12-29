@@ -15,14 +15,14 @@
                 :format="selectedLunar ? formatLunarDamage : formatStellarDamage" />
         </div>
 
+        <dl v-if="stageFields.length" class="native-detail stage-list">
+            <div v-for="item in stageFields" :key="item.key">
+                <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
+            </div>
+        </dl>
         <lunar-damage-detail v-if="selectedLunar" :state="selectedLunar" :calculation="lunarPreview" />
         <stellar-damage-detail v-else-if="selectedStellarDetail" :state="selectedStellarDetail" :kind="damageType" />
         <template v-else-if="nativeRow">
-            <dl v-if="nativeFields.length" class="native-detail stage-list">
-                <div v-for="item in nativeFields" :key="item.key">
-                    <dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>
-                </div>
-            </dl>
             <div v-if="selectedOrdinary" class="ordinary-sources source-grid">
                 <DamageAnalysisUtil v-for="(group, stat) in selectedOrdinary.groups" :key="damageType + stat"
                     :title="group.title" :arr="group.rows" :precision="5" />
@@ -54,13 +54,13 @@ import DamageMetrics from './DamageMetrics.vue'
 import StellarDamageDetail from './StellarDamageDetail.vue'
 import LunarDamageDetail from './LunarDamageDetail.vue'
 import UiSegmentedControl from '@/components/ui/UiSegmentedControl.vue'
-import {STELLAR_DETAIL_KEYS,stellarDetail,stellarDetailState,stellarDetailResult} from '@/algorithms/stellar-detail.mjs'
+import {STELLAR_DETAIL_KEYS,stellarDetail,stellarDetailState,stellarCalculation} from '@/algorithms/stellar-detail.mjs'
 import {lunarDetailState, lunarCalculation} from '@/algorithms/lunar-detail.mjs'
 import { LEVEL_MULTIPLIER } from "@/constants/levelMultiplier"
 import { damageReactionOptions, defaultDamageReaction } from "@/algorithms/reaction-labels.mjs"
 import { DAMAGE_REACTION_LABELS } from '@/algorithms/reaction-labels.mjs'
 import { ordinaryDetailState, ordinaryCalculation } from '@/algorithms/ordinary-detail.mjs'
-import { nativeDetailRows } from '@/native/analysis.mjs'
+import { nativeDetailRows, reactionDetailRows } from '@/native/analysis.mjs'
 
 function sum(arr) {
     let s = 0
@@ -262,9 +262,11 @@ export default {
         },
         selectedOrdinary() { return this.ordinaryStates[this.damageType] },
         nativeOrdinaryPreview() { return this.selectedOrdinary && ordinaryCalculation(this.selectedOrdinary) },
-        nativeFields() {
+        stageFields() {
+            if (this.stellarPreview) return reactionDetailRows(this.stellarPreview)
+            if (this.selectedLunar) return this.selectedLunar.archivedHarmony ? [] : reactionDetailRows(this.lunarPreview)
             if (this.nativeOrdinaryPreview) return nativeDetailRows(this.nativeOrdinaryPreview)
-            return nativeDetailRows(this.nativeResults.nativeResults[this.damageType])
+            return this.nativeRow ? nativeDetailRows(this.nativeRow) : []
         },
         compositionOptions() {
             return this.reactionOptions.map(option => ({
@@ -275,6 +277,7 @@ export default {
         selectedLunar() { return this.lunarStates[this.damageType] },
         lunarPreview() { return this.selectedLunar && lunarCalculation(this.selectedLunar) },
         selectedStellarDetail() { return this.stellarDetailStates[this.damageType] },
+        stellarPreview() { return this.selectedStellarDetail && stellarCalculation(this.selectedStellarDetail, this.enemyConfig) },
         selectedActualResult() {
             if (this.nativeOrdinaryPreview) return this.nativeOrdinaryPreview.result
             if (this.selectedLunar) return this.lunarPreview.result
@@ -282,7 +285,7 @@ export default {
                 const n = this.baseDamage * (1 + this.bonus) * this.defMultiplier * this.resRatio * this.eventProbability * this.targetCount
                 return {non_critical: n, critical: n * (1 + this.criticalDamage), expectation: n * (1 + this.critical * this.criticalDamage)}
             }
-            return this.selectedStellarDetail ? stellarDetailResult(this.selectedStellarDetail,this.enemyConfig) : this.nativeResults[this.damageType]
+            return this.stellarPreview ? this.stellarPreview.result : this.nativeResults[this.damageType]
         },
         ordinaryPreview() {
             return { normal: this.damageNormal, melt: this.damageMelt, vaporize: this.damageVaporize,

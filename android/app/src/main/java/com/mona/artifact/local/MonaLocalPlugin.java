@@ -16,7 +16,7 @@ import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 
 @CapacitorPlugin(name = "MonaLocal")
-public class MonaLocalPlugin extends Plugin {
+public class MonaLocalPlugin extends TextTransferPlugin {
     private final String calculationSessionId = java.util.UUID.randomUUID().toString();
     @PluginMethod public void calculationSession(PluginCall call) {
         call.resolve(new JSObject().put("id", calculationSessionId));
@@ -123,7 +123,7 @@ public class MonaLocalPlugin extends Plugin {
             return;
         }
         String text = call.getString("text"), base64 = call.getString("base64");
-        if (text == null && base64 == null) {
+        if (text == null && base64 == null && call.getString("textToken") == null) {
             call.reject("文件内容为空", "EXPORT_EMPTY");
             return;
         }
@@ -142,14 +142,17 @@ public class MonaLocalPlugin extends Plugin {
                 if (base64 != null) {
                     out.write(Base64.decode(base64, Base64.DEFAULT));
                 } else {
-                    try (Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8)) {
-                        writer.write(text);
+                    try (InputStream in = takeText(call, "text")) {
+                        byte[] buffer = new byte[32768];
+                        int size;
+                        while ((size = in.read(buffer)) != -1) out.write(buffer, 0, size);
                     }
                 }
             }
             // Capacitor persists call options twice when the picker backgrounds
             // the Activity. Keep only a private file reference, never the payload.
             call.getData().remove("text");
+            call.getData().remove("textToken");
             call.getData().remove("base64");
             call.getData().put("filename", filename);
             call.getData().put("mimeType", mimeType);

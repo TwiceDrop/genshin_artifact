@@ -253,7 +253,7 @@ impl Hit {
             let (rate, cd) = p.attack_crit(d.element);
             let rate = (rate + cr + adj.critical_rate).clamp(0., 1.);
             let cd = cd + cdmg + adj.critical_damage;
-            let final_multiplier = 1. + adj.final_bonus;
+            let final_multiplier = (1. + adj.final_bonus) * (1. + p[FinalDamageMultiplier]);
             Ok((
                 Breakdown {
                     scaling: scaling + category_scale,
@@ -371,7 +371,7 @@ impl Bound {
         owner: &str,
     ) -> Result<(Damage, serde_json::Value)> {
         use serde_json::json;
-        let (name, element, kind, damage, detail) = match self {
+        let (name, element, kind, damage, mut detail) = match self {
             Self::Specific(hit) => {
                 let (d, v) = hit.evaluate(p)?;
                 (hit.name, hit.element, hit.kind, d, v)
@@ -381,6 +381,9 @@ impl Bound {
                 (hit.name, hit.element, hit.kind, d, v)
             }
         };
+        if kind == "heal" && p[TargetIncomingHealingBonus] != 0. {
+            detail["incoming_healing_bonus"] = json!(p[TargetIncomingHealingBonus]);
+        }
         Ok((
             damage,
             json!({"skill":name,"kind":kind,"element":element,(branch):damage,

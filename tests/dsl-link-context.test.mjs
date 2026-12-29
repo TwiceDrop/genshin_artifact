@@ -5,8 +5,11 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { computed, effectScope, nextTick, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { CloudGateway } from '../server/cloud.mjs'
+import { onlineFeature } from '../server/feature-policy.mjs'
+import { requireFeature } from '../src/platform/feature-control.mjs'
 import { accountProtection } from '../src/store/account-protection.mjs'
 import { isPublicDslPath, withDefaultCloudUrl } from '../server/cloud-config.mjs'
+import * as cloudResponse from '../server/cloud-response.mjs'
 import { dslDocumentDigest, dslShareId, exportDslDocument, importDslDocument, validateDslDocument } from '../src/algorithms/dsl-library.mjs'
 import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
 
@@ -64,7 +67,8 @@ function createGateway(platform, events, operation, session = {}) {
         const route = url.slice(firstService.length + 1)
         requests.push(route)
         reached.resolve()
-        await remote.promise
+        const networkError = await remote.promise
+        if (networkError) throw networkError
         if (route === 'v1/dsl-catalog/manifest') {
             const roles = new Map()
             for (const {id, document, revision, digest} of catalog) {
@@ -94,8 +98,11 @@ function createGateway(platform, events, operation, session = {}) {
             writeCloudVault:async ({ text }) => { saved=JSON.parse(text) },
         } },
         '../../server/cookie.mjs':{}, '../../server/cloud-config.mjs':{ isPublicDslPath, withDefaultCloudUrl },
-    }, { URL, Error })
+        '../../server/cloud-response.mjs':cloudResponse,
+    }, { URL, Error, process: { env: { MONA_UPDATE_VERSION: '8.0.10.2' } } })
     const cloudFor = window => load('src/platform/cloud.mjs', {
+        '../../server/feature-policy.mjs':{ onlineFeature },
+        './feature-control.mjs':{ requireFeature },
         '../../server/cloud-config.mjs':{ isPublicDslPath },
         '../store/account-protection.mjs':{ accountProtection },
         './native.mjs':{ isNative:platform === 'android' },
@@ -104,11 +111,11 @@ function createGateway(platform, events, operation, session = {}) {
             if (args[0] === path) await delivery.promise
             return result
         } },
-    }, { window, Event, Error, fetch:async (urlPath, options) => {
+    }, { window, Event, Error, process: { env: { MONA_UPDATE_VERSION: '8.0.10.2' } }, fetch:async (urlPath, options) => {
         const headers=options.headers, url=headers['X-Mona-Cloud-Url']
         const context=url ? { url:decodeURIComponent(url), userId:headers['X-Mona-Cloud-User'] } : undefined
         const result=await desktop.handle(urlPath.slice('/api/cloud'.length), options.method,
-            options.body ? JSON.parse(options.body) : undefined, context)
+            options.body ? JSON.parse(options.body) : undefined, context, headers['X-Mona-Update-Version'])
         if (urlPath.endsWith(path)) await delivery.promise
         return Response.json(result.data, { status:result.status })
     } })
@@ -127,6 +134,7 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
     const events = new EventTarget()
     const gateway = createGateway(platform, events, operation)
     const account = { currentAccountId:ref(1), reloadGeneration:ref(0), applyingCloud:ref(false) }
+    const calculationState = reactive({active:null})
     const rows = new Map([[1,[existing]],[2,[{ ...existing, id:'other', name:'另一个账号的手法' }]]])
     const queued = gate(), checked = gate(), committed = gate(), allowCheck = gate()
     const beforeWrite = gate(), finishMirror = gate()
@@ -169,8 +177,10 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
             return { DSLInterface:{ validateSource:source => legacy.sources.push(source) } }
         } },
         '@/native/client.mjs':{ nativeEnabled:() => !!nativeRequest, nativeRequest },
+        '@/platform/native.mjs':{ isNative:platform === 'android' },
         '@/store/pinia/account':{ useAccountStore:() => account, accountReady:Promise.resolve() },
         '@/store/calculation-history':{
+            calculationState,
             showCalculationNotice:(_, message) => notices.push(message),
             showProgressNotice(message) {
                 notices.push(message)
@@ -184,7 +194,8 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
         '../../../beta-data/dsl-skill-names.json':{ Amber:[], Lisa:[] },
         '../../beta-data/dsl-skill-names.json':{ Amber:[], Lisa:[] },
     }
-    const globals = { window:events, Error, AbortController }
+    const navigator = { onLine:true }
+    const globals = { window:events, Error, AbortController, navigator }
     const service = load('src/cloud/dsl-service.ts', data, globals)
     const sync = load('src/cloud/dsl-catalog.ts', {...data, './dsl-service':service}, globals)
     const { useDslManagement } = load('src/pages/dsl-management/useDslManagement.ts', {
@@ -194,7 +205,8 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
     t.after(() => scope.stop())
     const vm = scope.run(useDslManagement)
     await nextTick()
-    if (!operation) return {vm, rows, account, legacy, allowCheck, beforeWrite, finishMirror, scope}
+    if (!operation) return {vm, rows, account, legacy, allowCheck, beforeWrite, finishMirror, scope, calculationState,
+        navigator, gateway, sync, notices}
     if (operation === 'link') {
         vm.openLinkImport()
         vm.shareLink = firstService + '/s/' + shareId
@@ -209,6 +221,42 @@ async function fixture(t, platform = 'windows', operation = 'link', nativeReques
 function sourceFile(source) {
     return {text:async () => exportDslDocument({...document, source})}
 }
+
+test('Android file import can leave the optimization queue and retry without saving twice', {timeout:3000}, async t => {
+    const checking = gate(), validated = gate()
+    let count = 0
+    const f = await fixture(t, 'android', false, async () => {
+        count++
+        checking.resolve()
+        await validated.promise
+    })
+    f.calculationState.active = {accountId:2, kind:'single'}
+    const file = sourceFile('result = 1')
+    const cancelled = f.vm.importFile(file)
+    // Let the File.text() promise cross the VM boundary before checking the UI.
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(f.vm.fileValidation, 'waiting')
+    f.vm.cancelFileCheck()
+    await cancelled
+    assert.equal(f.vm.busy, false)
+    assert.equal(f.vm.fileValidation, '')
+    assert.equal(f.rows.get(1).length, 1)
+    const retry = f.vm.importFile(file)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(f.vm.fileValidation, 'waiting')
+    assert.equal(count, 0)
+    f.calculationState.active = null
+    await checking.promise
+    assert.equal(f.vm.fileValidation, 'checking')
+    f.allowCheck.resolve()
+    f.beforeWrite.resolve()
+    f.finishMirror.resolve()
+    validated.resolve()
+    await retry
+    assert.equal(count, 1)
+    assert.equal(f.rows.get(1).length, 2)
+    assert.equal(f.vm.fileValidation, '')
+})
 
 test('file import always validates syntax on native', async t => {
     const source = 'dmg h = Amber.Test\nresult = h.normal.e'
@@ -272,6 +320,26 @@ test('editing an available BUFF leaves identical instances in existing named sta
 
     assert.equal(vm.availableBuffs[0].config.BennettQ.base_atk, 900)
     assert.deepEqual(vm.draft.generator.states.map(state => state.buffs[0].config.BennettQ.base_atk), [800, 800])
+})
+
+test('offline startup leaves the local DSL library alone and manual DNS failures retain the cause', async t => {
+    const f = await fixture(t, 'android', false)
+    f.navigator.onLine = false
+    await f.sync.updateOnlineDsl({automatic:true})
+    assert.deepEqual(f.gateway.requests, [])
+    assert.deepEqual(f.notices, [])
+
+    f.navigator.onLine = true
+    const dns = Object.assign(new Error('Unable to resolve host'), {code:'UnknownHostException'})
+    f.gateway.remote.resolve(dns)
+    await assert.rejects(f.sync.updateOnlineDsl({automatic:true}), error => error.cause === dns)
+    assert.deepEqual(f.notices, ['正在检查云端手法更新'])
+    const log = t.mock.method(console, 'error', () => {})
+    await f.vm.updateOnline()
+    assert.equal(f.vm.error, '手法更新失败，请检查网络连接后重试。')
+    assert.equal(f.notices.at(-1), f.vm.error)
+    assert.ok(log.mock.calls.some(call => call.arguments.includes(dns)))
+    assert.deepEqual(f.rows.get(1), [existing])
 })
 
 test('one manual check syncs all characters, reuses existing documents and skips a second download', async t => {

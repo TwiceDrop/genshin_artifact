@@ -49,5 +49,5 @@ export function useArtifactComparison({ storage, settings, key, items, gameBasel
     }
     function reset() { sessionBaseline.value = null; selectedHistoryId.value = '' }
     watch(key, reset, { flush: 'sync' })
-    return { enabled, mode, history, historyId, baseline, changes, record, begin, restore, reset }
+    return { enabled, mode, history, historyId, baseline, sessionBaseline, changes, record, begin, restore, reset }
 }

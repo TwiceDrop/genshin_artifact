@@ -6,6 +6,8 @@ import { enkaSnapshot } from '../src/import/enka-showcase.mjs'
 import * as goodRoster from '../src/import/good-roster.mjs'
 import { createMysConverter } from '../src/import/miyoushe.mjs'
 import { createEnkaReader } from '../server/enka.mjs'
+import { mysApi } from '../src/platform/mys-api.mjs'
+import { startFeatureControl } from '../src/platform/feature-control.mjs'
 import { presetArtifacts } from '../src/import/preset-artifacts.mjs'
 import * as uidPackage from '../src/import/uid-package.mjs'
 import * as inventoryFunctions from '../src/import/uid-inventory.mjs'
@@ -13,6 +15,7 @@ import * as importHistory from '../src/import/import-history.mjs'
 import * as mys from '../src/import/miyoushe.mjs'
 import * as summaries from '../src/import/character-summary.mjs'
 import * as uidReview from '../src/import/uid-import-review.mjs'
+import * as accountLabel from '../src/utils/account-label.mjs'
 import * as presetsWorkflow from '../src/utils/preset-workflow.mjs'
 
 const require = createRequire(import.meta.url)
@@ -37,7 +40,7 @@ test('UID import refreshes the chosen local account, can create a separate copy,
     const saved = id => ({ entries: [], snapshots: {}, boundUid: id })
     const profiles = [saved('100000001'), saved('100000002'), saved('100000002')]
     const accounts = { currentAccountId: vue.ref(1), reloadGeneration: vue.ref(0),
-        allAccounts: profiles.map((_, i) => ({ id: i + 1, name: '合成账户' + (i + 1) })) }
+        allAccounts: profiles.map((_, i) => ({ id: i + 1, name: '合成账户' })) }
     const calls = []
     let action = 'refresh'
     const store = { data: vue.ref(profiles[0]) }
@@ -52,6 +55,7 @@ test('UID import refreshes the chosen local account, can create a separate copy,
             const selector = message.children[1].type()
             assert.equal(selector.type, UiSelect)
             assert.deepEqual(selector.props.options.map(option => option.value), ['2', '3'])
+            assert.deepEqual(selector.props.options.map(option => option.label), ['合成账户 · 账号 #2', '合成账户 · 账号 #3'])
             selector.props['onUpdate:modelValue']('3')
         },
         prompt() { calls.push('命名'); return { value: '副本' } },
@@ -60,6 +64,7 @@ test('UID import refreshes the chosen local account, can create a separate copy,
         vue,
         '@/components/ui/UiCheckbox.vue': { default: { name: 'UiCheckbox' } },
         '@/components/ui/UiSelect.vue': { default: UiSelect },
+        '@/utils/account-label.mjs': accountLabel,
         '@/store/backend': { default: { allReady() {}, getItem(key) {
             if (key === 'mona_account_kumi_3') return [{ title: '目标账号的合成套装', artifactIds: [987] }]
             const match = key.match(/^mona_account_miyoushe_(\d+)$/)
@@ -170,9 +175,9 @@ test('only anonymous numeric UID lookups go upstream, respect TTL, and report er
     await assert.rejects(createEnkaReader(async () => Response.json({uid: '999999998'}))(uid), /UID/)
 })
 
-test('login controls render, Miyoushe QR login opens, and the gold form saves to the active account', async () => {
+test('login controls respect platform restrictions, restore QR login, and save to the active account', async t => {
     const { JSDOM } = require('jsdom'), { parse, compileScript } = require('@vue/compiler-sfc')
-    const dom = new JSDOM('<div id="app"></div>')
+    const dom = new JSDOM('<div id="app"></div>', {url:'http://localhost/'})
     for (const name of ['window', 'document', 'Element', 'SVGElement']) globalThis[name] = dom.window[name]
     const vue = require('vue')
     const file = readFileSync(new URL('../src/components/import/MiyousheImport.vue', import.meta.url), 'utf8')
@@ -180,6 +185,22 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
     const compiled = compileScript(descriptor, { id: 'uid-login', inlineTemplate: true })
     const modules = Object.fromEntries(compiled.imports ? Object.values(compiled.imports).map(row => [row.source, {}]) : [])
     const requests = [], writes = [], prompts = []
+    const policy = {revision:2, rules:[{feature:'miyoushe',platform:'windows',min:null,max:null}]}
+    const control = startFeatureControl({host:dom.window, platform:'windows', version:'8.0.1.0', fetchImpl:async () => Response.json(policy)})
+    t.after(() => { control.stop(); dom.window.close() })
+    await control.refresh()
+    t.mock.method(globalThis, 'fetch', async (url, options) => {
+        const path = url.slice('/api/mys/'.length)
+        if (path === 'login') {
+            assert.equal(options.method, 'POST')
+            const {platform} = JSON.parse(options.body)
+            requests.push(platform)
+            if (platform === 'hoyolab') return Response.json({mode:'web'})
+            return Response.json({url:'https://example.invalid/qr', expiresAt:Date.now()+120000})
+        }
+        requests.push(path)
+        return Response.json({accounts:[]})
+    })
     const stub = { render: () => null }
     const active = vue.ref('local-test')
     const importSession = { uidImportSession: (account, check) => ({ account, check: () => check(account) }) }
@@ -191,8 +212,8 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
     }
     Object.assign(modules, {
         '@/components/ui/UiButton.vue': loadComponent('../src/components/ui/UiButton.vue', 'button'),
-        '@/components/ui/UiDialog.vue': { default: { inheritAttrs: false, props: ['modelValue'], setup: (props, { slots }) =>
-            () => props.modelValue ? slots.default?.() : null } },
+        '@/components/ui/UiDialog.vue': { default: { inheritAttrs: false, props: ['modelValue'], setup: (props, { slots, emit }) =>
+            () => props.modelValue ? [slots.default?.(), vue.h('button', {onClick: () => emit('update:modelValue', false)}, '关闭面板')] : null } },
         '@/components/ui/UiDropdownMenu.vue': { default: { inheritAttrs: false, setup: (_, { slots }) =>
             () => [slots.trigger?.(), slots.default?.()] } },
         '@/components/ui/UiDropdownMenuItem.vue': { default: { emits: ['select'], setup: (_, { slots, emit }) =>
@@ -211,18 +232,11 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
         '@/store/pinia/preset': { usePresetStore: () => ({ presets: vue.ref({}) }) },
         '@/store/pinia/artifact': { useArtifactStore: () => ({ artifacts: vue.ref(new Map()) }) },
         '@/usage-stats/index.mjs': { recordUsage() {} },
-        '@/store/pinia/miyoushe': { useMiyousheStore: () => ({ data: vue.ref({ entries: [], snapshots: {} }), uidGroups: vue.ref([]), selectedUid: vue.ref('') }) },
+        '@/store/pinia/miyoushe': { useMiyousheStore: () => ({ data: vue.ref({ entries: [], snapshots: {},
+            importRecords: [{ id: 1, source: '合成导入', uids: [], time: 100, characters: 1, added: 1 }] }), uidGroups: vue.ref([]), selectedUid: vue.ref('') }) },
+        '@/import/warehouse-file': { undoWarehouseImport: async () => ({removed: 1, retained: 0}) },
         '@/store/pinia/account': { useAccountStore: () => ({ currentAccountId: active, reloadGeneration: vue.ref(0) }) },
-        '@/platform/mys-api.mjs': { mysApi: async (path, method, body) => {
-            if (path === 'login') {
-                assert.equal(method, 'POST')
-                requests.push(body.platform)
-                if (body.platform === 'hoyolab') return { mode: 'web' }
-                return {url:'https://example.invalid/qr', expiresAt:Date.now()+120000}
-            }
-            requests.push(path)
-            return { accounts: [] }
-        } },
+        '@/platform/mys-api.mjs': { mysApi },
         '@/platform/enka.mjs': { fetchEnkaShowcase: async value => { requests.push(value); return showcase() } },
         '@/import/enka-showcase.mjs': { enkaSnapshot }, '@/assets/_gen_character': { default: catalog.characters },
         '@/assets/_gen_weapon': { default: catalog.weapons }, '@/i18n/generated/zh-cn.json': { default: catalog.locale },
@@ -259,11 +273,19 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
         }
         click('Cookie 导入米游社 / HoYoLAB').click()
         await vue.nextTick()
+        click('使用米游社登录').click()
+        await settle()
+        assert.equal(document.querySelector('img[alt="米游社登录二维码"]'), null)
+        assert.equal(document.querySelector('[role=alert]').textContent, '该功能暂时不可用，请稍后再试。')
+        assert.deepEqual(requests, ['accounts'])
         click('使用 HoYoLAB 登录').click()
         await settle()
         assert.ok(document.querySelector('.mys-pending'))
         click('取消登录').click()
         await settle()
+        policy.revision++
+        policy.rules = []
+        await control.refresh()
         click('使用米游社登录').click()
         await settle()
         assert.ok(document.querySelector('img[alt="米游社登录二维码"]'))
@@ -297,7 +319,23 @@ test('login controls render, Miyoushe QR login opens, and the gold form saves to
         await settle()
         assert.equal(prompts.length, 1)
         assert.deepEqual(writes.at(-1), ['999999998', 'local-test', 'GOODv3.json'])
-    } finally { app.unmount(); dom.window.close() }
+        click('导入记录').click()
+        await vue.nextTick()
+        click('撤销导入').click()
+        await settle()
+        assert.match(document.querySelector('.mys-result').textContent, /已撤销导入/)
+        click('关闭面板').click()
+        await vue.nextTick()
+        input.dispatchEvent(new window.Event('change'))
+        await settle()
+        click('导入记录').click()
+        await vue.nextTick()
+        assert.equal(document.querySelectorAll('.mys-result').length, 1)
+        assert.match(document.querySelector('.mys-result').textContent, /已保存 1 名角色/)
+        active.value = 'empty-account'
+        await vue.nextTick()
+        assert.equal(document.querySelector('.mys-result'), null)
+    } finally { app.unmount() }
 })
 
 test('re-import preserves non-showcase characters and their gear, and matches existing character element aliases', () => {

@@ -66,16 +66,19 @@ export function mergeUidWarehouse(uid, pieces, draft, removeUnseen = false, sets
             piece.equip = ''
         }
     }
-    if (equipped?.size && sets.complete) {
-        draft.editGroups().syncImportSets('good:' + uid, equipped, { partial: !removeUnseen, backup: sets.backup })
+    const unseen = context && new Set([...owned].filter(id =>
+        !seen.has(id) && context.owners.get(id).size === 1 && inventory.artifacts.value.has(id)))
+    if (equipped && sets.complete && (equipped.size || unseen?.size)) {
+        draft.editGroups().syncImportSets('good:' + uid, equipped, {
+            partial: !removeUnseen, backup: sets.backup, unseen,
+        })
     }
     let removed = 0
-    if (context) {
+    if (unseen?.size) {
         // Matching uses the previous groups. Cleanup uses the final groups, including backups.
         const { protectedIds } = draft.groups === groups ? context : artifactImportContext(presets.presets.value, draft.groups, data, draft.tasks)
-        for (const id of owned) {
-            if (seen.has(id) || protectedIds.has(id) || context.owners.get(id).size !== 1
-                || !inventory.artifacts.value.has(id)) continue
+        for (const id of unseen) {
+            if (protectedIds.has(id)) continue
             inventory.removeArtifact(id)
             owned.delete(id)
             removed++

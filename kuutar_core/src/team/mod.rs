@@ -111,6 +111,7 @@ struct Contact {
 
 pub(crate) struct Plan<'a> {
     team: &'a Team,
+    pub(crate) mode: PlanMode,
     compiled: Compiled,
     loadouts: Vec<Loadout>,
     equipment: crate::equipment::axis::Rules,
@@ -211,18 +212,21 @@ fn branch(input: &Team, s: &Segment) -> Result<&'static str> {
     )
 }
 
-impl<'a> Plan<'a> {
-    pub(crate) fn prepare(team: &'a Team, refunds: &[bool]) -> Result<Self> {
-        Self::prepare_inner(team, refunds, true)
-    }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PlanMode {
+    Preview,
+    Score,
+    View,
+}
 
-    fn prepare_inner(team: &'a Team, refunds: &[bool], scoring: bool) -> Result<Self> {
+impl<'a> Plan<'a> {
+    pub(crate) fn prepare(team: &'a Team, refunds: &[bool], mode: PlanMode) -> Result<Self> {
         team.validate()?;
         let compiled = team
             .rotation
             .compile_with_refunds(refunds)
             .map_err(|e| Failure::new("rotation", "team.rotation", e))?;
-        if scoring && compiled.end == Time::default() {
+        if mode != PlanMode::Preview && compiled.end == Time::default() {
             return Err(Failure::new(
                 "team",
                 "rotation.duration",
@@ -260,7 +264,7 @@ impl<'a> Plan<'a> {
                 profile.character.params["Mitya"]["beacons"] = json!(0);
             }
             loadouts.push(
-                Loadout::prepare_team(profile, hydro_resonance)
+                Loadout::prepare_team(profile, hydro_resonance, mode == PlanMode::View)
                     .map_err(|e| e.at(format!("team.profiles[{role}]")))?,
             );
         }
@@ -398,6 +402,7 @@ impl<'a> Plan<'a> {
         Ok(Self {
             equipment,
             team,
+            mode,
             compiled,
             loadouts,
             contacts,
@@ -577,21 +582,6 @@ impl<'a> Plan<'a> {
             artifacts,
             detail,
             bits,
-            false,
-            #[cfg(feature = "numeric")]
-            None,
-        )
-    }
-    pub(crate) fn score_for_view(
-        &self,
-        artifacts: &[Vec<Piece>; 4],
-        bits: &[bool],
-    ) -> Result<Report> {
-        self.score_impl(
-            artifacts,
-            true,
-            bits,
-            true,
             #[cfg(feature = "numeric")]
             None,
         )
@@ -603,7 +593,7 @@ impl<'a> Plan<'a> {
         bits: &[bool],
     ) -> Result<(crate::numeric::Path, Vec<Roll>)> {
         let mut out = crate::numeric::Path::default();
-        let result = self.score_impl(artifacts, false, bits, false, Some(&mut out))?;
+        let result = self.score_impl(artifacts, false, bits, Some(&mut out))?;
         out.duration = result.duration;
         Ok((out, result.rolls))
     }
@@ -612,9 +602,9 @@ impl<'a> Plan<'a> {
         artifacts: &[Vec<Piece>; 4],
         detail: bool,
         bits: &[bool],
-        view: bool,
         #[cfg(feature = "numeric")] mut output: Option<&mut crate::numeric::Path>,
     ) -> Result<Report> {
+        let view = self.mode == PlanMode::View;
         let base = self.base(artifacts)?;
         let history = self.health(&base, detail, bits)?;
         let mut song = history.recordings.song();
@@ -752,13 +742,16 @@ impl<'a> Plan<'a> {
                             continue;
                         }
                         let (damage, analysis) = if view {
-                            bound
-                                .describe_with_damage(
-                                    &p,
-                                    branch(self.team, s)?,
-                                    &self.team.rotation.characters[s.role].name,
-                                )
-                                .map_err(|err| err.at(&e.id))?
+                            let sources = p.sources.take().expect("traced team panel");
+                            crate::analysis::describe_hit(
+                                &self.team.profiles[s.role],
+                                s.index,
+                                &p,
+                                &sources,
+                                bound,
+                                branch(self.team, s)?,
+                            )
+                            .map_err(|err| err.at(&e.id))?
                         } else {
                             (
                                 bound.calculate(&p).map_err(|err| err.at(&e.id))?,
@@ -808,7 +801,7 @@ impl<'a> Plan<'a> {
                                     ImpactKind::Vortex=>"星涡爆发",
                                 };
                                 json!({"skill":skill,"kind":"reaction","element":hit.element(),"normal":contribution.damage,
-                                    "detail":hit,"panel":panels[role].describe(&self.team.rotation.characters[role].name)})
+                                    "detail":hit,"panel":panels[role].describe_stats(&self.team.rotation.characters[role].name)})
                             }),
                         );
                     }
@@ -863,7 +856,7 @@ impl<'a> Plan<'a> {
                         let data = json!({
                             "skill":pulse.label,"kind":"equipment","element":"Physical",
                             "normal":amount,"detail":conditional,"event_probability":pulse.probability,
-                            "panel":p.describe(&profile.character.name)
+                            "panel":p.describe_stats(&profile.character.name)
                         });
                         (amount, data)
                     } else {
@@ -957,7 +950,7 @@ impl<'a> Plan<'a> {
 }
 
 pub fn evaluate(team: &Team, refunds: &[bool]) -> Result<Report> {
-    let plan = Plan::prepare(team, refunds)?;
+    let plan = Plan::prepare(team, refunds, PlanMode::Score)?;
     let mut artifacts = std::array::from_fn(|_| Vec::new());
     for (i, profile) in team.profiles.iter().enumerate() {
         artifacts[i] =

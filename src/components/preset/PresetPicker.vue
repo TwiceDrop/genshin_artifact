@@ -1,5 +1,5 @@
 <template>
-    <UiButton @click="open = true" aria-haspopup="dialog">{{ title }} <i-ep-arrow-down aria-hidden="true" /></UiButton>
+    <UiButton :disabled="disabled" @click="open = true" aria-haspopup="dialog">{{ title }} <i-ep-arrow-down aria-hidden="true" /></UiButton>
     <UiDialog v-model="open" :title="title" width="min(640px, 94vw)"
        >
         <PresetBrowser v-if="open" v-model="source" :shadcn="true" :character="character" :roster="roster" @select="select" />
@@ -14,7 +14,7 @@ import {computed, ref} from 'vue'
 import PresetBrowser from './PresetBrowser.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
-const props = defineProps<{roster?: boolean, character?: string, shadcn?: boolean}>()
+const props = defineProps<{roster?: boolean, character?: string, shadcn?: boolean, disabled?: boolean}>()
 const emit = defineEmits(['select', 'create'])
 const open = ref(false), source = ref('game')
 const title = computed(() => props.roster ? '导入角色预设' : '应用圣遗物到预设')

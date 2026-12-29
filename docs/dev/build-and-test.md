@@ -27,6 +27,10 @@ $env:KUUTAR_NATIVE_BIN = Join-Path $env:CARGO_TARGET_DIR "debug/kuutar_core.exe"
 
 ## 编译和联调
 
+`package.json` 中的 `streamerEditionVersion` 与 `updateVersion` 相同时，默认构建主播特供版。此版保留静态图片加载、本地账号、文件导入导出和单人计算，移除登录、在线业务、软件更新、内容补丁与多人优化。桌面服务根据构建页面中的 `mona-streamer-edition` 标记选择可用接口。版本号变更后自动恢复主线。
+
+同版本需要构建主线时，运行 `npx cross-env MONA_EDITION=mainline npm run build:local`。两个版本沿用相同的应用标识和存储位置，默认构建目录都是 `dist`。并行保留两份页面时可通过 `-- --dest <目录>` 指定不同输出位置。
+
 `npm run build:local` 生成供原生宿主加载的页面。运行 `node beta-tools/check-native-assets.mjs dist` 核对计算用 WASM 已移除及 OCR 保留。前端热更新用 `npm run serve`，普通浏览器没有计算宿主。`npm start` 提供本机服务。
 
 Windows 计算入口为 `tauri-exe`。旧版默认浏览器托盘包不适用于 V3。Android 的 `android/app/native.gradle` 自动为两种 ABI 编译 JNI 库，调试构建使用 `npx cap sync android` 和 `android/gradlew.bat -p android :app:assembleDebug`。签名、账号、端口和正式发版流程不在本轮调整范围内。

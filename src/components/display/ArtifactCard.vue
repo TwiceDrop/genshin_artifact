@@ -29,7 +29,8 @@
                 </span>
             </span>
         </span>
-        <span v-if="score !== null && score !== undefined" class="art-score">
+        <span v-if="scoreError" class="art-score">评分失败：{{ scoreError }}</span>
+        <span v-else-if="score !== null && score !== undefined" class="art-score">
             <span>喵喵评分<template v-if="scoreLabel"> · {{ scoreLabel }}</template></span>
             <UiHoverDetails v-if="readonly && scoreDetails" enabled :tap-label="slotLabel + ' · 喵喵评分'" :side="scoreSide">
                 <template #trigger>
@@ -70,7 +71,7 @@ import ArtifactUpgradeCount from "@/components/display/ArtifactUpgradeCount.vue"
 import UiHoverDetails from "@/components/ui/UiHoverDetails.vue"
 
 const props = defineProps<{ item: IArtifact, iconSrc?: string, highlightTags?: string[], score?: number | null, scoreLabel?: string, grade?: string, showGrade?: boolean, selected?: boolean, readonly?: boolean,
-    scoreDetails?: () => { main: number, subs: { score: number }[] } | null, scoreSide?: string, hideFixedMainStat?: boolean, shortRecharge?: boolean }>()
+    scoreError?: string, scoreDetails?: () => { main: number, subs: { score: number }[] } | null, scoreSide?: string, hideFixedMainStat?: boolean, shortRecharge?: boolean }>()
 const breakdown = computed(() => props.scoreDetails?.())
 const emit = defineEmits<{ (e: "open"): void }>()
 const { t, ta } = useI18n()

@@ -19,10 +19,15 @@
         <tbody><tr v-for="(item,i) in result.reference.build" :key="item.slot"><th>{{ slotLabel[item.slot] }} · {{ setLabel(item.set_name) }}</th><td>{{ statText(result.conditions.input.artifacts.find(a=>a.slot===item.slot).main_stat) }}</td><td>{{ statText(item.main_stat) }}</td><td><div v-for="(tag,j) in item.sub_stats" :key="tag[0]">{{ statText(tag) }} · {{ result.reference.pieces[i].lines[j].tiers.length }} 次</div></td></tr></tbody>
       </table></div></details>
       <details><summary>当前与参照面板差距</summary><div class="table-scroll"><table><thead><tr><th>属性</th><th>当前</th><th>参照</th><th>差值</th></tr></thead><tbody><tr v-for="row in panelRows" :key="row.key"><th>{{ row.label }}</th><td>{{ row.current }}</td><td>{{ row.reference }}</td><td>{{ row.delta }}</td></tr></tbody></table></div></details>
-      <details><summary>计算条件与结果 JSON</summary><dl class="facts"><dt>角色 / 武器</dt><dd>{{ characterLabel }} · {{ weaponLabel }} · 精炼 {{ input.weapon.refine }}</dd><dt>命座 / 天赋</dt><dd>{{ input.character.constellation }} 命 · {{ input.character.skill1+1 }}/{{ input.character.skill2+1 }}/{{ input.character.skill3+1 }}</dd><dt>技能</dt><dd>{{ skillLabel }}</dd><dt>评估次数 / 时间</dt><dd>{{ result.timing.evaluations }} 次 · {{ number(result.timing.totalMs) }} ms · {{ result.timing.resultCacheHit?'结果缓存命中':result.timing.referenceCacheHit?'参照缓存命中':'首次求解' }}</dd></dl><button type="button" @click="exportResult">导出评分 JSON</button><pre>{{ JSON.stringify(result.conditions,null,2) }}</pre></details>
+      <details><summary>计算条件与结果 JSON</summary><dl class="facts"><dt>角色 / 武器</dt><dd>{{ characterLabel }} · {{ weaponLabel }} · 精炼 {{ input.weapon.refine }}</dd><dt>命座 / 天赋</dt><dd>{{ input.character.constellation }} 命 · {{ input.character.skill1+1 }}/{{ input.character.skill2+1 }}/{{ input.character.skill3+1 }}</dd><dt>技能</dt><dd>{{ skillLabel }}</dd><dt>评估次数 / 时间</dt><dd>{{ result.timing.evaluations }} 次 · {{ number(result.timing.totalMs) }} ms · {{ result.timing.resultCacheHit?'结果缓存命中':result.timing.referenceCacheHit?'参照缓存命中':'首次求解' }}</dd></dl>
+          <button type="button" :disabled="exporting" @click="exportResult">导出评分 JSON</button>
+          <p v-if="exportError" role="alert">{{ exportError }}</p>
+          <pre>{{ JSON.stringify(result.conditions,null,2) }}</pre>
+      </details>
 </div></template>
 <script setup>
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
+import {saveText} from '@/platform/native.mjs'
 import {convertArtifactStatNameBack} from '@/utils/converter'
 import {displayedTag} from '@/utils/artifacts'
 import sets from '@/assets/_gen_artifact'
@@ -37,7 +42,18 @@ const number=n=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigi
 const percent=n=>Number.isFinite(n)?(n*100).toFixed(2)+'%':'不可定义'
 const panelFields=[['atk','攻击力'],['hp','生命值'],['def','防御力'],['elemental_mastery','元素精通'],['critical','暴击率',true],['critical_damage','暴击伤害',true],['recharge','元素充能效率',true]]
 const panelRows=computed(()=>props.result?panelFields.map(([key,label,pct])=>{const a=props.result.currentPanel[key],b=props.result.referencePanel[key],fmt=pct?percent:number;return {key,label,current:fmt(a),reference:fmt(b),delta:fmt(b-a)}}):[])
-function exportResult(){const url=URL.createObjectURL(new Blob([JSON.stringify(props.result,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='动态伤害评分.json';a.click();URL.revokeObjectURL(url)}
+const exporting = ref(false), exportError = ref('')
+async function exportResult() {
+    exporting.value = true
+    exportError.value = ''
+    try {
+        await saveText(JSON.stringify(props.result, null, 2), 'application/json', '动态伤害评分.json')
+    } catch (error) {
+        exportError.value = error.message || String(error)
+    } finally {
+        exporting.value = false
+    }
+}
 
 </script>
 <style scoped>

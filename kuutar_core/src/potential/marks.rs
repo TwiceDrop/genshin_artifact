@@ -269,14 +269,13 @@ pub(crate) fn evaluate(query: &Query) -> Result<Value> {
             let mut rows = Vec::with_capacity(entries.len());
             for (index, (item, profile)) in entries.iter().enumerate() {
                 let (profile, _) = profile.resolve();
-                let score = profile
+                let mark = profile
                     .score(item, false)
-                    .map_err(|e| e.at(format!("entries[{index}]")))?
-                    .score;
+                    .map_err(|e| e.at(format!("entries[{index}]")))?;
                 rows.push(Entry {
                     key: Index { index },
-                    score,
-                    grade: grade(score),
+                    score: mark.score,
+                    grade: mark.grade,
                 });
             }
             rows.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -288,15 +287,14 @@ pub(crate) fn evaluate(query: &Query) -> Result<Value> {
                 let mut best: Option<Entry<Name>> = None;
                 for (name, profile) in variants {
                     let (profile, _) = profile.resolve();
-                    let score = profile
+                    let mark = profile
                         .score(item, false)
-                        .map_err(|e| e.at(format!("groups[{i}].{name}")))?
-                        .score;
-                    if best.as_ref().is_none_or(|old| old.score < score) {
+                        .map_err(|e| e.at(format!("groups[{i}].{name}")))?;
+                    if best.as_ref().is_none_or(|old| old.score < mark.score) {
                         best = Some(Entry {
                             key: Name { name },
-                            score,
-                            grade: grade(score),
+                            score: mark.score,
+                            grade: mark.grade,
                         });
                     }
                 }

@@ -113,6 +113,16 @@ struct Best {
     panel: Panel,
 }
 impl Experiment<'_> {
+    fn apply_rolls(&mut self, counts: &[usize]) {
+        let carrier = &mut self.gear[0].rolls;
+        carrier.truncate(self.initial);
+        for (&n, &(stat, amount)) in counts.iter().zip(&self.rolls) {
+            if n > 0 {
+                carrier.push((stat, amount * n as f64));
+            }
+        }
+    }
+
     fn visit(&mut self, index: usize, remaining: usize, best: &mut Option<Best>) -> Result<bool> {
         if self.control.cancelled.load(Ordering::Acquire) {
             return Ok(false);
@@ -127,13 +137,7 @@ impl Experiment<'_> {
             return Ok(true);
         }
         self.counts[index] = remaining;
-        let carrier = &mut self.gear[0].rolls;
-        carrier.truncate(self.initial);
-        for (&n, &(stat, amount)) in self.counts.iter().zip(&self.rolls) {
-            if n > 0 {
-                carrier.push((stat, amount * n as f64));
-            }
-        }
+        self.apply_rolls(&self.counts.clone());
         let (damage, panel) = self
             .scorer
             .evaluate(&self.gear.iter().collect::<Vec<_>>())?;
@@ -212,6 +216,8 @@ impl Curve {
             evaluations: 0,
         };
         let mut points = Vec::new();
+        let bounds = Default::default();
+        let card = crate::roster::ranges::Ranges::prepare(&self.input, &bounds)?;
         let mut baseline = None;
         let mut previous = None;
         for budget in 0..=opts.max_rolls {
@@ -225,6 +231,9 @@ impl Curve {
                 panel,
             } = best.expect("each budget has an allocation");
             let start = *baseline.get_or_insert(damage);
+            // Only project the winning allocation, never the last visited build.
+            experiment.apply_rolls(&allocation);
+            let game_panel = card.display_totals(&experiment.gear.iter().collect::<Vec<_>>());
             let allocation = opts
                 .stats
                 .iter()
@@ -232,7 +241,8 @@ impl Curve {
                 .map(|(key, n)| (key.clone(), json!(n)))
                 .collect::<serde_json::Map<_, _>>();
             let point = json!({"rolls":budget,"damage":damage,"gain":(start>0.).then(||damage/start-1.),
-                "marginal":damage-previous.unwrap_or(damage),"allocation":allocation,"panel":totals(&panel)});
+                "marginal":damage-previous.unwrap_or(damage),"allocation":allocation,
+                "panel":totals(&panel),"game_panel":game_panel});
             let evaluated = experiment.evaluations;
             (control.progress)(SearchProgress {
                 candidates,

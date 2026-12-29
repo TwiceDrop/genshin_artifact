@@ -6,6 +6,7 @@
                 <div class="feature-label">
                     {{ t('dmg.expect') }}
                     <span class="feature-tag" :class="{ 'direct-reaction-tag': isDirectDamageReaction(tableData[0].key) }">{{ tableData[0].name }}</span>
+                    <slot name="actions" />
                 </div>
                 <div class="feature-number" :class="tableData[0].expectation.direction">{{ tableData[0].expectation.current }}</div>
                 <div v-if="tableData[0].expectation.before !== null" class="feature-change">

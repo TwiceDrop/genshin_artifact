@@ -9,6 +9,24 @@ fn element(name: &str) -> Option<Element> {
     catalog::character(name, 1, false).map(|role| role.element)
 }
 
+pub(super) fn magus(name: &str) -> bool {
+    matches!(
+        name,
+        "Albedo"
+            | "Durin"
+            | "Fischl"
+            | "Klee"
+            | "Lohen"
+            | "Mona"
+            | "Nicole"
+            | "Prune"
+            | "Razor"
+            | "Sucrose"
+            | "Varka"
+            | "Venti"
+    )
+}
+
 fn moonsign(name: &str) -> bool {
     matches!(
         name,
@@ -65,23 +83,7 @@ pub(super) fn automatic(
         }
     }
     let moon = moon.min(2);
-    let magus = |name: &str| {
-        matches!(
-            name,
-            "Albedo"
-                | "Durin"
-                | "Fischl"
-                | "Klee"
-                | "Lohen"
-                | "Mona"
-                | "Nicole"
-                | "Prune"
-                | "Razor"
-                | "Sucrose"
-                | "Varka"
-                | "Venti"
-        )
-    };
+
     let magic = magus(wearer);
     let secret_arts = magic && sources.iter().any(|s| s != wearer && magus(s));
     let night = u8::from(matches!(

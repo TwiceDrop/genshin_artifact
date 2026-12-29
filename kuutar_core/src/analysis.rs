@@ -133,12 +133,14 @@ fn direct_source_key(
     stat: crate::panel::Stat,
 ) -> Option<&'static str> {
     Some(match (branch, stat) {
+        (key, FinalDamageMultiplier) if key.starts_with("direct_") => "final_multiplier",
         ("direct_moonbloom", CriticalMoonbloom) => "critical_moonbloom",
         ("direct_moonbloom", CriticalDamageMoonbloom) => "critical_damage_moonbloom",
         ("direct_moonbloom", EnhanceMoonbloomBase) => "moonbloom_base_compose",
         ("direct_moonbloom", EnhanceMoonbloom) => "direct_moonbloom_compose",
-        ("direct_moonbloom", ExtraDmgMoonbloom) => "moonbloom_extra_fixed",
+        ("direct_moonbloom", ExtraDmgMoonbloom | ExtraDmgMoonReaction) => "moonbloom_extra_fixed",
         ("direct_moonbloom", ElevateMoonbloom) => "elevate_moonbloom_compose",
+        ("direct_moonelectro", ExtraDmgMoonReaction) => "moonelectro_extra_fixed",
         ("direct_moonelectro", EnhanceMoonelectroBase) => "moonelectro_base_compose",
         ("direct_moonelectro", EnhanceMoonelectro) => "direct_moonelectro_compose",
         ("direct_moonelectro", CriticalMoonelectro) => "critical_moonelectro",
@@ -146,7 +148,7 @@ fn direct_source_key(
         ("direct_moonelectro", ElevateMoonelectro) => "elevate_moonelectro_compose",
         ("direct_mooncrystallize", EnhanceMoonCrystallizeBase) => "mooncrystallize_base_compose",
         ("direct_mooncrystallize", EnhanceMoonCrystallize) => "direct_mooncrystallize_compose",
-        ("direct_mooncrystallize", ExtraDmgMoonCrystallize) => "mooncrystallize_extra_fixed",
+        ("direct_mooncrystallize", ExtraDmgMoonCrystallize | ExtraDmgMoonReaction) => "mooncrystallize_extra_fixed",
         ("direct_mooncrystallize", ExtraDmgDirectMoonCrystallize) => {
             "direct_mooncrystallize_extra_fixed"
         }
@@ -163,6 +165,7 @@ fn direct_source_key(
         }
         ("direct_stellarswirl", StellarSwirlElevation) => "elevation",
         ("direct_stellarswirl", StellarSwirlIndependentBaseMultiplier) => "independent",
+        ("direct_stellarconduct", StellarConductIndependentBaseMultiplier) => "independent",
         ("direct_stellarconduct", StellarConductBaseBonus) => "base_bonus",
         ("direct_stellarconduct", EnhanceStellarSuperconduct) => "bonus",
         ("direct_stellarconduct", StellarConductFlat) => "flat",
@@ -221,6 +224,37 @@ fn bindings(input: &Input, skill: &Skill, infusion: Option<Element>) -> Result<B
     Ok(results)
 }
 
+// Both views project the already-bound hit against its actual panel. Rebinding
+// from the profile here would lose the rotation's snapshots and target effects.
+pub(crate) fn describe_hit(
+    input: &Input,
+    index: usize,
+    panel: &Panel,
+    sources: &[Contribution],
+    hit: &Bound,
+    branch: &str,
+) -> Result<(crate::special::Damage, Value)> {
+    let (damage, mut row) = hit.describe_with_damage(panel, branch, &input.character.name)?;
+    if branch.starts_with("direct_") {
+        let element = match hit {
+            Bound::Catalog(h) => h.element,
+            Bound::Specific(h) => h.element,
+        };
+        let detail = &mut row["detail"];
+        detail["sources"] = sources_by_stat(input, panel, sources, Some((branch, element)));
+        detail["enemy_resistance"] = json!(input.resistance(element));
+        if branch == "direct_moonbloom" && matches!(hit, Bound::Catalog(_)) {
+            let (ratio, c1, veil) = skills::moonbloom_ratios(&input.character, index)?;
+            detail["ratio"] = json!(ratio);
+            detail["c1_ratio"] = json!(c1);
+            detail["veil"] = json!(veil);
+        }
+    } else if row["kind"] == "damage" {
+        ordinary::attach(&mut row["detail"], input, panel, sources, hit, branch)?;
+    }
+    Ok((damage, row))
+}
+
 fn branches_for(
     input: &Input,
     skill: &Skill,
@@ -231,26 +265,7 @@ fn branches_for(
     let results = bindings(input, skill, infusion)?
         .into_iter()
         .map(|(branch, hit)| {
-            let mut row = hit.describe(panel, branch, &input.character.name)?;
-            if branch.starts_with("direct_") {
-                let element = match &hit {
-                    Bound::Catalog(h) => h.element,
-                    Bound::Specific(h) => h.element,
-                };
-                let detail = &mut row["detail"];
-                detail["sources"] = sources_by_stat(input, panel, sources, Some((branch, element)));
-                detail["enemy_resistance"] = json!(input.resistance(element));
-                if branch == "direct_moonbloom" && matches!(hit, Bound::Catalog(_)) {
-                    let (ratio, c1, veil) =
-                        skills::moonbloom_ratios(&input.character, skill.index)?;
-                    detail["ratio"] = json!(ratio);
-                    detail["c1_ratio"] = json!(c1);
-                    detail["veil"] = json!(veil);
-                }
-            } else if row["kind"] == "damage" {
-                ordinary::attach(&mut row["detail"], input, panel, sources, &hit, branch)?;
-            }
-            Ok(row)
+            describe_hit(input, skill.index, panel, sources, &hit, branch).map(|(_, row)| row)
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(json!({"results":results}))

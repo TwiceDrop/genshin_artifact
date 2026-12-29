@@ -81,6 +81,7 @@ impl<'a> Party<'a> {
         source: &'a Source,
         stellar: bool,
         manual: &[Manual],
+        recipient: &str,
     ) -> std::result::Result<Value, String> {
         let path = format!("sources[{i}].input");
         let mut input: Input = serde_json::from_value(source.input.clone())
@@ -107,6 +108,12 @@ impl<'a> Party<'a> {
             &source.triggers,
             stellar,
             grant,
+            sets::magus(recipient)
+                && (sets::magus(&input.character.name)
+                    || manual
+                        .iter()
+                        .filter_map(|b| b.owner(&self.linked))
+                        .any(|name| name != recipient && sets::magus(name))),
         )?;
 
         // The source list shows all triggered effects, including manual overrides.
@@ -145,7 +152,7 @@ impl SupportRequest {
             .enumerate()
             .map(|(i, source)| {
                 party
-                    .link(i, source, stellar, &self.buffs)
+                    .link(i, source, stellar, &self.buffs, &self.character)
                     .unwrap_or_else(|error| json!({"error":error}))
             })
             .collect();

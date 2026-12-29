@@ -252,6 +252,16 @@ impl<'a> Cursor<'a> {
         }
     }
 
+    pub fn seeking_feasible(&self) -> bool {
+        self.neighborhood.as_ref().is_some_and(Neighborhood::seeking_feasible)
+    }
+
+    pub fn rejected(&mut self, ids: TeamIds, penalty: f64) {
+        if let Some(local) = &mut self.neighborhood {
+            local.rejected(ids, penalty);
+        }
+    }
+
     pub fn scored(&mut self, ids: &TeamIds, value: f64) {
         if let Some(local) = &mut self.neighborhood {
             local.scored(ids, value);

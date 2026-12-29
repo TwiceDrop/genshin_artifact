@@ -2,6 +2,7 @@ import { CapacitorHttp } from '@capacitor/core'
 import { MonaLocal } from './native.mjs'
 import { publicAccount } from '../../server/cookie.mjs'
 import { isPublicDslPath, withDefaultCloudUrl } from '../../server/cloud-config.mjs'
+import { isRevisionUpload, nonJsonCloudResponse, revisionTooLarge } from '../../server/cloud-response.mjs'
 
 let queue = Promise.resolve()
 // 这些接口成功时返回新会话：本机保存令牌，不交给页面，与桌面 server/cloud.mjs 一致
@@ -40,11 +41,26 @@ async function execute(path, method, body, expectedContext) {
     const readingPublicDsl = isPublicDslPath(path)
     const response = await CapacitorHttp.request({
         url: `${serviceUrl(config.url)}/${path}`, method,
-        headers: { ...(config.sessionToken && !readingPublicDsl ? { Authorization: `Bearer ${config.sessionToken}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: {
+            'X-Mona-Update-Version': process.env.MONA_UPDATE_VERSION,
+            'X-Mona-Platform': 'android',
+            ...(config.sessionToken && !readingPublicDsl ? { Authorization: `Bearer ${config.sessionToken}` } : {}),
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
         ...(body === undefined ? {} : { data: body }), responseType: 'json',
         connectTimeout: 15000, readTimeout: 60000, disableRedirects: true,
     })
-    const data = typeof response.data === 'string' ? JSON.parse(response.data) : response.data
+    let data = response.data
+    if (response.status === 413 && isRevisionUpload(path, method)) {
+        data = revisionTooLarge().data
+    } else if (typeof data === 'string') {
+        try { data = JSON.parse(data) }
+        catch (cause) {
+            if (!(cause instanceof SyntaxError)) throw cause
+            const failure = nonJsonCloudResponse(response.status)
+            throw Object.assign(new Error(failure.data.error.message, { cause }), failure.data.error, { status: failure.status })
+        }
+    }
     if (response.status < 200 || response.status >= 300) {
         if (response.status === 401 && !readingPublicDsl && !path.startsWith('v1/auth/email/')) await write({ url: config.url })
         throw Object.assign(new Error(data.error?.message || data.error || `在线服务 HTTP ${response.status}`), { ...(typeof data.error === 'object' ? data.error : {}), status: response.status, retryAfterSeconds: data.error?.retryAfterSeconds || data.retryAfterSeconds })

@@ -1,3 +1,7 @@
+import { autoEquipVisible } from '../store/auto-equip.mjs'
+
+const streamerEdition = process.env.MONA_STREAMER_EDITION
+
 export const ONBOARDING_GUIDES = [
     {
         id: 'quick-start',
@@ -12,14 +16,14 @@ export const ONBOARDING_GUIDES = [
                 anchor: 'nav.sidebar',
                 mobileAnchor: 'nav.mobile-bottom',
                 title: '认识主要功能区',
-                body: '左侧栏（手机端为底部导航）汇总了角色（UID）、单次计算、多人优化和圣遗物仓库，常用功能都能在这里直达。'
+                body: streamerEdition ? '左侧栏（手机端为底部导航）汇总了角色、单次计算和圣遗物仓库，常用功能都能在这里直达。' : '左侧栏（手机端为底部导航）汇总了角色（UID）、单次计算、多人优化和圣遗物仓库，常用功能都能在这里直达。'
             },
             {
                 id: 'workflow',
                 route: null,
                 anchor: null,
                 title: '常见使用流程',
-                body: '一般先在「圣遗物」或「角色」页导入已有数据，再去「单次计算」自动配装；需要四人互不抢装备或算循环总伤时，再进「多人优化」。'
+                body: streamerEdition ? '一般先在「圣遗物」或「角色」页导入已有数据，再去「单次计算」。' : '一般先在「圣遗物」或「角色」页导入已有数据，再去「单次计算」自动配装；需要四人互不抢装备或算循环总伤时，再进「多人优化」。'
             },
             {
                 id: 'nav.guide',
@@ -35,7 +39,7 @@ export const ONBOARDING_GUIDES = [
         id: 'detail-import',
         kind: 'detail',
         title: '导入圣遗物与角色',
-        summary: '理清 JSON 导入、米游社识图、UID 展柜与导出工具该怎么选。',
+        summary: streamerEdition ? '理清 JSON 导入、米游社识图与导出工具该怎么选。' : '理清 JSON 导入、米游社识图、UID 展柜与导出工具该怎么选。',
         pageRoutes: ['/artifacts', '/uid-data', '/help/export-tools'],
         steps: [
             {
@@ -64,8 +68,8 @@ export const ONBOARDING_GUIDES = [
                 id: 'uid.import-entry',
                 route: '/uid-data',
                 anchor: 'uid.import-entry',
-                title: '通过 UID 导入角色与预设',
-                body: '在「角色」页输入 UID 或登录米游社，可导入角色等级、武器与当前穿戴圣遗物，并一键生成角色预设。'
+                title: streamerEdition ? '导入角色与预设' : '通过 UID 导入角色与预设',
+                body: streamerEdition ? '在「角色」页可导入角色等级、武器与当前穿戴圣遗物。' : '在「角色」页输入 UID 或登录米游社，可导入角色等级、武器与当前穿戴圣遗物，并一键生成角色预设。'
             }
         ]
     },
@@ -73,9 +77,11 @@ export const ONBOARDING_GUIDES = [
         id: 'detail-calculate',
         kind: 'detail',
         title: '单人配装与伤害计算',
-        summary: '从载入预设、设置目标与过滤条件，到自动配装和对比结果。',
+        get summary() {
+            return autoEquipVisible.value ? '从载入预设、设置目标与过滤条件，到自动配装和对比结果。' : '载入预设、设置目标和对比结果。'
+        },
         pageRoutes: ['/calculate'],
-        steps: [
+        get steps() { return [
             {
                 id: 'calc.preset',
                 route: '/calculate',
@@ -102,7 +108,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/calculate',
                 anchor: 'calc.target',
                 title: '选择配装目标',
-                body: '点「配装目标」决定优化方向：单技能最高伤害、指定面板阈值，或使用自定义 kuutar_dsl 表达式。'
+                body: autoEquipVisible.value ? '点「配装目标」决定优化方向：单技能最高伤害、指定面板阈值，或使用自定义 kuutar_dsl 表达式。' : '点「配装目标」使用自定义 kuutar_dsl 表达式。'
             },
             {
                 id: 'calc.settings',
@@ -118,7 +124,7 @@ export const ONBOARDING_GUIDES = [
                 title: '运行自动配装并对比提升',
                 body: '点击「自动配装」开始搜索，完成后可在结果弹窗里与当前穿戴对比伤害变化，并一键应用或存为套装。'
             }
-        ]
+        ].filter(step => autoEquipVisible.value || !['calc.settings', 'calc.run'].includes(step.id)) }
     },
     {
         id: 'detail-artifacts',
@@ -213,7 +219,7 @@ export const ONBOARDING_GUIDES = [
                 route: '/calculation-history',
                 anchor: 'history.filters',
                 title: '筛选与定位历史方案',
-                body: '可以按角色或记录类型快速筛选，找到想回看的那次配装。'
+                body: streamerEdition ? '可以按角色快速筛选，找到想回看的那次配装。' : '可以按角色或记录类型快速筛选，找到想回看的那次配装。'
             },
             {
                 id: 'history.list',
@@ -229,7 +235,7 @@ export const ONBOARDING_GUIDES = [
         kind: 'detail',
         title: '多账号、备份与跨设备迁移',
         summary: '管理本地多账号、整包备份还原。',
-        pageRoutes: ['/account', '/setup', '/online-account'],
+        pageRoutes: streamerEdition ? ['/account', '/setup'] : ['/account', '/setup', '/online-account'],
         steps: [
             {
                 id: 'account.header',
@@ -251,7 +257,7 @@ export const ONBOARDING_GUIDES = [
         id: 'detail-dsl',
         kind: 'detail',
         title: 'kuutar_dsl 手法管理',
-        summary: '按角色管理默认目标与自定义 kuutar_dsl 手法，支持导入、分享与配装联动。',
+        summary: streamerEdition ? '按角色管理默认目标与自定义 kuutar_dsl 手法，支持导入与配装联动。' : '按角色管理默认目标与自定义 kuutar_dsl 手法，支持导入、分享与配装联动。',
         pageRoutes: ['/dsl-management'],
         steps: [
             {
@@ -272,19 +278,19 @@ export const ONBOARDING_GUIDES = [
                 id: 'dsl.actions',
                 route: '/dsl-management',
                 anchor: 'dsl.actions',
-                title: '新建、导入与在线更新',
-                body: '点「新建手法」可用可视化生成器或手写 kuutar_dsl 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
+                title: streamerEdition ? '新建、导入' : '新建、导入与在线更新',
+                body: streamerEdition ? '点「新建手法」可用可视化生成器或手写 kuutar_dsl 创建循环，也可以通过「导入文件」引入他人分享的手法。' : '点「新建手法」可用可视化生成器或手写 kuutar_dsl 创建循环；也可以通过「导入文件」「导入链接」引入他人分享的手法，或点「在线更新」拉取在线分发手法。'
             },
             {
                 id: 'dsl.list',
                 route: '/dsl-management',
                 anchor: 'dsl.list',
-                title: '分享管理与配装联动',
-                body: '保存后的手法会列在这里，支持在线分享、编辑、导出或删除（在线手法为只读）。创建完成后，前往「单次计算 → 配装目标」即可直接选用这些手法参与自动配装。'
+                title: streamerEdition ? '管理与配装联动' : '分享管理与配装联动',
+                body: streamerEdition ? '创建完成后，前往「单次计算 → 配装目标」即可直接选用这些手法参与自动配装。' : '保存后的手法会列在这里，支持在线分享、编辑、导出或删除（在线手法为只读）。创建完成后，前往「单次计算 → 配装目标」即可直接选用这些手法参与自动配装。'
             }
         ]
     }
-]
+].filter(guide => !streamerEdition || guide.id !== 'detail-team-dps')
 
 export function getGuideById(id) {
     return ONBOARDING_GUIDES.find(guide => guide.id === id)

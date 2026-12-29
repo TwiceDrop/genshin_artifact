@@ -1,4 +1,5 @@
 import {newEnemyConfig} from '@/composables/enemy'
+import {characterData} from '@/assets/character'
 import {defaultCharacterSkill} from '@/composables/character'
 import {newDefaultArtifactConfigForWasm} from '@/utils/artifacts'
 import {readPresetConfiguration} from './preset-workflow.mjs'
@@ -7,6 +8,7 @@ import type {IPreset} from '@/types/preset'
 
 export function restorePresetConfiguration(item: IPreset): IPreset {
     return readPresetConfiguration(item, {
+        element: characterData[item.character.name as keyof typeof characterData].element,
         enemy: newEnemyConfig(), infusion: 'None',
         skill: defaultCharacterSkill(item.character.name),
         singleConfig: newDefaultArtifactConfigForWasm(),

@@ -144,7 +144,7 @@ impl Strike {
                         mastery: p[ReactionMastery],
                         base_bonus: p[StellarConductBaseBonus],
                         reaction_bonus: p[EnhanceStellarSuperconduct] + self.skill_bonus,
-                        multiplier,
+                        multiplier: multiplier * (1. + p[StellarConductIndependentBaseMultiplier]),
                         flat: p[StellarConductFlat] + p[flat],
                         elevation: p[StellarConductElevation],
                         critical_rate: cr + p[StellarConductCritRate] + 0.1 * clean,
@@ -166,6 +166,7 @@ impl Strike {
             p[ATK] * self.base_atk_ratio,
             stats,
             res,
+            1. + p[FinalDamageMultiplier],
             detail.as_deref_mut(),
         );
         if let Some(trace) = detail {
@@ -174,6 +175,7 @@ impl Strike {
             trace["skill_cr"] = (0.1 * clean).into();
             trace["skill_cd"] = (self.extra_cd + clean).into();
             trace["skill_multiplier"] = self.multiplier(p).into();
+            trace["scales_with_mastery"] = (self.stat == ReactionMastery).into();
             trace["fixed_coefficient"] = self.conduct_coefficient.is_some().into();
             trace["base_atk_ratio"] = self.base_atk_ratio.into();
         }

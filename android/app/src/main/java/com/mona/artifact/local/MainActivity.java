@@ -1,5 +1,6 @@
 package com.mona.artifact.local;
 
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -22,5 +23,21 @@ public class MainActivity extends BridgeActivity {
         android.view.View container = (android.view.View) bridge.getWebView().getParent();
         container.setBackgroundColor(android.graphics.Color.WHITE);
         SafeViewport.install(container);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                // dispatchEvent returns false when an open overlay consumes Back.
+                bridge.getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new Event('mona-android-back', {cancelable:true}))",
+                    result -> {
+                        if ("false".equals(result) || isFinishing() || isDestroyed()) return;
+                        setEnabled(false);
+                        try {
+                            getOnBackPressedDispatcher().onBackPressed();
+                        } finally {
+                            setEnabled(true);
+                        }
+                    });
+            }
+        });
     }
 }

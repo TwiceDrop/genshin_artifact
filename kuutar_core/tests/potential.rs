@@ -332,7 +332,14 @@ fn marks_flat_atk_uses_the_fixed_weapon_and_raw_grade_precedes_rounding() {
         "entries":[[item,flat],[item,crit]]}}),
     );
     assert_eq!(rows[0]["index"], 1);
-    assert_eq!(rows[0]["grade"], "C");
+    close(&rows[0]["score"], 7.);
+    assert_eq!(rows[0]["grade"], "D");
+    let ranking = checked(
+        &json!({"operation":"artifact_marks","query":{"kind":"ranking","item":item,
+        "groups":[[["Crit",crit]]]}}),
+    );
+    close(&ranking["characters"][0]["score"], 7.);
+    assert_eq!(ranking["characters"][0]["grade"], "D");
     // 480 + 520 base, one flat ATK roll counts as 1/3 of an ATK% roll.
     // 66 * (1/3) / (6+1/3) = 3.47368... .
     close(&rows[1]["score"], 3.5);

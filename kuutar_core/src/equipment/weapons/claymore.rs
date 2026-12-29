@@ -13,7 +13,6 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         | "OldMercsPal"
         | "WasterGreatsword" => (),
         "WolfsGravestone" => e.add(ATKPercentage, 0.4 * k * r.rate()?),
-        "SongOfBrokenPines" => e.add(ATKPercentage, 0.2 * k * r.rate()?),
         "RedhornStonethresher" => e.group(&[DEFRatioNormalAttack, DEFRatioChargedAttack], 0.4 * k),
         "Whiteblind" => e.group(&[ATKPercentage, DEFPercentage], 0.06 * k * r.stack()?),
         "TheBell" => e.add(BonusBase, 0.12 * k * r.rate()?),

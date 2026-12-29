@@ -323,6 +323,45 @@ test('GOOD 仓库增量扫描保留同人的未扫槽，全量扫描清空缺席
     }
 })
 
+test('GOOD 全量重扫时，原穿戴者整组缺席也能清理已消耗的圣遗物并撤销', async () => {
+    for (const source of ['Moongazer', 'GGScanner']) for (const location of ['', 'Klee']) {
+        reset()
+        const scan = artifacts => ({ ...good(artifacts), source, metadata: { uid } })
+        const flower = artifact('flower', 'hp', { lock: false })
+        const feather = artifact('plume', 'atk', { location })
+        await importWarehouseFile(scan([flower, feather]), false, false)
+        const groupId = kumi.kumisByDirId.value[1].find(group => group.title === '神里绫华').id
+        const old = kumi.itemById(groupId).artifactIds[0]
+        await importWarehouseFile(scan([feather]), false, false)
+        assert.equal(kumi.itemById(groupId).artifactIds[0], old)
+        const result = await importWarehouseFile(scan([feather]), true, false)
+        assert.equal(result.removed, 1)
+        assert.equal(store.getArtifact(old), undefined)
+        assert.equal(kumi.itemById(groupId).artifactIds[0], null)
+        assert.equal(rosterStore.data.value.uidArtifactIds[uid].includes(old), false)
+        await undoLatest()
+        assert.ok(store.getArtifact(old))
+        assert.equal(kumi.itemById(groupId).artifactIds[0], old)
+    }
+})
+
+test('GOOD 缺席角色的旧装仍受备份和手动收藏保护', async () => {
+    for (const backup of [false, true]) {
+        reset()
+        const scan = artifacts => ({ ...good(artifacts), metadata: { uid } })
+        const feather = artifact('plume', 'atk', { location: '' })
+        await importWarehouseFile(scan([artifact('flower', 'hp'), feather]), false, false)
+        const auto = kumi.kumisByDirId.value[1][0]
+        const old = auto.artifactIds[0]
+        const saved = backup ? auto.id : kumi.addKumi(1, auto.title, auto.artifactIds.slice())
+        const result = await importWarehouseFile(scan([feather]), true, backup)
+        assert.equal(result.removed, 0)
+        assert.ok(store.getArtifact(old))
+        assert.equal(kumi.itemById(saved).artifactIds[0], old)
+        assert.ok(!kumi.kumisByDirId.value[1].find(group => group.id === auto.id)?.artifactIds.includes(old))
+    }
+})
+
 test('GOOD 重导只刷新本 UID 的自动组，保留同名手建组，按最终收藏清理旧装', async () => {
     for (const backup of [false, true]) {
         reset()
@@ -496,9 +535,9 @@ test('the character file picker forwards warehouse exports and keeps GOOD charac
 test('GOOD 仅含游戏锁的未穿戴圣遗物跨仓库往返保留锁定状态', async () => {
     const read = raw => importWarehouseFile(raw, false, false, { prompt: () => ({ value: uid }) })
     const save = () => JSON.parse(JSON.stringify(exportGoodWarehouse([...store.artifacts.value.values()])))
-    for (const lock of [true, false]) {
+    for (const source of ['yas-GOODScanner', 'Moongazer']) for (const lock of [true, false]) {
         reset()
-        await read({ format: 'GOOD', version: 3, source: 'Moongazer',
+        await read({ format: 'GOOD', version: 3, source,
             artifacts: [artifact('flower', 'hp', { location: '', lock })] })
         const file = save()
         reset()
@@ -507,6 +546,26 @@ test('GOOD 仅含游戏锁的未穿戴圣遗物跨仓库往返保留锁定状态
         assert.equal(piece.good?.lock, lock)
         assert.equal(piece.omit, false)
         assert.equal(save().artifacts[0].lock, lock)
+    }
+})
+
+test('GOOD 角色和仓库导入均保留原穿戴键和游戏锁，重扫卸下并解锁时不改变本地保护', async () => {
+    for (const loadRoster of [true, false]) {
+        reset()
+        const file = roleFixture()
+        if (!loadRoster) delete file.characters
+        const load = () => loadRoster ? restoreRoles(file) : importWarehouseFile(file, false, false)
+        const saved = () => exportGoodWarehouse([...store.artifacts.value.values()]).artifacts
+            .map(({ slotKey, location, lock }) => [slotKey, location, lock]).sort()
+        await load()
+        assert.deepEqual(saved(), file.artifacts.map(a => [a.slotKey, 'KamisatoAyaka', true]).sort())
+        const [flower] = store.artifactsByPosition.value.flower
+        store.lockArtifact(flower.id)
+        file.artifacts[0].location = ''
+        file.artifacts[0].lock = false
+        await load()
+        assert.equal(store.getArtifact(flower.id).omit, true)
+        assert.deepEqual(saved(), file.artifacts.map(a => [a.slotKey, a.location, a.lock]).sort())
     }
 })
 
@@ -570,20 +629,20 @@ test('望月角色导入同词条散件和已穿戴件时，导出的初始值�
 
 test('GOOD v3 warehouse export keeps set aliases, stat units, and a pending fourth substat', () => {
     const scan = fixture()
-    scan.artifacts[0] = artifact('flower', 'hp', { level: 0, substats: [{ key: 'critRate_', value: 3.9 },
+    scan.artifacts[0] = artifact('flower', 'hp', { level: 0, lock: false, substats: [{ key: 'critRate_', value: 3.9 },
         { key: 'eleMas', value: 23 }, { key: 'def', value: 19 }], unactivatedSubstats: [{ key: 'enerRech_', value: 5.8 }] })
     const imported = convertGoodArtifacts(scan)
     const inventory = Object.values(imported).flat().map((item, id) => ({ ...item, id, contentHash: 'synthetic', omit: id === 0 }))
     const output = JSON.parse(JSON.stringify(exportGoodWarehouse(inventory)))
     assert.deepEqual({ format: output.format, version: output.version, source: output.source }, { format: 'GOOD', version: 3, source: 'MonaArtifact' })
     assert.deepEqual(output.artifacts.map(item => [item.setKey, item.slotKey, item.mainStatKey]), scan.artifacts.map(item => [item.setKey, item.slotKey, item.mainStatKey]))
-    assert.deepEqual(output.artifacts.map(item => item.lock), [true, false, false, false, false])
+    assert.deepEqual(output.artifacts.map(item => item.lock), [false, true, true, true, true])
     assert.equal(output.artifacts[0].substats[1].value, 23)
     assert.equal(output.artifacts[0].unactivatedSubstats[0].key, 'enerRech_')
     assert.ok(Math.abs(output.artifacts[0].unactivatedSubstats[0].value - 5.8) < 1e-10)
-    assert.ok(output.artifacts.every(item => item.location === '' && !Object.hasOwn(item, 'id')))
+    assert.ok(output.artifacts.every(item => item.location === 'KamisatoAyaka' && !Object.hasOwn(item, 'id')))
     const decoded = convertGoodArtifacts(output)
-    assert.deepEqual(Object.values(decoded).flat().map(item => item.good.lock), [true, false, false, false, false])
+    assert.deepEqual(Object.values(decoded).flat().map(item => item.good.lock), [false, true, true, true, true])
     const normalize = inventory => Object.values(inventory).flat().map(({ equip, good, normalTags, unactivatedTags, ...item }) => ({
         ...item, normalTags: normalTags.map(stat => [stat.name, stat.value.toFixed(10)]),
         unactivatedTags: unactivatedTags.map(stat => [stat.name, stat.value.toFixed(10)]),
@@ -661,8 +720,8 @@ test('GOOD main stats, units, aliases and active substats use real Mona metadata
     const levels = convertGoodArtifacts(good([
         artifact('flower', 'hp', { level: 0 }),
         artifact('plume', 'atk', { rarity: 4, level: 16 }),
-        artifact('sands', 'eleMas', { level: 20 }),
-        artifact('circlet', 'critRate_', { rarity: 4, level: 8 })
+        artifact('sands', 'eleMas', { level: 20, substats: [{ key: 'critRate_', value: 7 }] }),
+        artifact('circlet', 'critRate_', { rarity: 4, level: 8, substats: [{ key: 'eleMas', value: 23 }] })
     ]))
     assert.equal(levels.flower[0].mainTag.value, 717)
     assert.equal(levels.feather[0].mainTag.value, 232)
@@ -1058,6 +1117,25 @@ async function undoLatest() {
     return undoWarehouseImport(record.id)
 }
 
+test('莫娜仓库中的新套装名在重载、重导和 GOOD 往返后仍能识别', async () => {
+    reset()
+    expectedUid = undefined
+    const { flower, feather } = convertGoodArtifacts(fixture())
+    const file = { version: '1',
+        flower: [{ ...flower[0], setName: 'EpochalAdvent' }],
+        feather: [{ ...feather[0], setName: 'EmpyreanSojourn' }] }
+    const names = () => [...store.artifacts.value.values()].map(piece => piece.setName).sort()
+    const expected = ['empyreanSojourn', 'epochalAdvent']
+    await importWarehouseFile(file, false, false)
+    assert.deepEqual(names(), expected)
+    assert.equal((await importWarehouseFile(file, false, false)).skip, 2)
+    assert.equal(file.flower[0].setName, 'EpochalAdvent')
+    const exported = exportGoodWarehouse([...store.artifacts.value.values()])
+    reset()
+    await importWarehouseFile(exported, false, false, { prompt: () => ({ value: uid }) })
+    assert.deepEqual(names(), expected)
+})
+
 test('旧莫娜文件清理只移除未引用的散件，未绑定 UID 的账号也能完整撤销', async () => {
     reset()
     expectedUid = undefined
@@ -1186,4 +1264,46 @@ test('GOOD 增量模式或解析失败时保留目标 UID 未扫描到的装备'
         assert.ok(old.every(id => store.getArtifact(id)))
         assert.deepEqual(rosterStore.data.value.uidArtifactIds[uid], old)
     }
+})
+
+test('GOOD 副词条异常时整批无效不入库，部分有效只追加且不清理旧库存', async ({ mock }) => {
+    reset()
+    mock.method(console, 'warn', () => {})
+    const scan = pieces => importWarehouseFile({ ...good(pieces), metadata: { uid } }, true, true)
+    await scan([artifact('plume', 'atk', { location: '' })])
+    const [oldId] = store.artifacts.value.keys()
+    const invalid = [
+        [{ key: 'critRate_', value: 7.8 }, { key: 'critRate_', value: 5.4 }],
+        [{ key: 'hp', value: 478 }],
+        [{ key: 'enerRech_', value: -10.4 }],
+        [{ key: 'def', value: 0 }],
+    ].map(substats => artifact('flower', 'hp', { substats }))
+    const before = contents()
+    await assert.rejects(scan(invalid), error => {
+        assert.ok(error instanceof AggregateError)
+        assert.equal(error.errors.length, invalid.length)
+        assert.match(error.errors[0], /第 1 件.*副词条不能重复/)
+        assert.match(error.errors[1], /第 2 件.*与主词条相同/)
+        assert.match(error.errors[2], /第 3 件.*必须大于 0/)
+        assert.match(error.errors[3], /第 4 件.*必须大于 0/)
+        return true
+    })
+    assert.equal(contents(), before)
+    const result = await scan([...invalid, artifact('goblet', 'cryo_dmg_')])
+    assert.equal(result.added, 1)
+    assert.equal(result.removed, 0)
+    assert.equal(store.artifacts.value.size, 2)
+    assert.ok(store.getArtifact(oldId))
+    assert.match(result.warning, /跳过 4 件/)
+})
+
+test('GOOD 未激活词条与已激活词条冲突时按异常件处理，望月空槽不参与校验', () => {
+    const piece = zeroWithFourth()
+    piece.substats.push({ key: '', value: 0 })
+    const file = { ...good([piece]), source: 'Moongazer' }
+    const converted = convertGoodArtifacts(file).flower[0]
+    assert.equal(converted.normalTags.length, 3)
+    assert.equal(converted.unactivatedTags[0].name, 'recharge')
+    piece.unactivatedSubstats[0] = { key: 'critRate_', value: 3.9 }
+    assert.throws(() => convertGoodArtifacts(file), /第 1 件.*副词条不能重复/)
 })

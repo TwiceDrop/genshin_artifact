@@ -1,4 +1,3 @@
-import { accountProtection } from './store/account-protection.mjs'
 import router from "./router/router"
 
 import { createApp, h } from 'vue'
@@ -25,9 +24,8 @@ export async function mount() {
     // vue router
     monaApp.provide('ecTheme', chartTheme)
     monaApp.use(router)
-    installUsageStats(router)
+    if (!process.env.MONA_STREAMER_EDITION) installUsageStats(router)
 
-    if (accountProtection.blocked) return
     monaApp.mount("#app")
 
     window.monaApp = monaApp;

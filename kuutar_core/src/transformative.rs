@@ -171,6 +171,7 @@ impl Transform {
                 };
                 let body = self.base * (1. + mastery + bonus);
                 (body + flat) * resistance(target - p[ResMinusBase] - p[shred]) * expected
+                    * (1. + p[FinalDamageMultiplier])
             }
         };
         finite("transformative", self.field, result)
@@ -221,6 +222,7 @@ impl Transform {
                 let res = target - stat(ResMinusBase) - stat(shred);
                 let factor = Interval::new(resistance(res.hi), resistance(res.lo));
                 (self.base * (1. + mastery + bonus) + flat) * factor * expected
+                    * (1. + stat(FinalDamageMultiplier))
             }
         };
         result.finite().then_some((result.lo, result.hi))

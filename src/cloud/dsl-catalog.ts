@@ -119,7 +119,11 @@ async function syncCatalog(accountId: number, guard: DslOperationContext, updati
 export const dslUpdating = ref(false)
 let pending: Promise<boolean | undefined> | undefined
 
-async function checkCatalog() {
+// CapacitorHttp reports the Java exception class in code, independently of the device language.
+const networkErrors = new Set(['UnknownHostException', 'ConnectException', 'NoRouteToHostException',
+    'SocketException', 'SocketTimeoutException'])
+
+async function checkCatalog(automatic: boolean) {
     const notice = showProgressNotice('正在检查云端手法更新')
     try {
         await accountReady
@@ -129,6 +133,14 @@ async function checkCatalog() {
         if (changed !== undefined) showCalculationNotice('success', changed ? '云端手法数据库已更新' : '云端手法数据库已是最新')
         return changed
     } catch (error) {
+        if (networkErrors.has((error as { code?: string })?.code ?? '')) {
+            const message = '手法更新失败，请检查网络连接后重试。'
+            if (!automatic) {
+                console.error('云端手法更新失败', error)
+                showCalculationNotice('error', message)
+            }
+            throw Object.assign(new Error(message), { cause: error })
+        }
         showCalculationNotice('error', '云端手法更新失败：' + (error instanceof Error ? error.message : String(error)))
         throw error
     } finally {
@@ -136,10 +148,11 @@ async function checkCatalog() {
     }
 }
 
-export function updateOnlineDsl() {
+export function updateOnlineDsl({ automatic = false } = {}) {
+    if (automatic && globalThis.navigator?.onLine === false) return Promise.resolve(undefined)
     if (!pending) {
         dslUpdating.value = true
-        pending = checkCatalog().finally(() => {
+        pending = checkCatalog(automatic).finally(() => {
             pending = undefined
             dslUpdating.value = false
         })

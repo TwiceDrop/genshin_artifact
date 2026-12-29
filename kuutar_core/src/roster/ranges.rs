@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 type Totals = [f64; 7];
 
-const STATS: [(Metric, &str); 7] = [
+pub(super) const STATS: [(Metric, &str); 7] = [
     (Metric::Hp, "hp"),
     (Metric::Atk, "atk"),
     (Metric::Def, "def"),
@@ -145,32 +145,49 @@ impl<'a> Ranges<'a> {
         self.intersects(&totals, &totals)
     }
 
+    pub fn display_totals(&self, gear: &[&Piece]) -> BTreeMap<&'static str, f64> {
+        let totals = self.totals(gear);
+        STATS.map(|(metric, key)| (key, totals[metric as usize])).into()
+    }
+
+    fn shown(metric: Metric, values: &Totals) -> f64 {
+        // Match attributeComparison's integer / one-decimal display, then
+        // convert percent inputs back to ratios just like PanelRangeFields.
+        let value = values[metric as usize];
+        match metric {
+            Metric::Critical | Metric::CriticalDamage | Metric::Recharge => {
+                let percent = value * 100.;
+                let tenths = percent * 10.;
+                // JS toFixed rounds the exact decimal expansion of percent.
+                // Multiplication can otherwise turn a near tie into a tie.
+                let rounded = if tenths.fract().abs() == 0.5
+                    && percent.mul_add(10., -tenths) * tenths.signum() < 0.
+                {
+                    tenths.trunc()
+                } else {
+                    tenths.round()
+                };
+                rounded / 10. / 100.
+            }
+            _ => value.round(),
+        }
+    }
+
+    // Only used to steer local moves before the first feasible team.
+    pub fn penalty(&self, gear: &[&Piece]) -> f64 {
+        let totals = self.totals(gear);
+        self.bounds.iter().map(|(&metric, range)| {
+            let value = Self::shown(metric, &totals);
+            let low = range.min.map_or(0., |min| (min - value).max(0.));
+            let high = range.max.map_or(0., |max| (value - max).max(0.));
+            low * low + high * high
+        }).sum()
+    }
+
     pub fn intersects(&self, lo: &Totals, hi: &Totals) -> bool {
         self.bounds.iter().all(|(&metric, range)| {
-            // Match attributeComparison's integer / one-decimal display, then
-            // convert percent inputs back to ratios just like PanelRangeFields.
-            let shown = |values: &Totals| {
-                let value = values[metric as usize];
-                match metric {
-                    Metric::Critical | Metric::CriticalDamage | Metric::Recharge => {
-                        let percent = value * 100.;
-                        let tenths = percent * 10.;
-                        // JS toFixed rounds the exact decimal expansion of percent.
-                        // Multiplication can otherwise turn a near tie into a tie.
-                        let rounded = if tenths.fract().abs() == 0.5
-                            && percent.mul_add(10., -tenths) * tenths.signum() < 0.
-                        {
-                            tenths.trunc()
-                        } else {
-                            tenths.round()
-                        };
-                        rounded / 10. / 100.
-                    }
-                    _ => value.round(),
-                }
-            };
-            range.min.is_none_or(|min| shown(hi) >= min)
-                && range.max.is_none_or(|max| shown(lo) <= max)
+            range.min.is_none_or(|min| Self::shown(metric, hi) >= min)
+                && range.max.is_none_or(|max| Self::shown(metric, lo) <= max)
         })
     }
 }

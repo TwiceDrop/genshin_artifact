@@ -3,10 +3,88 @@ import assert from 'node:assert/strict'
 import { setImmediate as settle } from 'node:timers/promises'
 import { effectScope, nextTick, ref } from 'vue'
 import { useNativeResult } from '../src/native/use-result.mjs'
-import { usePreviewDisplay, useStableScoreContext } from '../src/pages/NewArtifactPlanPage/usePreviewDisplay.mjs'
+import { useDamageBaseline, useDslPreviewRequest, usePreviewDisplay, useStableScoreContext } from '../src/pages/NewArtifactPlanPage/usePreviewDisplay.mjs'
+import { simpleObjective } from '../src/algorithms/simple-calculation.mjs'
+import { generateDsl } from '../src/algorithms/dsl-generator.mjs'
+import { damageComparison } from '../src/algorithms/damage-comparison.mjs'
 import { equippedScoreContext } from '../src/algorithms/artifact-score/score.mjs'
 import { createSingleCalculator } from '../src/native/single.mjs'
 import { createSkillPreview, sliderHit, sliderPlan } from '../src/pages/NewArtifactPlanPage/skill-slider-preview.mjs'
+
+test('带入专业模式自动显示简化多档目标，手改生成器后不再标为均值', async t => {
+    const scope = effectScope()
+    t.after(() => scope.stop())
+    const scene = { character:{ name:'Neuvillette' }, resonance:[], selfBuffs:[],
+        generator:{ entries:[{ token:'CA', reaction:'vaporize', value:'e', params:{}, infusion:'None', count:1 }] } }
+    const weapon = { name:'TheWidsith' }
+    const companion = { name:'Sucrose', character:{}, effects:[], fields:['elemental_mastery'],
+        values:{ elemental_mastery:480 }, initial:{ elemental_mastery:480 },
+        rollValues:[400,400,640].map(elemental_mastery => ({ elemental_mastery })) }
+    const mode = ref('normal'), generator = ref({ character:'Neuvillette', entries:[] })
+    const { rollCount, request, editGenerator } = scope.run(() => useDslPreviewRequest(generator, mode, [mode]))
+    assert.equal(request.value, 0)
+    for (const [team, count] of [[[],3], [[companion],9]]) {
+        const profile = simpleObjective(scene, weapon, team, {})
+        generator.value = JSON.parse(JSON.stringify(profile.simpleGenerator))
+        mode.value = 'generator'
+        await nextTick()
+        assert.equal(generateDsl(generator.value), profile.target_function.dsl_source)
+        assert.equal(rollCount.value, count)
+        assert.ok(request.value)
+    }
+    mode.value = 'dsl'
+    await nextTick()
+    assert.equal(rollCount.value, 0)
+    assert.equal(request.value, 0)
+    mode.value = 'generator'
+    await nextTick()
+    assert.equal(rollCount.value, 9)
+    editGenerator({ ...generator.value, entries: generator.value.entries.slice(1) })
+    await nextTick()
+    assert.equal(rollCount.value, 0)
+    assert.equal(request.value, 0)
+    assert.equal(generator.value.entries.length, 8)
+})
+
+test('固定伤害保留增删词条前的各列和反应，取消后恢复最新配装对比', t => {
+    const scope = effectScope()
+    t.after(() => scope.stop())
+    const current = ref({ element: 'Pyro', normal: { expectation: 5210, critical: 6300, non_critical: 4200 },
+        melt: { expectation: 10420 }, vaporize: { expectation: 7815 } })
+    const gear = ref(null)
+    const { baseline, pinned, toggle } = scope.run(() => useDamageBaseline(current, gear, [ref('Amber')]))
+    assert.equal(baseline.value, null)
+    toggle()
+    current.value.normal.expectation = 5731
+    current.value.melt.expectation = 11462
+    gear.value = { element: 'Pyro', normal: { expectation: 4000 } }
+    assert.equal(pinned.value, true)
+    assert.equal(damageComparison(current.value.normal.expectation, baseline.value.normal.expectation).percent, '+10.00%')
+    assert.equal(baseline.value.melt.expectation, 10420)
+    current.value = null
+    current.value = { element: 'Pyro', normal: { expectation: 4689, critical: 5670, non_critical: 3780 } }
+    assert.deepEqual(baseline.value.normal, { expectation: 5210, critical: 6300, non_critical: 4200 })
+    assert.equal(baseline.value.vaporize.expectation, 7815)
+    assert.equal(damageComparison(current.value.normal.expectation, baseline.value.normal.expectation).delta, '-521')
+    toggle()
+    assert.equal(pinned.value, false)
+    assert.equal(baseline.value, gear.value)
+})
+
+test('切换技能、角色或账号清除固定的星月反应伤害', async t => {
+    const scope = effectScope()
+    t.after(() => scope.stop())
+    const identity = [ref(1), ref('Anastasya'), ref(3)]
+    const current = ref({ direct_stellarconduct: { expectation: 123 }, direct_moonelectro: { expectation: 456 } })
+    const { baseline, toggle } = scope.run(() => useDamageBaseline(current, ref(null), identity))
+    for (const key of identity) {
+        toggle()
+        assert.deepEqual(baseline.value, current.value)
+        key.value = key.value === 'Anastasya' ? 'Amber' : key.value + 1
+        await nextTick()
+        assert.equal(baseline.value, null)
+    }
+})
 
 test('slider steps use the corresponding native row and never cross hits or combat inputs', async () => {
     const calls = []

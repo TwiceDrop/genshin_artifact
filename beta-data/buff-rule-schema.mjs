@@ -120,6 +120,16 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "DefPenetration": {
+    "label": "无视防御力",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
   "ResMinus": {
     "label": "减抗",
     "fields": [
@@ -140,6 +150,26 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "IncomingHealingBonus": {
+    "label": "受治疗加成",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
+  "ShieldStrength": {
+    "label": "护盾强效",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
   "BaseDmg": {
     "label": "基础伤害",
     "fields": [
@@ -150,12 +180,32 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "EnhanceOrdinaryReaction": {
+    "label": "普通元素反应伤害加成",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
   "EnhanceMoonReaction": {
     "label": "月曜反应伤害提升",
     "fields": [
       {
         "name": "p",
         "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
+  "ExtraDmgMoonReaction": {
+    "label": "月曜反应基础伤害定额增加",
+    "fields": [
+      {
+        "name": "value",
+        "type": "floatInput",
         "default": 0
       }
     ]
@@ -182,6 +232,16 @@ export const BUFF_RULE_SCHEMA={
       {
         "name": "p",
         "type": "floatPercentageInput",
+        "default": 0
+      }
+    ]
+  },
+  "ExtraDmgStellarReaction": {
+    "label": "星烁反应基础伤害定额增加",
+    "fields": [
+      {
+        "name": "value",
+        "type": "floatInput",
         "default": 0
       }
     ]
@@ -287,6 +347,16 @@ export const BUFF_RULE_SCHEMA={
       }
     ]
   },
+  "StellarConductDamageMultiplier": {
+    "label": "直接星超导-造成原本伤害%",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 100
+      }
+    ]
+  },
   "StellarSwirlDamageMultiplier": {
     "label": "直接星扩散-造成原本伤害%",
     "fields": [
@@ -299,6 +369,16 @@ export const BUFF_RULE_SCHEMA={
   },
   "MoonReactionDamageMultiplier": {
     "label": "月曜反应-造成原本伤害%",
+    "fields": [
+      {
+        "name": "p",
+        "type": "floatPercentageInput",
+        "default": 100
+      }
+    ]
+  },
+  "FinalDamageMultiplier": {
+    "label": "最终伤害倍率",
     "fields": [
       {
         "name": "p",
@@ -1548,7 +1628,7 @@ export const BUFF_RULE_SCHEMA={
     "fields": [
       {
         "name": "base_atk",
-        "type": "int",
+        "type": "float",
         "default": 650,
         "min": 0,
         "max": 1000
@@ -2739,7 +2819,7 @@ export const BUFF_RULE_SCHEMA={
     "fields": [
       {
         "name": "def",
-        "type": "int",
+        "type": "float",
         "default": 1000,
         "min": 1,
         "max": 6000
@@ -3671,9 +3751,15 @@ export const BUFF_RULE_SCHEMA={
     "label": "安娜丝塔夏－煌夜的明威（荣勋）",
     "fields": [
       {
-        "name": "honors",
+        "name": "cryo_honors",
         "type": "floatInput",
         "default": 1,
+        "min": 0
+      },
+      {
+        "name": "non_cryo_honors",
+        "type": "floatInput",
+        "default": 0,
         "min": 0
       },
       {

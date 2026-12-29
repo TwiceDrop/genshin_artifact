@@ -14,8 +14,8 @@
                     <IconEpEdit aria-hidden="true" />改名
                 </UiButton>
             </template>
-            <UiButton v-if="entry.preset" size="small" @click="share">分享角色预设</UiButton>
-            <div v-if="savedOptions.length" class="delete-action">
+            <UiButton v-if="!streamerEdition && entry.preset" size="small" @click="share">分享角色预设</UiButton>
+            <div v-if="showDelete" class="delete-action">
                 <UiButton size="small" variant="danger" @click="startDelete">
                     <IconEpDelete aria-hidden="true" />{{ selectedSaved ? '删除这套预设' : '删除预设' }}
                 </UiButton>
@@ -54,15 +54,19 @@ import { equipRosterArtifact, retainRosterGear, rosterArtifactOwners } from '@/i
 import { useRosterLoadout } from '@/composables/roster-loadout'
 import { updatePresetExclusion } from '@/algorithms/artifact-ownership.mjs'
 
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const props = defineProps(['entry', 'baseEntry', 'characterPresets'])
 const emit = defineEmits(['select-preset', 'create-preset', 'share'])
 const { data } = useMiyousheStore(), presets = usePresetStore(), inventory = useArtifactStore()
 const { row, state, configs, worn, hasDraft, selectedConfig } = useRosterLoadout(() => props.baseEntry)
 const roleGroup = computed(() => data.value.rosterCharacterPresets?.[props.baseEntry.key])
+const importedEquipment = computed(() => {
+    const { preset, raw } = props.baseEntry
+    return preset ? presetSource(preset) === 'game' : !!raw
+})
 const equipmentLabel = computed(() => {
-    const { preset, raw, uid } = props.baseEntry
-    const imported = preset ? presetSource(preset) === 'game' : !!raw
-    if (imported && uid) return gameRosterPresetLabel(uid)
+    const { uid } = props.baseEntry
+    if (importedEquipment.value && uid) return gameRosterPresetLabel(uid)
     return row.value?.manual ? props.baseEntry.presetName : '当前装备'
 })
 const savedOptions = computed(() => [...props.characterPresets.map(name => ({ value: 'role:' + name, label: name })),
@@ -79,6 +83,7 @@ const selection = computed(() => {
     return selectedConfig.value ? 'saved:' + selectedConfig.value.name : 'current'
 })
 const selectedSaved = computed(() => savedOptions.value.find(o => o.value === selection.value))
+const showDelete = computed(() => savedOptions.value.length > 0 && !(selection.value === 'current' && importedEquipment.value))
 const triggerLabel = computed(() => '预设-' + options.value.find(o => o.value === selection.value).label)
 const canSaveName = computed(() => !!name.value && !presets.getPreset(name.value) && !configs.value.some(c => c.name === name.value))
 watch([open, selection], () => { naming.value = '' })

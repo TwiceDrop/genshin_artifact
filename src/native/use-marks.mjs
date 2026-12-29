@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { POSITIONS } from '../algorithms/artifact-score/score.mjs'
 import { nativeRequest } from './client.mjs'
 import { createNativeMarks } from './marks.mjs'
-import { latest } from './use-result.mjs'
+import { latest, useNativeResult } from './use-result.mjs'
 
 const marks = createNativeMarks(nativeRequest)
 
@@ -16,15 +16,15 @@ export function equippedMarksDetails(build, item, context, equipped) {
 }
 
 export function useMarksDetails(item, context, equipped) {
-    return latest(signal => marks.details(item(), context.value, equipped(), {signal}))
+    return useNativeResult(signal => marks.details(item(), context.value, equipped(), {signal}))
 }
 
 export function useMarksRanking(item) {
-    return latest(signal => marks.ranking(item(), {signal}))
+    return useNativeResult(signal => marks.ranking(item(), {signal}))
 }
 
 export function useMarksInventory(items, context) {
-    const unscored = () => items.value.map(item => ({ item, score: null, grade: undefined }))
+    const unscored = () => items.value.map(item => ({ item, score: null, grade: undefined, error: undefined }))
     const sorted = latest(signal => context.value && items.value.length ? marks.inventory(items.value, context.value, {signal}) : null)
     return computed(() => sorted.value ?? unscored())
 }

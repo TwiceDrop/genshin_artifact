@@ -31,6 +31,10 @@ test('词条分析取消、重选和全选后只合计当前勾选的词条', as
     const [crit, atk] = view.rows.value
     const slices = () => view.chartOptionForEChart.value.series[0].data
     const values = () => Array.from(slices(), slice => slice.value)
+    const tooltip = view.chartOptionForEChart.value.tooltip
+    for (const name of ['暴击率', '暴击伤害']) {
+        assert.equal(tooltip.formatter({name, value: 3.2, percent: 48}), `${name} 3.2/48%`)
+    }
     assert.deepEqual(values(), [1.5, 3.638, 12.551])
     view.selectRow(crit, true)
     assert.deepEqual(values(), [12.551])

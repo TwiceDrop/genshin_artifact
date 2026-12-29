@@ -1,8 +1,11 @@
 import { isNative } from './native.mjs'
+import { requireFeature } from './feature-control.mjs'
 
 // 本地米游社 / HoYoLAB 接口：桌面走本机服务 /api/mys，Android 走 mys-mobile.mjs。
 // 米游社导入和在线账号页（解密云端 Cookie 后存入本机）共用。
-export async function mysApi(path, method = 'GET', body) {
+export async function mysApi(path, method = 'GET', body, platform) {
+    if (path === 'login' || (path === 'accounts' && method === 'POST')) requireFeature(body.platform)
+    if (path === 'poll' || path === 'import') requireFeature(platform)
     if (isNative) return (await import('./mys-mobile.mjs')).mobileMysApi(path, method, body)
     let response
     try { response = await fetch(`/api/mys/${path}`, { method, headers: { 'X-Mona-Local': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), credentials: 'same-origin' }) }

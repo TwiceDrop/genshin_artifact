@@ -2,11 +2,12 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import { useRoute } from 'vue-router'
 
 import { showCalculationNotice } from '@/store/calculation-history'
-import { isDraftAccountRetired, singleDraftKey } from '@/store/single-calculation-draft'
+import { discardSingleDraft, isDraftAccountRetired, readSingleDraft, saveSingleDraft, singleDraftKey } from '@/store/single-calculation-draft'
 import { canonical } from '@/algorithms/artifact-score/cache.mjs'
 
 export function useSingleCalculationRecovery<T>(options: {
     account: () => number, capture: () => T, restore: (draft: T) => Promise<void>,
+    uid: () => string,
     restart: () => void, openRoute: () => Promise<void>, running: () => boolean,
 }) {
     const owner = options.account()
@@ -23,7 +24,7 @@ export function useSingleCalculationRecovery<T>(options: {
         if ((!active && !backgroundResult) || !enabled || owner !== options.account() || state.value === lastSaved) return
         try {
             if (isDraftAccountRetired(owner)) return
-            localStorage.setItem(key, JSON.stringify({ path, draft: JSON.parse(state.value) }))
+            saveSingleDraft(owner, options.uid(), { path, draft: JSON.parse(state.value) })
             if (isDraftAccountRetired(owner)) localStorage.removeItem(key)
             lastSaved = state.value
         } catch (e) { showCalculationNotice('error', '单次计算进度保存失败：' + String(e)) }
@@ -44,11 +45,10 @@ export function useSingleCalculationRecovery<T>(options: {
         first = false
         path = route.fullPath
         const explicit = route.query.preset || route.params.presetName || route.query.history
-        const stored = localStorage.getItem(key)
-        if (stored && !options.running()) {
+        if (!options.running()) {
             try {
-                const saved = JSON.parse(stored)
-                if (!explicit || (reload && saved.path === path)) {
+                const saved = readSingleDraft<T>(owner, options.uid())
+                if (saved && (!explicit || (reload && saved.path === path))) {
                     enabled = matchesCurrent(saved.draft)
                     if (enabled) lastSaved = state.value
                     else pending.value = saved.draft
@@ -76,7 +76,7 @@ export function useSingleCalculationRecovery<T>(options: {
     }
     function restart() {
         enabled = false
-        localStorage.removeItem(key)
+        discardSingleDraft(owner, options.uid())
         pending.value = null
         options.restart()
     }

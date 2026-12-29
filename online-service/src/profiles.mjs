@@ -4,6 +4,7 @@ import { ApiError, invalid, missing } from './errors.mjs'
 import { isUuid } from './auth.mjs'
 
 export const SYNC_BODY_LIMIT = 16 * 1024 * 1024
+export const REVISION_BODY_LIMIT = 64 * 1024 * 1024
 const RETAINED_REVISIONS = 5
 const DATA_KEYS = ['name','artifacts','presets','kumi','miyoushe','comparisonSettings','teamDpsConfigurations','teamDpsTasks']
 const COMMIT_KEYS = ['operationId','baseRevision','deviceId','schemaVersion','appVersion','engineVersion','data']
@@ -105,8 +106,8 @@ export function createProfiles({ pool, clock = () => new Date() }) {
             }
             const status = input.baseRevision === profile.current_revision ? 'applied' : 'conflict'
             const now = clock(), number = profile.last_revision + 1
-            const { rows: [revision] } = await db.query(`INSERT INTO profile_revisions(profile_id,revision,base_revision,operation_id,status,device_id,schema_version,app_version,engine_version,request_json,created_at)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+            const { rows: [revision] } = await db.query(`INSERT INTO profile_revisions AS r(profile_id,revision,base_revision,operation_id,status,device_id,schema_version,app_version,engine_version,request_json,created_at)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING ${revisionColumns}`,
             [id, number, input.baseRevision, input.operationId, status, input.deviceId, input.schemaVersion, input.appVersion, input.engineVersion, serialized, now])
             const { rows: [updated] } = await db.query(`UPDATE profiles SET last_revision=$2,current_revision=CASE WHEN $3 THEN $2 ELSE current_revision END,
                 name=CASE WHEN $3 THEN $4 ELSE name END,updated_at=$5 WHERE id=$1 RETURNING *`, [id, number, status === 'applied', input.data.name, now])

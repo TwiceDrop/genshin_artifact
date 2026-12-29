@@ -17,10 +17,6 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
             BonusNormalAttack,
             r.table("stack", &[0., 0.12, 0.24, 0.4])? * k,
         ),
-        "ElegyOfTheEnd" => {
-            e.add(ElementalMastery, 100. * k * r.rate()?);
-            e.add(ATKPercentage, 0.20 * k * r.rate()?);
-        }
         "AmosBow" => e.group(NORMAL_CHARGED, k * (0.12 + 0.08 * r.stack()?)),
         "AlleyHunter" => e.add(BonusBase, 0.02 * k * r.stack()?),
         "TheStringless" => e.group(&[BonusElementalSkill, BonusElementalBurst], 0.24 * k),
@@ -29,8 +25,7 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
             e.add(BonusChargedAttack, -0.10);
         }
         "Predator" => {
-            // The published combat series adds the layer count to 0.1.
-            e.group(NORMAL_CHARGED, 0.1 + r.stack()?);
+            e.group(NORMAL_CHARGED, 0.1 * r.stack()?.min(2.));
             if r.owner == "Aloy" {
                 e.add(ATKFixed, 66.)
             }
@@ -73,12 +68,10 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         }
         "KingsSquire" => e.add(ElementalMastery, (60. + 20. * r.step()) * r.rate()?),
         "IbisPiercer" => e.add(ElementalMastery, 40. * k * r.stack()?),
-        "Cloudforged" => e.add(ElementalMastery, 40. * k),
+        "Cloudforged" => e.add(ElementalMastery, 40. * k * r.stack()?.min(2.)),
         "TheFirstGreatMagic" => {
             e.add(BonusChargedAttack, 0.16 * k);
-            if r.number("diff_count")? > 0. {
-                e.add(ATKPercentage, 0.16 * k * r.number("same_count")?.min(3.))
-            }
+            e.add(ATKPercentage, 0.16 * k * r.number("same_count")?.min(3.));
         }
         "ScionOfTheBlazingSun" => e.add(BonusChargedAttack, 0.28 * k * r.rate()?),
         "SongOfStillness" => e.add(BonusBase, 0.16 * k * r.rate()?),
@@ -89,7 +82,9 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
                     HPPercentage,
                     k * (0.12 * count + 0.04 * (count - 2.).max(0.)),
                 );
-                e.add(CriticalElementalBurst, 0.28 * k);
+            }
+            if count >= 3. {
+                e.add(CriticalElementalBurst, 0.28 * k * r.number("stack3_rate")?);
             }
         }
         "ChainBreaker" => {
@@ -102,7 +97,7 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
         "FlowerWreathedFeathers" => e.add(BonusChargedAttack, 0.06 * k * r.stack()?),
         "AstralVulturesCrimsonPlumage" => {
             e.add(ATKPercentage, 0.24 * k * r.rate()?);
-            let gain = k * r.table("different_count", &[0., 0.20, 0.48])? * r.rate()?;
+            let gain = k * r.table("different_count", &[0., 0.20, 0.48])?;
             e.add(BonusChargedAttack, gain);
             e.add(BonusElementalBurst, 0.5 * gain);
         }
@@ -120,10 +115,9 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
             }
         }
         "DaybreakChronicles" => {
-            let effect = if r.flag("magus")? { 1. + 0.2 * k } else { 1. };
             e.group(
                 &[BonusNormalAttack, BonusElementalSkill, BonusElementalBurst],
-                0.60 * k * r.rate()? * effect,
+                0.60 * k * r.rate()?,
             );
         }
         "GoldenFrostboundOath" => e.group(
@@ -131,14 +125,10 @@ pub(super) fn apply(r: &Rule<'_>, e: &mut Effects<'_>) -> Result<()> {
             k * (0.4 * r.rate()? + 0.2 * r.number("rate2")?),
         ),
         "JadeVista" => {
-            e.add(
-                ElementalMastery,
-                64. * k * r.number("same_count")? * r.rate()?,
-            );
-            e.add(
-                ATKPercentage,
-                0.12 * k * r.number("diff_count")? * r.rate()?,
-            );
+            let same = r.number("same_count")?.min(3.);
+            let different = r.number("diff_count")?.min(3. - same);
+            e.add(ElementalMastery, 64. * k * same * r.rate()?);
+            e.add(ATKPercentage, 0.12 * k * different * r.rate()?);
         }
         "CovenantOfFrostAndSnow" => {
             if r.flag("active")? {

@@ -2,7 +2,8 @@
     <div class="art-page cx-scope cx-page-frame">
         <ArtifactPromptDialog ref="artifactPrompt" />
         <artifact-score-dialog v-model="showScore" :item="scoreItem" :initial-character="scoreCharacter" />
-        <add-artifact-dialog v-model="newDialogVisible" :return-focus="focusAddButton" @confirm="handleConfirmAddArtifact" />
+        <add-artifact-dialog v-model="newDialogVisible" :key="addDraftId" :return-focus="focusAddButton"
+            @discard="addDraftId++" @confirm="handleConfirmAddArtifact" />
 
         <UiDialog v-model="showImportDialog" :title="t('misc.import')" :width="deviceIsPC ? '60%' : '90%'" top="15vh"
             :prevent-outside="importing" @escape-key-down="importing && $event.preventDefault()">
@@ -50,8 +51,9 @@
                         <UiButton ref="addButton" variant="primary" class="art-add" data-tour="artifacts.add" @click="handleClickAddArtifact">＋ 新增圣遗物</UiButton>
                     </div>
 
-                    <UiHoverPreview as="nav" target="button" data-tour="artifacts.slots" class="art-slots" aria-label="部位">
+                    <UiHoverPreview ref="slotBar" as="nav" target="button" data-tour="artifacts.slots" class="art-slots" aria-label="部位">
                         <UiButton v-for="tab in slotTabs" :key="tab.name" :aria-pressed="activeName === tab.name"
+                            :variant="activeName === tab.name ? 'primary' : 'outline'"
                             @click="activeName = tab.name">
                             <img v-if="tab.icon" :src="tab.icon" alt="" />
                             <b>{{ tab.label }}</b>
@@ -79,6 +81,7 @@
                             </div>
                         </UiPopover>
                         <UiCheckbox v-model="filterGe16">{{ t('artPage.show16') }}</UiCheckbox>
+                        <UiCheckbox v-model="filterBothCrit">{{ t('artPage.bothCritSubstats') }}</UiCheckbox>
                     </div>
                 </div>
             </div>
@@ -86,8 +89,9 @@
 
         <Transition v-if="pagedArtifacts.length" name="artifact-page" @leave="removePreviousPage">
             <UiHoverPreview :key="page" target="button.art-card" class="art-grid art-hover-grid" data-tour="artifacts.grid">
-                <artifact-card v-for="{ item, score, grade } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
+                <artifact-card v-for="{ item, score, grade, error } in pagedArtifacts" :key="item.id" :item="item" :highlight-tags="highlightTags"
                     short-recharge :hide-fixed-main-stat="hideFixedMainStats" :score="hideMiaoScore ? null : score"
+                    :score-error="hideMiaoScore ? undefined : error"
                     :score-label="scoreCharacter" :grade="hideMiaoScore ? undefined : grade"
                     :selected="item.id === openedArtifactId" @open="openArtifact(item.id)" />
             </UiHoverPreview>
@@ -121,7 +125,9 @@
                 <ToastDescription>{{ notice.message }}</ToastDescription>
                 <ToastClose as-child><UiButton size="small" class="art-notice-close" :aria-label="locale === 'en' ? 'Close' : '关闭'"><i-ep-close aria-hidden="true" /></UiButton></ToastClose>
             </ToastRoot>
-            <ToastViewport class="art-notices" />
+            <Teleport to="body">
+                <ToastViewport class="art-notices" />
+            </Teleport>
         </ToastProvider>
     </div>
 </template>
@@ -157,6 +163,10 @@ import {
 } from 'radix-vue'
 import {useRoute, useRouter} from "vue-router"
 import {useArtifactStore} from "@/store/pinia/artifact"
+import {useMiyousheStore} from '@/store/pinia/miyoushe'
+import {usePresetStore} from '@/store/pinia/preset'
+import {useKumiStore} from '@/store/pinia/kumi'
+import {detachWarehouseArtifacts, hasEquipmentLinks} from '@/import/warehouse-edits.mjs'
 import {useAccountStore} from '@/store/pinia/account'
 import IconEpArrowDown from "~icons/ep/arrow-down"
 
@@ -208,6 +218,19 @@ const tabs = [
 ];
 Object.freeze(tabs);
 const activeName = ref<ArtifactPosition | 'all'>("flower")
+const slotBar = ref<InstanceType<typeof UiHoverPreview> | null>(null)
+
+function revealSelectedSlot() {
+    // 只调整部位栏的横向滚动，保留仓库列表的纵向位置。
+    const bar = slotBar.value!.$el as HTMLElement
+    const selected = bar.querySelector<HTMLElement>('button[aria-pressed="true"]')!
+    const left = selected.offsetLeft
+    const right = left + selected.offsetWidth
+    if (left < bar.scrollLeft) bar.scrollLeft = left
+    else if (right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = right - bar.clientWidth
+}
+onActivated(revealSelectedSlot)
+watch(activeName, revealSelectedSlot, { flush: 'post' })
 
 // 每页件数；切换部位或改筛选后回到第 1 页
 const pageSize = 20
@@ -225,12 +248,17 @@ function unlockAllArtifacts() {
     artifactStore.unlockAll()
 }
 
-function deleteAllArtifacts() {
-    artifactStore.deleteAll()
+function equipmentContext() {
+    return {
+        data: useMiyousheStore().data.value,
+        presets: usePresetStore().presets.value,
+        groups: useKumiStore().kumi.value,
+    }
 }
 
-function removeArtifact(id: number) {
-    artifactStore.removeArtifact(id)
+function deleteAllArtifacts() {
+    detachWarehouseArtifacts(equipmentContext(), new Set(artifactStore.artifacts.value.keys()), { deleted: true })
+    artifactStore.deleteAll()
 }
 
 function toggleArtifact(id: number) {
@@ -238,6 +266,7 @@ function toggleArtifact(id: number) {
 }
 
 function deleteArtifact(id: number) {
+    detachWarehouseArtifacts(equipmentContext(), new Set([id]), { deleted: true })
     artifactStore.removeArtifact(id)
 }
 
@@ -255,6 +284,7 @@ watch(activeName, position => {
     if (compatible.length !== filterMainStat.value.length) filterMainStat.value = compatible
 })
 const filterGe16 = ref(true)
+const filterBothCrit = ref(false)
 const scoreCharacter = ref('')
 const displaySettingsOpen = ref(false)
 const hideFixedMainStats = ref(false)
@@ -301,6 +331,10 @@ const filteredArtifacts = computed(() => {
         if (filterGe16.value && level < 16) {
             continue;
         }
+        if (filterBothCrit.value && !(artifact.normalTags.some(tag => tag.name === 'critical')
+            && artifact.normalTags.some(tag => tag.name === 'criticalDamage'))) {
+            continue;
+        }
 
         results.push(artifact);
     }
@@ -312,7 +346,7 @@ const marksContext = computed(() => scoreCharacter.value ? rankingContext(scoreC
 const artifactToBeDisplayed = useMarksInventory(filteredArtifacts, marksContext)
 const pageCount = computed(() => Math.max(1, Math.ceil(artifactToBeDisplayed.value.length / pageSize)))
 const pagedArtifacts = computed(() => artifactToBeDisplayed.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-watch([activeName, filterSet, filterMainStat, filterGe16, scoreCharacter], () => { page.value = 1 }, { deep: true })
+watch([activeName, filterSet, filterMainStat, filterGe16, filterBothCrit, scoreCharacter], () => { page.value = 1 }, { deep: true })
 watch(pageCount, count => {
     page.value = Math.min(page.value, count)
 })
@@ -354,7 +388,9 @@ function openArtifact(id: number) {
 }
 function deleteOpenedArtifact() {
     const id = openedArtifactId.value
-    artifactPrompt.value?.confirm(t('artPage.confirmDelete'), t('misc.hint'), {
+    const message = hasEquipmentLinks(equipmentContext(), openedArtifact.value!)
+        ? t('artPage.confirmDeleteLinked') : t('artPage.confirmDelete')
+    artifactPrompt.value?.confirm(message, t('misc.hint'), {
         confirmButtonText: t('misc.del'),
         cancelButtonText: t('misc.cancel'),
     }).then(() => {
@@ -368,6 +404,7 @@ watch(detailOpen, open => { if (!open) openedArtifactId.value = -1 })
 ///////////////////////////////////////////////////////////////////
 // new artifact
 const newDialogVisible = ref(false)
+const addDraftId = ref(0)
 const addButton = ref<InstanceType<typeof UiButton> | null>(null)
 
 function focusAddButton() {
@@ -478,13 +515,22 @@ async function handleOutputJsonClicked() {
 // edit artifacts
 function handleConfirmEdit(draft: IArtifactContentOnly) {
     const item = openedArtifact.value!
-    const pending = item.unactivatedTags?.[0]
-    if (pending && (draft.normalTags.length === 4 || draft.mainTag.name === pending.name ||
-        draft.normalTags.some(tag => tag.name === pending.name))) {
-        draft.unactivatedTags = []
+    const save = () => {
+        artifactStore.updateArtifact(item.id, draft)
+        detailMode.value = 'view'
     }
-    artifactStore.updateArtifact(item.id, draft)
-    detailMode.value = 'view'
+    const context = equipmentContext()
+    if (item.position !== draft.position && hasEquipmentLinks(context, item)) {
+        artifactPrompt.value?.confirm(t('artPage.confirmMoveLinked'), t('misc.hint'), {
+            confirmButtonText: t('misc.cont'),
+            cancelButtonText: t('misc.cancel'),
+        }).then(() => {
+            detachWarehouseArtifacts(context, new Set([item.id]), { deleted: false })
+            save()
+        }, () => {})
+    } else {
+        save()
+    }
 }
 
 function confirmClearArtifacts() {
@@ -666,12 +712,6 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 .art-danger { color: var(--cx-up); }
 .art-pager-list { display: flex; align-items: center; gap: 4px; }
 .art-pager-list button { min-width: 32px; }
-.art-notices { position: fixed; z-index: 9999; top: 14px; right: 14px; width: min(360px, calc(100vw - 28px)); display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
-.art-notice { position: relative; padding: 12px 48px 12px 14px; border: 1px solid var(--cx-step-2); border-radius: 10px; background: var(--cx-card); color: var(--cx-letter); box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
-.art-notice[data-tone="error"] { border-inline-start: 3px solid var(--cx-up); }
-.art-notice[data-tone="success"] { border-inline-start: 3px solid var(--cx-green, var(--cx-gold)); }
-.art-notice-close { position: absolute; top: 6px; right: 6px; }
-
 
 .art-pager {
     display: flex;
@@ -743,3 +783,12 @@ html[data-color-mode="dark"] .art-slots button:not([aria-pressed=true]) img {
 </style>
 
 <style scoped src="../../styles/artifact-score.css"></style>
+
+<style>
+/* Radix 将 class 放在内部列表上，页面的 scoped 属性只落在外层容器。 */
+.art-notices { position: fixed; z-index: 9999; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: min(360px, calc(100vw - 28px)); display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; pointer-events: none; }
+.art-notice { position: relative; overflow-wrap: anywhere; pointer-events: auto; padding: 12px 48px 12px 14px; border: 1px solid var(--cx-step-2); border-radius: 10px; background: var(--cx-card); color: var(--cx-letter); box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.art-notice[data-tone="error"] { border-inline-start: 3px solid var(--cx-up); }
+.art-notice[data-tone="success"] { border-inline-start: 3px solid var(--cx-green, var(--cx-gold)); }
+.art-notice-close { position: absolute; top: 6px; right: 6px; }
+</style>

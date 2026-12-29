@@ -48,14 +48,17 @@ function matchingRolls(star, key, value) {
     return matches.filter(match => same(shown) || same(match.sum)).map(match => match.history)
 }
 
+export function hasSubstatConflict(mainKey, keys) {
+    return keys.includes(mainKey) || new Set(keys).size !== keys.length
+}
+
 export function analyzeArtifactSubstats(star, level, mainKey, rows) {
     const budgets = artifactRollBudgets(star, level)
     const maxTotal = budgets.at(-1)
     const lineRange = [Math.min(4, budgets[0]), Math.min(4, maxTotal)]
     const options = rows.map(row => row ? row.histories ?? matchingRolls(star, row.key, row.value) : [[]])
     const active = rows.filter(row => row && row.value !== 0)
-    const keys = active.map(row => row.key)
-    const conflict = keys.includes(mainKey) || new Set(keys).size !== keys.length
+    const conflict = hasSubstatConflict(mainKey, active.map(row => row.key))
     const invalidRows = options.flatMap((histories, index) => histories.length ? [] : [index])
     const allowedTotals = budgets.filter(total => Math.min(4, total) === active.length)
     const counts = options.map(histories => [...new Set(histories.map(history => history.length))])

@@ -3,7 +3,7 @@
     def:'防御力', def_ratio:'防御力倍率', elemental_mastery:'元素精通', em_ratio:'元素精通倍率',
     scaling_extra:'基础伤害加值', base_bonus:'普通独立倍率增量', fixed:'额外伤害',
     fixed_atk_ratio:'额外伤害攻击力倍率', bonus:'伤害加成', final_bonus:'最终独立倍率增量',
-    reaction_base:'反应基础系数', reaction_bonus:'反应增伤', critical:'暴击率', critical_damage:'暴击伤害',
+    final_multiplier:'最终伤害倍率增量', reaction_base:'反应基础系数', reaction_bonus:'反应增伤', critical:'暴击率', critical_damage:'暴击伤害',
     def_minus:'减防', penetration:'穿防', enemy_resistance:'基础抗性', res_minus:'减抗',
 }
 
@@ -27,7 +27,7 @@ export function ordinaryCalculation({key,groups,owner,target}) {
     const scaling = sum('atk') * sum('atk_ratio') + sum('hp') * sum('hp_ratio')
         + sum('def') * sum('def_ratio') + em * sum('em_ratio') + sum('scaling_extra')
     const multiplier = 1 + sum('base_bonus')
-    const final_multiplier = 1 + sum('final_bonus')
+    const final_multiplier = (1 + sum('final_bonus')) * (1 + sum('final_multiplier'))
     let fixed = sum('fixed') + sum('atk') * sum('fixed_atk_ratio')
     let amplification = 1
     if (key === 'spread' || key === 'aggravate') {

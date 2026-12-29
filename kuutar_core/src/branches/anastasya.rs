@@ -19,7 +19,8 @@ use crate::{
 struct Protection {
     mode: u8,
     radiance: u8,
-    honors: f64,
+    cryo_honors: f64,
+    non_cryo_honors: f64,
     burst: bool,
 }
 
@@ -28,19 +29,33 @@ fn protection(c: &Character) -> Result<Protection> {
         &c.params,
         &c.name,
         "character.params",
-        &["protection", "radiance", "honors", "burst_active"],
+        &[
+            "protection",
+            "radiance",
+            "honors",
+            "cryo_honors",
+            "non_cryo_honors",
+            "burst_active",
+        ],
     )?;
-    let honors = cfg.number("honors")?;
-    if !(0.0..=4.0).contains(&honors) {
+    let (cryo_honors, non_cryo_honors) = if cfg.fields.contains_key("honors") {
+        // A legacy DSL state can override an already split base configuration.
+        (cfg.number("honors")?, 0.)
+    } else {
+        (cfg.number("cryo_honors")?, cfg.number("non_cryo_honors")?)
+    };
+    let honors = cryo_honors + non_cryo_honors;
+    if cryo_honors < 0. || non_cryo_honors < 0. || honors > 4. {
         return Err(Failure::unsupported(
             "character.params.Anastasya.honors",
-            honors,
+            format!("cryo_honors={cryo_honors}, non_cryo_honors={non_cryo_honors}"),
         ));
     }
     Ok(Protection {
         mode: count(&cfg, &c.name, "protection", 2)?,
         radiance: count(&cfg, &c.name, "radiance", 2)?,
-        honors,
+        cryo_honors,
+        non_cryo_honors,
         burst: cfg.flag("burst_active")?,
     })
 }
@@ -48,10 +63,23 @@ fn protection(c: &Character) -> Result<Protection> {
 pub(super) fn passives(c: &Character, p: &mut Panel) -> Result<()> {
     let state = protection(c)?;
     if c.talent1() {
-        let shares = state.honors * if c.constellation >= 4 { 1.3 } else { 1. };
-        p.add("Anastasya.A1", CriticalDamage, shares * 0.12);
+        let scale = if c.constellation >= 4 { 1.3 } else { 1. };
+        p.add(
+            "Anastasya.A1",
+            CriticalDamage,
+            (state.cryo_honors + state.non_cryo_honors) * scale * 0.12,
+        );
         if c.constellation >= 1 {
-            p.add("Anastasya.C1", ATKPercentage, shares * 0.15);
+            p.add(
+                "Anastasya.C1",
+                ATKPercentage,
+                state.cryo_honors * scale * 0.15,
+            );
+            p.add(
+                "Anastasya.C1",
+                ElementalMastery,
+                state.non_cryo_honors * scale * 60.,
+            );
         }
     }
     if state.mode != 2 && state.burst {

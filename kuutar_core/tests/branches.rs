@@ -312,6 +312,66 @@ fn ordinary_skills_share_the_defense_and_reaction_path_without_stellar_bonus() {
 }
 
 #[test]
+fn custom_buffs_keep_reaction_bonus_and_final_multiplier_separate_across_single_entries() {
+    let (mut input, row, inventory) = sample(3, 0);
+    input["buffs"] = json!([
+        {"name":"DefPenetration","config":{"DefPenetration":{"p":60}}},
+        {"name":"DEFMinus","config":{"DEFMinus":{"p":20}}},
+        {"name":"EnhanceOrdinaryReaction","config":{"EnhanceOrdinaryReaction":{"p":25}}},
+        {"name":"IndependentDamageMultiplier","config":{"IndependentDamageMultiplier":{"p":0}}},
+        {"name":"BaseDmg","config":{"BaseDmg":{"value":1320}}},
+        {"name":"FinalDamageMultiplier","config":{"FinalDamageMultiplier":{"p":150}}}
+    ]);
+    // Equal levels, remaining DEF 0.8 × 0.4, 0 EM. Only the flat term survives.
+    let h = hit(&input, &row);
+    near(&h["vaporize"]["non_critical"], 3375.);
+    let source = row["source"].as_str().unwrap().replace(".e ", ".n ");
+    near(&request(json!({"operation":"dsl","input":input,"source":source}))["result"], 3375.);
+    let gain = request(json!({"operation":"gain","input":input,"source":source,
+        "stat":"ElementalMastery","step":100.,"count":1}));
+    near(&gain["points"][0]["delta"], 500.);
+    let best = request(json!({"operation":"search","input":input,"inventory":inventory,
+        "source":source,"limit":2,"verify":true}));
+    assert_eq!(best["rows"][0]["ids"][2], 6);
+    near(&best["rows"][0]["value"], 3375. + 7500. * 187. / 1587.);
+    let reactions = request(json!({"operation":"transformative","input":input}));
+    near(&reactions["bloom"], 1446.8535 * 2. * 1.25 * 0.9 * 1.5);
+    near(&reactions["crystallize"], 1851.060302734375);
+}
+
+#[test]
+fn custom_buffs_separate_lunar_and_stellar_flats_from_body_and_final_damage() {
+    let buffs = json!([
+        {"name":"StellarConductDamageMultiplier","config":{"StellarConductDamageMultiplier":{"p":0}}},
+        {"name":"MoonReactionDamageMultiplier","config":{"MoonReactionDamageMultiplier":{"p":0}}},
+        {"name":"ExtraDmgMoonReaction","config":{"ExtraDmgMoonReaction":{"value":400}}},
+        {"name":"ExtraDmgStellarReaction","config":{"ExtraDmgStellarReaction":{"value":200}}},
+        {"name":"EnhanceOrdinaryReaction","config":{"EnhanceOrdinaryReaction":{"p":25}}},
+        {"name":"ElevateStellarGlimmerReaction","config":{"ElevateStellarGlimmerReaction":{"p":20}}},
+        {"name":"FinalDamageMultiplier","config":{"FinalDamageMultiplier":{"p":150}}}
+    ]);
+    let (mut input, conduct, _) = sample(9, 0);
+    let (_, swirl, _) = sample(10, 0);
+    input["artifacts"] = json!([]);
+    input["buffs"] = buffs.clone();
+    near(&hit(&input, &conduct)["direct_stellarconduct"]["non_critical"], 324.);
+    near(&hit(&input, &swirl)["direct_stellarswirl"]["non_critical"],
+        (beam(527.03, 0., 0., 2.4225) + 180.) * 1.8);
+    let (mut input, bloom, _) = sample(6, 0);
+    input["buffs"] = buffs.clone();
+    near(&hit(&input, &bloom)["direct_moonbloom"]["non_critical"], (1260. + 400.) * 1.075 * 1.5);
+    let (mut input, heal, _) = sample(0, 0);
+    input["buffs"] = buffs;
+    input["buffs"].as_array_mut().unwrap().extend([
+        json!({"name":"HealingBonus","config":{"HealingBonus":{"p":35}}}),
+        json!({"name":"IncomingHealingBonus","config":{"IncomingHealingBonus":{"p":15}}}),
+    ]);
+    let result = hit(&input, &heal);
+    near(&result["panel"]["healing_bonus"], 0.35);
+    near(&result["normal"]["expectation"], (96. * 0.3629 + 105.93) * 1.5);
+}
+
+#[test]
 fn zero_lunar_body_preserves_the_prayer_while_other_multiplier_scopes_are_isolated() {
     let (mut input, mut row, _) = sample(7, 0);
     input["character"]["skill3"] = json!(12);
@@ -696,6 +756,23 @@ fn vesna_spirit_discipline_and_body_remain_distinct_in_both_modes() {
         &attack(&input, 13, "normal", json!("NoConfig"))["normal"]["non_critical"],
         539. * 1.4 * 2.016 * 1.6 * 0.45,
     );
+}
+
+#[test]
+fn anastasya_honors_use_each_original_element() {
+    for (co, crit, atk, em) in [
+        (0, 0.48, 0., 0.),
+        (1, 0.48, 0.30, 120.),
+        (4, 0.624, 0.39, 156.),
+    ] {
+        let input = naked("Anastasya", "HuntersBow", co, json!({
+            "protection":2, "radiance":1, "cryo_honors":2, "non_cryo_honors":2, "burst_active":true
+        }));
+        let result = request(json!({"operation":"panel","input":input}));
+        near(&result["critical_damage"], 0.884 + crit);
+        near(&result["atk"], 541. * (1. + atk));
+        near(&result["elemental_mastery"], em);
+    }
 }
 
 #[test]

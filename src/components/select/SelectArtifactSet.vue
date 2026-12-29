@@ -39,6 +39,7 @@ const emits = defineEmits<Emits>()
 
 interface Props {
     modelValue: string | string[],
+    positions?: string[],
     disabled?: boolean,
     shadcn?: boolean,
     anyOption?: boolean,
@@ -59,7 +60,9 @@ const props = withDefaults(defineProps<Props>(), {
 const { t, ta } = useI18n()
 const uiOptions = computed(() => [
     ...(props.anyOption ? [{ value: 'any', label: t('misc.any') }] : []),
-    ...allArtifactsName.map(item => ({ value: item.name, label: ta(item.nameLocale), icon: item.url })),
+    ...allArtifactsName
+        .filter(item => !props.positions || props.positions.every(slot => artifactsData[item.name][slot]))
+        .map(item => ({ value: item.name, label: ta(item.nameLocale), icon: item.url })),
 ])
 </script>
 

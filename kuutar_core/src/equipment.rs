@@ -25,6 +25,7 @@ use crate::{
 /// applied after the artifact and set contributions in equip().
 pub struct Loadout {
     base: Panel,
+    nahida_team_em: Option<f64>,
     sets: sets::Sets,
     weapon: weapons::Passive,
     role_conversion: Option<crate::characters::Conversion>,
@@ -72,8 +73,8 @@ impl SearchPanel<'_> {
 impl Loadout {
     /// Actions can resolve target-dependent effects at the actual hit.
     /// Keep the equipment inputs intact for the single-character views.
-    pub(crate) fn prepare_team(input: &Input, hydro_resonance: bool) -> Result<Self> {
-        let mut loadout = Self::prepare_inner(input, false, true)?;
+    pub(crate) fn prepare_team(input: &Input, hydro_resonance: bool, trace: bool) -> Result<Self> {
+        let mut loadout = Self::prepare_inner(input, trace, true)?;
         loadout.sets.team = true;
         loadout.weapon.defer_royal();
         if hydro_resonance {
@@ -190,12 +191,13 @@ impl Loadout {
             }
         }
         crate::characters::passives(c, &mut p)?;
+        let mut shared = crate::buffs::SharedSets::default();
         let passive = if team && axis::timed(&w.name, &weapon.kind) {
             weapons::Passive::timed()
         } else {
-            weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p)?
+            weapons::Passive::prepare(w, &weapon.kind, &c.name, role.element, &mut p, &mut shared)?
         };
-        let shared = crate::buffs::apply(input, &mut p)?;
+        let shared = crate::buffs::apply(input, &mut p, shared)?;
         let melee = matches!(weapon.kind.as_str(), "Sword" | "Claymore" | "Polearm");
         let mut sets = sets::Sets::prepare(input.artifact_config.as_ref(), melee, role.element)?;
         if !team {
@@ -204,6 +206,11 @@ impl Loadout {
         }
         Ok(Self {
             base: p,
+            // max_em alone remains a fixed snapshot in professional mode.
+            nahida_team_em: input.buffs.iter()
+                .find(|b| b.name == "NahidaTalent1" && crate::buffs::selected(b, &c.name))
+                .filter(|b| b.config["NahidaTalent1"]["include_recipient_em"] == true)
+                .and_then(|b| b.config["NahidaTalent1"]["max_em"].as_f64()),
             weapon: passive,
             sets,
             role_conversion: crate::characters::conversion(c)?,
@@ -232,6 +239,15 @@ impl Loadout {
         let emblem = self.sets.apply_last(panel, pieces, prefix.and_then(|p| p.sets.as_ref()))?;
         if let Some((key, value)) = extra {
             panel.add("gain", key, value);
+        }
+        if let Some(donor) = self.nahida_team_em {
+            // The fixed donor share is already present. Top up only the difference
+            // from convertible mastery, once per build (including interval endpoints).
+            let best = panel[ElementalMastery].max(donor).min(1000.);
+            let extra = (best - donor.min(1000.)) * 0.25;
+            if extra > 0. {
+                panel.add("NahidaTalent1", ElementalMasteryExtra, extra);
+            }
         }
         panel.finish()?;
         Ok(emblem)

@@ -22,7 +22,7 @@ function damageSearch(config) {
         if (min || max != null) roster_bounds[key] = { ...(min && { min }), ...(max != null && { max }) }
     }
     // Rust decides from the compiled DSL whether missing slots are legal.
-    return { goal: config.target_function, algorithm, limit: 100, allow_partial: true, constraint, roster_bounds }
+    return { goal: config.target_function, algorithm, limit: 100, allow_partial: !config.requireFullBuild, constraint, roster_bounds }
 }
 
 function panelSearch(config) {
@@ -117,6 +117,7 @@ async function search(config, inventory, objective, { signal, onDebug, onProgres
         trace({ phase: 'completed', resultCount: results.length })
         return { results, originalInRange: report.original_in_range }
     } catch (error) {
+        if (error.code === 'FEATURE_DISABLED') throw error
         if (error.name === 'AbortError') {
             const abort = optimizationAbortError()
             trace({ phase: 'cancelled', message: abort.message })

@@ -1,6 +1,6 @@
 {
   "name": "genshin_artifacts",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "scripts": {
     "start": "node server/local.mjs",
@@ -67,7 +67,8 @@
     "unplugin-icons": "^0.14.5",
     "unplugin-vue-components": "^0.19.6"
   },
-  "displayVersion": "1.2.0",
-  "updateVersion": "8.0.1.0",
+  "displayVersion": "1.3.0",
+  "updateVersion": "8.0.2.0",
+  "streamerEditionVersion": "8.0.1.0",
   "devPatchBaseVersion": "7.2.06.04"
 }

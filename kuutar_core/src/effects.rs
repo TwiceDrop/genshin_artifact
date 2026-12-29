@@ -91,6 +91,10 @@ impl Field {
 }
 
 pub fn parameters(b: &Buff) -> Result<Value> {
+    parameters_for(b, None)
+}
+
+fn parameters_for(b: &Buff, recipient: Option<crate::timeline::Element>) -> Result<Value> {
     let name = b.name.as_str();
     let data = entry(name).ok_or_else(|| Failure::unsupported("name", name))?;
     let mut args = if b.config == "NoConfig" || b.config.is_null() {
@@ -104,6 +108,26 @@ pub fn parameters(b: &Buff) -> Result<Value> {
             .cloned()
             .ok_or_else(|| Failure::unsupported(name, &b.config))?
     };
+    if name == "AnastasyaHonors" {
+        let legacy = args.remove("honors");
+        if !args.contains_key("cryo_honors") && !args.contains_key("non_cryo_honors") {
+            // Legacy buffs selected the bonus from the recipient, including explicit overrides.
+            let cryo = args
+                .get("recipient_element")
+                .map_or(recipient == Some(crate::timeline::Element::Cryo), |v| {
+                    v == "Cryo"
+                });
+            let shares = legacy.unwrap_or(json!(1));
+            args.insert(
+                "cryo_honors".into(),
+                if cryo { shares.clone() } else { json!(0) },
+            );
+            args.insert(
+                "non_cryo_honors".into(),
+                if cryo { json!(0) } else { shares },
+            );
+        }
+    }
     for (k, v) in &args {
         if data.fields.iter().any(|f| f.name == *k) {
             continue;
@@ -119,6 +143,7 @@ pub fn parameters(b: &Buff) -> Result<Value> {
             "recipient_element" => {
                 serde_json::from_value::<crate::timeline::Element>(v.clone()).is_ok()
             }
+            "include_recipient_em" if name == "NahidaTalent1" => v.is_boolean(),
             "scope" if name == "IndependentDamageMultiplier" => v == 0 || v == "ordinary",
             // Linked presets carry the same five donor fields on every
             // Vodyanitsa effect. Use the original field schemas for the
@@ -304,10 +329,10 @@ pub fn apply(b: &Buff, input: &Input, p: &mut Panel) -> Result<()> {
     let rule = entry(name)
         .and_then(|e| e.rule.as_ref())
         .ok_or_else(|| Failure::unsupported("name", name))?;
-    let params = parameters(b)?;
     let c = &input.character;
     let role = crate::catalog::character(&c.name, c.level, c.ascend)
         .ok_or_else(|| Failure::unsupported("character.name", &c.name))?;
+    let params = parameters_for(b, Some(role.element))?;
     let element = params
         .get("recipient_element")
         .cloned()
@@ -341,6 +366,19 @@ pub fn apply(b: &Buff, input: &Input, p: &mut Panel) -> Result<()> {
             key.as_str()
                 .ok_or_else(|| Failure::unsupported("attribute", &key))?,
         )?;
+        // Sucrose's percentage share contributes to damage, but not to
+        // Nahida's dynamic maximum. Preserve fixed professional snapshots.
+        let stat = if name == "SucroseTalent2" && stat == Stat::ElementalMastery
+            && input.buffs.iter().any(|other| {
+                other.name == "NahidaTalent1"
+                    && other.config["NahidaTalent1"]["include_recipient_em"] == true
+                    && crate::buffs::selected(other, &c.name)
+            })
+        {
+            Stat::ElementalMasteryExtra
+        } else {
+            stat
+        };
         let source = b.source.as_deref().unwrap_or(name);
         p.add(source, stat, value);
         match (name, stat) {

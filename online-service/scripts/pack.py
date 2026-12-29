@@ -17,6 +17,7 @@ fixed = [
     "online-service/scripts/init-secrets.mjs", "online-service/scripts/backup.sh", "online-service/scripts/pack.py",
     "beta-data/axis-format.mjs", "beta-data/shared-axis.mjs",
     "server/usage-stats-features.mjs", "server/usage-stats-characters.mjs", "server/feedback-rules.mjs",
+    "server/feature-policy.mjs",
 ]
 fixed += [
     "beta-data/buff-rule-registry.mjs",
@@ -51,7 +52,7 @@ for path in files:
         raise RuntimeError(f"Missing or linked package source: {path}")
 if not any(path.parent == service / "src" for path in files):
     raise RuntimeError("Backend source is missing")
-root_name = "mona-online-service-1.2.0"
+root_name = "mona-online-service-1.3.0"
 name = f"{root_name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.zip"
 archive = output / name
 manifest = [{"path": path.relative_to(source).as_posix(), "bytes": path.stat().st_size} for path in files]

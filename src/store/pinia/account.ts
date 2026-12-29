@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch, toRaw } from "vue"
 import { deepCopy } from "@/utils/common"
 import backend, { type AccountRegistry } from "../backend"
+import { accountProtection } from '../account-protection.mjs'
 import { useArtifactStore, watchContent as artifactWatchContent } from "./artifact"
 import { useKumiStore, watchContent as kumiWatchContent } from "./kumi"
 import { usePresetStore, watchContent as presetWatchContent } from "./preset"
@@ -229,6 +230,10 @@ async function initBackendFromLocalStorage() {
 }
 
 async function init_store() {
+    if (accountProtection.blocked) {
+        if (accountProtection.current) await reload()
+        return
+    }
     const metaData = await backend.getItem('mona_meta') as MonaMeta | null
     if (!metaData) await initBackendFromLocalStorage()
     if (!metaData || metaData.version === VERSION_STORAGE) await reload()

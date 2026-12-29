@@ -7,25 +7,42 @@ const legalPanel = byId('legal-panel'), legalForm = byId('legal-form'), legalSta
 const legalTerms = byId('legal-terms'), legalPrivacy = byId('legal-privacy')
 const legalSave = byId('legal-save'), legalReload = byId('legal-reload')
 const legalPath = '/v1/admin/legal'
+const creditsPath = '/v1/admin/credits'
+const creditsForm = byId('credits-form'), creditsIntro = byId('credits-intro'), creditsStatus = byId('credits-status')
+const creditGroups = [...creditsForm.querySelectorAll('[data-credits]')].map(section => ({
+    key: section.dataset.credits, list: section.querySelector('ol'), add: section.querySelector('button'),
+    count: section.querySelector('h2 span'),
+}))
+let creditsRevision, savedCredits
+const versionPath = '/v1/admin/client-version'
+const versionForm = byId('version-form'), versionStatus = byId('version-status')
+const versionMode = byId('version-mode'), versionNumber = byId('version-number')
+const featurePath = '/v1/admin/feature-policy'
+const featureForm = byId('feature-form'), featureStatus = byId('feature-status')
+let featureRevision, savedRules, featureFields = []
 const axisPanel = byId('axis-catalog-panel'), axisForm = byId('axis-catalog-form'), axisStatus = byId('axis-catalog-status')
 const axisEntry = byId('axis-catalog-entry'), axisFile = byId('axis-catalog-file'), axisDescription = byId('axis-catalog-description')
 const axisItems = byId('axis-catalog-items')
 const axisSave = byId('axis-catalog-save'), axisReload = byId('axis-catalog-reload'), axisRemove = byId('axis-catalog-remove')
 const axisAdminPath = '/v1/admin/axis-catalog'
-const sections = { dsl: byId('dsl-panel'), axes: axisPanel, legal: legalPanel }
+const sections = { dsl: byId('dsl-panel'), axes: axisPanel, legal: legalPanel, versions: byId('version-panel'), features: byId('feature-panel'), credits: byId('credits-panel') }
 const navigation = [...document.querySelectorAll('[data-admin-section]')]
 const roleData = new Map()
 let token = '', current, draft = [], activeId = null, replacingId = null, busy = false
 let publishedLegal
+let publishedVersion
 let axes, editingAxis
 let activeSection = 'dsl'
-const rolePath = role => '/v1/dsl-catalog/' + encodeURIComponent(role)
+const rolePath = role => '/v1/admin/dsl-catalog/' + encodeURIComponent(role)
 const dirty = () => current && JSON.stringify(draft) !== JSON.stringify(current.entries)
 const legalDirty = () => publishedLegal && (legalTerms.value !== publishedLegal.terms || legalPrivacy.value !== publishedLegal.privacy)
+const selectedVersion = () => versionMode.value === 'off' ? null : versionNumber.value.trim()
+const versionDirty = () => publishedVersion && (versionMode.value !== publishedVersion.mode || selectedVersion() !== publishedVersion.version)
+const featureDirty = () => featureRevision && JSON.stringify(featureRules()) !== savedRules
 const axisDirty = () => axes && (axisFile.files.length > 0 || axisDescription.value !== (editingAxis?.description ?? ''))
 
 function renderNavigation() {
-    const drafts = { dsl: dirty(), axes: axisDirty(), legal: legalDirty() }
+    const drafts = { dsl: dirty(), axes: axisDirty(), legal: legalDirty(), versions: versionDirty(), features: featureDirty(), credits: creditsDirty() }
     for (const button of navigation) {
         button.disabled = busy
         const unsaved = Boolean(drafts[button.dataset.adminSection])
@@ -52,6 +69,14 @@ function renderLegal() {
     legalSave.disabled = busy || !legalDirty()
 }
 
+function renderVersion() {
+    byId('version-reload').disabled = busy
+    versionMode.disabled = busy || !publishedVersion
+    byId('version-field').hidden = versionMode.value === 'off'
+    versionNumber.disabled = versionMode.disabled || versionMode.value === 'off'
+    byId('version-save').disabled = busy || !versionDirty()
+}
+
 async function request(path, body, method = body ? 'PUT' : 'GET') {
     const response = await fetch(path, { method, cache: 'no-store',
         headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -72,7 +97,10 @@ function makeButton(label, action, className = '') {
 }
 
 function render() {
+    renderCredits()
     renderLegal()
+    renderVersion()
+    renderFeatures()
     renderAxisCatalog()
     renderNavigation()
     roles.disabled = busy
@@ -200,11 +228,110 @@ file.addEventListener('change', () => {
 publish.addEventListener('click', () => {
     if (!dirty() || !window.confirm('发布「' + roleData.get(current.character).name + '」的 ' + draft.length + ' 项手法？')) return
     void perform(async () => {
-        showCatalog(await request(rolePath(current.character), { revision: current.revision, entries: draft }))
+        showCatalog(await request('/v1/dsl-catalog/' + encodeURIComponent(current.character), { revision: current.revision, entries: draft }))
         const role = roleData.get(current.character)
         roles.selectedOptions[0].textContent = role.name + (draft.length ? ' · ' + draft.length : '')
         status.textContent = '已发布 · 第 ' + current.revision + ' 版'
     })
+})
+
+function creditsContent() {
+    const content = { intro: creditsIntro.value }
+    for (const { key, list } of creditGroups) {
+        content[key] = [...list.children].map(row => {
+            const [name, badge, tone] = row.querySelectorAll('input, select')
+            return badge ? { name: name.value, badge: badge.value, badgeTone: tone.value } : { name: name.value }
+        })
+    }
+    return content
+}
+
+function creditsDirty() {
+    return creditsRevision && JSON.stringify(creditsContent()) !== savedCredits
+}
+
+function renderCredits() {
+    byId('credits-reload').disabled = busy
+    byId('credits-save').disabled = busy || !creditsDirty()
+    creditsIntro.disabled = busy || !creditsRevision
+    for (const { add, count, list } of creditGroups) {
+        add.disabled = creditsIntro.disabled
+        count.textContent = list.childElementCount + ' 位'
+        for (const row of list.children) {
+            for (const field of row.querySelectorAll('input, select, button')) field.disabled = busy
+            const [up, down] = row.querySelectorAll('button')
+            up.disabled = busy || !row.previousElementSibling
+            down.disabled = busy || !row.nextElementSibling
+        }
+    }
+}
+
+function editCredits() {
+    creditsStatus.textContent = ''
+    renderCredits()
+    renderNavigation()
+}
+
+function creditRow(group, person) {
+    const row = byId('credits-person').content.firstElementChild.cloneNode(true)
+    const [name, badge, tone] = row.querySelectorAll('input, select')
+    if (person) name.value = person.name
+    if (group.key !== 'sponsors') {
+        badge.remove()
+        tone.remove()
+    } else if (person) {
+        badge.value = person.badge
+        tone.value = person.badgeTone
+    }
+    const [up, down, remove] = row.querySelectorAll('button')
+    up.addEventListener('click', () => { row.previousElementSibling.before(row); editCredits(); name.focus() })
+    down.addEventListener('click', () => { row.nextElementSibling.after(row); editCredits(); name.focus() })
+    remove.addEventListener('click', () => {
+        const neighbor = row.nextElementSibling || row.previousElementSibling
+        row.remove()
+        editCredits()
+        ;(neighbor?.querySelector('input') || group.add).focus()
+    })
+    return row
+}
+
+function showCredits({ revision, content }) {
+    creditsRevision = revision
+    creditsIntro.value = content.intro
+    for (const group of creditGroups) {
+        group.list.replaceChildren(...content[group.key].map(person => creditRow(group, person)))
+    }
+    savedCredits = JSON.stringify(creditsContent())
+}
+
+function loadCredits() {
+    if (creditsDirty() && !window.confirm('放弃未发布的更改？')) return
+    void perform(async () => { showCredits(await request(creditsPath)) }, creditsStatus)
+}
+
+for (const group of creditGroups) {
+    group.add.addEventListener('click', () => {
+        const row = creditRow(group)
+        group.list.append(row)
+        editCredits()
+        row.querySelector('input').focus()
+    })
+}
+byId('credits-reload').addEventListener('click', loadCredits)
+creditsForm.addEventListener('input', editCredits)
+creditsForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!creditsDirty()) return
+    const empty = [...creditsForm.querySelectorAll('li input:first-child')].find(input => !input.value.trim())
+    if (empty) {
+        creditsStatus.textContent = '请填写姓名'
+        empty.focus()
+        return
+    }
+    void perform(async () => {
+        showCredits(await request(creditsPath, { revision: creditsRevision, content: creditsContent() }))
+        creditsStatus.textContent = '已保存'
+    }, creditsStatus)
 })
 
 function showLegal(documents) {
@@ -227,6 +354,98 @@ legalForm.addEventListener('submit', event => {
         showLegal(await request(legalPath, { revision: publishedLegal.revision, terms: legalTerms.value, privacy: legalPrivacy.value }))
         legalStatus.textContent = '已保存'
     }, legalStatus)
+})
+
+function showVersion(policy) {
+    publishedVersion = policy
+    versionMode.value = policy.mode
+    versionNumber.value = policy.version ?? ''
+    byId('version-current').textContent = [versionMode.selectedOptions[0].textContent, policy.version].filter(Boolean).join(' · ')
+}
+
+function loadVersion() {
+    if (versionDirty() && !window.confirm('放弃未发布的更改？')) return
+    void perform(async () => { showVersion(await request(versionPath)) }, versionStatus)
+}
+
+byId('version-reload').addEventListener('click', loadVersion)
+versionForm.addEventListener('input', () => {
+    versionStatus.textContent = ''
+    renderVersion()
+    renderNavigation()
+})
+versionForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!versionDirty()) return
+    void perform(async () => {
+        showVersion(await request(versionPath, {
+            revision: publishedVersion.revision, mode: versionMode.value, version: selectedVersion(),
+        }))
+        versionStatus.textContent = '已保存'
+    }, versionStatus)
+})
+
+function featureRules() {
+    return featureFields.filter(field => field.toggle.checked).map(({feature, platform, lower, upper}) => ({
+        feature, platform, min: lower.value.trim() || null, max: upper.value.trim() || null,
+    }))
+}
+
+function renderFeatures() {
+    byId('feature-reload').disabled = busy
+    byId('feature-save').disabled = busy || !featureDirty()
+    for (const { toggle, bounds, lower, upper } of featureFields) {
+        toggle.disabled = busy
+        bounds.hidden = !toggle.checked
+        lower.disabled = upper.disabled = busy || !toggle.checked
+    }
+}
+
+function showFeatures({revision, features, rules}) {
+    featureFields = []
+    featureForm.replaceChildren(...features.map(({id: feature, name}) => {
+        const row = document.createElement('section')
+        row.className = 'feature-row'
+        const heading = document.createElement('h2')
+        heading.textContent = name
+        row.append(heading)
+        for (const [platform, label] of [['windows', 'Windows'], ['android', 'Android']]) {
+            const rule = rules.find(item => item.feature === feature && item.platform === platform)
+            const block = byId('feature-platform').content.firstElementChild.cloneNode(true)
+            const [toggle, lower, upper] = block.querySelectorAll('input')
+            block.querySelector('span').textContent = '停用 ' + label
+            toggle.setAttribute('aria-label', name + ' · 停用 ' + label)
+            toggle.checked = Boolean(rule)
+            lower.value = rule?.min ?? ''
+            upper.value = rule?.max ?? ''
+            featureFields.push({feature, platform, toggle, lower, upper, bounds: block.querySelector('.feature-bounds')})
+            row.append(block)
+        }
+        return row
+    }))
+    featureRevision = revision
+    savedRules = JSON.stringify(featureRules())
+    byId('feature-current').textContent = '已生效 · 第 ' + revision + ' 版 · ' + rules.length + ' 条停用规则'
+}
+
+function loadFeatures() {
+    if (featureDirty() && !window.confirm('放弃未发布的更改？')) return
+    void perform(async () => { showFeatures(await request(featurePath)) }, featureStatus)
+}
+
+byId('feature-reload').addEventListener('click', loadFeatures)
+featureForm.addEventListener('input', () => {
+    featureStatus.textContent = ''
+    renderFeatures()
+    renderNavigation()
+})
+featureForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (!featureDirty()) return
+    void perform(async () => {
+        showFeatures(await request(featurePath, {revision: featureRevision, rules: featureRules()}))
+        featureStatus.textContent = '已保存'
+    }, featureStatus)
 })
 
 function editAxis(entry) {
@@ -254,7 +473,7 @@ function showAxes(entries, selectedId) {
 function loadAxes() {
     if (axisDirty() && !window.confirm('放弃未发布的更改？')) return
     void perform(async () => {
-        showAxes((await request('/v1/axis-catalog')).entries, editingAxis?.id)
+        showAxes((await request(axisAdminPath)).entries, editingAxis?.id)
     }, axisStatus)
 }
 
@@ -307,8 +526,11 @@ for (const button of navigation) {
         sections[next].querySelector('h1').focus({ preventScroll: true })
         if (next === 'axes' && !axes) loadAxes()
         if (next === 'legal' && !publishedLegal) loadLegal()
+        if (next === 'credits' && !creditsRevision) loadCredits()
+        if (next === 'versions' && !publishedVersion) loadVersion()
+        if (next === 'features' && !featureRevision) loadFeatures()
     })
 }
 window.addEventListener('beforeunload', event => {
-    if (dirty() || legalDirty() || axisDirty()) { event.preventDefault(); event.returnValue = true }
+    if (dirty() || legalDirty() || creditsDirty() || axisDirty() || versionDirty() || featureDirty()) { event.preventDefault(); event.returnValue = true }
 })

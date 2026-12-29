@@ -40,7 +40,8 @@ export function fourPieceSet(gear, artifacts, locale) {
     return name ? locale[artifacts[name]?.nameLocale] || name : '无'
 }
 
-function withFrozenGear(live, frozen = []) {
+export function rosterEquipment(ids, inventory, frozen = []) {
+    const live = ids.map(id => inventory.get(id))
     const covered = new Set(live.filter(Boolean).map(item => item.position))
     return [...live, ...frozen.filter(item => !covered.has(item.position))]
 }
@@ -63,7 +64,7 @@ export function characterSummary(entry, { preset, raw, characters, weapons, arti
     }
     // Saved IDs that no longer resolve in the warehouse (restored or exported UID data) fall back to the entry's frozen in-game gear.
     const savedGear = !!preset || (!!entry.artifactIds && !!entry.equippedArtifacts)
-    const gear = savedGear ? withFrozenGear((preset?.artifactIds || entry.artifactIds || []).map(id => inventory.get(id)), entry.equippedArtifacts)
+    const gear = savedGear ? rosterEquipment(preset?.artifactIds || entry.artifactIds || [], inventory, entry.equippedArtifacts)
         : (raw?.relics || []).map(r => ({ position: r.pos, setName: r.set?.name || Object.keys(artifacts).find(k => ['flower', 'feather', 'sand', 'cup', 'head'].some(p => locale[artifacts[k][p]?.text] === r.name)) }))
     return {
         key: entry.key, uid: entry.uid, presetName: entry.presetName, label,

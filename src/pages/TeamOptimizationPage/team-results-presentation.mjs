@@ -5,13 +5,11 @@
 /** @type {readonly TeamResultSlot[]} */
 const slots = ['flower', 'feather', 'sand', 'goblet', 'head']
 
-/** @param {ReadonlyArray<Pick<IArtifact, 'setName'> | undefined>} items */
-export function teamResultSets(items) {
-    const counts = new Map()
-    for (const item of items) {
-        if (item) counts.set(item.setName, (counts.get(item.setName) ?? 0) + 1)
-    }
-    return Array.from(counts, ([name, count]) => ({ name, count, effect: count >= 4 ? 4 : count >= 2 ? 2 : 0 }))
+export { equippedSets as teamResultSets } from '../../algorithms/artifact-set-summary.mjs'
+
+/** @param {number} damage @param {number} total */
+export function teamDamageShare(damage, total) {
+    return total > 0 ? damage / total * 100 : 0
 }
 
 /** @param {number} value @param {number} first */

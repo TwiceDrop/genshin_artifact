@@ -16,11 +16,11 @@
                         <UiDropdownMenuItem @select="openManual" :disabled="busy">
                             <span class="add-source-icon"><i-ep-user /></span>手动添加角色
                         </UiDropdownMenuItem>
-                        <UiDropdownMenuItem @select="openAction(panels.cookie)" :disabled="busy">
+                        <UiDropdownMenuItem v-if="!streamerEdition" @select="openAction(panels.cookie)" :disabled="busy">
                             <span class="add-source-icon"><i-ep-key /></span>
                             <span class="add-source-label">Cookie 导入<small>米游社 / HoYoLAB</small></span>
                         </UiDropdownMenuItem>
-                        <UiDropdownMenuItem @select="openAction(panels.enka)" :disabled="busy || webLoginPending">
+                        <UiDropdownMenuItem v-if="!streamerEdition" @select="openAction(panels.enka)" :disabled="busy || webLoginPending">
                             <span class="add-source-icon"><i-ep-connection /></span>
                             <span class="add-source-label">UID 导入<small>Enka 展柜</small></span>
                         </UiDropdownMenuItem>
@@ -32,7 +32,7 @@
                             <span class="add-source-icon"><i-ep-folder-opened /></span>
                             <span class="add-source-label">导入文件<small>角色快照 / GOOD v3</small></span>
                         </UiDropdownMenuItem>
-                        <UiDropdownMenuItem @select="openAction(panels.account)" divided>
+                        <UiDropdownMenuItem v-if="!streamerEdition" @select="openAction(panels.account)" divided>
                             <span class="add-tool-icon"><i-ep-user /></span>Cookie 账号管理
                         </UiDropdownMenuItem>
                         <UiDropdownMenuItem @select="openAction(panels.records)">
@@ -60,7 +60,7 @@
             :return-focus="focusAddTrigger" @close="screenshotFiles=[]" />
         <UiDialog v-model="panelOpen" v-if="!bindingCookie" :title="panel" :return-focus="focusAddTrigger" width="min(480px, 94vw)">
             <p v-if="error" role="alert" class="mys-error">{{ error }}</p>
-            <section v-if="panel === panels.account" class="mys-card mys-account" aria-label="Cookie 账号管理">
+            <section v-if="!streamerEdition && panel === panels.account" class="mys-card mys-account" aria-label="Cookie 账号管理">
                 <div class="mys-section-title"><span>{{ savedAccounts.length }} 个账号</span></div>
                 <UiButton v-if="verificationNeeded && loggedIn && !isNative" variant="primary" :disabled="busy" @click="startVerification">完成验证</UiButton>
                 <miyoushe-verification v-if="verification" :verification="verification" :submitting="submittingVerification" @complete="finishVerification" @cancel="cancelVerification" />
@@ -88,7 +88,7 @@
                 <progress v-if="busy && loggedIn && !enkaImporting" aria-label="同步进度" :value="progress.completed" :max="progress.total || 1" />
             </section>
 
-            <section v-if="panel === panels.cookie" class="mys-login">
+            <section v-if="!streamerEdition && panel === panels.cookie" class="mys-login">
                 <div class="mys-actions">
                     <UiButton :disabled="busy || webLoginPending" @click="login('miyoushe')">使用米游社登录</UiButton>
                     <UiButton :disabled="busy || webLoginPending" @click="login('hoyolab')">使用 HoYoLAB 登录</UiButton>
@@ -101,12 +101,12 @@
                 </div>
                 <p v-if="webLoginPending" class="mys-pending">请在 HoYoLAB 官方窗口完成登录。<UiButton size="small" @click="cancelLogin">取消登录</UiButton></p>
             </section>
-            <div v-if="panel === panels.cookie" class="mys-manual">
+            <div v-if="!streamerEdition && panel === panels.cookie" class="mys-manual">
                 <UiSelect v-model="loginPlatform" label="Cookie 平台" :options="platformOptions" />
                 <input v-model="manualCookie" type="password" autocomplete="off" placeholder="粘贴完整 Cookie（支持 v1 / v2）" aria-label="完整 Cookie" />
                 <UiButton :loading="busy" :disabled="!manualCookie.trim() || webLoginPending" @click="addCookie">验证并保存 Cookie</UiButton>
             </div>
-            <form v-if="panel === panels.enka" class="mys-manual" @submit.prevent="importEnka">
+            <form v-if="!streamerEdition && panel === panels.enka" class="mys-manual" @submit.prevent="importEnka">
                 <input v-model.trim="enkaUid" aria-label="原神 UID" placeholder="原神 UID" inputmode="numeric" maxlength="10" :disabled="busy" />
                 <UiButton variant="primary" type="submit" :disabled="busy || !enkaUid || webLoginPending">导入展柜角色</UiButton>
             </form>
@@ -131,7 +131,7 @@
 </template>
 <script setup>
 import PageGuideButton from "@/onboarding/PageGuideButton.vue"
-import { ref, shallowRef, computed, nextTick, onMounted, onDeactivated, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, nextTick, watch, onMounted, onDeactivated, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -163,6 +163,7 @@ import { fetchEnkaShowcase } from '@/platform/enka.mjs'
 import { enkaSnapshot } from '@/import/enka-showcase.mjs'
 import locale from '@/i18n/generated/zh-cn.json'
 import { mysApi } from '@/platform/mys-api.mjs'
+import { needsMiyousheVerification } from '../../../server/mys-verification.mjs'
 const store = useMiyousheStore(), accounts = useAccountStore(), route = useRoute(), router = useRouter()
 const error = ref(''), busy = ref(false), loggedIn = ref(false), qrImage = ref(''), qrStatus = ref('等待扫码'), secondsLeft = ref(120)
 const roles = ref([]), selectedUid = ref(''), result = ref(null), progress = ref({ completed: 0, total: 0 }), fileInput = ref(null)
@@ -171,6 +172,7 @@ const savedAccounts = ref([]), activeId = ref(''), manualCookie = ref('')
 const loginPlatform = ref('miyoushe'), webLoginPending = ref(false)
 const platformName = platform => platform === 'hoyolab' ? 'HoYoLAB' : '米游社'
 const platformOptions = ['miyoushe', 'hoyolab'].map(value => ({ value, label: platformName(value) }))
+const streamerEdition = process.env.MONA_STREAMER_EDITION
 const panels = { cookie: 'Cookie 导入', account: 'Cookie 账号管理', enka: 'UID 导入（Enka 展柜）', records: '导入记录' }
 const panel = ref(''), panelOpen = ref(false), addTrigger = ref(null)
 const bindingCookie = ref(false)
@@ -221,6 +223,11 @@ const verificationNeeded = ref(false), verification = ref(null), submittingVerif
 let verificationContext = null
 const importRecords = computed(() => store.data.value.importRecords || [])
 const undoResult = ref('')
+watch([accounts.currentAccountId, accounts.reloadGeneration], () => {
+    result.value = null
+    undoResult.value = ''
+}, { flush: 'sync' })
+watch(panelOpen, () => { undoResult.value = '' })
 async function undoImport(id) {
     busy.value = true; error.value = ''; undoResult.value = ''
     try {
@@ -319,7 +326,7 @@ async function login(platform = 'miyoushe') {
         if (!webLoginPending.value) { tick(); clock = setInterval(tick, 1000) }
         async function poll() {
             try {
-                const state = await api('poll', 'POST')
+                const state = await api('poll', 'POST', undefined, platform)
                 if (run !== generation || disposed) return
                 if (state.status === 'Confirmed') {
                     stopTimers(); qrImage.value = ''; webLoginPending.value = false; loggedIn.value = true
@@ -338,7 +345,17 @@ async function login(platform = 'miyoushe') {
                 if (state.status === 'Expired') { stopTimers(); webLoginPending.value = false; qrImage.value = ''; error.value = '二维码已过期，请刷新'; return }
                 qrStatus.value = state.status === 'Scanned' ? '已扫码，请在手机确认登录' : '等待扫码'
                 if (webLoginPending.value || secondsLeft.value > 0) timer = setTimeout(poll, 3000)
-            } catch (e) { if (run === generation) { stopTimers(); error.value = e.message; qrImage.value = ''; webLoginPending.value = false } }
+            } catch (e) {
+                if (run !== generation) return
+                stopTimers()
+                error.value = e.message
+                qrImage.value = ''
+                webLoginPending.value = false
+                if (e.code === 'FEATURE_DISABLED') {
+                    try { await api('cancel', 'POST') }
+                    catch (cancelError) { console.error('取消已停用的登录失败', cancelError) }
+                }
+            }
         }
         timer = setTimeout(poll, 3000)
     } catch (e) { if (run === generation) error.value = e.message }
@@ -379,8 +396,17 @@ async function sync() {
     const run = ++generation, accountId = accounts.currentAccountId.value
     error.value = ''; result.value = null; busy.value = true; verificationNeeded.value = false
     progressTimer = setInterval(async () => { try { const p = await api('progress'); if (run === generation) progress.value = p } catch { /* Main request reports errors. */ } }, 1500)
-    try { const snapshot = await api('import', 'POST', { uid: selectedUid.value }); if (run === generation && !disposed) { await save(snapshot, accountId); recordUsage('action.miyoushe-import') } }
-    catch (e) { if (run === generation) { error.value = e.message; verificationNeeded.value = e.retcode === 1034 && loginPlatform.value !== 'hoyolab' } }
+    try {
+        const account = savedAccounts.value.find(item => item.id === activeId.value)
+        const snapshot = await api('import', 'POST', { uid: selectedUid.value }, account.platform)
+        if (run === generation && !disposed) { await save(snapshot, accountId); recordUsage('action.miyoushe-import') }
+    }
+    catch (e) {
+        if (run === generation) {
+            error.value = e.message
+            verificationNeeded.value = loginPlatform.value !== 'hoyolab' && needsMiyousheVerification(e.retcode)
+        }
+    }
     finally { clearInterval(progressTimer); if (run === generation) busy.value = false; await loadAccounts().catch(() => {}) }
 }
 async function startVerification() {
@@ -470,6 +496,7 @@ function onCloudCookieImported({ detail: { accounts, account, uid } }) {
     verification.value = null; verificationNeeded.value = false
 }
 onMounted(async () => {
+    if (streamerEdition) return
     window.addEventListener('mona-cloud-cookie-imported', onCloudCookieImported)
     const run = generation
     busy.value = true
